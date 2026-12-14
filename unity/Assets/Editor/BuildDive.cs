@@ -234,7 +234,8 @@ namespace HalfAware.EditorTools
             beat.playOnAwake = false;
             beat.loop = true;
             beat.spatialBlend = 0f;
-            beat.volume = 0.5f;
+            // 子どもの体の心音（設計書 2026-12-14 の 3.2 節の 11）。読む邪魔をしない大きさ
+            beat.volume = 0.3f;
 
             var host = player.AddComponent<HostBody>();
             var hso = new SerializedObject(host);
@@ -242,6 +243,7 @@ namespace HalfAware.EditorTools
             hso.FindProperty("volume").objectReferenceValue = volume;
             hso.FindProperty("ear").objectReferenceValue = ear;
             hso.FindProperty("heart").objectReferenceValue = beat;
+            hso.FindProperty("heartbeat").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(DiveSounds + "DiveHeart.wav");
             hso.ApplyModifiedPropertiesWithoutUndo();
 
             // 最初の記憶の頭に据える。DiveDirector が無いあいだ、開いた絵が真っ暗にならないように。
@@ -571,6 +573,8 @@ namespace HalfAware.EditorTools
             var holo = AssetDatabase.LoadAssetAtPath<Material>(HoloPath);
             if (holo == null) Debug.LogWarning("板のマテリアルが無い: " + HoloPath);
             pane.GetComponent<MeshRenderer>().sharedMaterial = holo;
+            // 地の板を字より先に描く（二枚目のアトラスの字を描く子の物が地の板の下に隠れないように。HoloPanel.Underlay）
+            pane.GetComponent<MeshRenderer>().sortingOrder = HoloPanel.PaneOrder;
 
             var font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath);
             var row = Text3D(go.transform, "Row", font, new Vector3(0f, 0.066f, -0.004f), Terminal);
@@ -674,6 +678,23 @@ namespace HalfAware.EditorTools
                 Fill(row.FindPropertyRelative("clips"), StepSets.Clips(PlaceStepPaths(DiveIds.Places[i])));
             }
             dso.FindProperty("roster").objectReferenceValue = roster;
+            // 場所ごとの環境音・渡る音・断ち切る音・耳鳴り（設計書 2026-12-14 の 3.2 節の 9〜11）
+            var sounds = dso.FindProperty("placeSounds");
+            sounds.arraySize = DiveIds.Places.Length;
+            for (var i = 0; i < DiveIds.Places.Length; i++)
+            {
+                var row = sounds.GetArrayElementAtIndex(i);
+                var id = DiveIds.Places[i];
+                var name = PlaceSoundName(id);
+                row.FindPropertyRelative("place").stringValue = id;
+                row.FindPropertyRelative("clip").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(DiveSounds + name + ".wav");
+                row.FindPropertyRelative("dull").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(DiveSounds + name + "Dull.wav");
+            }
+            dso.FindProperty("hopSound").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(DiveSounds + "DiveHop.wav");
+            dso.FindProperty("cutSound").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(DiveSounds + "DiveCut.wav");
+            dso.FindProperty("ringSound").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(DiveSounds + "DiveRing.wav");
+            // 「切断」が押せる人数。公営住宅・公園・電車の三か所を通って押せる（設計書 2026-12-14 の 3.2 節の 1）
+            dso.FindProperty("cutAfter").intValue = 6;
             Fill(dso.FindProperty("places"), Named(places, DiveIds.Places));
             var sky = dso.FindProperty("skies");
             sky.arraySize = Skies.Length;
@@ -726,6 +747,16 @@ namespace HalfAware.EditorTools
             at.FindPropertyRelative("ambientEquator").colorValue = sky.ambientEquator;
             at.FindPropertyRelative("ambientGround").colorValue = sky.ambientGround;
             at.FindPropertyRelative("sun").objectReferenceValue = sky.sun;
+        }
+
+        /// <summary>場所の環境音のファイルの名前（<c>Assets/Audio/Dive/</c> の下）。年寄りの耳の音は後ろに Dull を付けた名前</summary>
+        static string PlaceSoundName(string id)
+        {
+            if (id == DiveIds.Estate) return "DiveEstate";
+            if (id == DiveIds.Park) return "DivePark";
+            if (id == DiveIds.Train) return "DiveTrain";
+            if (id == DiveIds.Kitchen) return "DiveKitchen";
+            return "DiveClassroom";
         }
 
         /// <summary>右上の行。HUD の下に一枚だけある</summary>
@@ -1090,6 +1121,13 @@ namespace HalfAware.EditorTools
                 case "Board": col = new Color(0.082f, 0.112f, 0.092f); smooth = 0.10f; break;
                 // 餌の紙袋。茶色いクラフト紙（記憶 10・11）
                 case "Paper": col = new Color(0.360f, 0.268f, 0.165f); smooth = 0.06f; break;
+                // 記憶の相手が持つ小物（設計書 2026-12-14 の 3.2 節の 8）
+                case "Bottle": col = new Color(0.300f, 0.460f, 0.520f); smooth = 0.40f; break;
+                case "Bag": col = new Color(0.075f, 0.090f, 0.150f); smooth = 0.05f; break;
+                case "Stone": col = new Color(0.560f, 0.555f, 0.530f); smooth = 0.20f; break;
+                case "Book": col = new Color(0.230f, 0.075f, 0.065f); smooth = 0.10f; break;
+                case "Newsprint": col = new Color(0.330f, 0.325f, 0.305f); smooth = 0.04f; break;
+                case "Plate": col = new Color(0.520f, 0.520f, 0.505f); smooth = 0.55f; break;
                 case "Bird": col = new Color(0.235f, 0.238f, 0.248f); smooth = 0.06f; break;
                 case "Door": col = new Color(0.108f, 0.092f, 0.082f); smooth = 0.10f; break;
                 // 公園の池。空を映して、地面より一段明るい灰青に見える。艶を上げて、低い日の照り返しを拾わせる

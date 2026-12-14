@@ -72,6 +72,7 @@ MonoBehaviour:
       cut: 0
       look: 
     approach: 0
+    standHeight: 0
   - row: "\u5973\u300034\u3000\u300E\u30CF\u30F3\u30CA\u300F\u30002156/03/02 09:02"
     place: estate
     length: 30
@@ -87,6 +88,8 @@ MonoBehaviour:
       target: 0
     - name: Neighbour
       target: 8
+    - name: Shopper
+      target: 9
     said:
     - line: "\u30B8\u30E7\u30EB\u30B8\u30E7\u300C\u304A\u306F\u3088\u3046\u30CF\u30F3\u30CA\u3055\u3093\u300D"
       partner: 
@@ -149,11 +152,12 @@ MonoBehaviour:
       cut: 0
       look: 
     approach: 0
+    standHeight: 0
   - row: "\u7537\u300078\u3000\u300E\u30A2\u30EB\u30D9\u30EB\u30C8\u300F\u30002156/03/02
       15:47"
     place: park
     length: 60
-    eyeHeight: 1.75
+    eyeHeight: 1.2
     blur: 1
     blurAmount: 0.7
     speed: 0.6
@@ -166,7 +170,7 @@ MonoBehaviour:
     - name: Wife
       target: 9
     said:
-    - line: "\u30ED\u30FC\u30B6\u300C\u30A2\u30EB\u30D9\u30EB\u30C8\u3001\u5E30\u308A\u307E\u3057\u3087\u3046\u300D"
+    - line: "\u30AB\u30EB\u30E9\u300C\u30A2\u30EB\u30D9\u30EB\u30C8\u3001\u5E30\u308A\u307E\u3057\u3087\u3046\u300D"
       partner: 
       cut: 0
       look: 
@@ -222,7 +226,7 @@ MonoBehaviour:
       partner: Granddaughter
       cut: 0
       look: 
-    - line: "\u30ED\u30FC\u30B6\u300C\u3042\u306A\u305F\u524D\u304C\u958B\u3044\u3066\u308B\u308F\u3088\u300D"
+    - line: "\u30AB\u30EB\u30E9\u300C\u3042\u306A\u305F\u524D\u304C\u958B\u3044\u3066\u308B\u308F\u3088\u300D"
       partner: Wife
       cut: 0
       look: 
@@ -230,11 +234,12 @@ MonoBehaviour:
       partner: Wife
       cut: 0
       look: 
-    - line: "\u30ED\u30FC\u30B6\u300C\u98A8\u304C\u51FA\u3066\u304D\u305F\u308F\u3002\u65E9\u304F\u5E30\u308A\u307E\u3057\u3087\u3046\u300D"
+    - line: "\u30AB\u30EB\u30E9\u300C\u98A8\u304C\u51FA\u3066\u304D\u305F\u308F\u3002\u65E9\u304F\u5E30\u308A\u307E\u3057\u3087\u3046\u300D"
       partner: Wife
       cut: 0
       look: 
     approach: 0
+    standHeight: 1.75
   - row: "\u5973\u30007\u3000\u300E\u30BD\u30D5\u30A3\u30A2\u300F\u30002156/03/02
       15:47"
     place: park
@@ -286,27 +291,11 @@ MonoBehaviour:
       partner: Grandfather
       cut: 0
       look: 
-    - line: "\u30A2\u30EB\u30D9\u30EB\u30C8\u300C\u77F3\u304B\u3002\u3059\u3079\u3059\u3079\u3057\u3066\u308B\u306A\u300D"
-      partner: Grandfather
-      cut: 0
-      look: 
-    - line: "\u30BD\u30D5\u30A3\u30A2\u300C\u767D\u3044\u306E\u3002\u3055\u3063\u304D\u30D9\u30F3\u30C1\u306E\u524D\u3067\u898B\u3064\u3051\u305F\u306E\u300D"
-      partner: Grandfather
-      cut: 0
-      look: 
-    - line: "\u30A2\u30EB\u30D9\u30EB\u30C8\u300C\u3088\u304F\u898B\u3048\u306A\u3044\u306A\u3002\u3067\u3082\u5F62\u304C\u304D\u308C\u3044\u3060\u300D"
-      partner: Grandfather
-      cut: 0
-      look: 
-    - line: "\u30BD\u30D5\u30A3\u30A2\u300C\u306A\u304F\u3055\u306A\u3044\u3067\u306D\u300D"
-      partner: Grandfather
-      cut: 0
-      look: 
     - line: "\u30A2\u30EB\u30D9\u30EB\u30C8\u300C\u3042\u308A\u304C\u3068\u3046\u3002\u5927\u4E8B\u306B\u3059\u308B\u3088\u300D"
       partner: Grandfather
       cut: 0
       look: 
-    - line: "\u30ED\u30FC\u30B6\u300C\u304A\u3058\u3044\u3061\u3083\u3093\u3092\u5F15\u3063\u3071\u308A\u3059\u304E\u306A\u3044\u306E\u300D"
+    - line: "\u30AB\u30EB\u30E9\u300C\u304A\u3058\u3044\u3061\u3083\u3093\u3092\u5F15\u3063\u3071\u308A\u3059\u304E\u306A\u3044\u306E\u300D"
       partner: Grandmother
       cut: 0
       look: 
@@ -315,6 +304,7 @@ MonoBehaviour:
       cut: 0
       look: 
     approach: 0
+    standHeight: 0
   - row: "\u5973\u300019\u3000\u300E\u30A8\u30DF\u30EA\u30FC\u300F\u30002156/03/02
       18:20"
     place: train
@@ -389,6 +379,7 @@ MonoBehaviour:
       cut: 0
       look: 
     approach: 0
+    standHeight: 0
   - row: "\u7537\u300052\u3000\u300E\u30DE\u30FC\u30AF\u300F\u30002156/03/03 06:55"
     place: kitchen
     length: 35
@@ -470,6 +461,7 @@ MonoBehaviour:
       cut: 0
       look: 
     approach: 0
+    standHeight: 0
   - row: "\u5973\u300049\u3000\u300E\u30EA\u30F3\u30C0\u300F\u30002156/03/03 06:56"
     place: kitchen
     length: 30
@@ -555,6 +547,7 @@ MonoBehaviour:
       cut: 0
       look: 
     approach: 0
+    standHeight: 0
   - row: "\u7537\u300041\u3000\u300E\u30EA\u30FC\u300F\u30002156/03/03 11:38"
     place: classroom
     length: 35
@@ -628,6 +621,7 @@ MonoBehaviour:
       cut: 0
       look: 
     approach: 0
+    standHeight: 0
   - row: "\u7537\u300066\u3000\u300E\u30B8\u30E7\u30EB\u30B8\u30E7\u300F\u30002156/03/02
       09:03"
     place: estate
@@ -685,20 +679,9 @@ MonoBehaviour:
       partner: Wife
       cut: 0
       look: 
-    - line: "\u30A8\u30EC\u30CA\u300C\u773C\u93E1\u77E5\u3089\u306A\u3044\uFF1F\u300D"
-      partner: Wife
-      cut: 0
-      look: 
-    - line: "\u30B8\u30E7\u30EB\u30B8\u30E7\u300C\u982D\u306E\u4E0A\u3060\u300D"
-      partner: Wife
-      cut: 0
-      look: 
-    - line: "\u30A8\u30EC\u30CA\u300C\u3042\u3089\u300D"
-      partner: Wife
-      cut: 0
-      look: 
     approach: 1
-  - row: "\u5973\u300072\u3000\u300E\u30ED\u30FC\u30B6\u300F\u30002156/03/02 15:50"
+    standHeight: 0
+  - row: "\u5973\u300072\u3000\u300E\u30AB\u30EB\u30E9\u300F\u30002156/03/02 15:50"
     place: park
     length: 30
     eyeHeight: 1.5
@@ -716,11 +699,11 @@ MonoBehaviour:
     - name: Granddaughter
       target: 3
     said:
-    - line: "\u30A2\u30EB\u30D9\u30EB\u30C8\u300C\u30ED\u30FC\u30B6\u3001\u884C\u304F\u305E\u300D"
+    - line: "\u30A2\u30EB\u30D9\u30EB\u30C8\u300C\u30AB\u30EB\u30E9\u3001\u884C\u304F\u305E\u300D"
       partner: 
       cut: 0
       look: 
-    - line: "\u30ED\u30FC\u30B6\u300C\u306F\u3044\u306F\u3044\u3002\u819D\u304C\u8A00\u3046\u3053\u3068\u3092\u805E\u304B\u306A\u3044\u306E\u3088\u300D"
+    - line: "\u30AB\u30EB\u30E9\u300C\u306F\u3044\u306F\u3044\u3002\u819D\u304C\u8A00\u3046\u3053\u3068\u3092\u805E\u304B\u306A\u3044\u306E\u3088\u300D"
       partner: Husband
       cut: 0
       look: 
@@ -728,11 +711,11 @@ MonoBehaviour:
       partner: Husband
       cut: 0
       look: 
-    - line: "\u30ED\u30FC\u30B6\u300C\u3042\u306A\u305F\u306B\u8A00\u308F\u308C\u305F\u304F\u306A\u3044\u308F\u300D"
+    - line: "\u30AB\u30EB\u30E9\u300C\u3042\u306A\u305F\u306B\u8A00\u308F\u308C\u305F\u304F\u306A\u3044\u308F\u300D"
       partner: Husband
       cut: 0
       look: 
-    - line: "\u30ED\u30FC\u30B6\u300C\u30EB\u30FC\u30AB\u30B9\uFF01\u3000\u623B\u308A\u306A\u3055\u3044\u300D"
+    - line: "\u30AB\u30EB\u30E9\u300C\u30EB\u30FC\u30AB\u30B9\uFF01\u3000\u623B\u308A\u306A\u3055\u3044\u300D"
       partner: Grandson
       cut: 0
       look: 
@@ -740,7 +723,7 @@ MonoBehaviour:
       partner: Grandson
       cut: 0
       look: 
-    - line: "\u30ED\u30FC\u30B6\u300C\u990C\u306E\u888B\u6301\u3063\u3066\u3066\u300D"
+    - line: "\u30AB\u30EB\u30E9\u300C\u990C\u306E\u888B\u6301\u3063\u3066\u3066\u300D"
       partner: Grandson
       cut: 1
       look: 
@@ -748,11 +731,12 @@ MonoBehaviour:
       partner: Grandson
       cut: 0
       look: 
-    - line: "\u30ED\u30FC\u30B6\u300C\u9580\u306E\u3068\u3053\u3067\u306D\u3002\u5168\u90E8\u3069\u3046\u305E\u300D"
+    - line: "\u30AB\u30EB\u30E9\u300C\u9580\u306E\u3068\u3053\u3067\u306D\u3002\u5168\u90E8\u3069\u3046\u305E\u300D"
       partner: Grandson
       cut: 0
       look: 
     approach: 0
+    standHeight: 0
   - row: "\u7537\u300011\u3000\u300E\u30EB\u30FC\u30AB\u30B9\u300F\u30002156/03/02
       15:50"
     place: park
@@ -770,7 +754,7 @@ MonoBehaviour:
     - name: Grandfather
       target: 2
     said:
-    - line: "\u30ED\u30FC\u30B6\u300C\u30EB\u30FC\u30AB\u30B9\uFF01\u3000\u623B\u308A\u306A\u3055\u3044\u300D"
+    - line: "\u30AB\u30EB\u30E9\u300C\u30EB\u30FC\u30AB\u30B9\uFF01\u3000\u623B\u308A\u306A\u3055\u3044\u300D"
       partner: 
       cut: 0
       look: 
@@ -778,7 +762,7 @@ MonoBehaviour:
       partner: Grandmother
       cut: 0
       look: 
-    - line: "\u30ED\u30FC\u30B6\u300C\u990C\u306E\u888B\u6301\u3063\u3066\u3066\u300D"
+    - line: "\u30AB\u30EB\u30E9\u300C\u990C\u306E\u888B\u6301\u3063\u3066\u3066\u300D"
       partner: Grandmother
       cut: 1
       look: 
@@ -786,7 +770,7 @@ MonoBehaviour:
       partner: Grandmother
       cut: 0
       look: 
-    - line: "\u30ED\u30FC\u30B6\u300C\u9580\u306E\u3068\u3053\u3067\u306D\u3002\u5168\u90E8\u3069\u3046\u305E\u300D"
+    - line: "\u30AB\u30EB\u30E9\u300C\u9580\u306E\u3068\u3053\u3067\u306D\u3002\u5168\u90E8\u3069\u3046\u305E\u300D"
       partner: Grandmother
       cut: 0
       look: 
@@ -794,7 +778,7 @@ MonoBehaviour:
       partner: Grandmother
       cut: 1
       look: 
-    - line: "\u30ED\u30FC\u30B6\u300C\u307B\u3089\u306D\u3002\u8FFD\u3044\u304B\u3051\u308B\u304B\u3089\u9003\u3052\u308B\u306E\u3088\u300D"
+    - line: "\u30AB\u30EB\u30E9\u300C\u307B\u3089\u306D\u3002\u8FFD\u3044\u304B\u3051\u308B\u304B\u3089\u9003\u3052\u308B\u306E\u3088\u300D"
       partner: Grandmother
       cut: 0
       look: 
@@ -802,7 +786,7 @@ MonoBehaviour:
       partner: Grandmother
       cut: 0
       look: 
-    - line: "\u30ED\u30FC\u30B6\u300C\u6674\u308C\u305F\u3089\u306D\u300D"
+    - line: "\u30AB\u30EB\u30E9\u300C\u6674\u308C\u305F\u3089\u306D\u300D"
       partner: Grandmother
       cut: 0
       look: 
@@ -815,6 +799,7 @@ MonoBehaviour:
       cut: 0
       look: 
     approach: 0
+    standHeight: 0
   - row: "\u5973\u300018\u3000\u300E\u30D7\u30EA\u30E4\u300F\u30002156/03/02 18:20"
     place: train
     length: 25
@@ -841,18 +826,6 @@ MonoBehaviour:
       partner: Senior
       cut: 0
       look: 
-    - line: "\u30D7\u30EA\u30E4\u300C\u6B62\u307E\u3089\u306A\u304F\u3066\u3002\u3086\u3046\u3079\u6700\u5F8C\u307E\u3067\u300D"
-      partner: Senior
-      cut: 0
-      look: 
-    - line: "\u30A8\u30DF\u30EA\u30FC\u300C\u3069\u3046\u3060\u3063\u305F\uFF1F\u3000\u6700\u5F8C\u306E\u3068\u3053\u300D"
-      partner: Senior
-      cut: 0
-      look: 
-    - line: "\u30D7\u30EA\u30E4\u300C\u305A\u308B\u3044\u3067\u3059\u3088\u3002\u6CE3\u304D\u307E\u3057\u305F\u300D"
-      partner: Senior
-      cut: 0
-      look: 
     - line: "\u30D7\u30EA\u30E4\u300C\u308F\u3063\u300D"
       partner: Senior
       cut: 0
@@ -865,14 +838,6 @@ MonoBehaviour:
       partner: Senior
       cut: 0
       look: 
-    - line: "\u30A8\u30DF\u30EA\u30FC\u300C\u7D9A\u304D\u3082\u3042\u308B\u3088\u3002\u6301\u3063\u3066\u3053\u3088\u3046\u304B\u300D"
-      partner: Senior
-      cut: 0
-      look: 
-    - line: "\u30D7\u30EA\u30E4\u300C\u3044\u3044\u3093\u3067\u3059\u304B\u3002\u304A\u9858\u3044\u3057\u307E\u3059\u300D"
-      partner: Senior
-      cut: 0
-      look: 
     - line: "\u30A8\u30DF\u30EA\u30FC\u300C\u3058\u3083\u3042\u307E\u305F\u6765\u9031\u3002\u6B21\u3067\u964D\u308A\u308B\u306D\u300D"
       partner: Senior
       cut: 0
@@ -882,6 +847,7 @@ MonoBehaviour:
       cut: 0
       look: 
     approach: 0
+    standHeight: 0
   - row: "\u7537\u300015\u3000\u300E\u30C0\u30CB\u30A8\u30EB\u300F\u30002156/03/03
       06:56"
     place: kitchen
@@ -954,6 +920,7 @@ MonoBehaviour:
       cut: 0
       look: 
     approach: 0
+    standHeight: 0
   - row: "\u5973\u300016\u3000\u300E\u30A2\u30A4\u30B7\u30E3\u300F\u30002156/03/03
       11:38"
     place: classroom
@@ -1036,6 +1003,7 @@ MonoBehaviour:
       cut: 0
       look: 
     approach: 0
+    standHeight: 1.55
   - row: "\u7537\u300016\u3000\u300E\u30DE\u30C6\u30AA\u300F\u30002156/03/03 11:39"
     place: classroom
     length: 25
@@ -1101,6 +1069,7 @@ MonoBehaviour:
       cut: 0
       look: 
     approach: 0
+    standHeight: 1.62
   - row: "\u5973\u300063\u3000\u300E\u30A8\u30EC\u30CA\u300F\u30002156/03/02 09:03"
     place: estate
     length: 25
@@ -1137,30 +1106,6 @@ MonoBehaviour:
       partner: Husband
       cut: 0
       look: 
-    - line: "\u30A8\u30EC\u30CA\u300C\u3044\u3044\u308F\u306D\u3048\u3002\u3042\u306A\u305F\u3082\u3088\u304F\u62B1\u3063\u3053\u3057\u3066\u305F\u3058\u3083\u306A\u3044\u300D"
-      partner: Husband
-      cut: 0
-      look: 
-    - line: "\u30B8\u30E7\u30EB\u30B8\u30E7\u300C\u8170\u304C\u5143\u6C17\u306A\u3053\u308D\u306E\u8A71\u3060\u300D"
-      partner: Husband
-      cut: 0
-      look: 
-    - line: "\u30B8\u30E7\u30EB\u30B8\u30E7\u300C\u30CF\u30F3\u30CA\u3055\u3093\u306F\u4ECA\u65E5\u5341\u6642\u304B\u3089\u3060\u305D\u3046\u3060\u300D"
-      partner: Husband
-      cut: 0
-      look: 
-    - line: "\u30A8\u30EC\u30CA\u300C\u3058\u3083\u3042\u5E30\u3063\u3066\u304F\u308B\u3053\u308D\u306B\u30B9\u30FC\u30D7\u3067\u3082\u6301\u3063\u3066\u3044\u3053\u3046\u304B\u3057\u3089\u300D"
-      partner: Husband
-      cut: 0
-      look: 
-    - line: "\u30B8\u30E7\u30EB\u30B8\u30E7\u300C\u307E\u305F\u4E16\u8A71\u3092\u713C\u304F\u300D"
-      partner: Husband
-      cut: 0
-      look: 
-    - line: "\u30A8\u30EC\u30CA\u300C\u713C\u304B\u305B\u3066\u3061\u3087\u3046\u3060\u3044\u3002\u307B\u304B\u306B\u713C\u304F\u76F8\u624B\u3082\u3044\u306A\u3044\u3093\u3060\u304B\u3089\u300D"
-      partner: Husband
-      cut: 0
-      look: 
     - line: "\u30A8\u30EC\u30CA\u300C\u773C\u93E1\u77E5\u3089\u306A\u3044\uFF1F\u300D"
       partner: Husband
       cut: 0
@@ -1174,3 +1119,4 @@ MonoBehaviour:
       cut: 0
       look: 
     approach: 0
+    standHeight: 1.5

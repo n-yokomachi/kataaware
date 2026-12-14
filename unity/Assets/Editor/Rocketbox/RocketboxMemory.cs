@@ -90,7 +90,7 @@ namespace HalfAware.EditorTools.Rocketbox
         {
             shadow = new Color(0.54f, 0.53f, 0.52f), shine = new Color(0.90f, 0.89f, 0.87f), gamma = 1.0f,
         };
-        /// <summary>ローザ（72）の白と灰の混じった髪。影は灰、艶は白</summary>
+        /// <summary>カルラ（72）の白と灰の混じった髪。影は灰、艶は白</summary>
         public static readonly RocketboxMemoryPaint.HairTone SaltPepper = new RocketboxMemoryPaint.HairTone
         {
             shadow = new Color(0.27f, 0.26f, 0.25f), shine = new Color(0.88f, 0.87f, 0.85f), gamma = 1.0f,

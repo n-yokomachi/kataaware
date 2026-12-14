@@ -395,7 +395,7 @@ namespace HalfAware.Tests
         public void AMemoryShowsDivingWithItsTimeAndPlace()
         {
             var line = ConsolePlace.Dive("女　6　『メイ』　2156/03/02 07:14", DiveIds.Estate);
-            Assert.AreEqual("潜行中　2156/03/02 07:14　団地", line);
+            Assert.AreEqual("潜行中　2156/03/02 07:14　公営住宅", line);
             Assert.AreEqual("潜行中", ConsolePlace.Dive(null, "nowhere"));
         }
     }

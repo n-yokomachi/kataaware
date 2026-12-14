@@ -18,10 +18,10 @@ namespace HalfAware.Tests
 
         /// <summary>
         /// `切断` が `潜る` と同じ大きさになる人数。<c>DiveDirector.cutAfter</c> の既定値で、
-        /// 設計書 12 節の仮の 8。場面の Director は組み立てが置くので、ここからは読めない。
+        /// 作り込みの設計（2026-12-14）3.2 節の 1 の 6。場面の Director は組み立てが置くので、ここからは読めない。
         /// 変えるなら両方を直す
         /// </summary>
-        const int CutAfter = 8;
+        const int CutAfter = 6;
 
         static DiveRoster Load()
         {

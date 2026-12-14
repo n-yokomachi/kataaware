@@ -6,12 +6,15 @@
 #         bash make-ambience.sh grass     （7 節の芝の足音だけ）
 #         bash make-ambience.sh steps     （11 節の足音の四つの組（硬い床・コンクリート・自室・自室のラグ）だけ）
 #         bash make-ambience.sh garden    （8 節の場面 6 の庭の 4 つだけ）
+#         bash make-ambience.sh evening   （8 節の続きの場面 6 の夕方の鳥の声と吸う息の二つだけ）
 #         bash make-ambience.sh bgm       （9 節の場面ごとの BGM の 7 曲だけ）
 #         bash make-ambience.sh ending    （10 節のエンディングの曲「HALF AWARE」の二つの版だけ）
 #         bash make-ambience.sh breath    （12 節の場面 1 の冒頭の呼吸の輪だけ）
 #         bash make-ambience.sh smoke     （13 節の煙草の三つ（箱から一本取る・ジッポ・火が移る）だけ）
 #         bash make-ambience.sh foley     （14 節の場面 1 の物音の二つ（椅子から立つ・紙をめくる）だけ）
 #         bash make-ambience.sh heels     （15 節の場面 2 の買い手のヒールの足音だけ）
+#         bash make-ambience.sh dive      （17 節の場面 4 の音の十個（環境の輪 5・心音・耳鳴り・戸を叩く音・渡る音・断つ音）だけ）
+#         bash make-ambience.sh village-life （16 節の場面 9・10 の効果音の四つ（鐘・台所・犬・勝手口）だけ）
 # 出力先は OUT_DIR 直下。中間ファイルは OUT_DIR/tmp に置く。
 set -euo pipefail
 
@@ -51,6 +54,9 @@ SRC_HOSE="$SRC_PIXABAY_DIR/freesound_community-watering-62546.mp3"
 SRC_HOSE_STOP="$SRC_PIXABAY_DIR/freesound_community-hose-sounds-24388.mp3"
 SRC_GLITCH="$SRC_PIXABAY_DIR/freesound_community-computer-glitch-corrupted-file-96176.mp3"
 SRC_CUT="$SRC_PIXABAY_DIR/freesound_community-glitch-49142.mp3"
+# 8 節の続き（場面 6 の夕方の鳥の声）の素材。Freesound の試聴用の高い質の mp3 を元の名前のまま置く（git に入れない）
+SRC_FREESOUND_DIR="${SRC_FREESOUND_DIR:-$SCRIPT_DIR/../unity/RawAssets/audio/freesound}"
+SRC_BIRDS="$SRC_FREESOUND_DIR/echobones-blackbird-evening-521558-hq.mp3"
 # 9 節（場面ごとの BGM）の素材。Pixabay の Music の頁から落とした物
 SRC_MELANCHOLIC="$SRC_PIXABAY_DIR/universfield-melancholic-ambient-background-351787.mp3"
 SRC_PARKSIDE="$SRC_PIXABAY_DIR/blairellair-parkside-114970.mp3"
@@ -674,6 +680,57 @@ garden_report SignalCut
 fi   # PART=all か garden
 
 # ---------------------------------------------------------------------------
+# 8 節の続き。場面 6（庭の記憶）の夕方の鳥の声と、記憶が明ける所の吸う息
+#    （EveningBirds.wav / GardenInhale.wav）。PART=all か evening で作る
+# ---------------------------------------------------------------------------
+if [ "$PART" = "all" ] || [ "$PART" = "evening" ]; then
+
+# 8-5. EveningBirds.wav — 夕方の庭の遠くの鳥の声（輪。村の環境音が夕方だけ 2D で鳴らす）
+#    「blackbird-evening.wav」（echobones、Freesound 521558、CC0。英国ウェールズの Llandudno で録った夕方のクロウタドリ）。
+#    Freesound の試聴用の mp3（-hq、48kHz のステレオ 184kbps）を使う。元は 62.35 秒。
+#    クロウタドリが 7〜8 秒ごとに 1〜3 秒さえずり、その間は −36〜−39dB の静かな所になる（1 秒窓の実効値）。
+#    7.2〜30.8 秒（23.6 秒）を採用。頭も尻もさえずりの間の静かな所で、三つのさえずり（8・16・25 秒ごろ）を含む。
+#    尻 0.8 秒を頭 0.8 秒へ等パワー(qsin)で重ねて輪にする（どちらも静かな所なので継ぎ目は聞こえない）。輪は 22.8 秒。
+#    近くで録っているので、遠くで鳴っている聞こえ方にするため 300Hz より下（風と遠い車）と 6.5kHz より上を落とす。
+#    22.05kHz のモノラルへ（村の輪と同じ）。実効値を −26dBFS 前後に揃える（ゲームでは 0.25 で鳴らす）。
+echo "=== EveningBirds.wav ==="
+BIRDS_START=7.2
+BIRDS_LEN=23.6
+BIRDS_FADE=0.8
+BIRDS_BODYEND=$(awk "BEGIN{print $BIRDS_LEN-$BIRDS_FADE}")
+ffmpeg -y -v error -i "$SRC_BIRDS" -ss $BIRDS_START -t $BIRDS_LEN \
+  -af "pan=mono|c0=0.5*c0+0.5*c1,highpass=f=300:poles=2,lowpass=f=6500:poles=2,aresample=22050" \
+  -c:a pcm_f32le "$TMP_DIR/birds_seg.wav"
+ffmpeg -y -v error -i "$TMP_DIR/birds_seg.wav" -filter_complex "
+[0:a]asplit=2[a][b];
+[a]atrim=start=0:end=${BIRDS_BODYEND},asetpts=PTS-STARTPTS[body];
+[b]atrim=start=${BIRDS_BODYEND}:end=${BIRDS_LEN},asetpts=PTS-STARTPTS[tail];
+[tail][body]acrossfade=d=${BIRDS_FADE}:curve1=qsin:curve2=qsin[out]
+" -map "[out]" -c:a pcm_f32le "$TMP_DIR/birds_loop.wav"
+BIRDS_RMS=$(ffmpeg -hide_banner -i "$TMP_DIR/birds_loop.wav" -af "astats=metadata=0:reset=0" -f null - 2>&1 | grep "RMS level dB" | tail -1 | grep -oE '[-0-9.]+$')
+BIRDS_GAIN=$(awk "BEGIN{printf \"%.2f\", -26 - ($BIRDS_RMS)}")
+echo "EveningBirds: measured RMS=${BIRDS_RMS}dB, applying gain=${BIRDS_GAIN}dB"
+ffmpeg -y -v error -i "$TMP_DIR/birds_loop.wav" -af "volume=${BIRDS_GAIN}dB,alimiter=limit=0.7:attack=2:release=50:level=false" -c:a pcm_s16le "$OUT_DIR/EveningBirds.wav"
+printf "  EveningBirds.wav %s 秒 / 頂点 %s dB\n" \
+  "$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$OUT_DIR/EveningBirds.wav")" \
+  "$(ffmpeg -hide_banner -i "$OUT_DIR/EveningBirds.wav" -af "astats=metadata=0" -f null - 2>&1 | grep "Peak level dB" | tail -1 | grep -oE '[-0-9.]+$')"
+
+# 8-6. GardenInhale.wav — 記憶が明ける所の、主（片割れ）の深い吸う息（単発）
+#    12 節の Breathing.wav（場面 1 の冒頭の呼吸の輪）の頭の吸う息を一つ切り出す。場面 1 の主人公の息と同じ息で、
+#    気づく人だけが気づく体の一致にする。Breathing.wav は吐き終わりの静かな所から始まり、0.1〜1.4 秒が吸う息
+#    （0.1 秒窓の実効値で −17〜−22dB）、1.5 秒から吐く息（−27〜−30dB）。
+#    0.05〜1.45 秒（1.40 秒）を採用。頭 10ms と尻 0.12 秒をなだらかにする。大きさは輪のまま（鳴らす側の大きさで決める）。
+#    OUT_DIR に Breathing.wav があればそれを、無ければ unity/Assets/Audio の Breathing.wav を読む
+echo "=== GardenInhale.wav ==="
+BREATH_SRC="$OUT_DIR/Breathing.wav"
+[ -f "$BREATH_SRC" ] || BREATH_SRC="$SCRIPT_DIR/../unity/Assets/Audio/Breathing.wav"
+ffmpeg -y -v error -ss 0.05 -t 1.40 -i "$BREATH_SRC" \
+  -af "afade=t=in:st=0:d=0.01,afade=t=out:st=1.28:d=0.12" -ar 44100 -ac 1 -c:a pcm_s16le "$OUT_DIR/GardenInhale.wav"
+printf "  GardenInhale.wav %s 秒\n" "$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$OUT_DIR/GardenInhale.wav")"
+
+fi   # PART=all か evening
+
+# ---------------------------------------------------------------------------
 # 9. 場面ごとの BGM（音楽の設計書 5 節）。場の外から鳴る曲で、MusicBed が 2D で流す
 #    7 曲とも Pixabay の Music（Pixabay Content License）。頁に AI generated の表示もタグも無く、歌も無い
 #    （頁のタグとジャンルで確かめた。耳では確かめていない）。
@@ -1272,5 +1329,324 @@ cut_steps Heels "$TMP_DIR/heels_src.wav" \
   "2.964-3.505 3.510-4.048 4.053-4.593 4.598-5.134 5.685-6.227 6.232-6.758" "$(steps_target)" -1
 
 fi   # PART=all か heels
+
+# ---------------------------------------------------------------------------
+# 16. 場面 9・10（イングランドの田舎の村の朝と対面）の短い効果音の四つ
+#    （VillageBell.wav / VillageKitchen.wav / VillageDog.wav / BackDoor.wav）。PART=all か village-life で作る。
+#    どれも録音の素材だけで作る（合成音は使わない）。44.1kHz のモノラル。ワンショットは頂点 −6dB、輪（台所）は実効値 −30dBFS。
+#    Unity 側の音源の音量でさらに絞る前提なので、波形は小さすぎなくてよい。
+#    Freesound の素材は試聴用の mp3（-hq）を元の名前（<音の番号>_<作者の番号>-hq.mp3）のまま SRC_FREESOUND_DIR に置く（git に入れない）。
+#    どれも CC0 1.0（頁の表示を確認した）。
+# ---------------------------------------------------------------------------
+if [ "$PART" = "all" ] || [ "$PART" = "village-life" ]; then
+
+SRC_FS_DIR="${SRC_FREESOUND_DIR:-$SCRIPT_DIR/../unity/RawAssets/audio/freesound}"
+SRC_KETTLE_BED="$SRC_FS_DIR/476441_8644110-hq.mp3"   # shelbyshark「TeaKettleBoilThenWhistle.wav」（88.8 秒、44.1kHz ステレオ）
+SRC_KETTLE_WHISTLE="$SRC_FS_DIR/265017_4101863-hq.mp3"   # sethlind「Tea kettle boiling whistling.wav」（27.7 秒、48kHz モノラル）
+SRC_PLATES="$SRC_FS_DIR/144185_544580-hq.mp3"   # lolamadeus「plates clanking.wav」（10.4 秒、44.1kHz ステレオ）
+SRC_DOG="$SRC_FS_DIR/163459_2965892-hq.mp3"   # LittleBigSounds「LBS_FX DOG Small Alert Bark001.wav」（1.95 秒、48kHz モノラル）
+SRC_BACKDOOR="$SRC_FS_DIR/125958_981397-hq.mp3"   # Ryding「Wooden door open-close」（2.87 秒、48kHz ステレオ）
+
+# 頂点（dB）
+peak_db () {
+  ffmpeg -hide_banner -i "$1" -af "astats=metadata=0" -f null - 2>&1 | grep "Peak level dB" | tail -1 | grep -oE '[-0-9.]+$'
+}
+# 頂点を $3 dB に揃えて 16bit の wav に書く。$1 入力  $2 出力
+write_at_peak () {
+  local pk gain
+  pk=$(peak_db "$1")
+  gain=$(awk "BEGIN{printf \"%.2f\", $3 - ($pk)}")
+  ffmpeg -y -v error -i "$1" -af "volume=${gain}dB" -ar 44100 -ac 1 -c:a pcm_s16le "$2"
+  printf "  %s %s 秒 / 頂点 %s dB → %s dB（ゲイン %+.2f dB） / 実効値 %s dB\n" "$(basename "$2")" \
+    "$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$2")" "$pk" "$(peak_db "$2")" "$gain" "$(band_rms "$2" "")"
+}
+# 実効値を $3 dB に揃えた wav を書く。$1 入力  $2 出力
+write_at_rms () {
+  local r gain
+  r=$(band_rms "$1" "")
+  gain=$(awk "BEGIN{printf \"%.2f\", $3 - ($r)}")
+  ffmpeg -y -v error -i "$1" -af "volume=${gain}dB" -ar 44100 -ac 1 -c:a pcm_f32le "$2"
+}
+
+# 16-1. VillageBell.wav — 遠くの教会の鐘が数打ち鳴る一続き
+#    素材は 5 節の VillageMorning と同じ whichford（309.2 秒）の 268〜300 秒の鐘。1 秒窓の実効値が低い（−45dB 台）ので、
+#    スペクトルで見ると、鐘の打ち（480・560・720・850・1100・1240Hz の長く伸びる音程）は 286〜297 秒に約 2.7 秒おきに 5 回並ぶ
+#    （285.8・288.4・291.2・293.9・296.7 秒ごろ）。それより前は鳥の声に隠れ、後は途切れる。
+#    285.4〜297.0 秒（11.6 秒）を採用。ステレオを 1 つに畳み、150Hz より下の唸りを 24dB/oct で落とす（2 次を二段）。
+#    鳥の声（1.5〜2.5kHz の上り下りの鳴き声）は鐘より大きいので、1400Hz より上も 24dB/oct で落とす（鐘の音程は 1240Hz まで）。
+#    頭 0.15 秒と尻 3 秒をなだらかにする。頂点を −6dB に揃える。
+echo "=== VillageBell.wav ==="
+ffmpeg -y -v error -ss 285.4 -t 11.6 -i "$SRC_WHICHFORD" \
+  -af "pan=mono|c0=0.5*c0+0.5*c1,aresample=44100,highpass=f=150:poles=2,highpass=f=150:poles=2,lowpass=f=1400:poles=2,lowpass=f=1400:poles=2,afade=t=in:st=0:d=0.15:curve=qsin,afade=t=out:st=8.6:d=3.0:curve=qsin" \
+  -c:a pcm_f32le "$TMP_DIR/bell_cut.wav"
+write_at_peak "$TMP_DIR/bell_cut.wav" "$OUT_DIR/VillageBell.wav" -6
+
+# 16-2. VillageKitchen.wav — 開いた台所の窓から漏れる、薬缶の湯が鳴る音と食器が触れ合う音（輪、14 秒）
+#    三つの素材を重ねる。
+#    - 湯の音の床: shelbyshark の「TeaKettleBoilThenWhistle」の 26〜42 秒（16 秒）。0〜60 秒は −45〜−47dB で平らな、
+#      コンロの火と湯の鳴りの広い帯域の音（60 秒から後は笛が立ち上がるので使わない）。120Hz より下を落とす。
+#      末尾 2 秒を頭へ等パワー(qsin)で重ねて輪にする（14 秒）
+#    - 薬缶の笛: sethlind の「Tea kettle boiling whistling」の 13.3〜16.3 秒（3 秒）。笛は 10.5〜15.5 秒に 5.5kHz で平らになり、
+#      15.5 秒から下がる。頭 0.6 秒と尻 1.2 秒をなだらかにして短く小さく、輪の 4.2 秒から入れる（実効値は床より 3dB 上）
+#    - 食器の触れ合い: lolamadeus の「plates clanking」から三つ（0.3〜1.35 / 6.0〜6.9 / 8.0〜8.7 秒）。台所の外へ漏れて
+#      聞こえるように 400Hz より下と 6kHz より上を落とし、輪の 1.8 / 8.6 / 11.2 秒へ入れる（頂点は床の実効値より 16dB 上）
+#    重ねた後、実効値を −30dBFS に揃える。笛と食器は輪の継ぎ目（末尾 2 秒）にかからない
+echo "=== VillageKitchen.wav ==="
+K_LEN=16; K_FADE=2; K_BODYEND=$((K_LEN-K_FADE))
+ffmpeg -y -v error -ss 26 -t $K_LEN -i "$SRC_KETTLE_BED" -af "pan=mono|c0=0.5*c0+0.5*c1,aresample=44100,highpass=f=120:poles=2" -c:a pcm_f32le "$TMP_DIR/kitchen_bed_seg.wav"
+ffmpeg -y -v error -i "$TMP_DIR/kitchen_bed_seg.wav" -filter_complex "
+[0:a]asplit=2[a][b];
+[a]atrim=start=0:end=${K_BODYEND},asetpts=PTS-STARTPTS[body];
+[b]atrim=start=${K_BODYEND}:end=${K_LEN},asetpts=PTS-STARTPTS[tail];
+[tail][body]acrossfade=d=${K_FADE}:curve1=qsin:curve2=qsin[out]
+" -map "[out]" -c:a pcm_f32le "$TMP_DIR/kitchen_bed_loop.wav"
+write_at_rms "$TMP_DIR/kitchen_bed_loop.wav" "$TMP_DIR/kitchen_bed.wav" -32
+KITCHEN_BED_RMS=-32
+KITCHEN_DUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$TMP_DIR/kitchen_bed.wav")
+
+ffmpeg -y -v error -ss 13.3 -t 3.0 -i "$SRC_KETTLE_WHISTLE" -af "aresample=44100,afade=t=in:st=0:d=0.6:curve=qsin,afade=t=out:st=1.8:d=1.2:curve=qsin" -c:a pcm_f32le "$TMP_DIR/kitchen_whistle_cut.wav"
+write_at_rms "$TMP_DIR/kitchen_whistle_cut.wav" "$TMP_DIR/kitchen_whistle.wav" $((KITCHEN_BED_RMS+3))
+
+k=0
+for c in "0.3-1.35" "6.0-6.9" "8.0-8.7"; do
+  k=$((k+1)); s=${c%-*}; e=${c#*-}; len=$(awk "BEGIN{print $e-$s}")
+  ffmpeg -y -v error -ss "$s" -t "$len" -i "$SRC_PLATES" \
+    -af "pan=mono|c0=0.5*c0+0.5*c1,aresample=44100,highpass=f=400:poles=2,lowpass=f=6000:poles=2,afade=t=in:st=0:d=0.02,afade=t=out:st=$(awk "BEGIN{print $len-0.1}"):d=0.1" \
+    -c:a pcm_f32le "$TMP_DIR/kitchen_plate${k}_cut.wav"
+  # 頂点を床の実効値より 16dB 上に
+  write_at_peak "$TMP_DIR/kitchen_plate${k}_cut.wav" "$TMP_DIR/kitchen_plate${k}.wav" $((KITCHEN_BED_RMS+16)) > /dev/null
+done
+
+ffmpeg -y -v error -i "$TMP_DIR/kitchen_bed.wav" -i "$TMP_DIR/kitchen_whistle.wav" \
+  -i "$TMP_DIR/kitchen_plate1.wav" -i "$TMP_DIR/kitchen_plate2.wav" -i "$TMP_DIR/kitchen_plate3.wav" -filter_complex "
+[1:a]adelay=4200:all=1[w];
+[2:a]adelay=1800:all=1[p1];
+[3:a]adelay=8600:all=1[p2];
+[4:a]adelay=11200:all=1[p3];
+[0:a][w][p1][p2][p3]amix=inputs=5:normalize=0:duration=first[o]
+" -map "[o]" -c:a pcm_f32le "$TMP_DIR/kitchen_mix.wav"
+write_at_rms "$TMP_DIR/kitchen_mix.wav" "$TMP_DIR/kitchen_final.wav" -30
+ffmpeg -y -v error -i "$TMP_DIR/kitchen_final.wav" -c:a pcm_s16le "$OUT_DIR/VillageKitchen.wav"
+printf "  VillageKitchen.wav %s 秒 / 実効値 %s dB / 頂点 %s dB\n" "$KITCHEN_DUR" "$(band_rms "$OUT_DIR/VillageKitchen.wav" "")" "$(peak_db "$OUT_DIR/VillageKitchen.wav")"
+
+# 16-3. VillageDog.wav — 遠くの庭で犬が二度吠える（2.6 秒）
+#    LittleBigSounds の「LBS_FX DOG Small Alert Bark001」（小型犬の警戒の吠え。1.95 秒。0.30〜0.72 秒と 0.72〜1.0 秒の二度。
+#    1〜3.2kHz が中身）。近くで録っているので、200Hz より下を落とし、3.4kHz より上を落として遠くの聞こえ方にし、
+#    0.11 秒後と 0.23 秒後の弱い反響（庭の塀や家の壁）を足す。尻に 0.65 秒の静かな所を足して 2.6 秒にし、尻 0.5 秒をなだらかにする。
+#    頂点を −6dB に揃える
+echo "=== VillageDog.wav ==="
+ffmpeg -y -v error -i "$SRC_DOG" \
+  -af "aresample=44100,highpass=f=200:poles=2,lowpass=f=3400:poles=2,aecho=0.8:0.6:110|230:0.30|0.15,apad=whole_dur=2.6,atrim=0:2.6,afade=t=in:st=0:d=0.02,afade=t=out:st=2.1:d=0.5:curve=qsin" \
+  -c:a pcm_f32le "$TMP_DIR/dog_cut.wav"
+write_at_peak "$TMP_DIR/dog_cut.wav" "$OUT_DIR/VillageDog.wav" -6
+
+# 16-4. BackDoor.wav — 木の勝手口の掛け金を外して開ける音（1.84 秒）
+#    Ryding の「Wooden door open-close」（2.87 秒、48kHz のステレオ）の頭の 1.84 秒。0〜0.3 秒に掛け金の小さな金属の音が続き、
+#    0.38〜0.6 秒に戸が掛け金から外れる音、1.07 秒と 1.68 秒に戸の軋みの小さな音が並ぶ。1.93 秒から戸を閉める音（0〜8kHz に広がる
+#    大きな当たりと、その後の跳ね返り）が来るので、その手前の 1.84 秒で切って閉める音は入れない（切った所の 1.84 秒には何も鳴っていない）。
+#    頭 5ms と尻 0.12 秒をなだらかにし、60Hz より下を落とす。頂点を −6dB に揃える
+echo "=== BackDoor.wav ==="
+ffmpeg -y -v error -t 1.84 -i "$SRC_BACKDOOR" \
+  -af "pan=mono|c0=0.5*c0+0.5*c1,aresample=44100,highpass=f=60:poles=2,afade=t=in:st=0:d=0.005,afade=t=out:st=1.72:d=0.12:curve=qsin" \
+  -c:a pcm_f32le "$TMP_DIR/backdoor_cut.wav"
+write_at_peak "$TMP_DIR/backdoor_cut.wav" "$OUT_DIR/BackDoor.wav" -6
+
+fi   # PART=all か village-life
+
+# ---------------------------------------------------------------------------
+# 17. Dive*.wav — 場面 4（他人の記憶に潜る。2156 年のロンドン）の音の十個
+#    素材は Freesound の CC0 の試聴用 mp3（高い方）。Pixabay の二つ（DiveCut）は SRC_PIXABAY_DIR にある物。
+#    Freesound の素材は SRC_FREESOUND_DIR（既定は unity/RawAssets/audio/freesound/）に、頁の試聴 URL の名前
+#    （https://cdn.freesound.org/previews/<頭 3 桁>/<番号>_<作者番号>-hq.mp3）のまま置く（git に入れない）。
+#    環境の輪（DiveEstate・DivePark・DiveTrain・DiveKitchen・DiveClassroom）はモノラル 22.05kHz。
+#    素材ごとに「頭 len 秒を切り出す → 尻 fade 秒を頭へ等パワー(qsin)で重ねて輪にする → 実効値を揃える」を行い（dive_layer）、
+#    重ねる物は同じ長さの輪を足して全体を −24dBFS に揃える（dive_mix。VillageMorning と同じ）。
+#    時計の秒針だけは輪にせず、秒針の間の静かな所から針の数の整数倍で切る（継ぎ目で針の間隔が崩れない）。
+#    DiveHeart・DiveKnock・DiveHop・DiveCut はモノラル 44.1kHz の単発（心音は数拍の輪）、DiveRing は 22.05kHz の輪。
+# ---------------------------------------------------------------------------
+DIVE_FS_DIR="${SRC_FREESOUND_DIR:-$SCRIPT_DIR/../unity/RawAssets/audio/freesound}"
+
+# $1 名前  $2 素材  $3 頭（秒）  $4 切り出す長さ  $5 重ねる長さ（0 なら輪にせず切るだけ）  $6 目標の実効値（dBFS）  $7 フィルター（省略可）
+# 出来た輪（長さ $4-$5）は $TMP_DIR/dive_<名前>_layer.wav。素材が長さ $4 に足りないと失敗する
+dive_layer () {
+  local name="$1" src="$2" start="$3" len="$4" fade="$5" target="$6" filt="${7:-anull}"
+  local t="$TMP_DIR/dive_${name}"
+  ffmpeg -y -v error -ss "$start" -t "$len" -i "$src" -af "$filt,aresample=22050" -ac 1 -c:a pcm_f32le "${t}_seg.wav"
+  if [ "$fade" = "0" ]; then
+    ffmpeg -y -v error -i "${t}_seg.wav" -af "afade=t=in:st=0:d=0.005,afade=t=out:st=$(awk "BEGIN{print $len-0.005}"):d=0.005" -c:a pcm_f32le "${t}_loop.wav"
+  else
+    local bodyend; bodyend=$(awk "BEGIN{print $len-$fade}")
+    ffmpeg -y -v error -i "${t}_seg.wav" -filter_complex "
+[0:a]asplit=2[a][b];
+[a]atrim=start=0:end=${bodyend},asetpts=PTS-STARTPTS[body];
+[b]atrim=start=${bodyend}:end=${len},asetpts=PTS-STARTPTS[tail];
+[tail][body]acrossfade=d=${fade}:curve1=qsin:curve2=qsin[out]
+" -map "[out]" -c:a pcm_f32le "${t}_loop.wav"
+  fi
+  local rms gain
+  rms=$(band_rms "${t}_loop.wav" "")
+  gain=$(awk "BEGIN{print $target - ($rms)}")
+  ffmpeg -y -v error -i "${t}_loop.wav" -af "volume=${gain}dB" -c:a pcm_f32le "${t}_layer.wav"
+  printf "  %-14s %7.2f 秒から %5.2f 秒  素材の実効値 %6.1f dB → 目標 %s dB（%+.1f dB）\n" "$name" "$start" "$(awk "BEGIN{print $len-$fade}")" "$rms" "$target" "$gain"
+}
+
+# $1 出力名  $2... 重ねる輪の名前。同じ長さの輪を足して実効値を −24dBFS に揃え、頂点が −1.5dBFS を越えるなら頂点で止める。
+# 継ぎ目（輪の尻 2 秒＋頭 2 秒）を ANALYSIS_DIR/<出力名>_seam.wav に書く
+dive_mix () {
+  local out="$1"; shift
+  local ins="" lab="" n=0 l
+  for l in "$@"; do ins="$ins -i $TMP_DIR/dive_${l}_layer.wav"; lab="$lab[$n:a]"; n=$((n+1)); done
+  # shellcheck disable=SC2086
+  ffmpeg -y -v error $ins -filter_complex "${lab}amix=inputs=$n:normalize=0:duration=longest[o]" -map "[o]" -c:a pcm_f32le "$TMP_DIR/dive_${out}_mix.wav"
+  local rms pk gain
+  rms=$(band_rms "$TMP_DIR/dive_${out}_mix.wav" "")
+  pk=$(ffmpeg -hide_banner -i "$TMP_DIR/dive_${out}_mix.wav" -af "astats=metadata=0" -f null - 2>&1 | grep "Peak level dB" | tail -1 | grep -oE '[-0-9.]+$')
+  gain=$(awk "BEGIN{g=-24 - ($rms); c=-1.5 - ($pk); printf \"%.2f\", (g < c ? g : c)}")
+  ffmpeg -y -v error -i "$TMP_DIR/dive_${out}_mix.wav" -af "volume=${gain}dB" -ar 22050 -ac 1 -c:a pcm_s16le "$OUT_DIR/${out}.wav"
+  local dur; dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$OUT_DIR/${out}.wav")
+  ffmpeg -y -v error -i "$OUT_DIR/${out}.wav" -filter_complex "
+[0:a]asplit=2[a][b];[a]atrim=start=$(awk "BEGIN{print $dur-2}"),asetpts=PTS-STARTPTS[t];[b]atrim=end=2,asetpts=PTS-STARTPTS[h];[t][h]concat=n=2:v=0:a=1[s]
+" -map "[s]" -c:a pcm_s16le "$ANALYSIS_DIR/${out}_seam.wav"
+  printf "  %s.wav  %s 秒 / 実効値 %s dB / 頂点 %s dB（混ぜた後 %+.1f dB）\n" "$out" "$dur" "$(band_rms "$OUT_DIR/${out}.wav" "")" \
+    "$(ffmpeg -hide_banner -i "$OUT_DIR/${out}.wav" -af "astats=metadata=0" -f null - 2>&1 | grep "Peak level dB" | tail -1 | grep -oE '[-0-9.]+$')" "$gain"
+}
+
+# $1 入力  $2 出力  $3 頂点（dBFS）。頂点を揃えて 16bit にする
+dive_peak () {
+  local pk gain
+  pk=$(ffmpeg -hide_banner -i "$1" -af "astats=metadata=0" -f null - 2>&1 | grep "Peak level dB" | tail -1 | grep -oE '[-0-9.]+$')
+  gain=$(awk "BEGIN{print $3 - ($pk)}")
+  ffmpeg -y -v error -i "$1" -af "volume=${gain}dB" -ar 44100 -ac 1 -c:a pcm_s16le "$2"
+  printf "  %s  %s 秒 / 頂点 %s → %s dB（%+.1f dB）/ 実効値 %s dB\n" "$(basename "$2")" "$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$2")" "$pk" "$3" "$gain" "$(band_rms "$2" "")"
+}
+
+if [ "$PART" = "all" ] || [ "$PART" = "dive" ]; then
+
+DIVE_ESTATE="$DIVE_FS_DIR/665073_3727883-hq.mp3"       # 「Morning birds in Barnet」AppleCorey。ロンドン北部の朝。164.2 秒、44.1kHz ステレオ
+DIVE_PARK_BASE="$DIVE_FS_DIR/330286_2104797-hq.mp3"    # 「EXT Park urban morning」deleted_user_2104797。328.2 秒、48kHz ステレオ
+DIVE_PIGEON="$DIVE_FS_DIR/795558_14886990-hq.mp3"      # 「Pigeon cooing」Fsu2001。21.0 秒、48kHz モノラル
+DIVE_CHILDREN="$DIVE_FS_DIR/274988_3620380-hq.mp3"     # 「Distant suburban children playing nature sounds」myserval。135.1 秒、44.1kHz ステレオ
+DIVE_LEAVES="$DIVE_FS_DIR/575645_2061858-hq.mp3"       # 「large leaves rustle in the wind sound effect」Garuda1982。57.4 秒、48kHz ステレオ
+DIVE_TRAIN="$DIVE_FS_DIR/525058_3562198-hq.mp3"        # 「Riding Train interior recording」gecop。66.0 秒、48kHz ステレオ
+DIVE_FRIDGE="$DIVE_FS_DIR/877268_1501590-hq.mp3"       # 「Refrigerator Hum」adamdavidsmith。61.1 秒、48kHz ステレオ
+DIVE_CLOCK="$DIVE_FS_DIR/666582_12618274-hq.mp3"       # 「clock_ticking_mono.wav」Greaseball。30.0 秒、48kHz モノラル
+DIVE_FLUORO="$DIVE_FS_DIR/454098_612689-hq.mp3"        # 「neon tube fluorescent light hum cu2.flac」kyles。81.6 秒、48kHz ステレオ
+DIVE_HALL="$DIVE_FS_DIR/706989_15203576-hq.mp3"        # 「High school hallway ambience.wav」SEF7。139.5 秒、48kHz ステレオ
+DIVE_HEART="$DIVE_FS_DIR/333486_2278647-hq.mp3"        # 「Heartbeat.wav」Jeffreys2。10.6 秒、44.1kHz ステレオ
+DIVE_BOWL="$DIVE_FS_DIR/573805_5309408-hq.mp3"         # 「Singing Bowl, long without reverb」hollandm。127.0 秒、44.1kHz ステレオ
+DIVE_KNOCK="$DIVE_FS_DIR/728289_14191618-hq.mp3"       # 「Toc toc (knocking on wooden door)」aoimotion。1.08 秒、48kHz モノラル
+DIVE_CUT="$SRC_PIXABAY_DIR/freesound_community-interference-91383.mp3"   # 「interference」freesound_community。0.648 秒、24kHz ステレオ
+DIVE_PLUG="$SCRIPT_DIR/../unity/Assets/Audio/JackPlug.wav"
+
+# 17-1. DiveEstate.wav — 公営住宅の朝（遠い道路と鳥）。24 秒の輪
+#    Barnet（ロンドン北部）の朝。300Hz より下に −28dB の遠い車の低い音が一定に続き、2〜9kHz の鳥の声が 4〜10 秒おきに入る。
+#    58.0〜84.0 秒の 26 秒を採った（声や大きな物音は無い。鳥の声が 62.7・71.9・79.2 秒にある）。40Hz より下を落とす。尻 2 秒を頭へ重ねる
+echo "=== DiveEstate.wav ==="
+dive_layer estate "$DIVE_ESTATE" 58.0 26 2 -30 "highpass=f=40:poles=2"
+dive_mix DiveEstate estate
+
+# 17-2. DivePark.wav — 公園の午後（鳩・木の葉・遠い子どもの声）。19 秒の輪
+#    四つを重ねる（いずれも 21 秒を切って尻 2 秒を重ねる）。公園の空気（EXT Park urban morning の 57.0〜78.0 秒）−30dB、
+#    鳩（Pigeon cooing の頭 21 秒。200Hz より下を落とす）−32dB、木の葉（large leaves rustle の 23.0〜44.0 秒。風の強まりが無い所）−34dB、
+#    遠い子どもの声（Distant suburban children の 60.0〜81.0 秒。300Hz〜3.5kHz に絞って遠くする）−36dB
+echo "=== DivePark.wav ==="
+dive_layer park_base "$DIVE_PARK_BASE" 57.0 21 2 -30 "highpass=f=60:poles=2"
+dive_layer park_pigeon "$DIVE_PIGEON" 0 21 2 -32 "highpass=f=200:poles=2"
+dive_layer park_leaves "$DIVE_LEAVES" 23.0 21 2 -34 "highpass=f=200:poles=2"
+dive_layer park_children "$DIVE_CHILDREN" 60.0 21 2 -36 "highpass=f=300:poles=2,lowpass=f=3500:poles=2"
+dive_mix DivePark park_base park_pigeon park_leaves park_children
+
+# 17-3. DiveTrain.wav — 電車の車内の走行音。20 秒の輪
+#    Riding Train interior の 20.5〜41.5 秒。60〜400Hz の車内のうなりに、レールの継ぎ目の音が 0.21 秒おきに続く（21〜32 秒は特に揃う）。
+#    アナウンスや人の声は無い。継ぎ目の間隔を崩さないよう重ねは 1 秒だけにした
+echo "=== DiveTrain.wav ==="
+dive_layer train "$DIVE_TRAIN" 20.5 21 1 -30 "highpass=f=30:poles=2"
+dive_mix DiveTrain train
+
+# 17-4. DiveKitchen.wav — 台所の朝（冷蔵庫のうなりと時計の秒針）。20.05 秒の輪
+#    冷蔵庫は Refrigerator Hum の 24.0〜46.05 秒（−30dB。尻 2 秒を重ねる）。秒針は clock_ticking_mono の秒針（間隔 1.0025 秒）で、
+#    秒針と秒針の間（8.58 秒）から 20 針分の 20.05 秒（重ねない）。秒針は、針の頂点が冷蔵庫の実効値より 6dB 上に来るように揃えた（実効値 −52dB）
+echo "=== DiveKitchen.wav ==="
+dive_layer kitchen_fridge "$DIVE_FRIDGE" 24.0 22.05 2 -30 "highpass=f=30:poles=2"
+dive_layer kitchen_clock "$DIVE_CLOCK" 8.58 20.05 0 -52 "highpass=f=300:poles=2"
+dive_mix DiveKitchen kitchen_fridge kitchen_clock
+
+# 17-5. DiveClassroom.wav — 教室の昼（蛍光灯のうなりと廊下の遠いざわめき）。17.014 秒の輪
+#    蛍光灯は neon tube fluorescent light hum の 20.0〜39.0 秒（−30dB）、廊下は High school hallway ambience の 49.0〜68.0 秒
+#    （−34dB。300Hz〜3kHz に絞って遠くする）。廊下の素材には 97〜102 秒に大きな物音があるので避けた。蛍光灯の 60・120Hz のうなりが継ぎ目で打ち消し合わないよう、輪の長さを 17.014 秒に合わせた
+#    （長さを 17.000〜17.018 秒で変えて継ぎ目の 300Hz より下の落ち込みを測り、最も浅い所を採った。17.000 秒は 3dB 落ち、17.014 秒は 0.2dB）
+echo "=== DiveClassroom.wav ==="
+dive_layer class_fluoro "$DIVE_FLUORO" 20.0 19.014 2 -30 "anull"
+dive_layer class_hall "$DIVE_HALL" 49.0 19.014 2 -34 "highpass=f=300:poles=2,lowpass=f=3000:poles=2"
+dive_mix DiveClassroom class_fluoro class_hall
+
+# 17-6. DiveHeart.wav — 心音の輪。100 拍/分（0.6 秒）の 5 拍、3.0 秒
+#    「Heartbeat.wav」（Jeffreys2。10.6 秒、44.1kHz ステレオ）。床の雑音は −68dB で、一拍は第一音（0.25 秒ほど。40〜150Hz が中身）に
+#    0.65 秒後の第二音（0.15 秒ほど）が続く。元は 1.6 秒に一拍（37 拍/分）と遅く、子どもの毎分 100 前後にならない。
+#    速度は変えずに（変えると低域が上へずれる）、五つの拍から第一音と第二音を切り出して（第一音は拍の 0.04 秒前から 0.28 秒、
+#    第二音は 0.04 秒前から 0.24 秒、頭 6ms と尻 30ms をなだらかに）、第二音を第一音の 0.27 秒後（0.26〜0.28 秒）に重ね、
+#    0.6 秒（0.59〜0.61 秒）ごとに並べ直した。拍は元の 0.67 / 2.27 / 3.97 / 5.60 / 7.195 秒（第二音 1.32 / 2.945 / 4.55 / 6.195 / 7.835 秒）。
+#    25Hz より下を落とし、頂点を −9dB に揃える。モノラル 44.1kHz
+# ---------------------------------------------------------------------------
+echo "=== DiveHeart.wav ==="
+HEART_BEATS="0.67-1.32-0.60-0.27 2.27-2.945-0.61-0.27 3.97-4.55-0.59-0.28 5.60-6.195-0.60-0.26 7.195-7.835-0.60-0.27"
+n=0; HEART_CAT=""; HEART_INS=""
+for b in $HEART_BEATS; do
+  IFS=- read -r hl hd hp hg <<< "$b"
+  n=$((n+1))
+  ffmpeg -y -v error -i "$DIVE_HEART" -filter_complex "
+[0:a]pan=mono|c0=0.5*c0+0.5*c1,highpass=f=25:poles=2,asplit=2[a][b];
+[a]atrim=start=$(awk "BEGIN{print $hl-0.04}"):end=$(awk "BEGIN{print $hl+0.24}"),asetpts=PTS-STARTPTS,afade=t=in:d=0.006,afade=t=out:st=0.25:d=0.03[lub];
+[b]atrim=start=$(awk "BEGIN{print $hd-0.04}"):end=$(awk "BEGIN{print $hd+0.20}"),asetpts=PTS-STARTPTS,afade=t=in:d=0.006,afade=t=out:st=0.21:d=0.03,adelay=$(awk "BEGIN{printf \"%d\", $hg*1000}"):all=1[dub];
+[lub][dub]amix=inputs=2:normalize=0:duration=longest,apad=whole_dur=${hp},atrim=0:${hp}[o]
+" -map "[o]" -c:a pcm_f32le "$TMP_DIR/dive_heart_beat$n.wav"
+  HEART_INS="$HEART_INS -i $TMP_DIR/dive_heart_beat$n.wav"; HEART_CAT="$HEART_CAT[$((n-1)):a]"
+done
+# shellcheck disable=SC2086
+ffmpeg -y -v error $HEART_INS -filter_complex "${HEART_CAT}concat=n=$n:v=0:a=1[o]" -map "[o]" -c:a pcm_f32le "$TMP_DIR/dive_heart_loop.wav"
+dive_peak "$TMP_DIR/dive_heart_loop.wav" "$OUT_DIR/DiveHeart.wav" -9
+
+# 17-7. DiveRing.wav — 低い耳鳴りの輪。7.0008 秒
+#    「Singing Bowl, long without reverb」（hollandm。127 秒、44.1kHz ステレオ）。擦って鳴らし続けた鉢で、546.5Hz の基音が
+#    −16dB（次の 1〜4kHz の倍音は −48dB 以下）と飛び抜けて強い。基音の 546.5Hz に 1.5Hz 幅の帯域通過を掛けると
+#    ほぼ一本の細い音が残る（鉢の二つの振動の唸りで 10dB ほど揺れていたのを、コンプレッサー（比 20）で ±2dB に均した）。
+#    20.0〜29.0 秒の 9 秒を切り、尻 2 秒を頭へ重ねる。継ぎ目の落ち込みは長さを 9.0000〜9.0028 秒で変えて測り 3.4dB の所を採った
+#    （帯域が狭く、継ぎ目の位相で数 dB 落ちる）。−24dBFS に揃える（頂点 −1.5dB の天井）。モノラル 22.05kHz
+# ---------------------------------------------------------------------------
+echo "=== DiveRing.wav ==="
+dive_layer ring "$DIVE_BOWL" 20.0 9.0008 2 -30 "bandpass=f=546.5:width_type=h:w=1.5,acompressor=threshold=0.01:ratio=20:attack=30:release=400:makeup=8"
+dive_mix DiveRing ring
+
+# 17-8. DiveKnock.wav — 木の戸を二度叩く音（こん、こん）。0.93 秒
+#    「Toc toc (knocking on wooden door)」（aoimotion。1.08 秒、48kHz モノラル）。0.23 秒と 0.64 秒に二度の当たり（200Hz〜）、
+#    床は −88dB。0.15〜1.08 秒を切り、60Hz より下を落とし、頭 3ms と尻 60ms をなだらかにして頂点を −6dB に揃える。44.1kHz
+echo "=== DiveKnock.wav ==="
+ffmpeg -y -v error -ss 0.15 -t 0.93 -i "$DIVE_KNOCK" -af "highpass=f=60:poles=2,aresample=44100,afade=t=in:st=0:d=0.003,afade=t=out:st=0.87:d=0.06" -ac 1 -c:a pcm_f32le "$TMP_DIR/dive_knock.wav"
+dive_peak "$TMP_DIR/dive_knock.wav" "$OUT_DIR/DiveKnock.wav" -6
+
+# 17-9. DiveHop.wav — 記憶から記憶へ渡る時の金属の当たり。0.12 秒
+#    JackPlug.wav（0.224 秒）の頭の金属の当たり（0.03〜0.12 秒）だけ。0.14 秒から差し込みの終わりの二つ目の当たりが続くので、
+#    その手前の 0.02〜0.14 秒を切り、頭 2ms と尻 25ms をなだらかにして頂点を −6dB に揃える。44.1kHz
+echo "=== DiveHop.wav ==="
+ffmpeg -y -v error -ss 0.02 -t 0.12 -i "$DIVE_PLUG" -af "afade=t=in:st=0:d=0.002,afade=t=out:st=0.095:d=0.025" -ac 1 -c:a pcm_f32le "$TMP_DIR/dive_hop.wav"
+dive_peak "$TMP_DIR/dive_hop.wav" "$OUT_DIR/DiveHop.wav" -6
+
+# 17-10. DiveCut.wav — 記憶から切断して抜ける時の断ち切る音。0.415 秒
+#    Pixabay「interference」（freesound_community。0.648 秒、24kHz ステレオ）。全帯域の雑音が 0.04 秒から立ち上がり、0.62 秒で断ち切られる。
+#    場面 6 の `SignalCut.wav`（glitch-49142）とは別の録音。断ち切れの前の 0.18〜0.595 秒を切り、頭 2ms と尻 2ms だけなだらかにして
+#    断ち切れの鋭さを残し、頂点を −6dB に揃える。44.1kHz
+echo "=== DiveCut.wav ==="
+ffmpeg -y -v error -ss 0.18 -t 0.415 -i "$DIVE_CUT" -af "aresample=44100,afade=t=in:st=0:d=0.002,afade=t=out:st=0.413:d=0.002" -ac 1 -c:a pcm_f32le "$TMP_DIR/dive_cut.wav"
+dive_peak "$TMP_DIR/dive_cut.wav" "$OUT_DIR/DiveCut.wav" -6
+
+# 17-11. DiveEstateDull.wav・DiveParkDull.wav — 年寄りの耳で聞く公営住宅と公園。
+#    Web の書き出しでは音の効果（AudioLowPassFilter）が掛からないので、耳の詰まりは素材の側で作る。
+#    出来た DiveEstate.wav と DivePark.wav に 1.2kHz の低域通過（12dB/oct を二段）を掛け、全体を 4dB 下げる。長さは元の輪のまま
+for n in DiveEstate DivePark; do
+  echo "=== ${n}Dull.wav ==="
+  ffmpeg -y -v error -i "$OUT_DIR/${n}.wav" -af "lowpass=f=1200:poles=2,lowpass=f=1200:poles=2,volume=-4dB" -ar 22050 -ac 1 -c:a pcm_s16le "$OUT_DIR/${n}Dull.wav"
+done
+
+fi   # PART=all か dive
 
 echo "=== done ==="

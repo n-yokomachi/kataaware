@@ -74,7 +74,7 @@ namespace HalfAware
 
         [Header("渡り歩き")]
         [Tooltip("何人渡れば `切断` が `潜る` と同じ大きさになるか")]
-        [SerializeField] int cutAfter = 8;
+        [SerializeField] int cutAfter = 6;
 
         [Header("板")]
         [Tooltip("目の中央からこの角度の内側にいる人だけ拾う。度")]
@@ -87,6 +87,26 @@ namespace HalfAware
         [Header("足音")]
         [Tooltip("場所ごとの既定の足音。床の当たりに StepGround が付いていれば、Footsteps はそちらで鳴らす")]
         [SerializeField] PlaceSteps[] placeSteps = new PlaceSteps[0];
+
+        [Header("音")]
+        [Tooltip("場所ごとの環境音。年寄りの耳の記憶（DiveEntry.muffle が正）では dull を流す")]
+        [SerializeField] PlaceSound[] placeSounds = new PlaceSound[0];
+        [Tooltip("環境音の大きさ")]
+        [SerializeField] float ambienceVolume = 0.35f;
+        [Tooltip("渡る音（JackPlug の頭の金属の当たり）")]
+        [SerializeField] AudioClip hopSound;
+        [SerializeField] float hopVolume = 0.5f;
+        [Tooltip("切断の断ち切る音。場面 6 の途切れ（SignalCut）とは別の素材")]
+        [SerializeField] AudioClip cutSound;
+        [SerializeField] float cutVolume = 0.55f;
+        [Tooltip("低い耳鳴り。「切断」が押せる一人前から鳴らす")]
+        [SerializeField] AudioClip ringSound;
+        [Tooltip("耳鳴りの大きさ。押せる一人前と、押せるようになってから")]
+        [SerializeField] float ringNear = 0.025f;
+        [SerializeField] float ringOn = 0.055f;
+        [Tooltip("渡る時に角の白い膜を濃くする割合と秒")]
+        [SerializeField] float hopHaze = 1.5f;
+        [SerializeField] float hopHazeSeconds = 0.2f;
 
         [Header("会話")]
         [Tooltip("一行目（名を呼ぶ声）を出しておく秒。送らずに消える。相手を探して振り向く間が要る")]
@@ -105,7 +125,7 @@ namespace HalfAware
         [SerializeField] float openSeconds = 0.6f;
         [Tooltip("記憶の頭から、名前を呼ぶ声が鳴るまでの秒数")]
         [SerializeField] float callAfter = 0.3f;
-        [Tooltip("切断してから自室が出るまで。秒。裂ける見え方はまだ無いので暗転で代えている")]
+        [Tooltip("切断してから自室が出るまで。秒。最後のこまが左右に割れる")]
         [SerializeField] float cutSeconds = 0.4f;
         [Tooltip("切断で読むシーン。空なら読まずに黒いまま止まる")]
         [SerializeField] string nextScene = "Rest";
@@ -114,11 +134,23 @@ namespace HalfAware
 
         DiveChain chain;
         DiveEntry entry;
+        /// <summary>環境音と耳鳴りと渡る音の音源。場面に一つずつ、初めて要る時に作る</summary>
+        AudioSource ambience, ring, blip;
         Take take;
         Transform place;
         Mover[] movers = new Mover[0];
         /// <summary>台詞の合図で手から手へ渡る持ち物</summary>
         Handed[] handed = new Handed[0];
+        /// <summary>台詞の合図で一度だけする仕草（座る・立つ・イヤホンを押し込む・戸を叩く）</summary>
+        Gesture[] gestures = new Gesture[0];
+        /// <summary>会話を全部終えた記憶。一覧の番号。戻った時は名を呼ぶ声だけを流して板を始めから出す（設計書 3.2 節の 2）</summary>
+        readonly System.Collections.Generic.HashSet<int> finished = new System.Collections.Generic.HashSet<int>();
+        /// <summary>いまの記憶は、会話を全部終えた後に戻ってきたものか</summary>
+        bool replay;
+        /// <summary>座って始まる記憶で、歩き出して目の高さを上げ始めた記憶の時計の秒。まだなら負</summary>
+        float rose = -1f;
+        /// <summary>記憶の頭の足元。歩き出したかをここからの隔たりで見る</summary>
+        Vector3 startFoot;
         /// <summary>合図を持つ者が動き出した時刻。まだ合図が来ていなければ負</summary>
         float[] cued = new float[0];
         /// <summary>二本目の線に別の合図を持つ者が、二本目を数え始めた時刻。まだなら負</summary>
@@ -191,6 +223,9 @@ namespace HalfAware
 
         /// <summary>済んだ会話の数。動作確認から読む</summary>
         public int Done { get { return done; } }
+
+        /// <summary>会話を全部終えた後に戻ってきた記憶か。動作確認から読む</summary>
+        public bool Replay { get { return replay; } }
 
         /// <summary>話しているあいだ。動作確認から読む</summary>
         public bool Talking { get { return line >= 0; } }
@@ -300,6 +335,7 @@ namespace HalfAware
             // 速さを掛けると設計書の秒数で書かれたその二つが早回しになる
             clock += dt;
             Drift();
+            Rise();
             Track();
             Voice();
             // 記憶の頭の、名を呼ぶ声。目を声の主へ回し、E で送る
@@ -354,6 +390,7 @@ namespace HalfAware
             movers = take.GetComponentsInChildren<Mover>(true);
             moverNames = Names(take.transform, movers);
             handed = take.GetComponentsInChildren<Handed>(true);
+            gestures = take.GetComponentsInChildren<Gesture>(true);
             cued = new float[movers.Length];
             cued2 = new float[movers.Length];
             for (var m = 0; m < cued.Length; m++) { cued[m] = -1f; cued2[m] = -1f; }
@@ -374,10 +411,13 @@ namespace HalfAware
             shown = null;
             dwell = 0f;
             lastStep = 0;
-            // 同じ人の記憶へ戻ったら、会話も頭から（設計書 7 節）
             spoken = 0;
             talks = DiveEntry.Exchanges(entry.said);
-            done = 0;
+            // 会話を全部終えた記憶へ戻ったら、名を呼ぶ声だけを流し、会話は済んだことにして板を始めから出す（設計書 3.2 節の 2）。
+            // 会話を頭から流し直していた頃は、道を戻っただけで十行を読み直すことになった。済んだ会話はコンソールのログで読める
+            replay = finished.Contains(i);
+            done = replay ? talks.Length : 0;
+            if (DiveEntry.AllDone(talks, done)) finished.Add(i);
             line = -1;
             hushed = false;
             pending = false;
@@ -385,7 +425,7 @@ namespace HalfAware
             caller = null;
             glanced = null;
             Unattend();
-            if (panel != null) panel.Hide();
+            if (panel != null) { panel.Hide(); panel.Avoid(take.People); }
             if (hud != null) { hud.SetSubtitle(null); hud.SetPrompt(null); }
             // 首は溜めた向きを体へ渡して正面へ戻す。前の記憶で振り向いたままだと、
             // 次の記憶が始まった瞬間に壁を見ていることになる
@@ -394,9 +434,42 @@ namespace HalfAware
             player.Pitch = 0f;
             player.SpeedScale = entry.speed;
             Stand();
+            startFoot = player.transform.position;
+            rose = -1f;
             player.CanMove = true;
             Tune();
+            Hear();
             if (lead) Lead();
+            // 戻った記憶では、人は台詞の合図をみな受けた形で動く（通りすがりの人も会話の終わりの所へ歩いてくる）
+            if (replay && entry.said != null) spoken = Mathf.Max(spoken, entry.said.Length);
+        }
+
+        /// <summary>座って始まる記憶で、目の高さを立った高さへ上げきる秒（設計書 3.2 節の 7）</summary>
+        public const float RiseSeconds = 0.8f;
+        /// <summary>座って始まる記憶で、記憶の頭の足元からこれだけ離れたら歩き出したとみなす。m</summary>
+        public const float RiseAfter = 0.2f;
+
+        /// <summary>
+        /// 座って始まる記憶（<see cref="DiveEntry.standHeight"/> を持つ記憶）で、歩き出したら目の高さを立った高さへ上げる。
+        /// 座った目の高さのまま部屋を歩くと、椅子の背より低い目で床を這って見えた
+        /// </summary>
+        void Rise()
+        {
+            if (entry.standHeight <= 0f || player == null) return;
+            if (rose < 0f)
+            {
+                var d = player.transform.position - startFoot;
+                d.y = 0f;
+                if (d.magnitude < RiseAfter) return;
+                rose = clock;
+            }
+            player.EyeHeight = RiseHeight(entry.eyeHeight, entry.standHeight, clock - rose);
+        }
+
+        /// <summary>歩き出してから since 秒の目の高さ。<see cref="RiseSeconds"/> で座った高さから立った高さへ</summary>
+        public static float RiseHeight(float seated, float standing, float since)
+        {
+            return Mathf.Lerp(seated, standing, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(since / RiseSeconds)));
         }
 
         /// <summary>
@@ -410,6 +483,60 @@ namespace HalfAware
             if (chain == null || !Application.isPlaying) return;
             MusicBed.Play(Music(chain.CanCut));
             if (Readies(chain.CanCut, chain.Hops, cutAfter)) MusicBed.Warm(MusicCue.DiveLate);
+        }
+
+        /// <summary>
+        /// 記憶の音。場所の環境音（年寄りの耳なら詰まった音）を輪で流し、同じ音なら頭へ戻さない。
+        /// 耳鳴りは「切断」が押せる一人前から小さく、押せるようになって一段上げる（設計書 2026-12-14 の 3.2 節の 9・11）
+        /// </summary>
+        void Hear()
+        {
+            if (!Application.isPlaying) return;
+            var clip = SoundFor(entry.place, entry.muffle, placeSounds);
+            if (ambience == null) ambience = Source("Ambience", true);
+            if (ambience.clip != clip)
+            {
+                ambience.Stop();
+                ambience.clip = clip;
+                if (clip != null) ambience.Play();
+            }
+            ambience.volume = ambienceVolume;
+            if (ring == null) ring = Source("Ring", true);
+            var level = chain != null ? RingLevel(chain.CanCut, chain.Hops, cutAfter, ringNear, ringOn) : 0f;
+            ring.volume = level;
+            if (level > 0f && ringSound != null && !ring.isPlaying) { ring.clip = ringSound; ring.Play(); }
+            if (level <= 0f && ring.isPlaying) ring.Stop();
+        }
+
+        /// <summary>主の頭の中で鳴る音源。距離で薄れない</summary>
+        AudioSource Source(string name, bool loop)
+        {
+            var go = new GameObject("Dive" + name);
+            go.transform.SetParent(transform, false);
+            var a = go.AddComponent<AudioSource>();
+            a.playOnAwake = false;
+            a.loop = loop;
+            a.spatialBlend = 0f;
+            return a;
+        }
+
+        /// <summary>渡る瞬間。ジャックを挿す金属の短い音を鳴らし、角の白い膜を少しのあいだ濃くして戻す</summary>
+        IEnumerator Hop()
+        {
+            if (Application.isPlaying && hopSound != null)
+            {
+                if (blip == null) blip = Source("Blip", false);
+                blip.PlayOneShot(hopSound, hopVolume);
+            }
+            if (hud == null || hopHazeSeconds <= 0f) yield break;
+            for (var t = 0f; t < hopHazeSeconds; t += Time.deltaTime)
+            {
+                // 頭で一気に濃くして、残りで戻す
+                var k = 1f - Mathf.Clamp01(t / hopHazeSeconds);
+                hud.HazeBoost(hopHaze * k);
+                yield return null;
+            }
+            hud.HazeBoost(0f);
         }
 
         /// <summary>`切断` が押せるかで決まる、記憶の曲</summary>
@@ -464,7 +591,7 @@ namespace HalfAware
         {
             leading = false;
             var first = Partner(0);
-            if (first != null && first == caller && Ready(first)) { Begin(first); return; }
+            if (!DiveEntry.AllDone(talks, done) && first != null && first == caller && Ready(first)) { Begin(first); return; }
             if (hud != null) hud.SetSubtitle(null);
             Unattend();
             Drop();
@@ -531,6 +658,38 @@ namespace HalfAware
         {
             public string place;
             public AudioClip[] clips;
+        }
+
+        /// <summary>場所ごとの環境音の一行。場所の id と、ふつうの耳の音と、年寄りの耳の音（詰まった音を素材の側で作った物）</summary>
+        [System.Serializable]
+        public struct PlaceSound
+        {
+            public string place;
+            public AudioClip clip;
+            public AudioClip dull;
+        }
+
+        /// <summary>
+        /// 場所 place で、耳の詰まり muffle の体が聞く環境音。年寄りの耳（muffle が正）は dull があればそちら。表に無ければ null。
+        ///
+        /// **耳の詰まりを素材で作る。** Web の書き出しでは音の効果（<see cref="AudioLowPassFilter"/>）が掛からない
+        /// （Unity のマニュアル「Audio in Web」）。<see cref="HostBody"/> の低域通過はエディタとデスクトップでだけ効く
+        /// </summary>
+        public static AudioClip SoundFor(string place, float muffle, PlaceSound[] table)
+        {
+            if (table == null) return null;
+            foreach (var row in table)
+                if (row.place == place) return muffle > 0f && row.dull != null ? row.dull : row.clip;
+            return null;
+        }
+
+        /// <summary>
+        /// 耳鳴りの大きさ。「切断」が押せる一人前（次に新しい人へ渡れば押せる所）で near、押せるようになってから on、それより前は 0
+        /// </summary>
+        public static float RingLevel(bool canCut, int hops, int cutAfter, float near, float on)
+        {
+            if (canCut) return on;
+            return Readies(canCut, hops, cutAfter) ? near : 0f;
         }
 
         /// <summary>場所の既定の足音。表に無い場所は空（Footsteps はそのとき何も鳴らさない。見直しが気づく）</summary>
@@ -615,6 +774,8 @@ namespace HalfAware
             }
             for (var i = 0; i < handed.Length; i++)
                 if (handed[i] != null) handed[i].Show(spoken);
+            for (var i = 0; i < gestures.Length; i++)
+                if (gestures[i] != null) gestures[i].Show(spoken, clock);
         }
 
         /// <summary>
@@ -797,6 +958,7 @@ namespace HalfAware
             if (line < talks[done].lines.Length) { Say(); return; }
             line = -1;
             done++;
+            if (DiveEntry.AllDone(talks, done) && chain != null) finished.Add(chain.Current);
             glanced = null;
             if (hud != null) hud.SetSubtitle(null);
             Unattend();
@@ -1022,7 +1184,64 @@ namespace HalfAware
             if (eye == null || who == null) return true;
             Vector3 face, chest, hips;
             Aims(who, out face, out chest, out hips);
-            return Blocking(eye.position, face, who) == null || Blocking(eye.position, chest, who) == null;
+            return (Blocking(eye.position, face, who) == null && !Behind(eye.position, face, who))
+                || (Blocking(eye.position, chest, who) == null && !Behind(eye.position, chest, who));
+        }
+
+        /// <summary>人の体を遮る筒の太さ。m。肩の幅の半分より細くして、腕の脇から覗く奥の人は落とさない</summary>
+        public const float BodyRadius = 0.14f;
+
+        /// <summary>
+        /// 目から to までの間に、ほかの人の体が立っているか（設計書 3.2 節の 6）。人は当たりを持たないので、
+        /// 体を腰から顔までの筒と見て測る。記憶 16 で夫の胸に奥の人の板が出ていたのは、夫の体を光線が抜けていたから
+        /// </summary>
+        bool Behind(Vector3 from, Vector3 to, Transform who)
+        {
+            if (take == null) return false;
+            var people = take.People;
+            for (var i = 0; i < people.Length; i++)
+            {
+                var other = people[i];
+                if (other == null || other == who || !other.gameObject.activeInHierarchy) continue;
+                Vector3 face, chest, hips;
+                Aims(other, out face, out chest, out hips);
+                if (Crosses(from, to, hips, face, BodyRadius)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// 線分 from→to が、a→b を芯とする太さ radius の筒を、to の手前で通るか。
+        /// 芯どうしのいちばん近い所の隔たりで見る。to のすぐそば（終わりの 5%）は数えない（相手の脇に立つ人の肩で、相手自身を落とさない）
+        /// </summary>
+        public static bool Crosses(Vector3 from, Vector3 to, Vector3 a, Vector3 b, float radius)
+        {
+            var d1 = to - from;
+            var d2 = b - a;
+            var r = from - a;
+            var aa = Vector3.Dot(d1, d1);
+            var ee = Vector3.Dot(d2, d2);
+            if (aa < 1e-6f) return false;
+            var f = Vector3.Dot(d2, r);
+            float s, t;
+            if (ee < 1e-6f)
+            {
+                t = 0f;
+                s = Mathf.Clamp01(-Vector3.Dot(d1, r) / aa);
+            }
+            else
+            {
+                var c = Vector3.Dot(d1, r);
+                var bb = Vector3.Dot(d1, d2);
+                var den = aa * ee - bb * bb;
+                s = den > 1e-8f ? Mathf.Clamp01((bb * f - c * ee) / den) : 0f;
+                t = (bb * s + f) / ee;
+                if (t < 0f) { t = 0f; s = Mathf.Clamp01(-c / aa); }
+                else if (t > 1f) { t = 1f; s = Mathf.Clamp01((bb - c) / aa); }
+            }
+            if (s <= 0f || s >= 0.95f) return false;
+            var gap = (from + d1 * s) - (a + d2 * t);
+            return gap.sqrMagnitude < radius * radius;
         }
 
         /// <summary>
@@ -1213,6 +1432,7 @@ namespace HalfAware
             if (target < 0) return;
             chain.Hop(target);
             path.Add(chain.Current);
+            StartCoroutine(Hop());
             Play(chain.Current);
         }
 
@@ -1250,12 +1470,22 @@ namespace HalfAware
             // 抜けるあいだは歩きも見回しも受け付けない。視線はもう主のものではない
             player.CanMove = false;
             player.CanLook = false;
+            // 断ち切る音は場面を読み替えても鳴り残る（場面 3 の潜る音と同じく、場面の外の音源で鳴らす）
+            Linger(cutSound, cutVolume);
+            if (ambience != null) ambience.Stop();
+            if (ring != null) ring.Stop();
             if (hud != null)
             {
                 hud.SetPrompt(null);
                 hud.SetSubtitle(null);
-                // 設計書の「画面が裂ける」はまだ作っていない。いまは暗転で代える
-                yield return hud.FadeTo(1f, cutSeconds);
+                // **最後のこまを左右に割る**（設計書 3 節の「縦の筋が入って左右へ割れる」、2026-12-14 の 3.2 節の 10）。
+                // 案内と帯を下ろしたこまを撮り、真ん中の縦の筋から左右へ開く。割れ目の奥は黒
+                yield return new WaitForEndOfFrame();
+                Texture2D shot = null;
+                try { shot = ScreenCapture.CaptureScreenshotAsTexture(); }
+                catch (System.Exception e) { Debug.LogWarning("DiveDirector: 最後のこまを撮れなかった。暗転で代える " + e.Message, this); }
+                if (shot != null) yield return hud.Tear(shot, cutSeconds);
+                else yield return hud.FadeTo(1f, cutSeconds);
             }
             // 借りた体の色味とぼやけ、角の白い膜は、自室が出る前に落とす
             if (body != null) body.Clear();
@@ -1272,6 +1502,18 @@ namespace HalfAware
         // ---- 記憶する・思い出す（設計書 5 節） ------------------------------------
 
         public const string MemoryKey = "dive.chain";
+
+        /// <summary>場面を読み替えても鳴り終えるまで残る音。鳴らし終えたら自分で消える</summary>
+        static void Linger(AudioClip clip, float volume)
+        {
+            if (clip == null || !Application.isPlaying) return;
+            var go = new GameObject("DiveCutSound");
+            DontDestroyOnLoad(go);
+            var a = go.AddComponent<AudioSource>();
+            a.spatialBlend = 0f;
+            a.PlayOneShot(clip, volume);
+            Destroy(go, clip.length + 0.1f);
+        }
 
         /// <summary>残す形。渡った道筋と、今いる記憶の進み</summary>
         [System.Serializable]
@@ -1291,6 +1533,8 @@ namespace HalfAware
             public float[] cued2 = new float[0];
             /// <summary>cued・cued2 の並びの、動く物の名前（記憶の下の道筋。<see cref="Names"/>）。思い出した時はこれで合わせる</summary>
             public string[] names = new string[0];
+            /// <summary>会話を全部終えた記憶（<see cref="finished"/>）。一覧の番号</summary>
+            public int[] finished = new int[0];
         }
 
         /// <summary>movers の並びの名前。記憶の下の道筋（<see cref="Names"/>）</summary>
@@ -1406,6 +1650,11 @@ namespace HalfAware
             System.Array.Copy(cued2, into.cued2, cued2.Length);
             if (into.names == null || into.names.Length != moverNames.Length) into.names = new string[moverNames.Length];
             System.Array.Copy(moverNames, into.names, moverNames.Length);
+            if (into.finished == null || into.finished.Length != finished.Count)
+            {
+                into.finished = new int[finished.Count];
+                finished.CopyTo(into.finished);
+            }
         }
 
         /// <summary>
@@ -1447,6 +1696,8 @@ namespace HalfAware
             if (lens == null && player.Eye != null) lens = player.Eye.GetComponent<Camera>();
             Ready();
             chain = Retrace(roster.Count, cutAfter, m.path, path);
+            finished.Clear();
+            if (m.finished != null) foreach (var f in m.finished) finished.Add(f);
             Shut();
             turnDelay = 0f;
             Play(chain.Current, false);
@@ -1459,7 +1710,16 @@ namespace HalfAware
             // 動く物は名前で合わせる。記憶を組み直して数が変わっても（鳩を足した、など）、合う物には当たる
             Match(m.names, m.cued, moverNames, cued);
             Match(m.names, m.cued2, moverNames, cued2);
+            for (var g = 0; g < gestures.Length; g++)
+                if (gestures[g] != null) gestures[g].Resume(spoken, clock);
             Drift();
+            // 座って始まる記憶で、もう歩き出した所なら立った目の高さから
+            if (entry.standHeight > 0f)
+            {
+                var d = memo.at - startFoot;
+                d.y = 0f;
+                if (d.magnitude >= RiseAfter) rose = clock - RiseSeconds;
+            }
             // 手すりから身を起こす母のような、動き出してから据えた形を解く人は、解き終えた形から
             foreach (var person in take.GetComponentsInChildren<PersonMotion>(true)) person.SkipLetGo();
             SceneMemory.Place(player, memo);

@@ -659,7 +659,7 @@ namespace HalfAware.EditorTools
         /// <summary>15:47 のベンチ A の前の二羽。ソフィアが白い石を拾っていた所の東</summary>
         static readonly Vector2[] BenchEarly = { new Vector2(0.35f, 1.35f), new Vector2(-0.15f, 1.75f) };
 
-        /// <summary>15:47 のベンチ B の前の四羽。ローザが餌を撒いていた（「妻は餌の袋を畳み」）</summary>
+        /// <summary>15:47 のベンチ B の前の四羽。カルラが餌を撒いていた（「妻は餌の袋を畳み」）</summary>
         static readonly Vector2[] FeedEarly =
         {
             new Vector2(2.95f, 1.10f), new Vector2(2.40f, 1.45f), new Vector2(3.35f, 1.55f), new Vector2(2.75f, 1.95f),

@@ -39,7 +39,7 @@ namespace HalfAware
         /// <summary>記憶の場所の名。DiveIds の順</summary>
         static readonly string[,] Places =
         {
-            { DiveIds.Estate, "団地" },
+            { DiveIds.Estate, "公営住宅" },
             { DiveIds.Park, "公園" },
             { DiveIds.Train, "電車" },
             { DiveIds.Kitchen, "台所" },

@@ -36,7 +36,7 @@ namespace HalfAware.EditorTools
 
         /// <summary>左のベンチ。記憶 2 のアルベルトが掛けている</summary>
         public static readonly Vector3 BenchA = new Vector3(0f, 0f, 0f);
-        /// <summary>右のベンチ。記憶 9 のローザが餌の袋を畳んでいた</summary>
+        /// <summary>右のベンチ。記憶 9 のカルラが餌の袋を畳んでいた</summary>
         public static readonly Vector3 BenchB = new Vector3(2.6f, 0f, 0f);
         /// <summary>
         /// 三脚目。人は掛けない。

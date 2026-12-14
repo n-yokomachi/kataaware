@@ -242,7 +242,7 @@ namespace HalfAware.Tests
         [Test]
         public void AMemoryWithNoTalkOpensEveryPanelAtOnce()
         {
-            var said = new[] { L("ローザ「アルベルト、帰りましょう」", null), L("ソフィア「おじいちゃん、手」", null) };
+            var said = new[] { L("カルラ「アルベルト、帰りましょう」", null), L("ソフィア「おじいちゃん、手」", null) };
             var talks = DiveEntry.Exchanges(said);
             Assert.That(talks, Is.Empty);
             Assert.That(DiveEntry.Next(talks, 0), Is.Null);

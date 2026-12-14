@@ -18,7 +18,7 @@ namespace HalfAware
     ///
     /// いつ出していつ消すかは DiveDirector が決める。板は言われたとおりに出るだけ。
     ///
-    /// **潜れない人の板**（<see cref="Lock"/>、場面 6 の女性）は、二行目を薄い色の「潜れない」一つにする。
+    /// **潜れない人の板**（<see cref="Lock"/>、場面 6 の女性）は、二行目を薄い色の「防壁あり」（<see cref="Locked"/>）一つにする。
     /// **画面の真ん中の下の案内を避ける**（<see cref="AvoidPrompt"/>）。案内の帯に掛かれば、帯の上へ持ち上げる
     /// </summary>
     public sealed class HoloPanel : MonoBehaviour
@@ -97,8 +97,27 @@ namespace HalfAware
             var pane = transform.Find("Pane");
             if (pane != null) { wide = pane.localScale.x; high = pane.localScale.y; }
             if (eye != null) mine = eye.GetComponentInParent<Collider>();
+            Underlay();
             Paint();
         }
+
+        /// <summary>
+        /// 地の板を字より先に描く。
+        ///
+        /// **字の一部は子の <c>TMP_SubMesh</c> が描く。** 字は出た順にフォントのアトラスへ入り、一枚目に入らなかった字（「男」「7」など）は
+        /// 二枚目のアトラスのマテリアルで子の物が描く。透ける物は目から遠い順に描かれるので、板の端に寄った字だけの子は
+        /// 地の板の真ん中より遠いと判じられて先に描かれ、その上に地の板が重なって字が消えた（場面 4・6 の板）。
+        /// 地の板の並びを字より前（sortingOrder を一つ下）にして、距離に関わらず先に描く
+        /// </summary>
+        void Underlay()
+        {
+            var pane = transform.Find("Pane");
+            var r = pane != null ? pane.GetComponent<Renderer>() : null;
+            if (r != null && r.sortingOrder != PaneOrder) r.sortingOrder = PaneOrder;
+        }
+
+        /// <summary>地の板の描く並び。字（0）より先</summary>
+        public const int PaneOrder = -1;
 
         /// <summary>
         /// beside の脇に出す。一行目に出すのは飛び先の行で、
@@ -109,6 +128,9 @@ namespace HalfAware
         {
             host = beside;
             locked = null;
+            Underlay();
+            glow = 0f;
+            if (prefer != 0f) side = prefer;
             Measure(beside);
             line = Brief(string.IsNullOrEmpty(targetRow) ? row : targetRow);
             if (!gameObject.activeSelf) gameObject.SetActive(true);
@@ -153,13 +175,43 @@ namespace HalfAware
             Paint();
         }
 
-        /// <summary>潜れない人の板の二行目（場面 6 の庭の記憶の女性。記憶を失くした主人公なので潜れない）</summary>
-        public const string Locked = "潜れない";
+        /// <summary>潜れない人の板の二行目（場面 6 の庭の記憶の女性。記憶を失くした主人公なので潜れない）。場面 1 の走査条件の「対象: 防壁なし」と同じ言葉</summary>
+        public const string Locked = "防壁あり";
 
         /// <summary>潜れない板にしているか</summary>
         public bool IsLocked { get { return !string.IsNullOrEmpty(locked); } }
 
         string locked;
+
+        /// <summary>
+        /// 出す側を決める。1 で目から見て相手の右、-1 で左。次の <see cref="Show"/> の時から、その側を先に試す
+        /// （塞がっていれば今までどおり反対の側か目の側へ逃げる）。0 で指定を外す（いま出している側を先に試す）。
+        /// 場面 6 の女性の板は、右のトンネルの葉に埋もれないよう左に出す
+        /// </summary>
+        public void Prefer(float which)
+        {
+            prefer = which > 0f ? 1f : which < 0f ? -1f : 0f;
+            if (prefer != 0f) side = prefer;
+        }
+
+        float prefer;
+
+        /// <summary>
+        /// 潜れない板の二行目（<see cref="Lock"/>）を明るくする。0 で薄い色のまま、1 で端末の緑。
+        /// 場面 6 で板に E を押した時の返り（弾かれた）に、演出が少しのあいだ上げて戻す
+        /// </summary>
+        public void Brighten(float amount)
+        {
+            var next = Mathf.Clamp01(amount);
+            if (Mathf.Approximately(next, glow)) return;
+            glow = next;
+            Paint();
+        }
+
+        float glow;
+
+        /// <summary>明るくした時の二行目の色。端末の緑</summary>
+        static readonly Color Lit = new Color(0.55f, 1f, 0.62f);
 
         /// <summary>人が動けば板も一緒に動くので、人を動かし終えた後に置き直す</summary>
         void LateUpdate()
@@ -213,10 +265,21 @@ namespace HalfAware
 
             // **いま出している側を先に試す。** 毎フレーム左右を選び直すと、
             // 壁際を歩くあいだ板が右と左を行き来して読めない
-            if (Settle(at, flat, side)) { AvoidPrompt(); return; }
-            if (Settle(at, flat, -side)) { side = -side; AvoidPrompt(); return; }
+            if (Settle(at, flat, side)) { Finish(); return; }
+            if (Settle(at, flat, -side)) { side = -side; Finish(); return; }
             Pull(at, flat);
+            Finish();
+        }
+
+        /// <summary>
+        /// 置いた後の詰め。人を避ける相手（<see cref="Avoid"/>）を渡されていれば、画面の上で相手とほかの人の体に掛からない所へ寄せる
+        /// （<see cref="ScreenFit"/>）。渡されていなければ、案内の帯を避けて画面の内へ詰めるだけ
+        /// </summary>
+        void Finish()
+        {
+            if (avoid != null && ScreenFit()) return;
             AvoidPrompt();
+            KeepInView();
         }
 
         /// <summary>
@@ -363,6 +426,321 @@ namespace HalfAware
 
         Camera lens;
 
+        // ---- 画面の内へ詰める ------------------------------------------------------
+        //
+        // 相手が画面の端にいると、肩の脇の板が画面の外へはみ出して字が欠けた（電車の向かいの乗客、教室の先生、公園の池の縁）。
+        // 置いた後で板の画面の上の四角を測り、端から出ていれば、出た分だけ目から見た横と縦へ寄せる（設計書 2026-12-14 の 3.2 節の 12）。
+        // 相手の脇に留めるより行が読めることを採る（設計書 5 節）
+
+        /// <summary>画面の端から離す余白。画面の幅・高さの割合</summary>
+        public const float EdgeMargin = 0.02f;
+
+        /// <summary>
+        /// 板の画面の上の四角 board を、画面（0〜1）の内へ margin を残して収めるのに要るずらし。画面の割合。
+        /// 収まっていれば 0。板が画面より大きい向きは、真ん中へ寄せる
+        /// </summary>
+        public static Vector2 Inside(Rect board, float margin)
+        {
+            return new Vector2(Inside1(board.xMin, board.xMax, margin), Inside1(board.yMin, board.yMax, margin));
+        }
+
+        static float Inside1(float min, float max, float margin)
+        {
+            var lo = margin;
+            var hi = 1f - margin;
+            if (max - min > hi - lo) return 0.5f - (min + max) * 0.5f;
+            if (min < lo) return lo - min;
+            if (max > hi) return hi - max;
+            return 0f;
+        }
+
+        /// <summary>置いた板が画面の外へはみ出していれば、目から見た横と縦へ寄せて内へ収める</summary>
+        void KeepInView()
+        {
+            if (lens == null && eye != null) lens = eye.GetComponent<Camera>();
+            if (lens == null) return;
+            var span = transform.localScale.x;
+            var half = new Vector2(wide * span * 0.5f, high * span * 0.5f);
+            var min = new Vector2(float.MaxValue, float.MaxValue);
+            var max = new Vector2(float.MinValue, float.MinValue);
+            for (var i = 0; i < 4; i++)
+            {
+                var corner = transform.position + transform.right * (i % 2 == 0 ? -half.x : half.x) + transform.up * (i < 2 ? -half.y : half.y);
+                var v = lens.WorldToViewportPoint(corner);
+                if (v.z <= 0f) return;
+                min = Vector2.Min(min, v);
+                max = Vector2.Max(max, v);
+            }
+            var shift = Inside(Rect.MinMaxRect(min.x, min.y, max.x, max.y), EdgeMargin);
+            if (shift == Vector2.zero) return;
+            var depth = Vector3.Dot(transform.position - lens.transform.position, lens.transform.forward);
+            var tall = 2f * depth * Mathf.Tan(lens.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            var broad = tall * lens.aspect;
+            transform.position += lens.transform.right * (shift.x * broad) + lens.transform.up * (shift.y * tall);
+            transform.rotation = Facing(transform.position);
+        }
+
+        // ---- 人の体を避ける ------------------------------------------------------------
+        //
+        // 画面の内へ詰めた板が相手の胴に重なり、相手の体の後ろに隠れて一行目の頭が読めなかった（電車で立った乗客）。
+        // 遠い相手では板が頭に掛かり、奥の人の板が手前に座った人の頭に重なってその人の板に見えた（記憶 16 の夫とカルラ）。
+        // 板の大きさのまま、画面の上で相手の体の右・左・上・下を試し、相手とほかの人の体と案内の帯に掛からない所へ置く。
+        // どこも掛かるなら掛かりの最も少ない所に置き、掛かる体より目の側へ引いて、体の後ろに隠れないようにする
+
+        /// <summary>避ける人。相手もこの中にいてよい。null なら避けない（場面 6）</summary>
+        Transform[] avoid;
+
+        /// <summary>
+        /// 板を置くときに画面の上で避ける人を渡す（場面 4 の記憶の人）。null で避けない
+        /// </summary>
+        public void Avoid(Transform[] people)
+        {
+            avoid = people;
+            Backing(people != null ? DenseBacking : -1f);
+        }
+
+        /// <summary>
+        /// 人を避けて置く板の地の濃さ（不透明度）。マテリアルの 0.78 のままでは、目の側へ引いた板の後ろに天井の灯りや明るい壁が来ると、
+        /// 透けた光で字の一部（「男」「7」）が白く飛んで読めなかった（場面 4 の電車と公営住宅のデッキ）
+        /// </summary>
+        public const float DenseBacking = 0.93f;
+
+        MaterialPropertyBlock backing;
+
+        /// <summary>板の地の不透明度を alpha にする。負ならマテリアルのまま</summary>
+        void Backing(float alpha)
+        {
+            var pane = transform.Find("Pane");
+            var r = pane != null ? pane.GetComponent<Renderer>() : null;
+            if (r == null || r.sharedMaterial == null) return;
+            if (alpha < 0f) { r.SetPropertyBlock(null); return; }
+            if (backing == null) backing = new MaterialPropertyBlock();
+            var c = r.sharedMaterial.HasProperty("_BaseColor") ? r.sharedMaterial.GetColor("_BaseColor") : Color.black;
+            c.a = alpha;
+            backing.SetColor("_BaseColor", c);
+            r.SetPropertyBlock(backing);
+        }
+
+        /// <summary>体と板のあいだの余白。画面の幅の割合</summary>
+        public const float BodyGap = 0.012f;
+
+        /// <summary>二つの四角の重なりの面積。画面の割合</summary>
+        public static float Overlap(Rect a, Rect b)
+        {
+            var w = Mathf.Min(a.xMax, b.xMax) - Mathf.Max(a.xMin, b.xMin);
+            var h = Mathf.Min(a.yMax, b.yMax) - Mathf.Max(a.yMin, b.yMin);
+            return w > 0f && h > 0f ? w * h : 0f;
+        }
+
+        /// <summary>
+        /// 相手の体の四角 host のまわりで、大きさ size の板を置く四角を選ぶ。prefer が正なら右を先に、負なら左を先に試し、上と下が続く。
+        /// どの案も画面の内へ詰めてから、相手（重さ 4）・ほかの人（重さ 2）・案内の帯（重さ 1）との重なりで比べ、いちばん少ない物を返す。
+        /// y は横に置く時の板の真ん中の高さ（肩の脇）
+        /// </summary>
+        public static Rect Choose(Rect host, Rect[] others, Vector2 size, float y, float prefer, out float cost)
+        {
+            var g = BodyGap;
+            var right = new Vector2(host.xMax + g + size.x * 0.5f, y);
+            var left = new Vector2(host.xMin - g - size.x * 0.5f, y);
+            var above = new Vector2(host.center.x, host.yMax + g + size.y * 0.5f);
+            var below = new Vector2(host.center.x, host.yMin - g - size.y * 0.5f);
+            var tries = new System.Collections.Generic.List<Vector2>();
+            tries.AddRange(prefer < 0f ? new[] { left, right, above, below } : new[] { right, left, above, below });
+            // 相手のまわりがほかの人で塞がっていれば、相手とその人をひとまとめにした四角の上、横、下を試す。
+            // 上を先にする。横に出すと、隣の人の板に見える
+            var group = host;
+            if (others != null)
+                foreach (var o in others)
+                {
+                    var near = Rect.MinMaxRect(host.xMin - size.x - g, host.yMin - size.y - g, host.xMax + size.x + g, host.yMax + size.y + g);
+                    if (Overlap(near, o) > 0f) group = Rect.MinMaxRect(Mathf.Min(group.xMin, o.xMin), Mathf.Min(group.yMin, o.yMin), Mathf.Max(group.xMax, o.xMax), Mathf.Max(group.yMax, o.yMax));
+                }
+            if (group != host)
+            {
+                tries.Add(new Vector2(host.center.x, group.yMax + g + size.y * 0.5f));
+                tries.Add(prefer < 0f ? new Vector2(group.xMin - g - size.x * 0.5f, y) : new Vector2(group.xMax + g + size.x * 0.5f, y));
+                tries.Add(prefer < 0f ? new Vector2(group.xMax + g + size.x * 0.5f, y) : new Vector2(group.xMin - g - size.x * 0.5f, y));
+                tries.Add(new Vector2(host.center.x, group.yMin - g - size.y * 0.5f));
+            }
+            var best = new Rect();
+            cost = float.MaxValue;
+            foreach (var c in tries)
+            {
+                var r = new Rect(c - size * 0.5f, size);
+                r.position += Inside(r, EdgeMargin);
+                // 案内の帯に掛かれば、帯の上へ持ち上げる（AvoidPrompt と同じ）
+                var lift = Lift(r, PromptBand, PromptMargin);
+                if (lift > 0f && r.yMax + lift <= 1f - EdgeMargin) r.y += lift;
+                var k = Overlap(r, host) * 4f + Overlap(r, PromptBand);
+                if (others != null) foreach (var o in others) k += Overlap(r, o) * 2f;
+                if (k < cost - 1e-6f) { cost = k; best = r; }
+                if (cost <= 0f) break;
+            }
+            return best;
+        }
+
+        /// <summary>体の四角を測る骨。頭・胸・腰・両の手と肘と肩・両の膝と足</summary>
+        static readonly HumanBodyBones[] Frame =
+        {
+            HumanBodyBones.Head, HumanBodyBones.Chest, HumanBodyBones.Hips,
+            HumanBodyBones.LeftUpperArm, HumanBodyBones.RightUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.RightLowerArm,
+            HumanBodyBones.LeftHand, HumanBodyBones.RightHand,
+            HumanBodyBones.LeftLowerLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot,
+        };
+
+        /// <summary>骨の点から外へ見る肉の厚み。m。頭の上はもう少し足す</summary>
+        const float Flesh = 0.12f;
+        const float Crown = 0.14f;
+
+        /// <summary>
+        /// 人の体の画面の上の四角。骨の点（<see cref="Frame"/>）を肉の厚みだけ広げて写す。
+        /// **レンダラーの広がりは使わない。** 組み立てで据えた広がりは立った形か座った形のままで、座る・立つ構えへ移った人や
+        /// 身を乗り出した人では体から大きく外れ、板が要らない所まで逃げた。骨が無ければレンダラーの広がり。目の後ろに点があれば false
+        /// </summary>
+        bool ScreenRect(Transform who, out Rect rect, out float near)
+        {
+            rect = new Rect();
+            near = float.MaxValue;
+            if (who == null || !who.gameObject.activeInHierarchy) return false;
+            var points = new System.Collections.Generic.List<Vector3>();
+            var an = who.GetComponentInChildren<Animator>();
+            if (an != null && an.isHuman)
+                foreach (var bone in Frame)
+                {
+                    var t = an.GetBoneTransform(bone);
+                    if (t != null) points.Add(t.position);
+                }
+            if (points.Count == 0)
+            {
+                var parts = who.GetComponentsInChildren<Renderer>();
+                if (parts.Length == 0) return false;
+                var box = parts[0].bounds;
+                for (var i = 1; i < parts.Length; i++) box.Encapsulate(parts[i].bounds);
+                points.Add(box.min);
+                points.Add(box.max);
+            }
+            var cam = lens.transform;
+            var min = new Vector2(float.MaxValue, float.MaxValue);
+            var max = new Vector2(float.MinValue, float.MinValue);
+            for (var i = 0; i < points.Count; i++)
+            {
+                var top = i == 0 && an != null ? Crown : Flesh;
+                foreach (var d in new[] { cam.right * Flesh, -cam.right * Flesh, Vector3.up * top, Vector3.down * Flesh })
+                {
+                    var v = lens.WorldToViewportPoint(points[i] + d);
+                    if (v.z <= lens.nearClipPlane) return false;
+                    near = Mathf.Min(near, v.z);
+                    min = Vector2.Min(min, v);
+                    max = Vector2.Max(max, v);
+                }
+            }
+            rect = Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+            return true;
+        }
+
+        /// <summary>
+        /// 板を画面の上で人の体に掛からない所へ置く。板の見かけの大きさは変えない。置けたら true。
+        /// 掛かりが残るなら、掛かる体のいちばん手前より目の側へ引いて、体の後ろに隠れないようにする
+        /// </summary>
+        bool ScreenFit()
+        {
+            if (lens == null && eye != null) lens = eye.GetComponent<Camera>();
+            if (lens == null || host == null) return false;
+            Rect body;
+            float hostNear;
+            if (!ScreenRect(host, out body, out hostNear)) return false;
+            var others = new System.Collections.Generic.List<Rect>();
+            var nears = new System.Collections.Generic.List<float>();
+            foreach (var who in avoid)
+            {
+                if (who == null || who == host) continue;
+                Rect r;
+                float n;
+                if (!ScreenRect(who, out r, out n)) continue;
+                others.Add(r);
+                nears.Add(n);
+            }
+            var cam = lens.transform;
+            var depth = Vector3.Dot(transform.position - cam.position, cam.forward);
+            if (depth <= lens.nearClipPlane) return false;
+            // 見かけの大きさは、相手の肩の脇に置いた時の大きさ（Beside）に揃える。目の側へ引いた後の板は見かけが大きくなっていることがある
+            var shoulderAt = host.position + Vector3.up * (this.tall * shoulder);
+            var reach = (shoulderAt - eye.position).magnitude;
+            var want = Mathf.Max(least, reach * perMetre);
+            var apparent = want <= most ? want / Mathf.Max(0.05f, reach) : most / Mathf.Max(0.05f, reach * most / want);
+            var span = apparent * depth;
+            var tall = 2f * depth * Mathf.Tan(lens.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            var broad = tall * lens.aspect;
+            var size = new Vector2(wide * span / broad, high * span / tall);
+            var now = lens.WorldToViewportPoint(transform.position);
+            float cost;
+            var at = Choose(body, others.ToArray(), size, now.y, side, out cost);
+            // 掛かりが残る体より手前へ引く。見かけの大きさは保つ
+            if (cost > 0f)
+            {
+                var front = Overlap(at, body) > 0f ? hostNear : float.MaxValue;
+                for (var i = 0; i < others.Count; i++) if (Overlap(at, others[i]) > 0f) front = Mathf.Min(front, nears[i]);
+                var pulled = Mathf.Min(depth, front - 0.15f);
+                if (pulled > lens.nearClipPlane + 0.1f && pulled < depth)
+                {
+                    span *= pulled / depth;
+                    depth = pulled;
+                }
+            }
+            var c = at.center;
+            // **目の近くへ引いて置く。** 画面の上で人を避けて動かした板は、相手の深さのままだと天井の吊り物や戸口の枠、
+            // 灯りの笠（どれも当たりを持たない）の後ろに入って字が欠けた。見かけの大きさは保つので、引いても見え方は変わらない
+            if (depth > Near)
+            {
+                span *= Near / depth;
+                depth = Near;
+            }
+            // 置き場の手前に壁や天井の物があれば、そこより目の側へ引く。見かけの大きさと画面の上の所は変えない
+            var blocked = Hidden(at, depth);
+            if (blocked < depth)
+            {
+                var pulled = Mathf.Max(lens.nearClipPlane + 0.1f, blocked - 0.08f);
+                span *= pulled / depth;
+                depth = pulled;
+            }
+            transform.position = lens.ViewportToWorldPoint(new Vector3(c.x, c.y, depth));
+            transform.localScale = Vector3.one * span;
+            transform.rotation = Facing(transform.position);
+            return true;
+        }
+
+        /// <summary>
+        /// 画面の上の四角 at を深さ depth に置いた時、目から四隅と真ん中への線を遮る物の、いちばん手前の深さ。遮る物が無ければ depth
+        /// </summary>
+        float Hidden(Rect at, float depth)
+        {
+            var cam = lens.transform;
+            var least = depth;
+            var spots = new[] { at.center, at.min, at.max, new Vector2(at.xMin, at.yMax), new Vector2(at.xMax, at.yMin) };
+            foreach (var v in spots)
+            {
+                var to = lens.ViewportToWorldPoint(new Vector3(v.x, v.y, depth));
+                var away = to - cam.position;
+                var reach = away.magnitude;
+                if (reach < 1e-3f) continue;
+                var n = Physics.RaycastNonAlloc(cam.position, away / reach, rays, reach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                for (var i = 0; i < n; i++)
+                {
+                    var hit = rays[i].collider;
+                    if (hit == null || hit == mine) continue;
+                    if (host != null && hit.transform.IsChildOf(host)) continue;
+                    var d = Vector3.Dot(rays[i].point - cam.position, cam.forward);
+                    if (d < least) least = d;
+                }
+            }
+            return least;
+        }
+
+        readonly RaycastHit[] rays = new RaycastHit[8];
+
+        /// <summary>人を避けて置く板の深さの上限。m。主の体（当たりの太さ 0.26 m）より外で、腕を伸ばした先ほど</summary>
+        const float Near = 0.75f;
+
         /// <summary>目から離れる向きへ forward を置く。Quad も 3D の字も -z から見て表だから</summary>
         Quaternion Facing(Vector3 pos)
         {
@@ -394,11 +772,18 @@ namespace HalfAware
         {
             if (rowText != null) rowText.text = line;
             if (actionText != null) actionText.text = Compose();
+            // エディタで撮る時は、開いたままの場面の字の形が、フォントのアトラスを詰め直す前の位置を指したまま残ることがある
+            // （同じ文字列を入れ直しても TextMeshPro は形を作り直さない）。撮るたびに作り直す
+            if (!Application.isPlaying)
+            {
+                if (rowText != null) rowText.ForceMeshUpdate(true, true);
+                if (actionText != null) actionText.ForceMeshUpdate(true, true);
+            }
         }
 
         string Compose()
         {
-            if (IsLocked) return "<color=#" + ColorUtility.ToHtmlStringRGB(Dead) + ">" + locked + "</color>";
+            if (IsLocked) return "<color=#" + ColorUtility.ToHtmlStringRGB(Color.Lerp(Dead, Lit, glow)) + ">" + locked + "</color>";
             var cut = "<size=" + Mathf.RoundToInt(Mathf.Clamp01(size) * 100f) + "%>"
                 + (index == 1 ? Choice.Cursor : "") + Cut + "</size>";
             if (!Ready) cut = "<color=#" + ColorUtility.ToHtmlStringRGB(Dead) + ">" + cut + "</color>";

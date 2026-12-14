@@ -136,6 +136,26 @@ namespace HalfAware
         [Tooltip("形ごとの、骨の向き（模型の根から見た向き）。posed の数ずつ、形の順に並べる")]
         [SerializeField] Quaternion[] poses = new Quaternion[0];
 
+        [Header("演出が掛ける表情")]
+        [Tooltip("表情で動かす顔の骨（瞼・眉・口角）。場面 10 の片割れ")]
+        [SerializeField] Transform[] faced = new Transform[0];
+        [Tooltip("顔の骨の素の位置（親から見た位置）。組み立てで読む")]
+        [SerializeField] Vector3[] faceRest = new Vector3[0];
+        [Tooltip("表情ごとの骨のずらし（親から見た位置の差）。faced の数ずつ、表情の順に並べる")]
+        [SerializeField] Vector3[] faceShift = new Vector3[0];
+        [Tooltip("口を開ける骨（顎）。無ければ開けない")]
+        [SerializeField] Transform jaw;
+        [Tooltip("顎の骨の素の向き（親から見た向き）")]
+        [SerializeField] Quaternion jawRest = Quaternion.identity;
+
+        [Header("もう一つの構え")]
+        [Tooltip("演出が移らせる構え（座る・立つ）で向きを据える骨。親から順（場面 4 の、居間で座る夫と電車で立つ乗客）")]
+        [SerializeField] Transform[] shifted = new Transform[0];
+        [Tooltip("その構えでの骨の向き（模型の根から見た向き）。shifted と同じ並び")]
+        [SerializeField] Quaternion[] shifts = new Quaternion[0];
+        [Tooltip("その構えでの模型の根の置き場。人の根のローカル（seat と同じ）")]
+        [SerializeField] Vector3 shiftSeat;
+
         [Header("持ち物")]
         [Tooltip("骨に付いて動く持ち物。人の根の子に置き、こまの頭ごとに骨の所へ据え直す")]
         [SerializeField] Transform[] carried = new Transform[0];
@@ -173,6 +193,13 @@ namespace HalfAware
         /// <summary>演出が掛けている形の番号（-1 で掛けない）と効き</summary>
         int pose = -1;
         float poseWeight;
+        /// <summary>表情ごとの効き（<see cref="Mood"/>）</summary>
+        float[] moods = new float[0];
+        /// <summary>頭の傾け（度。顔の向きを軸に、正で本人の右の耳が下がる）と伏せ（度。正で下を向く）</summary>
+        float leanRoll;
+        float leanBow;
+        /// <summary>顎の開き。度</summary>
+        float jawOpen;
 
         public Transform Body { get { return body; } }
         public AnimationClip Idle { get { return idle; } }
@@ -180,6 +207,29 @@ namespace HalfAware
         public AnimationClip Run { get { return run; } }
         public bool Seated { get { return seated; } }
         public Vector3 Seat { get { return seat; } }
+
+        /// <summary>もう一つの構えへどれだけ移ったか（<see cref="Shift"/>）。0 で元の構え</summary>
+        public float Shifted { get { return shift; } }
+
+        /// <summary>もう一つの構えでの模型の根の置き場（人の根のローカル）</summary>
+        public Vector3 ShiftSeat { get { return shiftSeat; } }
+
+        /// <summary>もう一つの構えを持つか</summary>
+        public bool CanShift { get { return shifted.Length > 0; } }
+
+        /// <summary>
+        /// 演出がもう一つの構え（座る・立つ）へ weight（0〜1）だけ移らせる。骨は元の構えから構えの向きへ寄り、
+        /// 模型の根も seat から構えの置き場へ寄る。効くのは次のこまの頭から（形の <see cref="Pose"/> と同じ）
+        /// </summary>
+        public void Shift(float weight)
+        {
+            shift = Mathf.Clamp01(weight);
+        }
+
+        float shift;
+
+        /// <summary>いまの模型の根の置き場。もう一つの構えへ移った分だけ寄せる</summary>
+        Vector3 SeatNow { get { return shift > 0f && shifted.Length > 0 ? Vector3.Lerp(seat, shiftSeat, shift) : seat; } }
         public float[] Strides { get { return strides; } }
         public float RunStride { get { return runStride; } }
         public Gait Current { get { return gait; } }
@@ -218,6 +268,42 @@ namespace HalfAware
         {
             if (graph.IsValid()) Evaluate();
         }
+
+        /// <summary>演出が掛けられる表情の数（<see cref="Mood"/>）</summary>
+        public int MoodCount { get { return faced.Length > 0 ? faceShift.Length / faced.Length : 0; } }
+
+        /// <summary>表情 index の効き（0〜1）。掛けていなければ 0</summary>
+        public float MoodWeight(int index)
+        {
+            return index >= 0 && index < moods.Length ? moods[index] : 0f;
+        }
+
+        /// <summary>
+        /// 演出が表情 index を weight（0〜1）だけ掛ける。表情は重ねて掛けられる（ずらしを足す）。
+        /// 形（<see cref="Pose"/>）と同じく、効くのは次のこまの頭から
+        /// </summary>
+        public void Mood(int index, float weight)
+        {
+            if (index < 0) return;
+            if (moods.Length <= index) System.Array.Resize(ref moods, index + 1);
+            moods[index] = Mathf.Clamp01(weight);
+        }
+
+        /// <summary>頭を傾ける（roll、度。顔の向きを軸に、正で本人の右の耳が下がる）と、伏せる（bow、度。正で下を向く）。主の目へ向けた後に重ねる</summary>
+        public void Lean(float roll, float bow)
+        {
+            leanRoll = roll;
+            leanBow = bow;
+        }
+
+        /// <summary>顎を degrees 度だけ開ける。0 で閉じる</summary>
+        public void Jaw(float degrees)
+        {
+            jawOpen = degrees;
+        }
+
+        /// <summary>今の頭の傾けと伏せ（度）と、顎の開き（度）</summary>
+        public Vector3 Leaning { get { return new Vector3(leanRoll, leanBow, jawOpen); } }
 
         /// <summary>その人の自然な歩きの速さ。m/s。歩きの動きのままの歩幅で一周期に進む m と、一周期の秒の比</summary>
         public float Natural
@@ -412,7 +498,7 @@ namespace HalfAware
         void Hold()
         {
             last = transform.position;
-            heldAt = transform.TransformPoint(seat);
+            heldAt = transform.TransformPoint(SeatNow);
             heldYaw = transform.eulerAngles.y;
         }
 
@@ -445,7 +531,7 @@ namespace HalfAware
             if (gait != Gait.Stand && moved.sqrMagnitude > 1e-6f)
                 toward = Mathf.Atan2(moved.x, moved.z) * Mathf.Rad2Deg;
             heldYaw = Mathf.MoveTowardsAngle(heldYaw, toward, TurnPerTick * n);
-            heldAt = transform.TransformPoint(seat);
+            heldAt = transform.TransformPoint(SeatNow);
             gazeBudget = GazePerTick * n;
             // 歩き出したら、据えた形をこまごとに少しずつ解く
             if (LetGo()) letGo = Mathf.Min(1f, letGo + span / LetGoSeconds);
@@ -547,9 +633,11 @@ namespace HalfAware
             }
             for (var i = 0; i < feet.Length && i < ankles.Length; i++)
                 if (feet[i] != null && ankles[i] != null) feet[i].position = ankles[i].position;
+            Shifting();
             Posed();
             // 首と頭は持ち物より先に回す（イヤホンは頭に付いてくる）
             Gaze();
+            Face();
             for (var i = 0; i < carried.Length && i < carriers.Length && i < carryAt.Length && i < carryTurn.Length; i++)
             {
                 if (carried[i] == null || carriers[i] == null) continue;
@@ -572,6 +660,19 @@ namespace HalfAware
                 if (posed[i] == null || k >= poses.Length) continue;
                 var want = frame * poses[k];
                 posed[i].rotation = poseWeight >= 1f ? want : Quaternion.Slerp(posed[i].rotation, want, poseWeight);
+            }
+        }
+
+        /// <summary>もう一つの構え（<see cref="Shift"/>）を置く。親の骨から順に、いまの向きから構えの向きへ移った分だけ寄せる</summary>
+        void Shifting()
+        {
+            if (shift <= 0f || body == null) return;
+            var frame = body.rotation;
+            for (var i = 0; i < shifted.Length && i < shifts.Length; i++)
+            {
+                if (shifted[i] == null) continue;
+                var want = frame * shifts[i];
+                shifted[i].rotation = shift >= 1f ? want : Quaternion.Slerp(shifted[i].rotation, want, shift);
             }
         }
 
@@ -614,6 +715,36 @@ namespace HalfAware
                 neck.rotation = Quaternion.Slerp(Quaternion.identity, turn, NeckShare) * neck.rotation;
             }
             head.rotation = Quaternion.FromToRotation(head.rotation * headAim, aim) * head.rotation;
+        }
+
+        /// <summary>
+        /// 演出が掛けた表情を置く。頭の傾けと伏せは主の目へ向けた後の頭に重ねる。
+        /// 顔の骨は素の位置にずらしの和を足した所へ、顎は素の向きから開けた向きへ、どちらも絶対の値で書く（何度重ねても同じ形）。
+        /// 顔の骨を持たない人（組み立てで繋いでいない人）は何もしない
+        /// </summary>
+        void Face()
+        {
+            if (head != null && body != null && (Mathf.Abs(leanRoll) > 1e-3f || Mathf.Abs(leanBow) > 1e-3f))
+            {
+                var aim = head.rotation * headAim;
+                head.rotation = Quaternion.AngleAxis(-leanRoll, aim) * Quaternion.AngleAxis(leanBow, body.right) * head.rotation;
+            }
+            var n = faced.Length;
+            if (n > 0 && faceRest.Length == n)
+            {
+                for (var i = 0; i < n; i++)
+                {
+                    if (faced[i] == null) continue;
+                    var at = faceRest[i];
+                    for (var m = 0; m < moods.Length; m++)
+                    {
+                        var k = m * n + i;
+                        if (moods[m] > 0f && k < faceShift.Length) at += faceShift[k] * moods[m];
+                    }
+                    faced[i].localPosition = at;
+                }
+            }
+            if (jaw != null) jaw.localRotation = jawRest * Quaternion.Euler(0f, 0f, jawOpen);
         }
 
         /// <summary>世界の向きを、体から見た横と縦の度へ（x は右が正、y は下が正）</summary>

@@ -7,18 +7,19 @@ using UnityEngine;
 namespace HalfAware.Tests
 {
     /// <summary>
-    /// 場面 4 の会話が、設計書 7 節と一字一句合っているかを見る。
-    /// **設計書が正で、コードはその写し。** 7 節を読んで、記憶ごとに一行目・行・相手の替わる所・〔区切り〕を比べる。
+    /// 場面 4 の会話が、台詞の原稿（<c>docs/scenario/04-dive.md</c>）と一字一句合っているかを見る。
+    /// **原稿が元で、コードはその写し。** 原稿の記憶ごとに、名を呼ぶ声（一行目）・行・相手の替わる所・〔区切り〕を比べる。
+    /// 設計書 7 節の会話は初めの叩き台で、行を削った今の文面は原稿にだけある。
     ///
-    /// 相手の名前は、設計書は人の名前（ハンナ）、一覧は記憶に置く人の名前（Mother）で書くので、
+    /// 相手の名前は、原稿は人の名前（ハンナ）、一覧は記憶に置く人の名前（Mother）で書くので、
     /// 字では比べない。記憶ごとに「同じ人はいつも同じ名前、違う人は違う名前」になっているかを見る
     /// </summary>
     public class DiveRosterSpecTests
     {
         const string RosterPath = "Assets/Data/DiveRoster.asset";
-        const string SpecPath = "../docs/superpowers/specs/2026-09-21-dive-scene-design.md";
+        const string SpecPath = "../docs/scenario/04-dive.md";
 
-        /// <summary>設計書 7 節の記憶一本</summary>
+        /// <summary>原稿の記憶一本</summary>
         sealed class Written
         {
             public string title;
@@ -35,29 +36,32 @@ namespace HalfAware.Tests
         static List<Written> Read()
         {
             var path = Path.GetFullPath(Path.Combine(Application.dataPath, "..", SpecPath));
-            Assert.That(File.Exists(path), Is.True, "設計書が無い: " + path);
+            Assert.That(File.Exists(path), Is.True, "原稿が無い: " + path);
             var text = File.ReadAllText(path).Replace("\r\n", "\n");
-            var head = text.IndexOf("\n## 7. ");
-            var tail = text.IndexOf("\n## 8. ");
-            Assert.That(head, Is.GreaterThan(0), "設計書に 7 節が無い");
-            Assert.That(tail, Is.GreaterThan(head), "設計書に 8 節が無い");
+            var head = text.IndexOf("\n## 記憶1　");
+            var tail = text.IndexOf("\n## 台詞以外");
+            Assert.That(head, Is.GreaterThan(0), "原稿に記憶1が無い");
+            Assert.That(tail, Is.GreaterThan(head), "原稿に「台詞以外に画面に出る字」の節が無い");
             var section = text.Substring(head, tail - head);
 
             var all = new List<Written>();
             Written now = null;
             var pending = false;
+            var calling = false;
             foreach (var raw in section.Split('\n'))
             {
                 var line = raw.TrimEnd();
-                if (line.StartsWith("### "))
+                if (line.StartsWith("## 記憶"))
                 {
-                    now = new Written { title = line.Substring(4) };
+                    now = new Written { title = line.Substring(3) };
                     all.Add(now);
                     pending = false;
+                    calling = false;
                     continue;
                 }
                 if (now == null) continue;
-                if (line.StartsWith("一行目: ")) { now.first = line.Substring("一行目: ".Length); continue; }
+                if (line == "**名を呼ぶ声**") { calling = true; continue; }
+                if (calling && line.StartsWith("- ")) { now.first = line.Substring(2); calling = false; continue; }
                 if (line.StartsWith("**相手: "))
                 {
                     var end = line.IndexOf("**", 2);
@@ -95,7 +99,7 @@ namespace HalfAware.Tests
             }
         }
 
-        // 一行目と、二行目からの行が、設計書 7 節と一字一句同じ（全角の空白・句読点・記号も）
+        // 一行目と、二行目からの行が、原稿と一字一句同じ（全角の空白・句読点・記号も）
         [Test]
         public void EveryLineIsCopiedWordForWord()
         {
@@ -113,7 +117,7 @@ namespace HalfAware.Tests
             }
         }
 
-        // 会話の分かれ目（相手の替わる所と〔区切り〕）が設計書と同じ。どの行も相手を持つ
+        // 会話の分かれ目（相手の替わる所と〔区切り〕）が原稿と同じ。どの行も相手を持つ
         [Test]
         public void TalksSplitWhereTheSpecSplitsThem()
         {

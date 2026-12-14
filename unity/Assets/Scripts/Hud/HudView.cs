@@ -456,6 +456,90 @@ namespace HalfAware
             SetAlpha(curtainLayer, covered ? 1f : 0f);
         }
 
+        // ---- 場面 4 の渡ると切断（設計書 2026-12-14 の 3.2 節の 10） ----------------------
+
+        /// <summary>角の白い膜の、組み立てで決めた角の濃さ。初めて <see cref="HazeBoost"/> を呼んだ時に覚える</summary>
+        float hazeDepth = -1f;
+
+        /// <summary>
+        /// 角の白い膜を濃くする。boost は組み立てで決めた角の濃さに足す割合（0 で元のまま、1 で倍）。
+        /// 記憶から記憶へ渡る瞬間に一度だけ濃くして戻す（DiveDirector）
+        /// </summary>
+        public void HazeBoost(float boost)
+        {
+            if (hazeLayer == null) return;
+            if (hazeDepth < 0f) hazeDepth = hazeLayer.Depth;
+            hazeLayer.Depth = Mathf.Clamp01(hazeDepth * (1f + Mathf.Max(0f, boost)));
+        }
+
+        /// <summary>
+        /// 最後のこま shot を、真ん中に縦の筋を入れてから左右の二枚に割り、seconds 秒で画面の外へ開く。割れ目の奥は黒。
+        /// 場面 4 の「切断」。終わった後も黒を残す（次の場面を読むまで）
+        /// </summary>
+        public IEnumerator Tear(Texture shot, float seconds)
+        {
+            var root = new GameObject("Tear", typeof(RectTransform)).GetComponent<RectTransform>();
+            root.SetParent(transform, false);
+            Stretch(root, 0f);
+            root.SetAsLastSibling();
+            var black = new GameObject("Black", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            black.rectTransform.SetParent(root, false);
+            Stretch(black.rectTransform, Overscan);
+            black.color = Color.black;
+            black.raycastTarget = false;
+            var halves = new RawImage[2];
+            for (var i = 0; i < 2; i++)
+            {
+                var half = new GameObject(i == 0 ? "Left" : "Right", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
+                var rt = half.rectTransform;
+                rt.SetParent(root, false);
+                rt.anchorMin = new Vector2(i * 0.5f, 0f);
+                rt.anchorMax = new Vector2(0.5f + i * 0.5f, 1f);
+                rt.offsetMin = Vector2.zero;
+                rt.offsetMax = Vector2.zero;
+                half.texture = shot;
+                half.uvRect = new Rect(i * 0.5f, 0f, 0.5f, 1f);
+                half.color = shot != null ? Color.white : Color.black;
+                half.raycastTarget = false;
+                halves[i] = half;
+            }
+            // 縦の筋。割れ始める前の一瞬だけ、真ん中に白く光る
+            var seam = new GameObject("Seam", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            seam.rectTransform.SetParent(root, false);
+            seam.rectTransform.anchorMin = new Vector2(0.5f, 0f);
+            seam.rectTransform.anchorMax = new Vector2(0.5f, 1f);
+            seam.rectTransform.sizeDelta = new Vector2(TearSeam, 0f);
+            seam.color = new Color(0.85f, 1f, 0.9f, 0.9f);
+            seam.raycastTarget = false;
+            var width = root.rect.width + Overscan * 2f;
+            var lead = Mathf.Min(TearLead, seconds * 0.3f);
+            for (var t = 0f; t < seconds; t += Time.unscaledDeltaTime)
+            {
+                var open = t < lead ? 0f : Mathf.SmoothStep(0f, 1f, (t - lead) / Mathf.Max(1e-3f, seconds - lead));
+                // 開くほど筋は黒い割れ目に呑まれる
+                seam.color = new Color(0.85f, 1f, 0.9f, 0.9f * (1f - open));
+                halves[0].rectTransform.anchoredPosition = new Vector2(-open * width * 0.5f, 0f);
+                halves[1].rectTransform.anchoredPosition = new Vector2(open * width * 0.5f, 0f);
+                yield return null;
+            }
+            halves[0].gameObject.SetActive(false);
+            halves[1].gameObject.SetActive(false);
+            seam.gameObject.SetActive(false);
+        }
+
+        /// <summary>裂ける前に縦の筋だけが見える秒</summary>
+        const float TearLead = 0.08f;
+        /// <summary>縦の筋の太さ。基準 1280×720 の px</summary>
+        const float TearSeam = 6f;
+
+        static void Stretch(RectTransform rt, float overscan)
+        {
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = new Vector2(-overscan, -overscan);
+            rt.offsetMax = new Vector2(overscan, overscan);
+        }
+
         static void SetAlpha(Image layer, float alpha)
         {
             if (layer == null) return;

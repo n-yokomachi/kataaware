@@ -844,6 +844,18 @@ namespace HalfAware.EditorTools
         /// </summary>
         public static string Game(int which, Vector3 foot, string target, string path, float strain = 1f, float at = -1f, float lift = 0f, bool watch = true, bool board = false)
         {
+            return Game(which, foot, target, path, strain, at, lift, watch, board, -1, null, 0f);
+        }
+
+        /// <summary>
+        /// <see cref="Game(int, Vector3, string, string, float, float, float, bool, bool)"/> に、台詞の合図の行数 <paramref name="spoken"/>（0 以上なら
+        /// 持ち物（<see cref="Handed"/>）と仕草（<see cref="Gesture"/>）をその行数の所へ。仕草は合図から十分たった形）と、
+        /// 目の高さ <paramref name="eyeHeight"/>（0 より大きければ一覧の値の代わりに。座って始まる記憶の立った高さ）と、
+        /// 目の向きのずらし <paramref name="turn"/>（度。相手から横へ外して撮る。板を画面の端へ寄せて見る）を足した物
+        /// </summary>
+        public static string Game(int which, Vector3 foot, string target, string path, float strain, float at, float lift, bool watch, bool board,
+            int spoken, System.Action<Transform> setup, float eyeHeight, float turn = 0f)
+        {
             var take = TakeAt(which);
             if (take == null) return "記憶 " + which + " が無い";
             var roster = UnityEditor.AssetDatabase.LoadAssetAtPath<DiveRoster>(BuildDive.RosterPath);
@@ -875,11 +887,24 @@ namespace HalfAware.EditorTools
                 {
                     var sky = CheckDiveSky.SkyOf(placeId);
                     sky.Apply(null);
+                    if (spoken >= 0)
+                    {
+                        foreach (var h in take.GetComponentsInChildren<Handed>(true)) h.Show(spoken);
+                        foreach (var g in take.GetComponentsInChildren<Gesture>(true)) { g.Show(spoken, 0f, true); g.Show(spoken, 60f, true); }
+                    }
+                    if (setup != null) setup(take);
                     foreach (var m in take.GetComponentsInChildren<Mover>(true))
                     {
                         m.Play(at < 0f ? m.Until + 1f : at);
                         var motion = m.GetComponent<PersonMotion>();
                         if (motion != null) motion.Still();
+                    }
+                    foreach (var motion in take.GetComponentsInChildren<PersonMotion>(true))
+                    {
+                        motion.Still();
+                        // エディタでは模型の根をこまの頭で置き直さないので、もう一つの構えへ移った置き場はここで据える
+                        if (motion.CanShift && motion.Body != null)
+                            motion.Body.localPosition = Vector3.Lerp(motion.Seat, motion.ShiftSeat, motion.Shifted);
                     }
                     Physics.SyncTransforms();
 
@@ -891,8 +916,8 @@ namespace HalfAware.EditorTools
                     var box = BodyBox(who);
                     var aim = new Vector3(box.center.x, box.min.y + box.size.y * (0.78f + lift), box.center.z);
                     var flat = aim - footWorld; flat.y = 0f;
-                    var yaw = Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg;
-                    var eye = footWorld + Quaternion.Euler(0f, yaw, 0f) * new Vector3(0f, entry.eyeHeight, 0.22f);
+                    var yaw = Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg + turn;
+                    var eye = footWorld + Quaternion.Euler(0f, yaw, 0f) * new Vector3(0f, eyeHeight > 0f ? eyeHeight : entry.eyeHeight, 0.22f);
                     var look = aim - eye;
                     var pitch = Mathf.Atan2(-look.y, new Vector2(look.x, look.z).magnitude) * Mathf.Rad2Deg;
 
@@ -927,6 +952,8 @@ namespace HalfAware.EditorTools
                         Physics.SyncTransforms();
                         var goes = -1;
                         foreach (var s in entry.seen) if (s.name == target) goes = s.target;
+                        var tk = take.GetComponent<Take>();
+                        panel.Avoid(tk != null ? tk.People : null);
                         panel.Show(who, entry.row, goes >= 0 && goes < roster.Count ? roster[goes].row : "");
                         var pt = panel.transform;
                         boardNote = string.Format("、板は目から {0:F2} m・大きさ {1:F2}・見かけの丈 {2:F1} 度", Vector3.Distance(eye, pt.position), pt.localScale.x,
@@ -948,10 +975,18 @@ namespace HalfAware.EditorTools
                 if (eyeGo != null) Object.DestroyImmediate(eyeGo);
                 foreach (var kv in kept) if (kv.Key != null) kv.Key.localPosition = kv.Value;
                 foreach (var kv in turned) if (kv.Key != null) kv.Key.localRotation = kv.Value;
-                foreach (var motion in take.GetComponentsInChildren<PersonMotion>(true)) motion.Watch(null);
+                foreach (var motion in take.GetComponentsInChildren<PersonMotion>(true))
+                {
+                    motion.Watch(null);
+                    motion.Pose(-1, 0f);
+                    motion.Shift(0f);
+                    if (motion.CanShift && motion.Body != null) motion.Body.localPosition = motion.Seat;
+                }
+                foreach (var h in take.GetComponentsInChildren<Handed>(true)) h.Show(0);
                 if (panel != null)
                 {
                     panel.Hide();
+                    panel.Avoid(null);
                     panel.gameObject.SetActive(panelActive);
                     panel.transform.SetPositionAndRotation(panelPos, panelRot);
                     panel.transform.localScale = panelScale;
