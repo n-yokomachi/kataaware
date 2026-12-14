@@ -1,4 +1,4 @@
-using NUnit.Framework;
+﻿using NUnit.Framework;
 using UnityEngine;
 
 namespace HalfAware.Tests
@@ -108,6 +108,26 @@ namespace HalfAware.Tests
             StringAssert.Contains(Reunion.HeroineName, Reunion.TwinSays);
         }
 
+        [Test]
+        public void TheHeroineRowIsWrittenLikeTheMemoryRows()
+        {
+            // 記憶の右上の行と同じ書式（性別・年・『名』・日時を全角の空白で区切る）
+            Assert.AreEqual("女　32　『ローズ』　2166/08/16 06:34", Reunion.Row);
+            Assert.AreEqual(GardenMemory.Row.Split('　').Length, Reunion.Row.Split('　').Length);
+            Assert.AreEqual("ローズ", Reunion.HeroineName);
+        }
+
+        [Test]
+        public void TheMonologuesAreWhatTheManuscriptSays()
+        {
+            CollectionAssert.AreEqual(new[] { "目の前の女性は私と同じ顔をしていた。" }, Reunion.SameFaceLines);
+            Assert.AreEqual(1, Reunion.LastLines.Length);
+            // 原稿の <br/> は改行にして写す
+            StringAssert.Contains("\n", Reunion.LastLines[0]);
+            StringAssert.StartsWith("私はようやく気付いた。", Reunion.LastLines[0]);
+            StringAssert.EndsWith("私自身だった。", Reunion.LastLines[0]);
+        }
+
         // ---- 段の進み --------------------------------------------------------------
 
         [Test]
@@ -174,36 +194,38 @@ namespace HalfAware.Tests
         // ---- 場面 10 の曲 ------------------------------------------------------------
 
         [Test]
-        public void TheReunionMusicStartsAtTheHeadAndFadesWithTheBlack()
+        public void TheVillageMusicHushesAtTheDoorAndTheReunionMusicComesInAtTheTouch()
         {
             var clip = AudioClip.Create("TestReunion", 44100, 2, 44100, false);
+            var village = AudioClip.Create("TestVillage", 44100, 2, 44100, false);
             var table = ScriptableObject.CreateInstance<MusicTable>();
-            table.tracks = new[] { new MusicTable.Track { cue = MusicCue.Reunion, clip = clip, volume = 0.5f, fadeIn = 3f, crossFade = 6f } };
+            table.tracks = new[]
+            {
+                new MusicTable.Track { cue = MusicCue.Reunion, clip = clip, volume = 0.5f, fadeIn = 3f, crossFade = 6f },
+                new MusicTable.Track { cue = MusicCue.Village, clip = village, volume = 0.5f, fadeIn = 3f, crossFade = 6f },
+            };
             var bed = MusicBed.Make(table);
             var go = new GameObject("ReunionDirector");
             try
             {
                 var d = go.AddComponent<ReunionDirector>();
-                // 卓の前で独白を送った時（場面 10 の頭）
+                bed.Request(MusicCue.Village, 0f);
+                // テーブルの独白を送った時（場面 10 の頭）は、まだ村の曲のまま
                 d.Begin();
-                Assert.AreEqual(MusicCue.Reunion, MusicBed.Current);
-                // 思い出した時とデバッグの一覧から入った時（卓の前に立たせて頭から）も鳴らす
-                bed.Mix.Stop();
-                Assert.AreEqual(MusicCue.None, MusicBed.Current);
-                d.OpenAtTable();
-                Assert.AreEqual(MusicCue.Reunion, MusicBed.Current);
-                // 最後の独白を送ると、黒へ落とすのと同じ秒で消える
-                d.Step(d.ReleaseAt + 0.1f, false);
-                d.Step(0.1f, false);
-                d.Step(5f, false);
-                d.Step(5f, false);
-                d.Step(0.1f, true);
-                d.Step(0.1f, true);
-                d.Step(0.1f, true);
-                Assert.AreEqual(ReunionDirector.Beat.Closing, d.Current);
-                Assert.AreEqual(MusicCue.None, MusicBed.Current, "消え始めた曲は、いま流している曲に数えない");
+                Assert.AreEqual(MusicCue.Village, MusicBed.Current);
+                // 裏口が開くと村の曲を絞る（鳥の声だけ残す）
+                d.Step(1f, false);
+                Assert.AreEqual(MusicCue.None, MusicBed.Current, "戸が開いた所で村の曲が消え始める");
                 Assert.IsTrue(bed.Mix.Front.Fading);
-                Assert.AreEqual(2.2f, bed.Mix.Front.Left, 0.05f, "暗転の秒");
+                Assert.AreEqual(2f, bed.Mix.Front.Left, 0.05f, "2 秒で絞る");
+                // 頬に触れた所で場面 10 の曲が入る
+                d.Step(d.ReleaseAt, false);
+                d.Step(0.1f, false);
+                d.Step(0.1f, false);
+                Assert.AreEqual(ReunionDirector.Beat.Touch, d.Current);
+                Assert.AreNotEqual(MusicCue.Reunion, MusicBed.Current, "手が届くまでは入らない");
+                d.Step(2.3f, false);
+                Assert.AreEqual(MusicCue.Reunion, MusicBed.Current);
             }
             finally
             {
@@ -211,6 +233,24 @@ namespace HalfAware.Tests
                 bed.Dispose();
                 Object.DestroyImmediate(table);
                 Object.DestroyImmediate(clip);
+                Object.DestroyImmediate(village);
+            }
+        }
+
+        [Test]
+        public void FromTheHeadTheDoorWaitsForTheFadeIn()
+        {
+            var go = new GameObject("ReunionDirector");
+            try
+            {
+                var d = go.AddComponent<ReunionDirector>();
+                d.OpenAtTable();
+                Assert.AreEqual(ReunionDirector.Beat.Door, d.Current);
+                Assert.Less(d.Clock, 0f, "黒から明ける間は戸を開けない");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
             }
         }
 
@@ -258,21 +298,36 @@ namespace HalfAware.Tests
                 Assert.AreEqual(ReunionDirector.Beat.Touch, d.Current);
                 d.Step(5f, false);
                 Assert.AreEqual(ReunionDirector.Beat.Montage, d.Current);
-                // モンタージュは三枚。(a)・(b)・(c)
+                // 一枚目（場面 1 の映り込み）は決まった秒で二枚目へ
                 Assert.AreEqual(0, d.MontageFrame);
-                d.Step(1.3f, false);
+                d.Step(1.0f, true);
+                Assert.AreEqual(0, d.MontageFrame, "一枚目は送れない");
+                d.Step(1.1f, false);
                 Assert.AreEqual(1, d.MontageFrame);
-                d.Step(1.3f, false);
-                Assert.AreEqual(2, d.MontageFrame);
-                d.Step(1.3f, false);
-                Assert.AreEqual(ReunionDirector.Beat.Voice, d.Current);
-                // 言葉と独白は E で送るまで残る
+                // 二枚目（片割れの口元）は少し置いてから独白を出し、E で送るまで残る
+                Assert.AreEqual(-1, d.Page);
+                d.Step(1.1f, false);
+                Assert.AreEqual(0, d.Page);
                 d.Step(10f, false);
-                Assert.AreEqual(ReunionDirector.Beat.Voice, d.Current);
+                Assert.AreEqual(1, d.MontageFrame);
+                for (var i = 0; i < Reunion.SameFaceLines.Length; i++) d.Step(0.1f, true);
+                // 三枚目（庭の女性）で聞き取れなかった言葉
+                Assert.AreEqual(2, d.MontageFrame);
+                d.Step(1.1f, false);
+                Assert.AreEqual(0, d.Page);
                 d.Step(0.1f, true);
+                // 今の場面へ戻って最後の独白
+                Assert.AreEqual(ReunionDirector.Beat.Last, d.Current);
+                Assert.AreEqual(-1, d.MontageFrame);
+                d.Step(10f, false);
+                Assert.AreEqual(ReunionDirector.Beat.Last, d.Current);
+                for (var i = 0; i < Reunion.LastLines.Length; i++) d.Step(0.1f, true);
+                // 片割れが名を呼ぶ。口が動き出して少し後に一行が出て、E で暗転
                 Assert.AreEqual(ReunionDirector.Beat.Words, d.Current);
                 d.Step(0.1f, true);
-                Assert.AreEqual(ReunionDirector.Beat.Last, d.Current);
+                Assert.AreEqual(ReunionDirector.Beat.Words, d.Current, "一行が出る前の E は送らない");
+                d.Step(0.5f, false);
+                Assert.AreEqual(0, d.Page);
                 d.Step(0.1f, true);
                 Assert.AreEqual(ReunionDirector.Beat.Closing, d.Current);
                 // 黒へ落として、クリアの印を付ける。タイトルと終わりのクレジットはエンディングの場面が受け持つ

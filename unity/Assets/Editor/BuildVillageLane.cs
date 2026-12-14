@@ -294,6 +294,26 @@ namespace HalfAware.EditorTools
         /// 石の家は妻を屋根の上へ立ち上げて笠石を載せ、ほかは屋根を妻の外へ少し出す（けらば）。
         /// 茅は厚みを持たせ、軒を深く出して、棟に押さえの帯を巻く
         /// </summary>
+        /// <summary>
+        /// 路地の家 house（"A"・"B"・"C"・"D"）の i 番目の煙突の、土管の口の少し上（煙の出る所）。<see cref="Roof"/> の煙突と同じ式。
+        /// 朝の暮らしの煙（BuildVillageLife）が読む
+        /// </summary>
+        static Vector3 ChimneyTop(string house, int i)
+        {
+            Cottage c = null;
+            foreach (var h in new[] { HouseA(), WingA(), HouseB(), HouseC(), HouseD() })
+                if (h.Name == house) c = h;
+            if (c == null || i < 0 || i >= c.Chimneys.Length) return Vector3.zero;
+            var alongX = !c.GableFront;
+            var r0 = alongX ? c.ZMin : c.West;
+            var r1 = alongX ? c.ZMax : c.East;
+            var rc = (r0 + r1) * 0.5f;
+            var ridge = c.Eaves + (r1 - r0) * 0.5f * Mathf.Tan(c.Pitch * Mathf.Deg2Rad);
+            var top = ridge + (c.Thatch ? 1.6f : 1.3f) + 0.5f;
+            var a = c.Chimneys[i] - 0.17f;
+            return alongX ? new Vector3(a, top, rc) : new Vector3(rc, top, a);
+        }
+
         static void Roof(Banks b, Cottage c, Bank wall, float t)
         {
             // 棟の向きに合わせた座標。a が棟に沿い、r が棟を横切る

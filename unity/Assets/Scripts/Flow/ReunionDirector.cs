@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -7,33 +8,32 @@ using UnityEngine.UI;
 namespace HalfAware
 {
     /// <summary>
-    /// 場面 9 の終わりと場面 10（対面）の段の進行（シナリオ設計書 12 節）。村（<c>Village.unity</c>）の朝で、読み込みを挟まずに続ける。
+    /// 場面 9 の終わりと場面 10（対面）の段の進行（シナリオ設計書 12 節、作り込みの設計書 7 節・8 節）。村（<c>Village.unity</c>）の朝で、読み込みを挟まずに続ける。
     ///
     /// **場面 9 の終わり**
-    /// - 卓のまわりの区画（<see cref="table"/> から <see cref="zoneRadius"/>）に入ると、歩きと見回しを封じて卓の前（<see cref="headSpot"/>、卓の東）まで歩かせ、
-    ///   卓へ向かせて独白を一行出す。E で送ると場面 10 に替わる（<see cref="SaveFlow.EnterStage"/> で 10。ここが場面 10 の頭。場面 10 の曲へ渡る）
+    /// - テラスの卓（<see cref="tableItem"/>、対象の名前は「テーブル」）を調べると、目を卓へ向けて独白を一ページずつ出す（文面は村の文面の lines）。
+    ///   歩きは封じ、見回しは返す。最後のページを送ると目を裏口へ向けて場面 10 に替わる（<see cref="SaveFlow.EnterStage"/> で 10。ここが場面 10 の頭）
     ///
     /// **場面 10**
-    /// 1. 裏口が開く。戸の音、戸の板が内へ回る。目が片割れの顔へゆっくり向き（<see cref="PlayerController.Follow"/>）、片割れが戸口の暗がりから出てきて、
-    ///    プレイヤーから <see cref="stopApart"/> の所で立ち止まる
-    /// 2. 片割れが手で口元を覆い（<see cref="PersonMotion.Pose"/> の <see cref="MouthPose"/>）、一歩踏み出す。このあいだ見回しと歩きは封じる
-    /// 3. 封じを解く。プレイヤーが歩み寄る。片割れもゆっくり寄る（テラスの上だけ、<see cref="twinReach"/> まで）
-    /// 4. 目と顔が <see cref="meetDistance"/> まで近づくと、歩きと見回しを封じ、片割れがもう半歩寄って、手を頬へ伸ばす（<see cref="CheekPose"/>）。手は画面の縁から入る
-    /// 5. モンタージュ。暗転を挟まない直の切り替えで、(a) 場面 1 の端末の黒い画面に映った自分、(b) 場面 6 の続きで振り返った女性の顔、
-    ///    (c) 目の前の片割れの顔（その場の絵。頬の手はこの一枚だけ外す）
-    /// 6. 庭で聞き取れなかった言葉が、崩れずに字幕に出る（<see cref="Reunion.Voice"/>）
-    /// 7. 片割れが言う（<see cref="Reunion.TwinSays"/>）
-    /// 8. 最後の独白（<see cref="Reunion.LastLine"/>）→ 暗転（環境音と場面 10 の曲も同じ秒で絞る）
-    /// 9. クリアの印を付け（<see cref="SaveStore.MarkCleared"/>）、エンディング（<see cref="nextScene"/>、片割れを乗せたドライブとクレジット。
-    ///    シナリオ設計書 13 節、別の場面）を読む。エンディングがまだ組み立ての一覧に無い間は、タイトルの画面へ戻る
-    ///    （タイトルのカード・終わりのクレジット・エンディングの曲は、エンディングの場面が受け持つ）
+    /// 1. 裏口の戸の音が鳴って戸が内へ回る。村の曲を絞り（鳥の声だけ残す）、目は片割れの顔へ向いて追う。片割れが戸口の暗がりから出てきて、
+    ///    プレイヤーから <see cref="stopApart"/> の所で立ち止まる。歩く間は足元から小さな足音
+    /// 2. 片割れが手で口元を覆い（<see cref="MouthPose"/>）、頭を傾けて目を伏せ、一歩踏み出す。このあいだ見回しと歩きは封じる
+    /// 3. 封じを解く。片割れは卓を回り込んでプレイヤーの方へ寄ってくる（プレイヤーが動かなくても寄る。寄れば早く進む）
+    /// 4. 目と顔が <see cref="meetDistance"/> まで近づくと、歩きと見回しを封じ、片割れがもう半歩寄って、手を頬へ伸ばす（<see cref="CheekPose"/>）。
+    ///    触れた所で場面 10 の曲を小さく入れる
+    /// 5. モンタージュ。暗転を挟まない直の切り替え。(a) 場面 1 のモニターに映った自分（決まった秒）、(b) 片割れの口元（同じ構図。独白を E で送る）、
+    ///    (c) 場面 6 の続きで振り返った女性の顔（聞き取れなかった言葉を E で送る）
+    /// 6. 今の場面へ戻る（頬の手のまま）。最後の独白を E で送る
+    /// 7. 片割れの口が動いて名を呼ぶ（<see cref="Reunion.TwinSays"/>）。画面の右上に主人公の行（<see cref="Reunion.Row"/>）を出し、暗転まで残す
+    /// 8. E で暗転（環境音と場面 10 の曲も同じ秒で絞る）。クリアの印を付け、エンディング（<see cref="nextScene"/>）を読む。
+    ///    エンディングがまだ組み立ての一覧に無い間は、タイトルの画面へ戻る
     ///
     /// **村は場面 6・9・10 が同じシーン。** 場面 6（<see cref="GardenHandoff"/>）で入った時は何もしない。
     /// 場面 10 の頭から入る時（場面 10 のセーブを思い出した時と、デバッグの一覧の「対面」）は <see cref="ReunionHandoff"/> で受け取り、
-    /// 卓の前（<see cref="headSpot"/>）に立たせて黒から明ける。
+    /// テーブルの脇（<see cref="headSpot"/>）に裏口を向いて立たせて黒から明ける。戸は明け切ってから開く。
     ///
     /// **記憶するは場面 10 の頭を残す**（<see cref="ISceneMemory"/>）。場面 10 を流している間は <see cref="Settled"/> が false で、
-    /// 記憶するは場面の頭（場面 10、卓の前）を書く。場面 9 の間は邪魔しない（独白の間も、区画の中の立ち位置のまま残る。思い出すと独白からやり直す）。
+    /// 記憶するは場面の頭（場面 10、テーブルの脇）を書く。場面 9 の間は邪魔しない（テーブルの独白の間に思い出すと、テーブルを調べる前に戻る）。
     ///
     /// エディタで撮るときは、<see cref="Begin"/>・<see cref="Step"/> を直に呼び、人の動き（<see cref="PersonMotion.Step"/>・<see cref="PersonMotion.Late"/>）は呼び手が回す
     /// </summary>
@@ -45,11 +45,9 @@ namespace HalfAware
         {
             /// <summary>場面 6（庭の記憶）。何もしない</summary>
             Off,
-            /// <summary>場面 9。卓のまわりの区画に入るのを待つ</summary>
+            /// <summary>場面 9。テーブルを調べるのを待つ</summary>
             Waiting,
-            /// <summary>場面 9 の終わり。区画に入った所から、卓の前（<see cref="headSpot"/>）へ歩かせ、卓へ向かせる</summary>
-            Arriving,
-            /// <summary>場面 9 の終わり。卓の前の独白を E で送るのを待つ</summary>
+            /// <summary>場面 9 の終わり。テーブルの独白を E で送る</summary>
             Musing,
             /// <summary>場面 10 の頭から、裏口が開いて片割れが出てきて、口元を覆い、一歩踏み出すまで。見回しと歩きは封じる</summary>
             Door,
@@ -57,14 +55,12 @@ namespace HalfAware
             Approach,
             /// <summary>頬に触れる</summary>
             Touch,
-            /// <summary>モンタージュ</summary>
+            /// <summary>モンタージュ（三枚と、その上の独白と聞こえた言葉）</summary>
             Montage,
-            /// <summary>庭で聞き取れなかった言葉</summary>
-            Voice,
-            /// <summary>片割れの言葉</summary>
-            Words,
-            /// <summary>最後の独白</summary>
+            /// <summary>今の場面へ戻った最後の独白</summary>
             Last,
+            /// <summary>片割れが名を呼ぶ</summary>
+            Words,
             /// <summary>暗転</summary>
             Closing,
             /// <summary>クリアの印を付けて、エンディングを読んだ</summary>
@@ -75,10 +71,16 @@ namespace HalfAware
         public const int MouthPose = 0;
         /// <summary>頬へ伸ばす手</summary>
         public const int CheekPose = 1;
+        /// <summary>片割れの表情の番号（<see cref="PersonMotion.Mood"/>）。目を伏せ、眉の内を上げる</summary>
+        public const int MovedMood = 0;
+        /// <summary>名を呼ぶ所で口元を緩める</summary>
+        public const int EaseMood = 1;
 
         [Header("繋ぎ")]
         [SerializeField] PlayerController player;
         [SerializeField] HudView hud;
+        [Tooltip("画面の右上の行（記憶の右上の行と同じ字）。名を呼ばれた所で主人公の行を出す")]
+        [SerializeField] TMP_Text caption;
         [Tooltip("場面 10 だけで起こす物の入れ物（片割れ）。シーンには伏せて置く")]
         [SerializeField] GameObject reunion;
         [Tooltip("片割れの根。人の動きを持つ")]
@@ -89,24 +91,21 @@ namespace HalfAware
         [SerializeField] SwingGate[] gates = new SwingGate[0];
         [Tooltip("村の環境音。暗転で絞る")]
         [SerializeField] VillageAmbience ambience;
+        [Tooltip("裏口が開く所で絞る朝の暮らしの音（台所の窓の音など）。鳥の声は残す")]
+        [SerializeField] AudioSource[] lifeSounds = new AudioSource[0];
         [Tooltip("場面 10 の間だけ点ける、片割れの顔を起こす灯り。無ければ点けない")]
         [SerializeField] Light faceLight;
 
-        [Header("卓")]
-        [Tooltip("白いパラソルの卓の足元")]
-        [SerializeField] Vector3 table;
-        [Tooltip("卓のまわりの区画。卓の芯から、上から見てこの内に入ると場面 9 が終わる。m")]
-        [SerializeField] float zoneRadius = 2.2f;
-        [Tooltip("卓の前（場面 10 の頭）の足元。区画に入るとここへ歩かせる。セーブを思い出した時とデバッグの一覧から入った時もここに立たせる。" +
-            "卓の東、裏口の側。ここから裏口は斜め前に見え、パラソルの傘は後ろになる")]
+        [Header("テーブル")]
+        [Tooltip("テーブルを調べる対象。位置と案内の文と独白（村の文面の label と lines）を持つ")]
+        [SerializeField] Interactable tableItem;
+        [Tooltip("場面 10 の頭の足元。テーブルの脇（場面 6 で主が座っていた椅子の脇）。セーブを思い出した時とデバッグの一覧から入った時にここに立たせる")]
         [SerializeField] Vector3 headSpot;
-        [Tooltip("そこでの体の向き。度（+z が 0 で東回り）。卓を向く")]
-        [SerializeField] float headYaw = 250f;
-        [Tooltip("卓の前へ歩かせる速さ。m/s")]
-        [SerializeField] float arriveSpeed = 1.2f;
-        [Tooltip("卓の前へ歩かせる時に避ける、卓と椅子の広がり（上から見て）。x の小・大、z の小・大")]
+        [Tooltip("そこでの体の向き。度（+z が 0 で東回り）。裏口を向く")]
+        [SerializeField] float headYaw = 115f;
+        [Tooltip("片割れが卓を回り込む時に避ける、卓と椅子の広がり（上から見て）。x の小・大、z の小・大")]
         [SerializeField] Vector4 tableBox = new Vector4(-3.2f, -0.4f, 15.5f, 18.3f);
-        [Tooltip("場面 10 の頭から入った時に、黒から明ける秒")]
+        [Tooltip("場面 10 の頭から入った時に、黒から明ける秒。戸はその後に開く")]
         [SerializeField] float openSeconds = 1.2f;
 
         [Header("裏口")]
@@ -114,18 +113,21 @@ namespace HalfAware
         [SerializeField] float doorOpenYaw = -88f;
         [Tooltip("戸が開き切るまでの秒")]
         [SerializeField] float doorSeconds = 1.1f;
-        [Tooltip("戸の音。裏口に置いた 3D の音源")]
+        [Tooltip("戸の音。裏口に置いた 3D の音源（木の勝手口の掛け金を外して開ける録音）")]
         [SerializeField] AudioSource doorSound;
-        [Tooltip("戸の音を鳴らす長さ。秒（開ける所だけ。0 なら終わりまで）")]
-        [SerializeField] float doorSoundSeconds = 1.0f;
+        [Tooltip("戸の音を鳴らす長さ。秒（0 なら終わりまで）")]
+        [SerializeField] float doorSoundSeconds = 0f;
+        [Tooltip("目を向ける裏口の点（戸口の真ん中の高さ）")]
+        [SerializeField] Vector3 doorLook;
+        [Tooltip("戸が開く所で村の曲を絞る秒")]
+        [SerializeField] float hushSeconds = 2f;
 
         [Header("片割れの道")]
         [Tooltip("戸が開く前に立っている所。戸口の奥の暗がり（戸の板の回る所の外）")]
         [SerializeField] Vector3 twinInside;
         [Tooltip("戸口を出た所。踏み石の先、テラスの上")]
         [SerializeField] Vector3 twinOut;
-        [Tooltip("戸口を出て立ち止まる所の、プレイヤーの目からの隔たり（上から見て）。m。戸口を出た所がこれより遠ければ、そこからプレイヤーの方へ歩いてここで立ち止まる。" +
-            "口元を覆う仕草が粗い画面でも読める近さ")]
+        [Tooltip("戸口を出て立ち止まる所の、プレイヤーの目からの隔たり（上から見て）。m。戸口を出た所がこれより遠ければ、そこからプレイヤーの方へ歩いてここで立ち止まる")]
         [SerializeField] float stopApart = 3.75f;
         [Tooltip("出てくる速さ。m/s（ならした速さ。歩き出しと立ち止まりはなめらかに）")]
         [SerializeField] float outSpeed = 0.6f;
@@ -133,22 +135,26 @@ namespace HalfAware
         [SerializeField] float stepLength = 0.45f;
         [Tooltip("一歩の秒")]
         [SerializeField] float stepSeconds = 1.0f;
-        [Tooltip("歩み寄る速さ。m/s。ゆっくり")]
-        [SerializeField] float twinSpeed = 0.35f;
-        [Tooltip("歩み寄るのはここまで（一歩踏み出した所から）。プレイヤーが寄らなければ待つ。m。プレイヤーが自分の足で 1 m 余りは歩く長さを残す")]
-        [SerializeField] float twinReach = 0.8f;
+        [Tooltip("歩み寄る速さ。m/s。プレイヤーが動かなくても頬に手が届く所まで寄る")]
+        [SerializeField] float twinSpeed = 0.45f;
         [Tooltip("片割れが歩ける所（テラスの上）。x の小・大、z の小・大")]
         [SerializeField] Vector4 walkArea = new Vector4(-3.3f, 6.1f, 15.55f, 18.3f);
         [Tooltip("テラスの上面の高さ")]
         [SerializeField] float walkY = 0.1f;
+        [Tooltip("片割れの足音（敷石を歩く音）を鳴らす、片割れの足元の 3D の音源")]
+        [SerializeField] AudioSource steps;
+        [Tooltip("足音の組。一歩ごとに選んで鳴らす")]
+        [SerializeField] AudioClip[] stepClips = new AudioClip[0];
+        [Tooltip("一歩の長さ。m。これだけ進むごとに一つ鳴らす")]
+        [SerializeField] float stepStride = 0.55f;
 
         [Header("場面 10 の頭からの秒")]
         [Tooltip("戸が開く（戸の音）")]
-        [SerializeField] float openAt = 1.4f;
+        [SerializeField] float openAt = 0.5f;
         [Tooltip("目が片割れの顔へ向き始める")]
-        [SerializeField] float lookAt = 1.7f;
+        [SerializeField] float lookAt = 1.8f;
         [Tooltip("片割れが出てき始める")]
-        [SerializeField] float comeOutAt = 2.3f;
+        [SerializeField] float comeOutAt = 1.9f;
         [Tooltip("立ち止まってから、口元を覆い始めるまで")]
         [SerializeField] float gaspDelay = 0.4f;
         [Tooltip("手を口元へ上げる秒")]
@@ -161,6 +167,20 @@ namespace HalfAware
         [SerializeField] float lowerSeconds = 0.9f;
         [Tooltip("封じを解いてから、片割れが歩み寄り始めるまで")]
         [SerializeField] float approachAfter = 0.8f;
+
+        [Header("表情")]
+        [Tooltip("頭の傾け。度（口元を覆う段から頬の段まで）")]
+        [SerializeField] float tiltDegrees = 7f;
+        [Tooltip("目を伏せる頭の伏せ。度")]
+        [SerializeField] float bowDegrees = 5f;
+        [Tooltip("表情を掛ける・外す秒")]
+        [SerializeField] float moodSeconds = 0.6f;
+        [Tooltip("名を呼ぶ口の開き。度")]
+        [SerializeField] float mouthOpen = 7f;
+        [Tooltip("名を呼ぶ口が動いている秒")]
+        [SerializeField] float mouthSeconds = 0.7f;
+        [Tooltip("口が動き出してから、名を呼ぶ一行と右上の行を出すまで")]
+        [SerializeField] float callDelay = 0.25f;
 
         [Header("頬")]
         [Tooltip("目と片割れの顔が、上から見てこれより近づくと、歩きと見回しを封じる。m")]
@@ -175,17 +195,23 @@ namespace HalfAware
         [SerializeField] float holdSeconds = 0.8f;
         [Tooltip("目を顔へ向ける秒（頬の段）")]
         [SerializeField] float touchLookSeconds = 0.8f;
+        [Tooltip("触れた所で場面 10 の曲を入れる秒（小さく、ゆっくり）")]
+        [SerializeField] float musicIn = 4f;
 
         [Header("モンタージュ")]
-        [Tooltip("(a) 場面 1 で端末の黒い画面に映った自分。前もってゲームの見え方で撮った 320×180")]
+        [Tooltip("(a) 場面 1 でモニターに映った自分。前もってゲームの見え方で撮った 320×180")]
         [SerializeField] Texture2D mirrorShot;
-        [Tooltip("(b) 場面 6 の続き。振り返った女性の顔。前もって撮った 320×180")]
+        [Tooltip("(b) 片割れの口元。(a) と同じ構図。前もって撮った 320×180")]
+        [SerializeField] Texture2D twinShot;
+        [Tooltip("(c) 場面 6 の続き。振り返った女性の顔。前もって撮った 320×180")]
         [SerializeField] Texture2D gardenShot;
-        [Tooltip("一枚の秒。(c) はその場の絵")]
-        [SerializeField] float montageSeconds = 1.25f;
+        [Tooltip("(a) を出しておく秒")]
+        [SerializeField] float mirrorSeconds = 2f;
+        [Tooltip("(b)・(c) に替わってから、その上に字を出すまでの秒")]
+        [SerializeField] float wordsAfter = 1.0f;
 
         [Header("終わり")]
-        [Tooltip("最後の独白を送ってから黒へ落とす秒。環境音も同じ秒で絞る")]
+        [Tooltip("名を呼ぶ一行を送ってから黒へ落とす秒。環境音も同じ秒で絞る")]
         [SerializeField] float blackSeconds = 2.2f;
         [Tooltip("黒のまま置いてから、エンディングを読むまでの秒")]
         [SerializeField] float blackHold = 1.0f;
@@ -203,6 +229,10 @@ namespace HalfAware
         bool attending;
         bool doorOpened;
         bool steppedOut;
+        bool touched;
+        bool prompting;
+        /// <summary>独白のページ。出していなければ -1</summary>
+        int page = -1;
         /// <summary>片割れが立ち止まる所（<see cref="StopPoint"/>）。場面 10 を始める時に決める</summary>
         Vector3 stopAt;
         Quaternion doorClosed;
@@ -212,19 +242,23 @@ namespace HalfAware
         Vector3 stepTo;
         Vector3 touchFrom;
         Vector3 touchTo;
-        float walked;
+        /// <summary>足音を鳴らすまでに残った長さ。m</summary>
+        float stepLeft;
+        int stepNext;
+        Vector3 lastTwin;
+        float mood;
+        float lean;
         int frame = -1;
+        /// <summary>いまの一枚に替わってからの秒</summary>
+        float frameClock;
         GameObject montageRoot;
         RawImage picture;
         readonly List<AudioSource> quieted = new List<AudioSource>();
         readonly List<float> quietFrom = new List<float>();
+        readonly List<float> lifeFrom = new List<float>();
         bool cleared;
-        /// <summary>卓の前へ歩かせる道（歩き出す所は入れない）と、その長さ・歩き出す所・向き</summary>
-        readonly List<Vector3> route = new List<Vector3>();
-        Vector3 routeFrom;
-        float routeLength;
-        float yawFrom;
-        float pitchFrom;
+        static readonly HashSet<string> None = new HashSet<string>();
+        readonly List<IInteractable> tableList = new List<IInteractable>(1);
 
         /// <summary>いまの段。動作確認から読む</summary>
         public Beat Current { get { return beat; } }
@@ -240,6 +274,9 @@ namespace HalfAware
 
         /// <summary>モンタージュのどの一枚か（0 が (a)、1 が (b)、2 が (c)）。出していなければ -1</summary>
         public int MontageFrame { get { return beat == Beat.Montage ? frame : -1; } }
+
+        /// <summary>独白・言葉のページ（段の中で 0 から）。出していなければ -1</summary>
+        public int Page { get { return page; } }
 
         /// <summary>クリアの印を付けたか</summary>
         public bool Cleared { get { return cleared; } }
@@ -322,7 +359,7 @@ namespace HalfAware
             if (beat == Beat.Off) yield break;
             if (Application.isPlaying) Montage();
             if (!fromHead) yield break;
-            // 卓の前に立たせて、黒から明ける
+            // テーブルの脇に立たせて、黒から明ける。戸は明け切ってから開く
             OpenAtTable();
             if (hud == null) yield break;
             hud.SetFade(1f);
@@ -330,7 +367,8 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// 場面 10 の頭から入った形。卓の前に立たせ、格子戸は開いた形にして、場面 10 を始める。エディタで撮るときにも呼ぶ
+        /// 場面 10 の頭から入った形。テーブルの脇に裏口を向いて立たせ、格子戸は開いた形にして、場面 10 を始める（戸は黒から明ける秒の後に開く）。
+        /// エディタで撮るときにも呼ぶ
         /// </summary>
         public void OpenAtTable()
         {
@@ -342,7 +380,7 @@ namespace HalfAware
             }
             for (var i = 0; i < gates.Length; i++)
                 if (gates[i] != null) gates[i].Set(true);
-            Begin();
+            Begin(-openSeconds);
         }
 
         void OnDisable()
@@ -376,17 +414,10 @@ namespace HalfAware
             switch (beat)
             {
                 case Beat.Waiting:
-                    if (InZone()) Arrive();
-                    break;
-                case Beat.Arriving:
-                    Arriving();
+                    Waiting(press);
                     break;
                 case Beat.Musing:
-                    if (!press) break;
-                    if (hud != null) hud.SetSubtitle(null);
-                    // ここが場面 10 の頭。自動のセーブを場面 10 で書き直す
-                    SaveFlow.EnterStage(ReunionHandoff.Stage);
-                    Begin();
+                    Musing(press);
                     break;
                 case Beat.Door:
                     Door();
@@ -398,198 +429,128 @@ namespace HalfAware
                     Touch();
                     break;
                 case Beat.Montage:
-                    Flash();
-                    break;
-                case Beat.Voice:
-                    if (press) Say(Beat.Words, Reunion.TwinSays);
-                    break;
-                case Beat.Words:
-                    if (press) Say(Beat.Last, Reunion.LastLine);
+                    Flash(dt, press);
                     break;
                 case Beat.Last:
-                    if (press) Close();
+                    if (press && Turn(Reunion.LastLines)) Call();
+                    break;
+                case Beat.Words:
+                    Words(press);
                     break;
                 case Beat.Closing:
                     Closing(dt);
                     break;
             }
+            if (beat >= Beat.Door && beat < Beat.Closing)
+            {
+                Hush(dt);
+                Express(dt);
+                Footsteps();
+            }
         }
 
         // ---- 場面 9 の終わり ------------------------------------------------------
 
-        /// <summary>卓のまわりの区画に、自分の足で入ったか</summary>
-        bool InZone()
+        /// <summary>テーブルを狙うと案内を出し、調べると独白の一ページ目へ</summary>
+        void Waiting(bool press)
         {
-            if (player == null || !player.CanMove || player.MoveHeld) return false;
-            return Within(player.transform.position, table, zoneRadius);
-        }
-
-        /// <summary>足元 at が、卓 table のまわりの区画（上から見て radius の内）にあるか。高さは見ない</summary>
-        public static bool Within(Vector3 at, Vector3 table, float radius)
-        {
-            return new Vector2(at.x - table.x, at.z - table.z).magnitude <= radius;
-        }
-
-        /// <summary>
-        /// 卓のまわりに入った。歩きと見回しを封じ、卓の前（<see cref="headSpot"/>）まで歩かせる（卓と椅子は回り込む）。
-        /// どこから卓に来ても、場面 10 は同じ所から見る（裏口が斜め前に見え、パラソルの傘が視界を塞がない所）。
-        /// 端末の前へ座らせる動き（<see cref="TerminalSeat"/>）と同じく、演出が足を運ぶ
-        /// </summary>
-        void Arrive()
-        {
-            beat = Beat.Arriving;
-            beatClock = 0f;
-            if (hud != null) hud.SetPrompt(null);
-            route.Clear();
-            if (player == null) { Muse(); return; }
-            player.HoldMove(this);
-            player.HoldLook(this);
-            player.StopFacing();
-            route.AddRange(Route(player.transform.position, headSpot, tableBox));
-            routeFrom = player.transform.position;
-            routeLength = 0f;
-            var at = routeFrom;
-            foreach (var p in route) { routeLength += Vector3.Distance(Flat(at), Flat(p)); at = p; }
-            yawFrom = player.Yaw;
-            pitchFrom = player.Pitch;
-        }
-
-        /// <summary>卓の前へ歩かせる一歩。道の上を運び、歩く向きへ体を回し、着いたら卓へ向ける</summary>
-        void Arriving()
-        {
-            if (player == null) { Muse(); return; }
-            var span = routeLength / Mathf.Max(0.1f, arriveSpeed);
-            var turn = ArriveTurn;
-            var k = span > 0f ? Mathf.Clamp01(beatClock / span) : 1f;
-            var p = Along(Gaze.Ease(k));
-            p.y = Mathf.Lerp(routeFrom.y, headSpot.y, k);
-            // 歩くあいだは進む先へ、着く前の turn 秒で卓の向き（headYaw）へ、上下は水平へ
-            var ahead = Along(Mathf.Min(1f, Gaze.Ease(k) + 0.08f)) - p;
-            ahead.y = 0f;
-            var walkYaw = ahead.sqrMagnitude > 1e-6f ? Mathf.Atan2(ahead.x, ahead.z) * Mathf.Rad2Deg : headYaw;
-            var settle = span > 0f ? Mathf.Clamp01((beatClock - Mathf.Max(0f, span - turn)) / turn) : 1f;
-            var intoWalk = Mathf.Clamp01(beatClock / Mathf.Max(0.05f, turn));
-            var yaw = Mathf.LerpAngle(Mathf.LerpAngle(yawFrom, walkYaw, Gaze.Ease(intoWalk)), headYaw, Gaze.Ease(settle));
-            var hull = player.GetComponent<CharacterController>();
-            var was = hull != null && hull.enabled;
-            if (was) hull.enabled = false;
-            player.transform.SetPositionAndRotation(p, Quaternion.Euler(0f, yaw, 0f));
-            if (was) hull.enabled = true;
-            player.Pitch = Mathf.Lerp(pitchFrom, 0f, Gaze.Ease(intoWalk));
-            if (beatClock >= span + turn * 0.2f) Muse();
-        }
-
-        /// <summary>卓の前で卓へ向き直る秒</summary>
-        const float ArriveTurn = 0.9f;
-
-        /// <summary>道の上の、0（歩き出す所）〜 1（卓の前）の所</summary>
-        Vector3 Along(float t)
-        {
-            if (route.Count == 0) return routeFrom;
-            var want = routeLength * Mathf.Clamp01(t);
-            var at = routeFrom;
-            foreach (var p in route)
+            if (player == null || tableItem == null) return;
+            if (tableList.Count == 0) tableList.Add(tableItem);
+            var eye = player.Eye;
+            var picked = eye != null && player.CanMove && !player.MoveHeld ? InteractionPicker.Select(eye.position, eye.forward, tableList, None) : null;
+            if (hud != null && (picked != null || prompting))
             {
-                var leg = Vector3.Distance(Flat(at), Flat(p));
-                if (want <= leg && leg > 1e-5f) return Vector3.Lerp(at, p, want / leg);
-                want -= leg;
-                at = p;
+                hud.SetPrompt(picked != null ? HudView.Prompt(picked.Label) : null);
+                prompting = picked != null;
             }
-            return route[route.Count - 1];
+            if (picked != null && press) Muse();
         }
 
-        /// <summary>
-        /// from から to へ、卓と椅子の広がり box（上から見て。x の小・大、z の小・大）を避けて歩く道の点（from は入れない）。
-        /// まっすぐ行けなければ、卓の北の二つの角（テラスの北の縁の側。南は家の壁との間が狭い）を回る
-        /// </summary>
-        public static List<Vector3> Route(Vector3 from, Vector3 to, Vector4 box)
-        {
-            var path = new List<Vector3>();
-            var y = to.y;
-            var nw = new Vector3(box.x, y, box.w);
-            var ne = new Vector3(box.y, y, box.w);
-            var at = from;
-            for (var i = 0; i < 3 && Crosses(at, to, box); i++)
-            {
-                // 角のうち、いまの所からまっすぐ行ける物で、行き先に近い方
-                Vector3? next = null;
-                foreach (var c in new[] { ne, nw })
-                {
-                    if (Flat(c - at).sqrMagnitude < 1e-6f || Crosses(at, c, box)) continue;
-                    if (next == null || Flat(c - to).sqrMagnitude < Flat(next.Value - to).sqrMagnitude) next = c;
-                }
-                if (next == null) break;
-                path.Add(next.Value);
-                at = next.Value;
-            }
-            path.Add(to);
-            return path;
-        }
-
-        /// <summary>上から見て、a から b への線が広がり box の内を通るか（縁をなぞるのは通らない）</summary>
-        public static bool Crosses(Vector3 a, Vector3 b, Vector4 box)
-        {
-            const float Skin = 1e-3f;
-            float t0 = 0f, t1 = 1f;
-            var d = new Vector2(b.x - a.x, b.z - a.z);
-            var lo = new Vector2(box.x + Skin, box.z + Skin);
-            var hi = new Vector2(box.y - Skin, box.w - Skin);
-            for (var axis = 0; axis < 2; axis++)
-            {
-                var p = axis == 0 ? a.x : a.z;
-                var q = axis == 0 ? d.x : d.y;
-                var min = axis == 0 ? lo.x : lo.y;
-                var max = axis == 0 ? hi.x : hi.y;
-                if (Mathf.Abs(q) < 1e-8f)
-                {
-                    if (p < min || p > max) return false;
-                    continue;
-                }
-                var u0 = (min - p) / q;
-                var u1 = (max - p) / q;
-                if (u0 > u1) { var s = u0; u0 = u1; u1 = s; }
-                t0 = Mathf.Max(t0, u0);
-                t1 = Mathf.Min(t1, u1);
-                if (t0 > t1) return false;
-            }
-            return true;
-        }
-
-        /// <summary>卓の前に着いた。独白を一行（E で送る）。見回しは返す（歩きは封じたまま）</summary>
-        void Muse()
+        /// <summary>テーブルを調べた。目を卓へ向け、歩きを封じて、独白の一ページ目を出す。文面が無ければそのまま場面 10 へ</summary>
+        public void Muse()
         {
             beat = Beat.Musing;
             beatClock = 0f;
+            page = -1;
+            if (hud != null) hud.SetPrompt(null);
+            prompting = false;
             if (player != null)
             {
                 player.HoldMove(this);
-                player.FreeLook(this);
+                if (tableItem != null) player.Face(tableItem.Position);
             }
-            if (hud != null)
+            if (!Turn(TableLines)) return;
+            ToStage();
+        }
+
+        /// <summary>テーブルの独白を送る。最後のページを送ったら場面 10 へ</summary>
+        void Musing(bool press)
+        {
+            if (!press) return;
+            if (Turn(TableLines)) ToStage();
+        }
+
+        /// <summary>テーブルの独白（村の文面の lines）</summary>
+        IReadOnlyList<string> TableLines
+        {
+            get { return tableItem != null ? tableItem.Lines : (IReadOnlyList<string>)new string[0]; }
+        }
+
+        /// <summary>ここが場面 10 の頭。自動のセーブを場面 10 で書き直し、目を裏口へ向けて始める</summary>
+        void ToStage()
+        {
+            if (hud != null) hud.SetSubtitle(null);
+            SaveFlow.EnterStage(ReunionHandoff.Stage);
+            Begin(0f);
+            if (player != null) player.Face(doorLook, PlayerController.FaceSeconds);
+        }
+
+        /// <summary>
+        /// 次のページを出す。page が -1 なら一ページ目。出すページが残っていなければ字幕を閉じて true を返す
+        /// </summary>
+        bool Turn(IReadOnlyList<string> lines)
+        {
+            page++;
+            if (lines != null && page < lines.Count)
             {
-                hud.SetPrompt(null);
-                hud.SetSubtitle(Reunion.TableLine, SubtitleKind.Line, true);
+                var line = lines[page];
+                if (hud != null) hud.SetSubtitle(line, SubtitleKind.Line, true);
+                ConsoleLog.Said(line);
+                return false;
             }
-            ConsoleLog.Said(Reunion.TableLine);
+            page = -1;
+            if (hud != null) hud.SetSubtitle(null);
+            return true;
         }
 
         // ---- 場面 10 -------------------------------------------------------------
 
+        /// <summary>場面 10 を始める（テーブルの独白を送った所から）。エディタで撮るときは直に呼ぶ</summary>
+        public void Begin() { Begin(0f); }
+
         /// <summary>
         /// 場面 10 を始める。片割れを戸口の奥の暗がりに置き、戸を閉じた形にし、歩きを封じる。
-        /// 独白を送った時と、場面 10 の頭から入った時に呼ぶ（エディタで撮るときは直に呼ぶ）
+        /// at は始まりの時計（負なら、その秒だけ待ってから流れ出す。頭から入って黒から明ける間）
         /// </summary>
-        public void Begin()
+        public void Begin(float at)
         {
             beat = Beat.Door;
-            clock = 0f;
+            clock = at;
             beatClock = 0f;
             doorOpened = false;
             steppedOut = false;
-            walked = 0f;
+            touched = false;
+            attending = false;
+            page = -1;
             frame = -1;
+            mood = 0f;
+            lean = 0f;
             cleared = false;
+            stepLeft = stepStride * 0.5f;
             ReunionHandoff.Active = true;
+            if (hud != null) hud.SetPrompt(null);
+            prompting = false;
+            if (caption != null) caption.text = string.Empty;
             if (player != null)
             {
                 player.HoldMove(this);
@@ -603,14 +564,19 @@ namespace HalfAware
                 twin.transform.position = twinInside;
                 twin.transform.rotation = Quaternion.Euler(0f, Toward(twinInside, twinOut), 0f);
                 twin.Pose(-1, 0f);
+                twin.Mood(MovedMood, 0f);
+                twin.Mood(EaseMood, 0f);
+                twin.Lean(0f, 0f);
+                twin.Jaw(0f);
                 if (player != null) twin.Watch(player.Eye);
+                lastTwin = twinInside;
             }
             face = null;
             leftEye = null;
             rightEye = null;
             stopAt = StopPoint();
-            // 場面 10 の曲。卓の前に立って場面 10 に替わった所で、村の曲から渡る（思い出した時とデバッグの一覧から入った時も、ここを通る）
-            MusicBed.Play(MusicCue.Reunion);
+            // 場面 10 の曲は頬に触れた所で入る。ここでは何も頼まない（村の曲のまま。戸が開く所で絞る）
+            MusicBed.Warm(MusicCue.Reunion);
         }
 
         /// <summary>
@@ -626,6 +592,10 @@ namespace HalfAware
                     doorSound.Play();
                     if (doorSoundSeconds > 0f && Application.isPlaying) doorSound.SetScheduledEndTime(AudioSettings.dspTime + doorSoundSeconds);
                 }
+                // 村の曲を絞る。鳥の声（村の環境音）だけ残し、朝の暮らしの音も絞る
+                MusicBed.FadeOut(hushSeconds);
+                lifeFrom.Clear();
+                foreach (var s in lifeSounds) lifeFrom.Add(s != null ? s.volume : 0f);
             }
             DoorAt(doorSeconds > 0f ? Mathf.Clamp01((clock - openAt) / doorSeconds) : (clock >= openAt ? 1f : 0f));
             if (!attending && clock >= lookAt) Attend(PlayerController.FaceSeconds);
@@ -705,19 +675,17 @@ namespace HalfAware
         /// <summary>封じを解いて、歩み寄れるようにする秒</summary>
         public float ReleaseAt { get { return StepAt + stepSeconds + releaseDelay; } }
 
-
         /// <summary>封じを解いて、歩み寄れるようにする。目は向けるのをやめ、その向きのまま渡す</summary>
         void Free()
         {
             beat = Beat.Approach;
             beatClock = 0f;
-            walked = 0f;
             Release();
         }
 
         /// <summary>
-        /// 歩み寄る。プレイヤーは自分の足で寄る。片割れは口元の手を下ろし、少し遅れてゆっくり寄る（テラスの上だけ、<see cref="twinReach"/> まで）。
-        /// 目と顔が <see cref="meetDistance"/> まで近づいたら頬の段へ
+        /// 歩み寄る。片割れは口元の手を下ろし、少し遅れてプレイヤーの方へ寄る（卓と椅子は北を回り込む。テラスの上だけ）。
+        /// プレイヤーが動かなくても、目と顔が <see cref="meetDistance"/> まで近づいたら頬の段へ
         /// </summary>
         void Approach(float dt)
         {
@@ -726,13 +694,16 @@ namespace HalfAware
                 var lower = lowerSeconds > 0f ? Mathf.Clamp01(beatClock / lowerSeconds) : 1f;
                 twin.Pose(lower < 1f ? MouthPose : -1, 1f - Gaze.Ease(lower));
                 var at = twin.transform.position;
-                if (beatClock >= approachAfter && walked < twinReach && Apart > meetDistance)
+                if (beatClock >= approachAfter && Apart > meetDistance && player != null)
                 {
-                    var toward = TowardEye(at);
-                    var go = Mathf.Min(twinSpeed * dt, twinReach - walked);
-                    var next = Clamp(at + toward * go);
-                    walked += Vector3.Distance(Flat(at), Flat(next));
-                    at = next;
+                    var goal = player.transform.position;
+                    var path = Route(at, goal, tableBox);
+                    var toward = Flat(path[0] - at);
+                    if (toward.sqrMagnitude > 1e-6f)
+                    {
+                        var go = Mathf.Min(twinSpeed * dt, toward.magnitude);
+                        at = Clamp(at + toward.normalized * go);
+                    }
                 }
                 twin.transform.position = at;
                 var look = TowardEye(at);
@@ -740,6 +711,69 @@ namespace HalfAware
             }
             // 片割れが繋がっていなければ（動作確認）、そのまま頬の段へ
             if (twin == null || Apart <= meetDistance) Meet();
+        }
+
+        /// <summary>足元 at が、卓 table のまわり（上から見て radius の内）にあるか。高さは見ない。確かめの道具が読む</summary>
+        public static bool Within(Vector3 at, Vector3 table, float radius)
+        {
+            return new Vector2(at.x - table.x, at.z - table.z).magnitude <= radius;
+        }
+
+        /// <summary>
+        /// from から to へ、卓と椅子の広がり box（上から見て。x の小・大、z の小・大）を避けて歩く道の点（from は入れない）。
+        /// まっすぐ行けなければ、卓の北の二つの角（テラスの北の縁の側。南は家の壁との間が狭い）を回る
+        /// </summary>
+        public static List<Vector3> Route(Vector3 from, Vector3 to, Vector4 box)
+        {
+            var path = new List<Vector3>();
+            var y = to.y;
+            var nw = new Vector3(box.x, y, box.w);
+            var ne = new Vector3(box.y, y, box.w);
+            var at = from;
+            for (var i = 0; i < 3 && Crosses(at, to, box); i++)
+            {
+                // 角のうち、いまの所からまっすぐ行ける物で、行き先に近い方
+                Vector3? next = null;
+                foreach (var c in new[] { ne, nw })
+                {
+                    if (Flat(c - at).sqrMagnitude < 1e-6f || Crosses(at, c, box)) continue;
+                    if (next == null || Flat(c - to).sqrMagnitude < Flat(next.Value - to).sqrMagnitude) next = c;
+                }
+                if (next == null) break;
+                path.Add(next.Value);
+                at = next.Value;
+            }
+            path.Add(to);
+            return path;
+        }
+
+        /// <summary>上から見て、a から b への線が広がり box の内を通るか（縁をなぞるのは通らない）</summary>
+        public static bool Crosses(Vector3 a, Vector3 b, Vector4 box)
+        {
+            const float Skin = 1e-3f;
+            float t0 = 0f, t1 = 1f;
+            var d = new Vector2(b.x - a.x, b.z - a.z);
+            var lo = new Vector2(box.x + Skin, box.z + Skin);
+            var hi = new Vector2(box.y - Skin, box.w - Skin);
+            for (var axis = 0; axis < 2; axis++)
+            {
+                var p = axis == 0 ? a.x : a.z;
+                var q = axis == 0 ? d.x : d.y;
+                var min = axis == 0 ? lo.x : lo.y;
+                var max = axis == 0 ? hi.x : hi.y;
+                if (Mathf.Abs(q) < 1e-8f)
+                {
+                    if (p < min || p > max) return false;
+                    continue;
+                }
+                var u0 = (min - p) / q;
+                var u1 = (max - p) / q;
+                if (u0 > u1) { var s = u0; u0 = u1; u1 = s; }
+                t0 = Mathf.Max(t0, u0);
+                t1 = Mathf.Min(t1, u1);
+                if (t0 > t1) return false;
+            }
+            return true;
         }
 
         /// <summary>近づいた。歩きと見回しを封じ、目を片割れの顔へ向ける。片割れはもう半歩寄る</summary>
@@ -762,9 +796,10 @@ namespace HalfAware
             touchTo = new Vector3(eye.x, touchFrom.y, eye.z) + away * touchApart;
         }
 
-        /// <summary>もう半歩寄って、手を頬へ伸ばす。触れたまま少し置いてモンタージュへ</summary>
+        /// <summary>もう半歩寄って、手を頬へ伸ばす。触れた所で場面 10 の曲を入れ、触れたまま少し置いてモンタージュへ</summary>
         void Touch()
         {
+            var r = reachSeconds > 0f ? Mathf.Clamp01((beatClock - stepInSeconds) / reachSeconds) : (beatClock >= stepInSeconds ? 1f : 0f);
             if (twin != null)
             {
                 var k = stepInSeconds > 0f ? Mathf.Clamp01(beatClock / stepInSeconds) : 1f;
@@ -772,51 +807,76 @@ namespace HalfAware
                 twin.transform.position = at;
                 var look = TowardEye(at);
                 if (look.sqrMagnitude > 1e-6f) twin.transform.rotation = Quaternion.Euler(0f, Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg, 0f);
-                var r = reachSeconds > 0f ? Mathf.Clamp01((beatClock - stepInSeconds) / reachSeconds) : (beatClock >= stepInSeconds ? 1f : 0f);
                 twin.Pose(CheekPose, Gaze.Ease(r));
+            }
+            if (!touched && r >= 1f)
+            {
+                touched = true;
+                MusicBed.Play(MusicCue.Reunion, musicIn);
             }
             if (beatClock >= stepInSeconds + reachSeconds + holdSeconds)
             {
                 beat = Beat.Montage;
                 beatClock = 0f;
-                frame = -1;
-                Flash();
+                page = -1;
+                Frame(0);
             }
         }
 
         // ---- モンタージュ -----------------------------------------------------------
 
         /// <summary>
-        /// (a)・(b) は前もって撮った絵を画面いっぱいに、(c) はその場の絵（絵を伏せる）。暗転を挟まず、次のフレームで切り替える
+        /// (a) は決まった秒だけ出して (b) へ。(b) は替わって少し置いてから独白を出し、E で送る。送り終えたら (c)。
+        /// (c) は替わって少し置いてから聞こえた言葉を出し、E で送ると今の場面へ戻る
         /// </summary>
-        void Flash()
+        void Flash(float dt, bool press)
         {
-            var n = montageSeconds > 0f ? Mathf.FloorToInt(beatClock / montageSeconds) : 3;
-            if (n >= 3)
+            frameClock += dt;
+            switch (frame)
             {
-                Show(null);
-                // (c) の間だけ外していた頬の手を戻す（触れたまま、聞こえた言葉へ）
-                Hand(true);
-                beat = Beat.Voice;
-                beatClock = 0f;
-                frame = -1;
-                if (hud != null) hud.SetSubtitle(Reunion.Voice, SubtitleKind.Line, true);
-                ConsoleLog.Said(Reunion.Voice);
-                return;
+                case 0:
+                    if (frameClock >= mirrorSeconds) Frame(1);
+                    break;
+                case 1:
+                    if (Words(press, Reunion.SameFaceLines)) Frame(2);
+                    break;
+                case 2:
+                    if (Words(press, new[] { Reunion.Voice })) Back();
+                    break;
             }
-            if (n == frame) return;
-            frame = n;
-            Show(n == 0 ? mirrorShot : n == 1 ? gardenShot : null);
-            // (c) は目の前の片割れの顔だけ。頬の手を外す（画面の縁から入る手が顔の脇に掛からないように）
-            if (n == 2) Hand(false);
         }
 
-        /// <summary>頬の手を掛ける・外す。次のこまの頭を待たず、その場で骨を置き直す（直の切り替えの一枚目から替える）</summary>
-        void Hand(bool on)
+        /// <summary>
+        /// いまの一枚の上の字。替わって <see cref="wordsAfter"/> 秒で一ページ目を出し、press で送る。送り終えたら（文面が無ければ置いた後に）true
+        /// </summary>
+        bool Words(bool press, IReadOnlyList<string> lines)
         {
-            if (twin == null) return;
-            twin.Pose(on ? CheekPose : -1, on ? 1f : 0f);
-            twin.Refresh();
+            if (page < 0)
+            {
+                if (frameClock < wordsAfter) return false;
+                return Turn(lines);
+            }
+            return press && Turn(lines);
+        }
+
+        /// <summary>モンタージュの n 枚目に替える。暗転を挟まず、次のフレームで切り替える</summary>
+        void Frame(int n)
+        {
+            frame = n;
+            frameClock = 0f;
+            page = -1;
+            Show(n == 0 ? mirrorShot : n == 1 ? twinShot : gardenShot);
+        }
+
+        /// <summary>今の場面へ戻る（頬の手のまま）。最後の独白の一ページ目を出す</summary>
+        void Back()
+        {
+            Show(null);
+            frame = -1;
+            beat = Beat.Last;
+            beatClock = 0f;
+            page = -1;
+            if (Turn(Reunion.LastLines)) Call();
         }
 
         /// <summary>モンタージュの絵を出す。null で伏せる（その場の絵に戻る）</summary>
@@ -833,7 +893,7 @@ namespace HalfAware
         /// </summary>
         void Montage()
         {
-            if (montageRoot != null || (mirrorShot == null && gardenShot == null)) return;
+            if (montageRoot != null || (mirrorShot == null && twinShot == null && gardenShot == null)) return;
             montageRoot = new GameObject("ReunionMontage", typeof(RectTransform), typeof(Canvas));
             if (montageRoot.scene != gameObject.scene) SceneManager.MoveGameObjectToScene(montageRoot, gameObject.scene);
             var canvas = montageRoot.GetComponent<Canvas>();
@@ -854,19 +914,97 @@ namespace HalfAware
             montageRoot.SetActive(false);
         }
 
-        // ---- 言葉と最後の独白 ---------------------------------------------------------
+        // ---- 名を呼ぶ -------------------------------------------------------------
 
-        void Say(Beat next, string line)
+        /// <summary>最後の独白を送った。片割れの口が動き始める（名を呼ぶ一行は少し後）</summary>
+        void Call()
         {
-            beat = next;
+            beat = Beat.Words;
             beatClock = 0f;
-            if (hud != null) hud.SetSubtitle(line, SubtitleKind.Line, true);
-            ConsoleLog.Said(line);
+            page = -1;
+        }
+
+        /// <summary>
+        /// 口が動き出して <see cref="callDelay"/> 秒で、名を呼ぶ一行（記憶の頭の名を呼ぶ声と同じ帯）と右上の主人公の行を出す。E で暗転へ
+        /// </summary>
+        void Words(bool press)
+        {
+            if (page < 0)
+            {
+                if (beatClock < callDelay) return;
+                page = 0;
+                var line = Reunion.TwinSays;
+                if (hud != null) hud.SetSubtitle(line, SubtitleKind.Line, true);
+                ConsoleLog.Said(line);
+                if (caption != null) caption.text = Reunion.Row;
+                return;
+            }
+            if (press) Close();
+        }
+
+        // ---- 音と表情 -------------------------------------------------------------
+
+        /// <summary>戸が開いた後、朝の暮らしの音を村の曲と同じ秒で絞る</summary>
+        void Hush(float dt)
+        {
+            if (!doorOpened || lifeFrom.Count != lifeSounds.Length) return;
+            var k = hushSeconds > 0f ? Mathf.Clamp01((clock - openAt) / hushSeconds) : 1f;
+            for (var i = 0; i < lifeSounds.Length; i++)
+            {
+                var s = lifeSounds[i];
+                if (s == null) continue;
+                s.volume = lifeFrom[i] * (1f - k);
+                if (k >= 1f && s.isPlaying) s.Stop();
+            }
+        }
+
+        /// <summary>
+        /// 片割れの表情。口元を覆い始める所から頬の段の終わりまで、頭を傾けて目を伏せ、眉の内を上げる（<see cref="MovedMood"/>）。
+        /// 今の場面へ戻ってからは頭の傾きを戻し、名を呼ぶ所で口元を緩めて口を動かす（<see cref="EaseMood"/>）
+        /// </summary>
+        void Express(float dt)
+        {
+            if (twin == null) return;
+            var step = moodSeconds > 0f ? dt / moodSeconds : 1f;
+            var moved = beat == Beat.Door ? (clock >= GaspAt ? 1f : 0f) : beat <= Beat.Montage ? 1f : 0.5f;
+            mood = Mathf.MoveTowards(mood, moved, step);
+            var tilt = beat >= Beat.Door && beat <= Beat.Montage && (beat != Beat.Door || clock >= GaspAt) ? 1f : 0f;
+            lean = Mathf.MoveTowards(lean, tilt, step);
+            twin.Mood(MovedMood, Gaze.Ease(mood));
+            twin.Lean(tiltDegrees * Gaze.Ease(lean), bowDegrees * Gaze.Ease(Mathf.Max(lean, mood * 0.5f)));
+            var ease = beat == Beat.Words ? Mathf.Clamp01(beatClock / Mathf.Max(0.05f, moodSeconds)) : 0f;
+            twin.Mood(EaseMood, Gaze.Ease(ease));
+            var open = 0f;
+            if (beat == Beat.Words && beatClock < mouthSeconds)
+            {
+                // 二つの音（ロ・ーズ）。こまに刻んで開け閉めする
+                var tick = Mathf.Floor(beatClock * PersonMotion.Fps);
+                open = mouthOpen * Mathf.Abs(Mathf.Sin(tick / (PersonMotion.Fps * mouthSeconds) * Mathf.PI * 2f));
+            }
+            twin.Jaw(open);
+        }
+
+        /// <summary>片割れが歩いた長さで、一歩ごとに足音を鳴らす</summary>
+        void Footsteps()
+        {
+            if (twin == null) return;
+            var at = twin.transform.position;
+            var moved = Flat(at - lastTwin).magnitude;
+            lastTwin = at;
+            if (moved < 1e-5f) return;
+            stepLeft -= moved;
+            if (stepLeft > 0f) return;
+            stepLeft += stepStride;
+            if (steps == null || stepClips.Length == 0 || !Application.isPlaying) return;
+            steps.transform.position = at;
+            var clip = stepClips[stepNext % stepClips.Length];
+            stepNext += 3;
+            if (clip != null) steps.PlayOneShot(clip);
         }
 
         // ---- 暗転とエンディング --------------------------------------------------------
 
-        /// <summary>最後の独白を送った。黒へ落とし始め、環境音を絞る</summary>
+        /// <summary>名を呼ぶ一行を送った。黒へ落とし始め、環境音を絞る。右上の行は黒に沈むまで残す</summary>
         void Close()
         {
             beat = Beat.Closing;
@@ -904,7 +1042,11 @@ namespace HalfAware
                 quieted.Clear();
                 quietFrom.Clear();
             }
-            if (k >= 1f && faceLight != null) faceLight.enabled = false;
+            if (k >= 1f)
+            {
+                if (faceLight != null) faceLight.enabled = false;
+                if (caption != null) caption.text = string.Empty;
+            }
             if (t >= EndAt) Finish();
         }
 
@@ -947,7 +1089,7 @@ namespace HalfAware
         void Release()
         {
             if (player == null) return;
-            if (attending) player.StopFacing();
+            if (attending || player.Facing) player.StopFacing();
             attending = false;
             player.FreeLook(this);
             player.FreeMove(this);
@@ -990,11 +1132,11 @@ namespace HalfAware
         public string MemoryKey { get { return "reunion"; } }
 
         /// <summary>場面 9 の間は邪魔しない。場面 10 を流している間は残さない（記憶するは場面 10 の頭を書く）</summary>
-        public bool Settled { get { return beat == Beat.Off || beat == Beat.Waiting || beat == Beat.Arriving || beat == Beat.Musing; } }
+        public bool Settled { get { return beat == Beat.Off || beat == Beat.Waiting || beat == Beat.Musing; } }
 
         public string Capture() { return null; }
 
-        /// <summary>場面 10 は頭からしか始まらない。場面 9 の独白の間に記憶した物は、区画の中の立ち位置から独白をやり直す</summary>
+        /// <summary>場面 10 は頭からしか始まらない。テーブルの独白の間に記憶した物は、テーブルを調べる前に戻る</summary>
         public void Restore(string data) { }
     }
 }

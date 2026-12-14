@@ -23,11 +23,13 @@ namespace HalfAware.EditorTools
         public const string ReunionDirectorName = "ReunionDirector";
 
         /// <summary>
-        /// 卓の前（場面 10 の頭）の足元。卓の東、テラスの上（卓の芯から 2.0 m）。区画に入るとここへ歩かせる。
-        /// ここから卓を向くと、パラソルの卓と椅子の奥に西の花の縁。裏口は左の後ろで、戸が開くと目がそちらへ向き、裏口は画面の中ほどに斜めに見える（パラソルの傘は後ろ）。
-        /// 戸口を出た所まで 4 m ほどで、片割れは戸口を出てすぐ立ち止まる。テラスの西の縁（前の立ち位置）からは、裏口は真横の奥で、傘が画面の上半分を塞いだ
+        /// 場面 10 の頭の足元。テーブルの脇、場面 6 で主が座っていた椅子（北の一脚）の東。セーブを思い出した時とデバッグの一覧から入った時にここに立たせる。
+        /// ふだんはテーブルを調べた所（椅子の脇から狙える所）から続くので、片割れの立ち止まる所と歩み寄る道はプレイヤーのいる所から決める
         /// </summary>
-        public static readonly Vector3 ReunionHead = new Vector3(0.15f, TerraceTopY + StandLift, 17.6f);
+        public static readonly Vector3 ReunionHead = new Vector3(-0.95f, TerraceTopY + StandLift, 17.95f);
+
+        /// <summary>目を向ける裏口の点（戸口の真ん中の高さ）</summary>
+        public static readonly Vector3 DoorLook = new Vector3(BackDoorX, 1.2f, HouseRear);
 
         /// <summary>
         /// Player の足元を床から浮かせる高さ。組み立ての置き場（<c>Rig</c> の ArriveAt の 0.06 m 上）と同じ。
@@ -38,13 +40,13 @@ namespace HalfAware.EditorTools
         /// <summary>頬に触れる時の、片割れの足元（テラスの上面）から見たプレイヤーの目の高さ。二人ともテラスの敷石の上に立つ</summary>
         const float TouchEyeAbove = 1.6f + StandLift;
 
-        /// <summary>そこでの体の向き。卓を向く</summary>
+        /// <summary>そこでの体の向き。裏口を向く</summary>
         public static float ReunionHeadYaw
         {
-            get { var d = TableAt - ReunionHead; return Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg; }
+            get { var d = DoorLook - ReunionHead; return Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg; }
         }
 
-        /// <summary>卓の前へ歩かせる時に避ける、卓と椅子の広がり（卓の当たり 1.9 m 角に、Player の太さ 0.3 m と余り）。x の小・大、z の小・大</summary>
+        /// <summary>片割れが卓を回り込む時に避ける、卓と椅子の広がり（卓の当たり 1.9 m 角に、Player の太さ 0.3 m と余り）。x の小・大、z の小・大</summary>
         static Vector4 TableBox
         {
             get { return new Vector4(TableAt.x - 1.4f, TableAt.x + 1.4f, TableAt.z - 1.4f, TableAt.z + 1.4f); }
@@ -56,16 +58,20 @@ namespace HalfAware.EditorTools
         /// <summary>片割れが出てきて立ち止まる所。踏み石の先のテラスの上</summary>
         public static readonly Vector3 TwinOut = new Vector3(BackDoorX - 0.10f, TerraceTopY, HouseRear + 0.62f);
 
-        /// <summary>卓のまわりの区画。卓の芯からこの内に入ると場面 9 が終わる</summary>
+        /// <summary>卓のまわりの区画。確かめ（CheckVillage.Walk）が、格子戸から歩いてここに着くかを見る</summary>
         public const float ReunionZone = 2.2f;
 
         /// <summary>頬に触れる時の、プレイヤーの目から片割れの足元まで（上から見て）。手の形はこの隔たりで作る</summary>
         public const float TouchApart = 0.42f;
 
-        /// <summary>裏口の戸の音。自室の扉の音（開けると閉めるが一つに入っている）の頭の、開ける所だけを鳴らす（演出の doorSoundSeconds）</summary>
-        const string DoorClipPath = "Assets/Audio/DoorShut.wav";
+        /// <summary>裏口の戸の音。木の勝手口の掛け金を外して開ける録音（閉める音は入っていない）</summary>
+        const string DoorClipPath = "Assets/Audio/BackDoor.wav";
+        /// <summary>片割れの足音。硬い床を歩いた一歩の組（素足のサンダルで敷石を歩く音に、小さく高めて使う）</summary>
+        const string StepClipPath = "Assets/Audio/HardFloor{0}.wav";
+        const int StepClipCount = 7;
         /// <summary>モンタージュの前もって撮った絵（<see cref="ReunionShots"/>）</summary>
         public const string MirrorShotPath = "Assets/Textures/Reunion/montage_mirror.png";
+        public const string TwinShotPath = "Assets/Textures/Reunion/montage_twin.png";
         public const string GardenShotPath = "Assets/Textures/Reunion/montage_garden.png";
 
         /// <summary>片割れが歩けるテラスの上。x の小・大、z の小・大（戸口の前の段と、北の縁の手前）</summary>
@@ -97,6 +103,8 @@ namespace HalfAware.EditorTools
             old = root.transform.Find(ReunionDirectorName);
             if (old != null) Object.DestroyImmediate(old.gameObject);
             var note = new StringBuilder();
+            // 場面 9 の任意の対象と朝の暮らしの物も、ここで組み直す（場面 10 の進行がそれを繋ぐ）
+            Life(root.transform, note);
             Reunion(root.transform, note);
             if (!save) return "組み直した（保存しない）\n" + note;
             var after = ConsoleShot.Dump("reunion_after");
@@ -112,7 +120,8 @@ namespace HalfAware.EditorTools
         public static string OutsideReunion(string beforePath, string afterPath)
         {
             System.Func<string, bool> ours = l => l.StartsWith("/Village/" + ReunionName + "/") || l.StartsWith("/Village/" + ReunionName + " ")
-                || l.StartsWith("/Village/" + ReunionDirectorName);
+                || l.StartsWith("/Village/" + ReunionDirectorName) || l.StartsWith("/Village/" + SightsName) || l.StartsWith("/Village/" + RosemaryName)
+                || l.StartsWith("/Village/Hours/Morning/" + LifeName);
             var a = new List<string>(System.IO.File.ReadAllLines(beforePath));
             var b = new List<string>(System.IO.File.ReadAllLines(afterPath));
             a.RemoveAll(l => ours(l));
@@ -143,16 +152,66 @@ namespace HalfAware.EditorTools
             doorSound.rolloffMode = AudioRolloffMode.Logarithmic;
             doorSound.minDistance = 2.5f;
             doorSound.maxDistance = 30f;
-            doorSound.volume = 0.9f;
+            doorSound.volume = 0.8f;
             doorSound.clip = Clip(DoorClipPath, note);
+
+            // 片割れの足音。演出が一歩ごとに片割れの足元へ運んで鳴らす
+            var steps = new GameObject("TwinSteps").AddComponent<AudioSource>();
+            steps.transform.SetParent(reunion, false);
+            steps.transform.position = TwinOut;
+            steps.playOnAwake = false;
+            steps.loop = false;
+            steps.spatialBlend = 1f;
+            steps.rolloffMode = AudioRolloffMode.Logarithmic;
+            steps.minDistance = 1.5f;
+            steps.maxDistance = 15f;
+            steps.volume = 0.3f;
+            steps.pitch = 1.12f;
+            var stepClips = new List<AudioClip>();
+            for (var i = 1; i <= StepClipCount; i++)
+            {
+                var c = Clip(string.Format(StepClipPath, i), note);
+                if (c != null) stepClips.Add(c);
+            }
 
             var go = new GameObject(ReunionDirectorName);
             go.transform.SetParent(root, false);
             var director = go.AddComponent<ReunionDirector>();
 
+            // テーブルを調べる対象。場面 9 の間ずっと要るので、伏せる入れ物（Reunion）ではなく進行の子に置く
+            var table = new GameObject("TableItem");
+            table.transform.SetParent(go.transform, false);
+            table.transform.position = TablePoint;
+            var item = table.AddComponent<Interactable>();
+            var iso = new SerializedObject(item);
+            iso.FindProperty("id").stringValue = TableId;
+            iso.FindProperty("script").objectReferenceValue = WriteVillageScript();
+            iso.FindProperty("radius").floatValue = TableReach;
+            iso.FindProperty("required").boolValue = true;
+            iso.FindProperty("once").boolValue = true;
+            iso.ApplyModifiedPropertiesWithoutUndo();
+
+            var hud = Object.FindFirstObjectByType<HudView>(FindObjectsInactive.Include);
+            TMPro.TMP_Text caption = null;
+            if (hud != null)
+                foreach (var t in hud.GetComponentsInChildren<TMPro.TMP_Text>(true))
+                    if (t.name == "Caption") caption = t;
+            if (caption == null) note.AppendLine("右上の行（Hud/Caption）が無い。名を呼ばれた所の主人公の行は出ない");
+            var kitchen = root.Find("Hours/Morning/" + LifeName + "/Kitchen");
+
             var so = new SerializedObject(director);
             so.FindProperty("player").objectReferenceValue = Object.FindFirstObjectByType<PlayerController>(FindObjectsInactive.Include);
-            so.FindProperty("hud").objectReferenceValue = Object.FindFirstObjectByType<HudView>(FindObjectsInactive.Include);
+            so.FindProperty("hud").objectReferenceValue = hud;
+            so.FindProperty("caption").objectReferenceValue = caption;
+            so.FindProperty("tableItem").objectReferenceValue = item;
+            var life = so.FindProperty("lifeSounds");
+            life.arraySize = kitchen != null ? 1 : 0;
+            if (kitchen != null) life.GetArrayElementAtIndex(0).objectReferenceValue = kitchen.GetComponent<AudioSource>();
+            so.FindProperty("steps").objectReferenceValue = steps;
+            var sc = so.FindProperty("stepClips");
+            sc.arraySize = stepClips.Count;
+            for (var i = 0; i < stepClips.Count; i++) sc.GetArrayElementAtIndex(i).objectReferenceValue = stepClips[i];
+            so.FindProperty("doorLook").vector3Value = DoorLook;
             so.FindProperty("reunion").objectReferenceValue = reunion.gameObject;
             so.FindProperty("twin").objectReferenceValue = twin;
             so.FindProperty("door").objectReferenceValue = door;
@@ -162,18 +221,18 @@ namespace HalfAware.EditorTools
             for (var i = 0; i < gates.Length; i++) g.GetArrayElementAtIndex(i).objectReferenceValue = gates[i];
             so.FindProperty("ambience").objectReferenceValue = Object.FindFirstObjectByType<VillageAmbience>(FindObjectsInactive.Include);
             so.FindProperty("faceLight").objectReferenceValue = twin != null ? twin.GetComponentInChildren<Light>(true) : null;
-            so.FindProperty("table").vector3Value = TableAt;
-            so.FindProperty("zoneRadius").floatValue = ReunionZone;
             so.FindProperty("headSpot").vector3Value = ReunionHead;
             so.FindProperty("headYaw").floatValue = ReunionHeadYaw;
             so.FindProperty("tableBox").vector4Value = TableBox;
             so.FindProperty("doorSound").objectReferenceValue = doorSound;
+            so.FindProperty("doorSoundSeconds").floatValue = 0f;
             so.FindProperty("twinInside").vector3Value = TwinInside;
             so.FindProperty("twinOut").vector3Value = TwinOut;
             so.FindProperty("walkArea").vector4Value = TerraceWalk;
             so.FindProperty("walkY").floatValue = TerraceTopY;
             so.FindProperty("touchApart").floatValue = TouchApart;
             so.FindProperty("mirrorShot").objectReferenceValue = Picture(MirrorShotPath, note);
+            so.FindProperty("twinShot").objectReferenceValue = Picture(TwinShotPath, note);
             so.FindProperty("gardenShot").objectReferenceValue = Picture(GardenShotPath, note);
             so.FindProperty("nextScene").stringValue = ReunionDirector.EndingScene;
             if (!InBuild(ReunionDirector.EndingScene)) note.AppendLine("エンディング（" + ReunionDirector.EndingScene + "）がまだ組み立ての一覧に無い。暗転の後はタイトルの画面へ戻る");
@@ -260,9 +319,13 @@ namespace HalfAware.EditorTools
             mso.ApplyModifiedPropertiesWithoutUndo();
             her.transform.localPosition = new Vector3(0f, drop, 0f);
             motion.Still();
+            FaceRig(motion, an, note);
 
-            // 顔を起こす灯り。片割れの顔の前（プレイヤーの側）から、近くだけを弱く照らす。朝の日は東北東の低い所にあり、
-            // テラスから寄ってくる片割れの顔（西を向く）は日の裏になる
+            // 顔を起こす灯り。片割れの顔の前（プレイヤーの側）の上から、顔のまわりだけを照らす。朝の日は東北東の低い所にあり、
+            // テラスから寄ってくる片割れの顔（西を向く）は日の裏になる。
+            // 前は顔の正面の高さに置いていて、目の玉の艶がこちらへまっすぐ返り、目が白く光って見えた。上から当てると艶の返りは上瞼の下に隠れる。
+            // 照らすのは片割れだけ（Rendering Layer の 7 番。場面 6 の女性の縁の光と同じ作り）。裏口の脇の壁に黄色い溜まりを作らない
+            foreach (var r in her.GetComponentsInChildren<Renderer>(true)) r.renderingLayerMask |= TwinLayer;
             var lamp = new GameObject("FaceLight").AddComponent<Light>();
             lamp.transform.SetParent(root, false);
             lamp.transform.localPosition = new Vector3(0f, FaceLightHeight, FaceLightAhead);
@@ -271,6 +334,7 @@ namespace HalfAware.EditorTools
             lamp.intensity = FaceLightIntensity;
             lamp.color = new Color(1f, 0.96f, 0.9f);
             lamp.shadows = LightShadows.None;
+            lamp.renderingLayerMask = (int)TwinLayer;
             lamp.enabled = false;
 
             note.AppendFormat("片割れ: 歩幅 {0}、床へ {1:0.000} m、形 {2} 組", string.Join("/", System.Array.ConvertAll(strides, s => s.ToString("0.00"))), drop, poses.Length / Mathf.Max(1, bones.Length)).AppendLine();
@@ -278,7 +342,68 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>顔を起こす灯りの置き場（片割れの根から、上と前）と、届く所と強さ</summary>
-        const float FaceLightHeight = 1.55f, FaceLightAhead = 0.75f, FaceLightRange = 1.6f, FaceLightIntensity = 0.6f;
+        const float FaceLightHeight = 2.1f, FaceLightAhead = 0.15f, FaceLightRange = 1.3f, FaceLightIntensity = 1.0f;
+
+        /// <summary>片割れだけを照らす Rendering Layer（7 番）。場面 6 の女性の縁の光（<see cref="RimLayer"/>、6 番）と分ける</summary>
+        public const uint TwinLayer = 1u << 7;
+
+        /// <summary>
+        /// 片割れの表情の骨を人の動きに繋ぐ（<see cref="PersonMotion.Mood"/>）。表情の並びは <see cref="ReunionDirector.MovedMood"/>（上瞼を下げて目を伏せ、
+        /// 下瞼を少し上げ、眉の内を上げる。泣き出しそうな顔）と <see cref="ReunionDirector.EaseMood"/>（口角を上げて外へ。名を呼ぶ所で口元を緩める）。
+        /// ずらしは立った形の世界の向き（上・外）で決め、骨の親から見た向きに直して持たせる。顎は Bip01 MJaw
+        /// </summary>
+        static void FaceRig(PersonMotion motion, Animator an, StringBuilder note)
+        {
+            var head = an.GetBoneTransform(HumanBodyBones.Head);
+            if (head == null) { note.AppendLine("片割れの頭の骨が無い。表情を繋がない"); return; }
+            var names = new[]
+            {
+                "Bip01 LEyeBlinkTop", "Bip01 REyeBlinkTop", "Bip01 LEyeBlinkBottom", "Bip01 REyeBlinkBottom",
+                "Bip01 LInnerEyebrow", "Bip01 RInnerEyebrow", "Bip01 MMiddleEyebrow", "Bip01 LMouthCorner", "Bip01 RMouthCorner",
+            };
+            var bones = new Transform[names.Length];
+            Transform jaw = null;
+            foreach (var t in head.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == "Bip01 MJaw") jaw = t;
+                for (var i = 0; i < names.Length; i++) if (t.name == names[i]) bones[i] = t;
+            }
+            var mid = head.position.x;
+            var shift = new Vector3[names.Length * 2];
+            for (var i = 0; i < names.Length; i++)
+            {
+                var t = bones[i];
+                if (t == null) { note.AppendLine("顔の骨が無い: " + names[i]); continue; }
+                Vector3 moved = Vector3.zero, ease = Vector3.zero;
+                if (i < 2) moved = Vector3.down * MoodLidDown;
+                else if (i < 4) moved = Vector3.up * MoodLidUp;
+                else if (i < 6) moved = Vector3.up * MoodBrowUp;
+                else if (i == 6) moved = Vector3.up * MoodBrowUp * 0.6f;
+                else ease = Vector3.up * MoodCornerUp + Vector3.right * (Mathf.Sign(t.position.x - mid) * MoodCornerOut);
+                shift[i] = t.parent.InverseTransformVector(moved);
+                shift[names.Length + i] = t.parent.InverseTransformVector(ease);
+            }
+            var so = new SerializedObject(motion);
+            var faced = so.FindProperty("faced");
+            var rest = so.FindProperty("faceRest");
+            faced.arraySize = names.Length;
+            rest.arraySize = names.Length;
+            for (var i = 0; i < names.Length; i++)
+            {
+                faced.GetArrayElementAtIndex(i).objectReferenceValue = bones[i];
+                rest.GetArrayElementAtIndex(i).vector3Value = bones[i] != null ? bones[i].localPosition : Vector3.zero;
+            }
+            var sh = so.FindProperty("faceShift");
+            sh.arraySize = shift.Length;
+            for (var i = 0; i < shift.Length; i++) sh.GetArrayElementAtIndex(i).vector3Value = shift[i];
+            so.FindProperty("jaw").objectReferenceValue = jaw;
+            so.FindProperty("jawRest").quaternionValue = jaw != null ? jaw.localRotation : Quaternion.identity;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            if (jaw == null) note.AppendLine("顎の骨（Bip01 MJaw）が無い。名を呼ぶ口は動かない");
+        }
+
+        /// <summary>表情のずらし。m（世界の寸法）。上瞼の下げ、下瞼の上げ、眉の内の上げ、口角の上げと外への広げ</summary>
+        const float MoodLidDown = 0.0035f, MoodLidUp = 0.0012f, MoodBrowUp = 0.003f, MoodCornerUp = 0.0018f, MoodCornerOut = 0.001f;
 
         /// <summary>
         /// 口元を覆う手と、頬へ伸ばす手の形。模型の写しを原点に +z 向きで立たせ、立ちの動きの頭の一こまから右手（模型の左の骨）を寄せて、
@@ -317,7 +442,7 @@ namespace HalfAware.EditorTools
                 fingers = CheekFingers.normalized;
                 wrist = cheek - fingers * HandToPalm;
                 // 手のひらはプレイヤーの目の方へ（寄せていく手の内が見える）
-                BodyPoser.Arm(an, true, wrist, shoulder + CheekElbow, fingers, MirrorPalm((eye - cheek).normalized));
+                BodyPoser.Arm(an, true, wrist, shoulder + CheekElbow, fingers, MirrorPalm((eye + CheekPalmAt - cheek).normalized));
                 // 指は揃えてほぼ伸ばし、頬に沿って少しだけ曲げる。親指も人差し指の脇へ寄せて伸ばす（親指だけが前へ突き出ないように）
                 ShapeFingers(an, CheekFingerStretch, -1f, CheekThumbStretch, CheekThumbSpread);
                 for (var i = 0; i < n; i++) all[n + i] = inverse * an.GetBoneTransform(ReachBones[i]).rotation;
@@ -342,15 +467,21 @@ namespace HalfAware.EditorTools
         static readonly Vector3 MouthElbow = new Vector3(0.18f, -0.35f, 0.15f);
 
         /// <summary>
-        /// プレイヤーの目から、手のひらの真ん中を寄せる所（プレイヤーの左の頬の前、片割れの右）。目の脇の下、目より 13 cm 手前。
-        /// 目のカメラは頭の芯にあるので、頬に当てた手はほとんど画面の外と手前に出る。頬へ寄せていく手のひらと揃えた指を、画面の左の縁に見せる。
-        /// 指先は縁の外へ、頬の側へ回り込む。
-        /// 頬そのものに当てた形は、手のひらの内の縁の親指が目の前を横切り、顔を隠した。手を下から上げた形は、親指の目立つ肌色の塊に見えた
+        /// プレイヤーの目から、手のひらの真ん中を寄せる所（プレイヤーの左の頬の上、片割れの右）。目の脇の 8.5 cm 外、2 cm 下、1 cm 手前。
+        /// 目のカメラは頭の芯にあるので、頬に当てた手首から先は画面の外に出る。画面には片割れの肩から頬へ伸びる腕だけが、画面の左の縁へ入る。
+        /// 手の外側の縁と手首を画面の左下に入れた形は、白く飛んだ三角の塊に見えて手と読めなかった
+        /// 頬そのものに当てた形は、手のひらの内の縁の親指が目の前を横切り、顔を隠した。手を下から上げた形は、親指の目立つ肌色の塊に見えた。
+        /// 手のひらを目へ向けて目の前 13 cm に寄せた形は、大きな手のひらが画面の左を覆った
         /// </summary>
-        static readonly Vector3 CheekFromEye = new Vector3(0.12f, -0.05f, -0.13f);
-        /// <summary>頬へ寄せる指の向き（上へ、外へ、耳の方へ）と、肘を寄せる所（肩から。外と下）。手のひらはプレイヤーの目の方へ向ける（<see cref="TwinPoses"/>）</summary>
-        static readonly Vector3 CheekFingers = new Vector3(0.5f, 0.7f, 0.5f);
-        static readonly Vector3 CheekElbow = new Vector3(0.35f, -0.35f, 0f);
+        static readonly Vector3 CheekFromEye = new Vector3(0.085f, -0.02f, -0.01f);
+        /// <summary>頬へ寄せる指の向き（上へ、耳の方へ）と、肘を寄せる所（肩から。外へ張り、肩の高さ）。腕が画面の左の縁へ頬の高さで入る。手のひらはプレイヤーの頭の芯の方へ向ける（<see cref="CheekPalmAt"/>）</summary>
+        static readonly Vector3 CheekFingers = new Vector3(0.1f, 0.9f, 0.4f);
+        /// <summary>
+        /// 手のひらを向ける所。プレイヤーの目から、頭の芯の側（目の後ろ）。手のひらは頬に沿ってプレイヤーの頭の方を向き、
+        /// 画面には手の外側の縁（小指の側）と手首が左下から入る。手のひらを目へ向けた形は、大きな手のひらが画面の左を覆って押し止める手に見えた
+        /// </summary>
+        static readonly Vector3 CheekPalmAt = new Vector3(0f, 0f, 0.08f);
+        static readonly Vector3 CheekElbow = new Vector3(0.28f, 0.18f, 0.12f);
         /// <summary>頬の手の指の曲げ（Humanoid の筋肉の Stretched。1 で伸び切り）と、親指の曲げと開き（Stretched を負にして手のひらへ折り、開きを負にして人差し指の脇へ寄せる）</summary>
         const float CheekFingerStretch = 0.6f, CheekThumbStretch = -0.6f, CheekThumbSpread = -1f;
 

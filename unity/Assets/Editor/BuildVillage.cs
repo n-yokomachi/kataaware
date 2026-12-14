@@ -119,6 +119,8 @@ namespace HalfAware.EditorTools
             if (memoryNote.Length > 0) Debug.Log("庭の記憶の物を置いた。\n" + memoryNote);
             // 場面 9 の終わりと場面 10（対面）の片割れと、その進行。伏せて置き、卓の前に立った時だけ起こす
             var reunionNote = new System.Text.StringBuilder();
+            // 場面 9 の任意の調べる対象と朝の暮らしの物（煙・台所の音・鐘・犬）とローズマリー（BuildVillageLife）。場面 10 の進行がその音を繋ぐので先に置く
+            Life(root, reunionNote);
             Reunion(root, reunionNote);
             if (reunionNote.Length > 0) Debug.Log("対面の物を置いた。\n" + reunionNote);
             Register();

@@ -83,6 +83,14 @@ namespace HalfAware.EditorTools
         const float LowHedgeThick = 0.42f;
 
         /// <summary>
+        /// 低い生け垣のうち、目の高さを越える垣にする所（<see cref="LowHedge"/> の頭からこの数の区間）。家の西の壁からテラスの西の縁を回って北西の角の先まで。
+        /// 格子戸を入っても卓は見えず、トンネルの南の口で初めて開ける（作り込みの設計書 7.2 節）。
+        /// トンネルの南の口の西の脇（場面 6 で女性が水を撒く花の縁の後ろ）は低いまま残し、座った目から見る夕日の側を塞がない
+        /// </summary>
+        const int TallHedgeSpans = 3;
+        const float TallHedgeHigh = 1.8f;
+
+        /// <summary>
         /// 格子戸から卓までの歩く道の芯（上から見て）。格子戸をくぐった所から、格子戸からの小路を東屋の前の踊り場まで上がり、
         /// トンネルを抜ける小路をテラスの北の縁まで下りる。確かめ（CheckVillage.Reach と Walk）が読む
         /// </summary>
@@ -194,7 +202,7 @@ namespace HalfAware.EditorTools
         {
             Paths(b);
             Terrace(b);
-            LowHedges(b);
+            LowHedges(b, parent);
             Parasol(parent, b, TableAt);
             Boundaries(b);
             Arch(b);
@@ -341,10 +349,13 @@ namespace HalfAware.EditorTools
 
         /// <summary>
         /// 格子戸からの小路とテラス（と、トンネルを抜けた小路）を分ける低い生け垣（<see cref="LowHedge"/>）。
-        /// 刈り込んだ垣を腰の下の高さ（<see cref="LowHedgeHigh"/>、0.72 m）で。テラスの卓も、トンネルの南の口も、垣越しに見える
+        /// 刈り込んだ垣。頭の <see cref="TallHedgeSpans"/> 区間は目の高さを越える垣（<see cref="TallHedgeHigh"/>）にして別の mesh で置き、影を落とさせない
+        /// （場面 6 の夕日は西北西の低い所から来るので、落とすとテラスの卓と椅子が陰に入る）。残りは腰の下の高さ（<see cref="LowHedgeHigh"/>、0.72 m）
         /// </summary>
-        static void LowHedges(Banks b)
+        static void LowHedges(Banks b, Transform parent)
         {
+            var tall = new Banks();
+            var once = new Banks();
             for (var i = 0; i + 1 < LowHedge.Length; i++)
             {
                 // 折れる所で角が欠けないよう、両端を厚みの半分ずつ延ばして隣と重ねる
@@ -353,21 +364,59 @@ namespace HalfAware.EditorTools
                 var d = (c - a).normalized * (LowHedgeThick * 0.5f);
                 a -= d;
                 c += d;
-                Hedge(b, new Vector3(a.x, 0f, a.y), new Vector3(c.x, 0f, c.y), LowHedgeHigh, LowHedgeThick, 61 + i * 3);
+                var from = new Vector3(a.x, 0f, a.y);
+                var to = new Vector3(c.x, 0f, c.y);
+                if (i < TallHedgeSpans - 1)
+                {
+                    Hedge(tall, from, to, TallHedgeHigh, LowHedgeThick, 61 + i * 3);
+                    Hedge(once, from, to, LowHedgeHigh, LowHedgeThick, 61 + i * 3);
+                }
+                else if (i == TallHedgeSpans - 1)
+                {
+                    // 高い垣の北の区間（テラスの北西の角から格子戸からの小路の縁へ寄る所）は、北へ段々に低くして低い垣へつなぐ。
+                    // 同じ高さで切ると、トンネルの南の口から四角い板が一枚立っているように見えた。卓を格子戸の側から隠すのは手前の区間
+                    var steps = new[] { TallHedgeHigh, 1.6f, 1.35f, 1.1f };
+                    for (var k = 0; k < steps.Length; k++)
+                    {
+                        var a0 = Vector3.Lerp(from, to, k / (float)steps.Length);
+                        var a1 = Vector3.Lerp(from, to, (k + 1f) / steps.Length);
+                        Hedge(tall, a0, a1 + (to - from).normalized * 0.05f, steps[k], LowHedgeThick * (1f - 0.02f * k), 61 + i * 3 + k);
+                    }
+                    Hedge(once, from, to, LowHedgeHigh, LowHedgeThick, 61 + i * 3);
+                }
+                else Hedge(b, from, to, LowHedgeHigh, LowHedgeThick, 61 + i * 3);
+                if (i == TallHedgeSpans)
+                {
+                    // 低い垣の頭の手前に一段（0.95 m）を足して、段々に下ろした高い垣の端を低い垣へつなぐ
+                    var dir = (to - from).normalized;
+                    var foot = new Vector3(LowHedge[i].x, 0f, LowHedge[i].y);
+                    Hedge(tall, foot, foot + dir * 0.45f, 0.95f, LowHedgeThick * 0.97f, 91);
+                }
             }
+            // 高い垣は朝（今。場面 9・10）だけ、同じ所の低い垣は夕方（三年前の記憶。場面 6）だけ点ける（時刻の入れ物 Hours の朝と夕方の子に置く。VillageHour が片方だけを点ける）。
+            // 座った目のすぐ左に高い垣が立つと、場面 6 の夕方の庭の左の三分の一が垣で塞がった
+            var hours = parent.parent != null ? parent.parent.Find("Hours") : null;
+            var morning = hours != null ? hours.Find("Morning") : null;
+            var evening = hours != null ? hours.Find("Evening") : null;
+            var hedgeMat = Pictured("VillageHedge", "VillageHedge.png", Color.white, 0.04f);
+            NoShadow(Emit(morning != null ? morning : parent, "TallHedge", tall.Hedge, hedgeMat, false));
+            Emit(evening != null ? evening : parent, "TallHedgeOnce", once.Hedge, hedgeMat, false);
         }
 
         /// <summary>
         /// 白いパラソルと黒い鉄の卓と椅子三脚。傘は八角の円錐に、縁の垂れ。
-        /// 下調べ 4 節の一つ目: 白い円錐と、その下の黒い鉄の脚の対比が遠目にも立つ
+        /// 下調べ 4 節の一つ目: 白い円錐と、その下の黒い鉄の脚の対比が遠目にも立つ。
+        /// 傘の縁は 2.35 m、頂は 2.9 m。路地の目の高さから、格子戸の脇の塀の上に傘の上半分が覗く高さ（前の 2.12 m・2.62 m では頂の先しか覗かなかった）
         /// </summary>
         static void Parasol(Transform parent, Banks b, Vector3 at)
         {
             const int sides = 8;
             const float r = 1.30f;
-            const float rim = 2.12f;
-            const float apex = 2.62f;
+            const float rim = 2.35f;
+            const float apex = 2.9f;
             var top = at + Vector3.up * apex;
+            // 傘の布は別の mesh にし、明るい白で影を受けさせない。朝は家の陰に入って灰青に沈み、路地から白いパラソルと読めなかった（作り込みの設計書 7.2 節）
+            var cloth = new Bank { Texel = 0.5f };
             for (var i = 0; i < sides; i++)
             {
                 var a0 = Mathf.PI * 2f * i / sides;
@@ -376,15 +425,30 @@ namespace HalfAware.EditorTools
                 var p1 = at + new Vector3(Mathf.Cos(a1) * r, rim, Mathf.Sin(a1) * r);
                 var mid = (a0 + a1) * 0.5f;
                 var outward = new Vector3(Mathf.Cos(mid), 1.4f, Mathf.Sin(mid));
-                Face(b.Paint, p0, p1, top, top, outward);
-                Face(b.Paint, p0, p1, top, top, -outward);
+                // 布の裏は張らず、布のマテリアルを両面にする。法線は焼いた後に真上へ向ける（下の canopy）。
+                // 朝の日は東北東の低い所にあり、路地から見える西と南の面は日の裏で、霞に溶ける灰青になった（裏を張っても同じ）
+                Face(cloth, p0, p1, top, top, outward);
                 // 縁の垂れ
                 var d = Vector3.down * 0.14f;
-                Face(b.Paint, p0 + d, p1 + d, p1, p0, new Vector3(Mathf.Cos(mid), 0f, Mathf.Sin(mid)));
-                Face(b.Paint, p0 + d, p1 + d, p1, p0, -new Vector3(Mathf.Cos(mid), 0f, Mathf.Sin(mid)));
+                Face(cloth, p0 + d, p1 + d, p1, p0, new Vector3(Mathf.Cos(mid), 0f, Mathf.Sin(mid)));
                 // 骨
                 b.Paint.Box((p0 + top) * 0.5f + Vector3.down * 0.03f, new Vector3(0.02f, 0.02f, Vector3.Distance(p0, top)),
                     Quaternion.LookRotation(top - p0, Vector3.up));
+            }
+            var clothMat = Paint("VillageParasol", new Color(0.97f, 0.96f, 0.92f), 0.12f);
+            clothMat.SetFloat("_Cull", 0f);
+            clothMat.doubleSidedGI = true;
+            EditorUtility.SetDirty(clothMat);
+            var canopy = Emit(parent, "ParasolCloth", cloth, clothMat, false);
+            if (canopy != null)
+            {
+                canopy.GetComponent<Renderer>().receiveShadows = false;
+                var mesh = canopy.GetComponent<MeshFilter>().sharedMesh;
+                // 法線は真上へ向け、空の明るさをいっぱいに受けさせる。朝の日の方へ向けると、場面 6 の夕方（日は西北西）に座った目の上の傘が日の裏で暗くなる
+                var up = new Vector3[mesh.vertexCount];
+                for (var i = 0; i < up.Length; i++) up[i] = Vector3.up;
+                mesh.normals = up;
+                EditorUtility.SetDirty(mesh);
             }
             b.Paint.Box(at + Vector3.up * (apex + 0.08f), new Vector3(0.06f, 0.16f, 0.06f));
             b.Paint.Box(at + Vector3.up * (apex * 0.5f), new Vector3(0.04f, apex, 0.04f));

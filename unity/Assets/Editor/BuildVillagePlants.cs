@@ -368,7 +368,8 @@ namespace HalfAware.EditorTools
             all.Add(new Border
             {
                 Name = "Side", AlongZ = true, From = NorthEdge + FrontWallThick + 0.1f, To = GateZ - 0.3f,
-                Front = z => SidePathX - PathWide * 0.5f - 0.05f, Back = z => PlotWest + 0.4f, Plan = FrontPlan, Seed = 137,
+                // 背の高い物を置かない。路地の目の高さから、片割れの裏庭の白いパラソルの傘の上半分を見せる（作り込みの設計書 7.2 節）
+                Front = z => SidePathX - PathWide * 0.5f - 0.05f, Back = z => PlotWest + 0.4f, Plan = NarrowPlan, Seed = 137,
             });
             all.Add(new Border
             {

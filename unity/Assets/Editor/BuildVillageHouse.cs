@@ -524,7 +524,7 @@ namespace HalfAware.EditorTools
 
         /// <summary>格子戸を調べる対象の id。文面は <see cref="VillageScriptPath"/></summary>
         public const string GateId = "village.gate";
-        const string VillageScriptPath = "Assets/Data/VillageScript.asset";
+        public const string VillageScriptPath = "Assets/Data/VillageScript.asset";
         /// <summary>開ける音。木の格子戸の軋み（Pixabay の Creaky Wooden Gate Opens）を頭から終わりまで鳴らす</summary>
         const string GateSoundPath = VillageAudioImport.GatePath;
 
@@ -578,28 +578,10 @@ namespace HalfAware.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        /// <summary>村の文面。無ければ作り、格子戸の項目を書き直す</summary>
+        /// <summary>村の文面。無ければ作り、全部の項目を書き直す（<see cref="WriteVillageScript"/>）</summary>
         static RoomScript VillageScript()
         {
-            var script = UnityEditor.AssetDatabase.LoadAssetAtPath<RoomScript>(VillageScriptPath);
-            if (script == null)
-            {
-                script = ScriptableObject.CreateInstance<RoomScript>();
-                UnityEditor.AssetDatabase.CreateAsset(script, VillageScriptPath);
-            }
-            var so = new UnityEditor.SerializedObject(script);
-            var entries = so.FindProperty("entries");
-            entries.arraySize = 1;
-            var e = entries.GetArrayElementAtIndex(0);
-            e.FindPropertyRelative("id").stringValue = GateId;
-            e.FindPropertyRelative("label").stringValue = "開ける";
-            e.FindPropertyRelative("lines").arraySize = 0;
-            e.FindPropertyRelative("hints").arraySize = 0;
-            e.FindPropertyRelative("choice").FindPropertyRelative("question").stringValue = "";
-            e.FindPropertyRelative("choice").FindPropertyRelative("afterYes").arraySize = 0;
-            so.ApplyModifiedPropertiesWithoutUndo();
-            UnityEditor.EditorUtility.SetDirty(script);
-            return script;
+            return WriteVillageScript();
         }
 
         /// <summary>

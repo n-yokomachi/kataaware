@@ -107,26 +107,36 @@ namespace HalfAware.EditorTools
         // ---- 夕方 -------------------------------------------------------------------------
 
         /// <summary>
-        /// 夕方の日の向き（Euler）。8 月中旬の 19:45 ほど、日は西北西（方位 290 度）の仰角 11 度。
-        /// **庭に日を入れる**（2026-09-27）。仰角 5 度では、西の板の塀（1.8 m）と西の花の縁の影が 20 m 伸びて庭ぜんたいを覆い、
-        /// 夕陽の庭（場面 6）が暗い影の中に沈んだ。11 度なら塀の影は芝の西の半分で止まり、
-        /// 芝の東の半分と東の花の縁と温室に斜めの金色の日が当たり、タチアオイの長い影が芝を横切る
+        /// 夕方の日の向き（Euler）。日は北西（方位 <see cref="EveningSunAzimuth"/>）の仰角 <see cref="EveningSunElevation"/>。
+        /// **場面 6 の逆光。** 主の椅子から見て、水を撒く女性（方位 317 度、頭は仰角 5 度）の頭のすぐ左上に日が来る。
+        /// 女性の後ろに低い夕日が来て、髪と肩の縁が光り、体の正面は影になる。
+        /// 8 月中旬の 19:45 の英国の日は西北西（方位 290 度ほど）なので、逆光のために北へ 23 度寄せている。
+        /// 仰角 5 度では、西の板の塀（1.8 m）と西の花の縁の影が 20 m 伸びて庭ぜんたいを覆い、夕陽の庭が暗い影の中に沈んだ。
+        /// 9 度なら塀の影は芝の西の半分ほどで止まり、芝の東の半分と東の花の縁と温室に斜めの金色の日が当たる
         /// </summary>
-        static readonly Vector3 EveningAim = new Vector3(11f, 290f - 180f, 0f);
+        static readonly Vector3 EveningAim = new Vector3(EveningSunElevation, EveningSunAzimuth - 180f, 0f);
+
+        /// <summary>夕方の日の方位（度。北が 0 で東回り）と仰角（度）</summary>
+        public const float EveningSunAzimuth = 313f;
+        public const float EveningSunElevation = 9f;
 
         /// <summary>夕方の霞。暖かい地平の色に遠くを溶かす。朝と揃えて薄くした</summary>
         const float EveningHaze = 0.0036f;
 
-        /// <summary>天頂の色。**上の方は青を残す**（設計書 7 節）。地平の暖かさとの間を青みの中間でつなぐ</summary>
-        static readonly Color EveningZenith = new Color(0.18f, 0.32f, 0.64f);
-        static readonly Color EveningMiddle = new Color(0.44f, 0.52f, 0.72f);
-        static readonly Color EveningHorizon = new Color(0.90f, 0.78f, 0.64f);
-        static readonly Color EveningWarm = new Color(1.00f, 0.66f, 0.38f);
-        static readonly Color EveningGlow = new Color(1.00f, 0.74f, 0.46f);
-        static readonly Color EveningDisc = new Color(1.00f, 0.88f, 0.64f);
-        static readonly Color EveningCloudLit = new Color(1.00f, 0.74f, 0.54f);
-        static readonly Color EveningCloudShade = new Color(0.56f, 0.52f, 0.62f);
-        static readonly Color EveningBounce = new Color(0.46f, 0.40f, 0.24f);
+        /// <summary>
+        /// 天頂の色。**上の方は青を残す**（設計書 7 節）。
+        /// **場面 6 は鮮明な記憶なので、空と日を橙に寄せる**（作り込みの設計書 5.2 節）。前は中ほどを青みの藤色でつないでいて、
+        /// 角の白い膜と重なると庭ぜんたいが灰紫に霞んだ。中ほどを桃色がかった橙に、地平を橙に、雲の陰を暖かい灰にした
+        /// </summary>
+        static readonly Color EveningZenith = new Color(0.22f, 0.33f, 0.62f);
+        static readonly Color EveningMiddle = new Color(0.78f, 0.58f, 0.52f);
+        static readonly Color EveningHorizon = new Color(1.00f, 0.70f, 0.44f);
+        static readonly Color EveningWarm = new Color(1.00f, 0.56f, 0.26f);
+        static readonly Color EveningGlow = new Color(1.00f, 0.66f, 0.34f);
+        static readonly Color EveningDisc = new Color(1.00f, 0.86f, 0.58f);
+        static readonly Color EveningCloudLit = new Color(1.00f, 0.66f, 0.42f);
+        static readonly Color EveningCloudShade = new Color(0.64f, 0.48f, 0.46f);
+        static readonly Color EveningBounce = new Color(0.50f, 0.40f, 0.22f);
 
         static SkyPaint.Look EveningLook(Vector3 sun)
         {
@@ -159,15 +169,16 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>
-        /// 夕方の灯り。低い暖かい日と、日の反対（東南東の高い所）の薄紫の空の代わり
+        /// 夕方の灯り。低い橙の日と、日の反対（南東の高い所）の空の代わり。
+        /// 空の代わりの灯りは前は薄紫（0.66, 0.68, 0.90）で、日の当たらない面が灰紫に沈んだ。暖かい灰にした
         /// </summary>
         static void EveningLights(Transform parent)
         {
             var sun = BuildDive.Lamp(parent, "Sun", LightType.Directional, new Vector3(0f, 20f, 0f),
-                EveningAim, new Color(1f, 0.74f, 0.50f), 2.3f, 10f);
+                EveningAim, new Color(1f, 0.68f, 0.40f), 2.3f, 10f);
             sun.shadows = LightShadows.Soft;
             BuildDive.Lamp(parent, "Fill", LightType.Directional, new Vector3(0f, 20f, 0f),
-                new Vector3(42f, 295f, 0f), new Color(0.66f, 0.68f, 0.90f), 0.50f, 10f);
+                new Vector3(42f, EveningSunAzimuth, 0f), new Color(0.80f, 0.74f, 0.78f), 0.45f, 10f);
         }
 
         static PlaceSky EveningSky(Transform lights)

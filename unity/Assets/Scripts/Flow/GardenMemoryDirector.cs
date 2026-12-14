@@ -6,19 +6,27 @@ using UnityEngine.SceneManagement;
 namespace HalfAware
 {
     /// <summary>
-    /// 場面 6（庭の記憶）の段の進行（シナリオ設計書 10 節）。村（<c>Village.unity</c>）の夕方で、
-    /// 片割れの目に入って 1 分ほどを受け身で過ごす。
+    /// 場面 6（庭の記憶）の段の進行（シナリオ設計書 10 節、作り込みの設計書 5 節）。村（<c>Village.unity</c>）の夕方で、
+    /// 片割れの目に入って庭を見る。
     ///
-    /// 1. **名を呼ばれる**（頭）。夕日の側の小路で花に水を撒いていた女性（過去の主人公）が振り返り、主（片割れ）の名を呼ぶ。女性は夕日を背にしていて、顔は影
-    ///    ほかの記憶の頭と同じく（<see cref="DiveDirector"/> の Lead）、黒から明けてから目を女性の顔へ 1 秒で回して追い、見回しと歩きを封じる。
-    ///    字幕は場面 4 の一行目と同じ帯で、名前の行を出さず、崩して読めない形（<see cref="GardenMemory.Call"/>）で出す。E で送る
-    /// 2. **身を乗り出す**。送ると、聞き返すように目が少し前へ出て戻る（自動）
-    /// 3. **庭を見る**。女性は向き直って水を撒き、しばらくしてホースを止める。座ったまま首の届く範囲で見回せる。歩けない。
-    ///    主は片割れなので、下はほかの場面より深く（<see cref="pitchDown"/>）向けられ、膝と裾の先に足首とサンダルが見える
-    /// 4. **女性の板**。女性に目を留めると板が出る。名前は文字化けで、二行目は薄い色の「潜れない」。潜る案内は出さず、E を押しても何もしない
-    /// 5. **近づく**。女性がこちらを向き、ホースを置いて、小路からテラスへ上がって歩いてくる。近づくほど逆光の影が薄くなる
-    /// 6. **途切れる**。顔が見分けられるかという所（目から <see cref="cutDistance"/>）で、直に切れる。
+    /// 1. **名を呼ばれる**（頭）。夕日の側の小路で花に水を撒いていた女性（過去の主人公）が振り返り、主（片割れ）の名を呼ぶ。女性は夕日を背にしていて、顔は影。
+    ///    黒から明けると主が深く息を吸う。目を女性の顔へ 1 秒で回して追い、見回しと歩きを封じる。
+    ///    口が動くあいだ、字幕は口に合わせて左から一字ずつ出て、曲と環境音と水の音は 2 割まで下がる（声の所だけ音が抜ける）。
+    ///    字幕は聞き取れた所だけの形（<see cref="GardenMemory.Call"/>）。出終えると案内「E/　聞き返す」が出て、E で送る
+    /// 2. **身を乗り出す**。送ると、聞き返すように目が少し前へ出て戻る
+    /// 3. **庭を見る**。女性は向き直って水を撒く。座ったまま首の届く範囲で見回せる。歩けない。
+    ///    主は片割れなので、下はほかの場面より深く（<see cref="pitchDown"/>）向けられる
+    /// 4. **女性の板**。女性に目を留めると女性の左（トンネルと反対）に板が出る。名前は文字化けで、二行目は薄い色の「防壁あり」（<see cref="HoloPanel.Locked"/>）。
+    ///    潜る案内は出さない。E を押すと二行目が少し明るくなって小さな途切れの音が鳴る（弾かれた）
+    /// 5. **視線で進む**。女性から目を離していた時間が合わせて <see cref="awayNeed"/> 秒あって、その後で女性に <see cref="noticeDwell"/> 秒目を留めると、
+    ///    女性が気づいて水を止め、こちらを向き、ホースを置いて歩いてくる。目を離さない人のために、送ってから <see cref="noticeLatest"/> 秒で同じ流れを始める。
+    ///    歩き出したら目は女性の顔へ向いて追う
+    /// 6. **途切れる**。顔の上半分が影のまま口元が見えた所（目から <see cref="cutDistance"/>）で、足音と環境音が <see cref="thinSeconds"/> 秒で細り、直に切れる。
     ///    途切れた次のフレームに、行き先（<see cref="nextScene"/>、場面 7 の <c>Notice</c>）を読む。空なら、黒と「（仮）続く」で止める
+    ///
+    /// **逆光。** 日は主の目から見て女性の頭の近くにある（BuildVillageSky）。女性の色は沈めて正面を影にし、
+    /// 女性の後ろの二つの灯り（<see cref="rims"/>。女性だけを照らす描画の層）で髪と肩と腕の縁に暖色の細い光を入れる。
+    /// 寄ってくると口元だけを照らす灯り（<see cref="mouthLight"/>、テラスの照り返しの見立て）が上がり、顔の上半分は影のまま口元が見える
     ///
     /// **曲**（音楽の設計書 5 節）は、記憶の頭で庭の曲（<see cref="MusicCue.Garden"/>）を流し、途切れる瞬間に途切れの音と一緒に直に止める（<see cref="MusicBed"/>）。
     /// 村の入口の曲（<see cref="MusicCue.Village"/>）は、場面 6 として開いた時は鳴らさない（<see cref="MusicTable.Arrival"/>）
@@ -28,12 +36,12 @@ namespace HalfAware
     /// 立っていれば、時刻を夕方にし、場面 6 の物を起こし、場面 9 の物（格子戸、<see cref="morningOnly"/>）を切り、主の椅子（<see cref="turnedChair"/>）を夕日の方へ回す。
     /// 時刻は Awake で替える。セーブの流れ（<see cref="SaveFlow"/>）が sceneLoaded で村の時刻から場面の番号を決めるため
     ///
-    /// **記憶するは場面の頭を残す**（<see cref="ISceneMemory"/>）。1 分の受け身の場面なので、途中の形は残さない。
+    /// **記憶するは場面の頭を残す**（<see cref="ISceneMemory"/>）。短い受け身の場面なので、途中の形は残さない。
     /// 流している間は <see cref="Settled"/> が false で、記憶するは場面の頭（夕方の村＝場面 6）を書く
     ///
     /// **女性の時計は二つに分ける。** 名を呼ぶ頭のあいだは記憶の時計（<see cref="Clock"/>）で振り返りと口を動かし、
-    /// E で送ってからは庭の時計（<see cref="Garden"/>）で向き直り・水・止める・歩く を進める。
-    /// 送るのを待つあいだに女性が勝手に水を撒き始めないように
+    /// E で送ってからは庭の時計（<see cref="Garden"/>）で向き直り・水を進める。歩きの線（<see cref="Mover"/>）は、
+    /// 女性が気づいた時（<see cref="NoticeAt"/>）から数える
     /// </summary>
     [DefaultExecutionOrder(-50)]
     public sealed class GardenMemoryDirector : MonoBehaviour, ISceneMemory
@@ -47,11 +55,14 @@ namespace HalfAware
             Calling,
             /// <summary>送った後。目が少し前へ出て戻る</summary>
             Leaning,
-            /// <summary>庭を見る。女性が水を撒き、止め、歩いてくる</summary>
+            /// <summary>庭を見る。女性が水を撒き、気づいて止め、歩いてくる</summary>
             Garden,
             /// <summary>途切れた</summary>
             Cut,
         }
+
+        /// <summary>聞き返す案内の言葉</summary>
+        public const string AskAgain = "聞き返す";
 
         [Header("繋ぎ")]
         [SerializeField] PlayerController player;
@@ -60,10 +71,16 @@ namespace HalfAware
         [SerializeField] TMP_Text caption;
         [SerializeField] HoloPanel panel;
         [SerializeField] VillageHour hour;
+        [Tooltip("村の環境音。名を呼ぶ口元のあいだと途切れで一時に下げる")]
+        [SerializeField] VillageAmbience ambience;
         [Tooltip("場面 6 だけで起こす物の入れ物（女性・主の体・ホース）。シーンには伏せて置く")]
         [SerializeField] GameObject memory;
         [Tooltip("場面 9 の物。場面 6 の間は切る（格子戸）")]
         [SerializeField] Behaviour[] morningOnly = new Behaviour[0];
+
+        [Header("鮮明な記憶")]
+        [Tooltip("角の白い膜の強さ。場面 4 の記憶（1）より薄くする。この記憶だけ違和感が無く、思い出というには鮮明")]
+        [SerializeField, Range(0f, 1f)] float haze = 0.35f;
 
         [Header("主の体")]
         [Tooltip("主の足元と体の向き。目がここから前へ eyeLead、上へ seatEyeHeight に来るよう、組み立てが座った体の目から決める")]
@@ -73,8 +90,8 @@ namespace HalfAware
         [SerializeField] Transform turnedChair;
         [Tooltip("回した椅子の向き。度（+z が 0 で東回り）")]
         [SerializeField] float turnedChairYaw = 318f;
-        [Tooltip("下を向ける限り。度。主は片割れなので、主人公の胸を見せない 40 度の決まり（PlayerController.PitchDownLimit）は要らない。膝と裾の先の足首とサンダルまで見下ろせるようにする")]
-        [SerializeField] float pitchDown = 60f;
+        [Tooltip("下を向ける限り。度。主は片割れなので、主人公の胸を見せない 40 度のルール（PlayerController.PitchDownLimit）は要らない。膝と裾の先の足首とサンダルまで見下ろせるようにする")]
+        [SerializeField] float pitchDown = 50f;
 
         [Header("女性")]
         [Tooltip("女性の根。歩く線を持つ")]
@@ -93,28 +110,45 @@ namespace HalfAware
         [SerializeField] AudioSource water;
         [Tooltip("ホースを止める音。筒に付けた単発")]
         [SerializeField] AudioSource stop;
-        [Tooltip("途切れと雑音を鳴らす耳の音源（2D）")]
+        [Tooltip("途切れと雑音と息を鳴らす耳の音源（2D）")]
         [SerializeField] AudioSource noise;
-        [Tooltip("名を呼ぶ口元が動く間の、途切れと雑音")]
+        [Tooltip("名を呼ぶ口元が動く間の、途切れと雑音。口の長さで切る")]
         [SerializeField] AudioClip glitch;
+        [Tooltip("途切れと雑音の大きさ")]
+        [SerializeField, Range(0f, 1f)] float glitchVolume = 0.55f;
         [Tooltip("終わりに途切れる瞬間の音")]
         [SerializeField] AudioClip cut;
+        [Tooltip("記憶が明ける所の、主の深い吸う息")]
+        [SerializeField] AudioClip breath;
+        [SerializeField, Range(0f, 1f)] float breathVolume = 0.5f;
         [Tooltip("水の音の大きさ")]
         [SerializeField, Range(0f, 1f)] float waterVolume = 0.7f;
         [Tooltip("水の音を立ち上げ・落とす秒")]
         [SerializeField] float waterFade = 0.25f;
+        [Tooltip("女性の足音を鳴らす音源（女性の根の子の 3D）")]
+        [SerializeField] AudioSource steps;
+        [Tooltip("女性の足音。煉瓦の小路とテラス")]
+        [SerializeField] AudioClip[] stepClips = new AudioClip[0];
+        [SerializeField, Range(0f, 1f)] float stepVolume = 0.35f;
 
         [Header("頭（記憶の時計、秒）")]
         [Tooltip("黒から明ける秒。ほかの記憶の頭（DiveDirector.openSeconds）と同じ")]
         [SerializeField] float openSeconds = 0.6f;
         [Tooltip("振り返る秒。それまでは花の方を向いて水を撒いている")]
-        [SerializeField] float turnAround = 0.15f;
-        [Tooltip("口が動き出す秒（途切れの音も鳴らす）")]
-        [SerializeField] float voiceAt = 0.4f;
+        [SerializeField] float turnAround = 0.5f;
+        [Tooltip("口が動き出す秒（途切れの音も鳴らし、字幕を出し始める）")]
+        [SerializeField] float voiceAt = 0.9f;
         [Tooltip("口が動いている秒")]
         [SerializeField] float mouthSeconds = 1.8f;
         [Tooltip("口の開き。度")]
         [SerializeField] float mouthOpen = 9f;
+
+        [Header("音が抜ける")]
+        [Tooltip("口が動くあいだの、曲と環境音と水の音の倍率")]
+        [SerializeField, Range(0f, 1f)] float duckTo = 0.2f;
+        [Tooltip("下げる秒と、戻す秒")]
+        [SerializeField] float duckIn = 0.15f;
+        [SerializeField] float duckOut = 0.6f;
 
         [Header("身を乗り出す（送ってからの秒）")]
         [SerializeField] float leanOut = 0.7f;
@@ -130,23 +164,47 @@ namespace HalfAware
         [SerializeField] float turnBack = 1.2f;
         [Tooltip("水を撒き始める")]
         [SerializeField] float sprayAt = 1.8f;
-        [Tooltip("ホースを止める")]
-        [SerializeField] float stopAt = 45.5f;
-        [Tooltip("こちらを向く")]
-        [SerializeField] float lookAt = 48.5f;
-        // これより先は女性の歩きの線（Mover）の秒。ホースを置いて歩き出すのは線の頭（Mover.At）
-        [Tooltip("歩き出してから、女性の顔と主の目の隔たりがこれを切ったら途切れる。m")]
-        [SerializeField] float cutDistance = 1.6f;
-        [Tooltip("顔までの隔たりが縮まらなくても、この秒で切る")]
+
+        [Header("視線で進む")]
+        [Tooltip("女性の顔・胸・腰のどれからもこの角度より外を見ていれば、目を離していることにする。度")]
+        [SerializeField] float awayAngle = 35f;
+        [Tooltip("目を離していた時間の合計がこれを越えたら、次に目を留めた時に女性が気づく。秒")]
+        [SerializeField] float awayNeed = 4f;
+        [Tooltip("目を留めて気づかせる秒（目を留める角度は板と同じ watchAngle）")]
+        [SerializeField] float noticeDwell = 0.8f;
+        [Tooltip("目を離さない人のための保険。送ってからこの秒で同じ流れを始める")]
+        [SerializeField] float noticeLatest = 35f;
+        [Tooltip("気づいてから、引き金を離す（止める音）・こちらを向く・ホースを置いて歩き出すまでの秒")]
+        [SerializeField] float stopAfter = 0.6f;
+        [SerializeField] float lookAfter = 1.2f;
+        [SerializeField] float walkAfter = 3.2f;
+
+        [Header("途切れる")]
+        [Tooltip("歩き出してから、女性の顔と主の目の隔たりがこれを切ったら途切れ始める。m")]
+        [SerializeField] float cutDistance = 1.75f;
+        [Tooltip("途切れ始めてから切れるまで。足音と環境音を細くする秒")]
+        [SerializeField] float thinSeconds = 0.3f;
+        [Tooltip("顔までの隔たりが縮まらなくても、送ってからこの秒で切る")]
         [SerializeField] float cutLatest = 70f;
 
-        [Header("逆光の影")]
-        [Tooltip("遠いときの暗さ（色に掛ける）")]
-        [SerializeField, Range(0f, 1f)] float shadeDark = 0.3f;
-        [Tooltip("この隔たりより遠ければ shadeDark のまま。m")]
-        [SerializeField] float shadeFar = 3.3f;
-        [Tooltip("この隔たりまで来れば素の色。m")]
-        [SerializeField] float shadeNear = 0.4f;
+        [Header("逆光")]
+        [Tooltip("遠いときの暗さ（色に掛ける）。正面は影")]
+        [SerializeField, Range(0f, 1f)] float shadeDark = 0.4f;
+        [Tooltip("途切れる所での暗さ。顔の上半分は影のまま")]
+        [SerializeField, Range(0f, 1f)] float shadeNear = 0.45f;
+        [Tooltip("縁の光の二つの灯り。女性の後ろの左右に置き、女性だけを照らす（描画の層）")]
+        [SerializeField] Light[] rims = new Light[0];
+        [Tooltip("縁の光の灯りを置く、女性の胸から目と反対へ向けた左右の角度（度）と、胸からの隔たり（m）と高さ（m）。横へ開きすぎるか低いと、こちらを向いた顔の両脇が光って目が光って見えた")]
+        [SerializeField] float rimAngle = 20f;
+        [SerializeField] float rimReach = 1.0f;
+        [SerializeField] float rimLift = 0.8f;
+        [SerializeField] float rimIntensity = 9f;
+        [Tooltip("口元だけを照らす灯り（テラスの照り返しの見立て）。寄ってくると上がる。口元が影から少し出る程度にする（2.2 では顔の下半分が白く浮いて、面を当てたように見えた）")]
+        [SerializeField] Light mouthLight;
+        [SerializeField] float mouthIntensity = 1.1f;
+        [Tooltip("口元の灯りが点き始める隔たりと、上がりきる隔たり。m")]
+        [SerializeField] float mouthFrom = 3.0f;
+        [SerializeField] float mouthFull = 1.8f;
 
         [Header("板")]
         [Tooltip("目の中央からこの角度の内側にいれば留めたことにする。度")]
@@ -155,6 +213,9 @@ namespace HalfAware
         [SerializeField] float watchSeconds = 0.5f;
         [Tooltip("画面の端からこれだけ外へ出るまでは板を消さない。画面の幅・高さに対する割合")]
         [SerializeField] float edgeMargin = 0.08f;
+        [Tooltip("板に E を押した時、二行目を明るくしておく秒と、途切れの音を鳴らす秒")]
+        [SerializeField] float blipSeconds = 0.35f;
+        [SerializeField] float blipSound = 0.15f;
 
         [Header("途切れた後")]
         [Tooltip("途切れた後に読むシーン。空なら黒と「（仮）続く」で止める")]
@@ -165,12 +226,23 @@ namespace HalfAware
         Beat beat = Beat.Off;
         float clock;
         float garden;
+        bool breathed;
         bool voiced;
+        int shown = -1;
+        bool asked;
         bool stopped;
         bool pending;
         bool attending;
         bool showing;
         float dwell;
+        float away;
+        float gaze;
+        float noticeAt = -1f;
+        bool walkWatched;
+        float thinning = -1f;
+        float blip = -1f;
+        float duck = 1f;
+        int lastStep = -1;
         Transform head;
         Quaternion jawRest;
         bool jawKept;
@@ -198,6 +270,18 @@ namespace HalfAware
         /// <summary>板を出しているか。動作確認から読む</summary>
         public bool Showing { get { return showing; } }
 
+        /// <summary>女性が気づいた庭の秒。まだなら負</summary>
+        public float NoticeAt { get { return noticeAt; } }
+
+        /// <summary>女性から目を離していた時間の合計。秒</summary>
+        public float Away { get { return away; } }
+
+        /// <summary>名を呼ぶ一行を出し終えて、E で聞き返せるか</summary>
+        public bool CanAsk { get { return asked; } }
+
+        /// <summary>いま曲と環境音に掛けている倍率。動作確認から読む</summary>
+        public float Duck { get { return duck; } }
+
         /// <summary>女性の顔と主の目のあいだ。m</summary>
         public float Apart
         {
@@ -213,6 +297,16 @@ namespace HalfAware
 
         /// <summary>次の一歩で E を一度押したことにする。動作確認から呼ぶ</summary>
         public void PressInteract() { pending = true; }
+
+        /// <summary>
+        /// 目を離していた時間の合計 awayTotal と、目を留めている秒 dwellNow から、女性が気づくか。
+        /// 目を離していた時間が足りなくても、送ってからの秒 since が保険の秒 latest を越えれば気づく
+        /// </summary>
+        public static bool Notices(float awayTotal, float need, float dwellNow, float dwellNeed, float since, float latest)
+        {
+            if (since >= latest) return true;
+            return awayTotal >= need && dwellNow >= dwellNeed;
+        }
 
         void Awake()
         {
@@ -279,21 +373,32 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// 場面の頭の形。主を椅子に据え、見出しと角の白い膜を出し、女性を花の方へ向けてホースを持たせ、
-        /// 名を呼ぶ一行を出す。エディタで撮るときにも呼ぶ
+        /// 場面の頭の形。主を椅子に据え、見出しと角の白い膜を出し、女性を花の方へ向けてホースを持たせる。
+        /// 名を呼ぶ一行は口が動き出してから出す。エディタで撮るときにも呼ぶ
         /// </summary>
         public void Open()
         {
             clock = 0f;
             garden = 0f;
+            breathed = false;
             voiced = false;
+            shown = -1;
+            asked = false;
             stopped = false;
             showing = false;
             dwell = 0f;
+            away = 0f;
+            gaze = 0f;
+            noticeAt = -1f;
+            walkWatched = false;
+            thinning = -1f;
+            blip = -1f;
+            lastStep = -1;
+            SetDuck(1f);
             Seat();
             if (caption != null) caption.text = GardenMemory.Row;
-            if (hud != null) { hud.SetHaze(1f); hud.SetPrompt(null); }
-            if (panel != null) panel.Hide();
+            if (hud != null) { hud.SetHaze(haze); hud.SetPrompt(null); hud.SetSubtitle(null); }
+            if (panel != null) { panel.Hide(); panel.Prefer(-1f); }
             if (woman != null)
             {
                 woman.Play(0f);
@@ -303,10 +408,6 @@ namespace HalfAware
             if (hose != null) hose.Hold();
             Spray(true);
             Water(true, true);
-            // 名を呼ぶ一行。ほかの記憶の一行目と同じ帯で、E で送る。名前の行は出さない
-            var line = GardenMemory.Call;
-            ConsoleLog.Said(line);
-            if (hud != null) hud.SetSubtitle(line, SubtitleKind.Line, true);
             if (player != null)
             {
                 player.HoldLook(this);
@@ -325,7 +426,7 @@ namespace HalfAware
                 player.PlaceAt(seat.position, seat.eulerAngles.y, HeadTurn.DefaultLimit, 0f, 0f, seatEyeHeight);
             player.CanMove = false;
             player.CanLook = true;
-            // 主は片割れ。下を向けば膝と裾と、その先の足首とサンダルが見える
+            // 主は片割れ。下を向けば膝と裾と両手、その先の足首とサンダルが見える
             player.PitchDown = pitchDown;
             player.EyeHeight = seatEyeHeight;
             player.HeadYawLimit = HeadTurn.DefaultLimit;
@@ -337,6 +438,7 @@ namespace HalfAware
         {
             if (beat == Beat.Off) return;
             Unattend();
+            if (beat != Beat.Cut) SetDuck(1f);
             if (player != null)
             {
                 player.EyeOffset = Vector3.zero;
@@ -377,28 +479,37 @@ namespace HalfAware
             switch (beat)
             {
                 case Beat.Calling:
-                    Calling(press);
+                    Calling(dt, press);
                     break;
                 case Beat.Leaning:
                     garden += dt;
                     Lean();
-                    Woman();
+                    Woman(dt);
                     if (garden >= leanOut + leanHold + leanBack) Settle();
                     break;
                 case Beat.Garden:
                     garden += dt;
-                    Woman();
-                    Watch(dt);
-                    if (Ending()) Cut();
+                    Woman(dt);
+                    Look(dt);
+                    Watch(dt, press);
+                    if (Ending(dt)) Cut();
                     break;
             }
+            Ducking(dt);
+            Blip(dt);
             Shadow();
         }
 
         // ---- 1. 名を呼ばれる ------------------------------------------------------
 
-        void Calling(bool press)
+        void Calling(float dt, bool press)
         {
+            // 明けるのと一緒に、主が深く息を吸う
+            if (!breathed)
+            {
+                breathed = true;
+                if (noise != null && breath != null) noise.PlayOneShot(breath, breathVolume);
+            }
             // 暗転から明けきってから目を回す。黒いうちに回し終えると、行き先を示す動きが見えない
             if (!attending && clock >= openSeconds) Attend();
             if (woman != null)
@@ -409,26 +520,55 @@ namespace HalfAware
             }
             // 振り返るときに引き金を離す
             if (clock >= turnAround) { Spray(false); Water(false, false); }
-            if (!voiced && clock >= voiceAt)
+            var t = clock - voiceAt;
+            if (!voiced && t >= 0f)
             {
                 voiced = true;
-                // 声は聞き取れない。口元が動く間、途切れと雑音だけが鳴る（素材が無いあいだは何も鳴らない）
-                if (noise != null && glitch != null) noise.PlayOneShot(glitch);
+                // 声は聞き取れない。口元が動く間、途切れと雑音だけが鳴る。口が止まったら音も切る（Ducking）
+                if (noise != null && glitch != null)
+                {
+                    noise.clip = glitch;
+                    noise.volume = glitchVolume;
+                    noise.time = 0f;
+                    noise.Play();
+                }
             }
-            if (!press) return;
-            // 送った。帯を閉じ、聞き返すように身を乗り出す（見回しと歩きは封じたまま、女性を追い続ける）
-            if (hud != null) hud.SetSubtitle(null);
+            if (t >= 0f)
+            {
+                // 口に合わせて左から一字ずつ出す。出していない字は空白のまま、出し終えた形と幅を揃える
+                var whole = GardenMemory.Call.Length;
+                var n = Mathf.Clamp(Mathf.FloorToInt(whole * t / Mathf.Max(1e-3f, mouthSeconds)) + 1, 1, whole);
+                if (n != shown)
+                {
+                    shown = n;
+                    var line = GardenMemory.CallUpTo(n);
+                    if (hud != null) hud.SetSubtitle(line, SubtitleKind.Line, false);
+                    if (n == whole) ConsoleLog.Said(GardenMemory.Call);
+                }
+                if (!asked && t >= mouthSeconds)
+                {
+                    // 出し終えた。E は「聞き返す」
+                    asked = true;
+                    if (hud != null) hud.SetPrompt(HudView.Prompt(AskAgain));
+                }
+            }
+            if (!press || !asked) return;
+            // 聞き返した。帯と案内を閉じ、身を乗り出す（見回しと歩きは封じたまま、女性を追い続ける）
+            if (hud != null) { hud.SetSubtitle(null); hud.SetPrompt(null); }
             beat = Beat.Leaning;
             garden = 0f;
         }
 
-        /// <summary>口の骨を開け閉めする。人の動きと同じ 12 こまで刻む</summary>
+        /// <summary>口が動いているか（記憶の時計で）</summary>
+        bool Speaking { get { var t = clock - voiceAt; return beat == Beat.Calling && t >= 0f && t < mouthSeconds; } }
+
+        /// <summary>口の骨を開け閉めする。人の動きと同じ 12 こまで切り替える</summary>
         public void Mouth()
         {
             if (jaw == null || !jawKept) return;
             var open = 0f;
             var t = clock - voiceAt;
-            if (beat == Beat.Calling && t >= 0f && t < mouthSeconds)
+            if (Speaking)
             {
                 var tick = Mathf.Floor(t * PersonMotion.Fps);
                 // こまごとに開きを変える。一定の間で開け閉めすると機械じみる
@@ -436,6 +576,37 @@ namespace HalfAware
                 open = mouthOpen * Mathf.Clamp01(wave);
             }
             jaw.localRotation = jawRest * Quaternion.Euler(0f, 0f, open);
+        }
+
+        // ---- 音が抜ける・細る ---------------------------------------------------------
+
+        /// <summary>
+        /// 口が動くあいだは曲と環境音と水の音を duckTo まで下げ、止まると戻す。途切れの音は口の長さで切る。
+        /// 途切れ始めたら（<see cref="thinning"/>）環境音と足音を細くする
+        /// </summary>
+        void Ducking(float dt)
+        {
+            var speaking = Speaking;
+            var target = speaking ? duckTo : 1f;
+            var span = speaking ? duckIn : duckOut;
+            var next = span <= 0f ? target : Mathf.MoveTowards(duck, target, dt * (1f - duckTo) / span);
+            if (thinning >= 0f) next = Mathf.Min(next, 1f - Mathf.Clamp01(thinning / Mathf.Max(1e-3f, thinSeconds)));
+            SetDuck(next);
+            // 口が止まったら雑音も切る。ぶつっと切れないよう、最後の 0.05 秒で絞る
+            if (noise != null && noise.clip == glitch && glitch != null && noise.isPlaying && beat == Beat.Calling)
+            {
+                var left = mouthSeconds - (clock - voiceAt);
+                if (left <= 0f) noise.Stop();
+                else noise.volume = glitchVolume * Mathf.Clamp01(left / 0.05f);
+            }
+        }
+
+        void SetDuck(float k)
+        {
+            duck = k;
+            if (Application.isPlaying) MusicBed.Damp(k);
+            if (ambience != null) ambience.Duck = k;
+            if (steps != null) steps.volume = stepVolume * k;
         }
 
         // ---- 2. 身を乗り出す ------------------------------------------------------
@@ -462,30 +633,66 @@ namespace HalfAware
 
         // ---- 3〜5. 庭の女性 --------------------------------------------------------
 
+        /// <summary>歩きの線の秒。気づいてから walkAfter 秒で線の頭（Mover.At）に来る。気づく前は 0</summary>
+        float WalkClock
+        {
+            get
+            {
+                if (woman == null || noticeAt < 0f) return 0f;
+                return Mathf.Max(0f, woman.At + garden - (noticeAt + walkAfter));
+            }
+        }
+
+        /// <summary>歩き出しているか</summary>
+        bool Walking { get { return woman != null && noticeAt >= 0f && WalkClock >= woman.At; } }
+
         /// <summary>庭の時計で女性を動かす。向き・水・止める・歩く</summary>
-        void Woman()
+        void Woman(float dt)
         {
             if (woman == null) return;
-            var walking = garden >= woman.At;
+            var walking = Walking;
+            var since = noticeAt >= 0f ? garden - noticeAt : -1f;
             if (!walking)
             {
                 float yaw;
                 if (garden < turnBack) yaw = TowardHost();
-                else if (garden < lookAt) yaw = flowerYaw;
+                else if (since < lookAfter) yaw = flowerYaw;
                 else yaw = TowardHost();
                 woman.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
             }
-            woman.Play(garden);
-            var spraying = garden >= sprayAt && garden < stopAt;
+            woman.Play(WalkClock);
+            var spraying = garden >= sprayAt && (since < 0f || since < stopAfter);
             Spray(spraying);
             Water(spraying, false);
-            if (!stopped && garden >= stopAt)
+            if (!stopped && since >= stopAfter)
             {
                 stopped = true;
                 if (stop != null && stop.clip != null) stop.Play();
             }
             // 歩き出したらホースを置く。手の据えた形は人の動きが解く（letsGo）
             if (walking && hose != null && !hose.Dropped) hose.Drop();
+            if (walking) Footsteps();
+            // 歩き出したら目は女性の顔へ向いて追う。見回しは封じる。顔が見えかけた所で切れるのを必ず見せる
+            if (walking && !walkWatched)
+            {
+                walkWatched = true;
+                Drop();
+                Attend();
+            }
+        }
+
+        /// <summary>歩きの一周期の半分ごとに一歩鳴らす</summary>
+        void Footsteps()
+        {
+            if (steps == null || stepClips.Length == 0 || womanMotion == null) return;
+            if (womanMotion.Current != PersonMotion.Gait.Walk) return;
+            var half = Mathf.FloorToInt(womanMotion.Phase * 2f);
+            if (half == lastStep) return;
+            var first = lastStep < 0;
+            lastStep = half;
+            if (first) return;
+            var clip = stepClips[(int)(Mathf.Abs(Mathf.Sin(garden * 12.9898f)) * 43758.5453f) % stepClips.Length];
+            if (clip != null) steps.PlayOneShot(clip);
         }
 
         /// <summary>女性の足元から主の目の方の向き。度</summary>
@@ -507,42 +714,77 @@ namespace HalfAware
             else if (!on && spray.isEmitting) spray.Stop(true, ParticleSystemStopBehavior.StopEmitting);
         }
 
-        /// <summary>水の音。now なら寄せずにその場で</summary>
+        /// <summary>水の音。now なら寄せずにその場で。口元のあいだは下げる</summary>
         void Water(bool on, bool now)
         {
             if (water == null || water.clip == null) return;
-            var target = on ? waterVolume : 0f;
+            var target = on ? waterVolume * duck : 0f;
             water.volume = now || waterFade <= 0f ? target : Mathf.MoveTowards(water.volume, target, Time.deltaTime * waterVolume / waterFade);
             if (water.volume > 0f && !water.isPlaying) water.Play();
             else if (water.volume <= 0f && water.isPlaying) water.Stop();
         }
 
         /// <summary>
-        /// 逆光の影。遠いうちは女性の色を暗く沈め、近づくほど素の色へ戻す。
-        /// 夕日は女性の背から当たっていて、顔の側は影になる。寄ってくるほど、顔の向きが日の側へ回り、目も慣れる
+        /// 逆光。女性の色を沈めて正面を影にし、女性の後ろの二つの灯りで縁に暖色の細い光を入れる。
+        /// 寄ってくると口元だけを照らす灯りを上げる。顔の上半分は影のまま
         /// </summary>
         void Shadow()
         {
-            if (skins.Length == 0 || block == null) return;
             var d = Apart;
-            var k = shadeFar <= shadeNear ? 1f : Mathf.Clamp01((shadeFar - d) / (shadeFar - shadeNear));
-            // 二乗で上げる。遠いうちは影のまま、途切れる所（1.6 m ほど）でようやく影から出かかる
-            var s = Mathf.Lerp(shadeDark, 1f, k * k);
-            if (Mathf.Abs(s - shade) < 1e-3f) return;
-            shade = s;
-            for (var i = 0; i < skins.Length; i++)
+            var near = mouthFrom <= mouthFull ? 1f : Mathf.Clamp01((mouthFrom - d) / (mouthFrom - mouthFull));
+            if (skins.Length > 0 && block != null)
             {
-                var r = skins[i];
-                if (r == null) continue;
-                var cols = baseColors[i];
-                for (var m = 0; m < cols.Length; m++)
+                var s = Mathf.Lerp(shadeDark, shadeNear, near);
+                if (Mathf.Abs(s - shade) >= 1e-3f)
                 {
-                    r.GetPropertyBlock(block, m);
-                    var c = cols[m];
-                    block.SetColor(baseColorId, new Color(c.r * s, c.g * s, c.b * s, c.a));
-                    r.SetPropertyBlock(block, m);
+                    shade = s;
+                    for (var i = 0; i < skins.Length; i++)
+                    {
+                        var r = skins[i];
+                        if (r == null) continue;
+                        var cols = baseColors[i];
+                        for (var m = 0; m < cols.Length; m++)
+                        {
+                            r.GetPropertyBlock(block, m);
+                            var c = cols[m];
+                            block.SetColor(baseColorId, new Color(c.r * s, c.g * s, c.b * s, c.a));
+                            r.SetPropertyBlock(block, m);
+                        }
+                    }
                 }
             }
+            if (head == null || player == null || player.Eye == null) return;
+            var eye = player.Eye.position;
+            var top = Face();
+            var chest = top + Vector3.down * 0.35f;
+            var awayFlat = top - eye;
+            awayFlat.y = 0f;
+            awayFlat = awayFlat.sqrMagnitude > 1e-6f ? awayFlat.normalized : Vector3.forward;
+            for (var i = 0; i < rims.Length; i++)
+            {
+                var l = rims[i];
+                if (l == null) continue;
+                var side = i % 2 == 0 ? -1f : 1f;
+                var at = chest + Quaternion.Euler(0f, side * rimAngle, 0f) * awayFlat * rimReach + Vector3.up * rimLift;
+                l.transform.SetPositionAndRotation(at, Quaternion.LookRotation(chest - at));
+                l.intensity = rimIntensity;
+            }
+            if (mouthLight != null)
+            {
+                var mouth = MouthPoint();
+                var toEye = (eye - mouth).normalized;
+                var at = mouth + toEye * 0.45f + Vector3.down * 0.22f;
+                mouthLight.transform.SetPositionAndRotation(at, Quaternion.LookRotation(mouth - at));
+                mouthLight.intensity = mouthIntensity * near * near;
+                mouthLight.enabled = near > 0f;
+            }
+        }
+
+        /// <summary>女性の口元。頭の骨から少し下の、顔の前</summary>
+        Vector3 MouthPoint()
+        {
+            var forward = womanMotion != null && womanMotion.Body != null ? womanMotion.Body.forward : woman.transform.forward;
+            return head.position + Vector3.down * 0.035f + forward * 0.09f;
         }
 
         // ---- 目を向ける -----------------------------------------------------------
@@ -571,25 +813,71 @@ namespace HalfAware
             player.FreeMove(this);
         }
 
+        // ---- 5. 視線で進む ---------------------------------------------------------
+
+        /// <summary>
+        /// 女性から目を離していた時間を数え、その後で目を留めたら女性が気づく。目を離さない人には保険の秒で同じ流れを始める
+        /// </summary>
+        void Look(float dt)
+        {
+            if (noticeAt >= 0f) return;
+            var angle = woman != null && player != null && player.Eye != null ? AngleTo(woman.transform) : 0f;
+            if (angle > awayAngle) away += dt;
+            var looking = woman != null && player != null && player.Eye != null && angle < watchAngle && Visible(woman.transform);
+            gaze = looking && away >= awayNeed ? gaze + dt : 0f;
+            if (!Notices(away, awayNeed, gaze, noticeDwell, garden, noticeLatest)) return;
+            noticeAt = garden;
+        }
+
         // ---- 4. 女性の板 ----------------------------------------------------------
 
         /// <summary>
-        /// 女性に目を留めたら板を出す。名前は文字化けで、二行目は薄い色の「潜れない」（<see cref="HoloPanel.Locked"/>）。
-        /// 潜れない人なので、画面の下の「この人の記憶へ潜る」の案内は出さない。E を押しても何もしない。
-        /// 消えるのは、女性が画面から外れたときと、物の陰に隠れたときだけ（<see cref="DiveDirector"/> と同じ）
+        /// 女性に目を留めたら板を出す。名前は文字化けで、二行目は薄い色の「防壁あり」（<see cref="HoloPanel.Locked"/>）。
+        /// 潜れない人なので、画面の下の「この人の記憶へ潜る」の案内は出さない。E を押すと、弾かれた返りを出す（<see cref="Blip"/>）。
+        /// 消えるのは、女性が画面から外れたときと、物の陰に隠れたときと、歩き出したとき
         /// </summary>
-        void Watch(float dt)
+        void Watch(float dt, bool press)
         {
             if (panel == null || woman == null || player == null || player.Eye == null) return;
+            if (walkWatched) return;
             var who = woman.transform;
             if (showing && (!OnScreen(who) || !Visible(who))) Drop();
-            if (showing) return;
+            if (showing)
+            {
+                if (press) StartBlip();
+                return;
+            }
             var looking = AngleTo(who) < watchAngle && Visible(who);
             dwell = looking ? dwell + dt : 0f;
             if (dwell < watchSeconds) return;
             showing = true;
+            panel.Prefer(-1f);
             panel.Show(who, GardenMemory.Row, GardenMemory.WomanRow);
             panel.Lock(HoloPanel.Locked);
+        }
+
+        /// <summary>板に E を押した。二行目を明るくし、小さな途切れの音を鳴らす</summary>
+        void StartBlip()
+        {
+            blip = 0f;
+            if (noise != null && glitch != null)
+            {
+                noise.clip = glitch;
+                noise.volume = glitchVolume * 0.6f;
+                noise.time = 0f;
+                noise.Play();
+            }
+        }
+
+        /// <summary>弾かれた返りを進める。明るさは頭で上げきって blipSeconds で戻す。音は blipSound で切る</summary>
+        void Blip(float dt)
+        {
+            if (blip < 0f) return;
+            blip += dt;
+            if (noise != null && noise.clip == glitch && noise.isPlaying && blip >= blipSound) noise.Stop();
+            var k = 1f - Mathf.Clamp01(blip / Mathf.Max(1e-3f, blipSeconds));
+            if (panel != null) panel.Brighten(k * k);
+            if (blip >= blipSeconds) blip = -1f;
         }
 
         void Drop()
@@ -597,7 +885,6 @@ namespace HalfAware
             showing = false;
             dwell = 0f;
             if (panel != null) panel.Hide();
-            if (hud != null) hud.SetPrompt(null);
         }
 
         float AngleTo(Transform who)
@@ -663,13 +950,25 @@ namespace HalfAware
 
         // ---- 6. 途切れる ----------------------------------------------------------
 
-        /// <summary>歩き出していて、顔が見分けられるかという所まで来たか。来なくても cutLatest で切る</summary>
-        bool Ending()
+        /// <summary>
+        /// 歩き出していて、口元が見えた所（cutDistance）まで来たら、thinSeconds かけて細くしてから切る。
+        /// 来なくても cutLatest で切る
+        /// </summary>
+        bool Ending(float dt)
         {
-            if (woman == null) return garden >= cutLatest;
+            if (thinning >= 0f)
+            {
+                thinning += dt;
+                return thinning >= thinSeconds;
+            }
             if (garden >= cutLatest) return true;
-            return garden >= woman.At && Apart <= cutDistance;
+            if (woman == null || !Walking || Apart > cutDistance) return false;
+            thinning = 0f;
+            return thinSeconds <= 0f;
         }
+
+        /// <summary>途切れ始めているか。動作確認から読む</summary>
+        public bool Thinning { get { return thinning >= 0f; } }
 
         /// <summary>
         /// 途切れる。ほかの記憶が尽きる時と同じ、直の切れ方。終わりの合図は入れない。
@@ -688,15 +987,20 @@ namespace HalfAware
             Spray(false);
             if (spray != null) spray.Clear(true);
             if (water != null) water.Stop();
+            if (steps != null) steps.Stop();
+            if (noise != null) noise.Stop();
+            // 環境音と足音も、途切れの音と一緒に全部を断つ
+            SetDuck(0f);
             CutSound();
             // 庭の曲も、途切れの音と一緒に直に止める。フェードしない
             MusicBed.Stop();
+            if (Application.isPlaying) MusicBed.Damp(1f);
             if (player != null)
             {
                 player.CanLook = false;
                 player.EyeOffset = Vector3.zero;
             }
-            if (hud != null) hud.SetSubtitle(null);
+            if (hud != null) { hud.SetSubtitle(null); hud.SetPrompt(null); }
             if (SceneExit.Continues(nextScene))
             {
                 if (Application.isPlaying) StartCoroutine(Next());
@@ -732,7 +1036,7 @@ namespace HalfAware
             var src = go.AddComponent<AudioSource>();
             src.playOnAwake = false;
             src.spatialBlend = 0f;
-            src.volume = noise != null ? noise.volume : 1f;
+            src.volume = 0.8f;
             src.PlayOneShot(cut);
             Destroy(go, cut.length + 0.2f);
         }

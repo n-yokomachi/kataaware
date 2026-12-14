@@ -57,6 +57,8 @@ namespace HalfAware
         bool checking;
         bool carry;
         MusicCue arrival;
+        /// <summary>一時の倍率（<see cref="Damp"/>）</summary>
+        float damp = 1f;
 
         /// <summary>遊んでいる間の一つ。まだ作っていなければ null</summary>
         public static MusicBed Instance { get { return instance; } }
@@ -199,6 +201,21 @@ namespace HalfAware
             if (bed != null) bed.WarmUp(cue);
         }
 
+        /// <summary>
+        /// 曲の大きさに掛ける一時の倍率（0〜1）。1 で元のまま。フェードとは別に、掛けた値がその場で効く。
+        /// 場面 6 の名を呼ぶ口元のあいだに曲を下げる（声の所だけ音が抜ける）。場面を読み替えると 1 へ戻る
+        /// </summary>
+        public static void Damp(float gain)
+        {
+            var bed = Ensure();
+            if (bed == null) return;
+            bed.damp = Mathf.Clamp01(gain);
+            bed.Sync();
+        }
+
+        /// <summary>いま掛けている一時の倍率（<see cref="Damp"/>）</summary>
+        public float Damping { get { return damp; } }
+
         /// <summary>次の場面の読み込みを越えて、いまの曲を流し続ける（その読み込みの一度だけ）</summary>
         public static void Carry()
         {
@@ -257,6 +274,7 @@ namespace HalfAware
             if (mode != LoadSceneMode.Single) return;
             loaded = Time.frameCount;
             checking = true;
+            damp = 1f;
             arrival = MusicTable.Arrival(scene.name, GardenHandoff.Active, table != null ? table.villageScene : null);
             Forsake();
         }
@@ -358,11 +376,11 @@ namespace HalfAware
                     v.Fresh = false;
                     waitSince[i] = -1f;
                     warmed.Remove(track.clip);
-                    src.volume = track.volume * v.Gain;
+                    src.volume = track.volume * v.Gain * damp;
                     if (Application.isPlaying) src.Play();
                     continue;
                 }
-                src.volume = track != null ? track.volume * v.Gain : 0f;
+                src.volume = track != null ? track.volume * v.Gain * damp : 0f;
             }
         }
 

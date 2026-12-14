@@ -34,36 +34,54 @@ namespace HalfAware.Tests
         // ---- 名を呼ぶ一行の崩し ----------------------------------------------------
 
         [Test]
-        public void TheCallKeepsItsLengthAndHidesTheName()
+        public void TheHeardLineKeepsTheShapeOfTheSourceAndHidesTheName()
         {
+            // 聞き取れた所だけの形は、元の文と字の数と句読点の位置が揃い、残した字は元の文と同じ字
             var source = string.Format(GardenMemory.CallSource, GardenMemory.TwinName);
-            var garbled = GardenMemory.Garble(source, GardenMemory.TwinName);
-            Assert.AreEqual(source.Length, garbled.Length);
-            Assert.AreNotEqual(source, garbled);
-            var at = source.IndexOf(GardenMemory.TwinName, System.StringComparison.Ordinal);
-            for (var i = at; i < at + GardenMemory.TwinName.Length; i++)
-                Assert.AreEqual('　', garbled[i], "名の字 " + source[i] + " が残っている");
-        }
-
-        [Test]
-        public void PunctuationStaysAndTheShapeRepeats()
-        {
-            var garbled = GardenMemory.Garble("あいうえお、かきくけこ。", "");
-            Assert.AreEqual('、', garbled[5]);
-            Assert.AreEqual('。', garbled[11]);
-            Assert.AreEqual(garbled, GardenMemory.Garble("あいうえお、かきくけこ。", ""));
-        }
-
-        [Test]
-        public void SomeLettersSurviveSoTheShapeReadsAsSpeech()
-        {
-            var source = string.Format(GardenMemory.CallSource, GardenMemory.TwinName);
-            var garbled = GardenMemory.Garble(source, GardenMemory.TwinName);
+            var heard = GardenMemory.Heard;
+            Assert.AreEqual(source.Length, heard.Length);
             var kept = 0;
             for (var i = 0; i < source.Length; i++)
-                if (source[i] == garbled[i] && source[i] != '、' && source[i] != '。') kept++;
+            {
+                if (source[i] == '、' || source[i] == '。') { Assert.AreEqual(source[i], heard[i], i + " 字目の句読点"); continue; }
+                if (heard[i] == GardenMemory.Blank) continue;
+                Assert.AreEqual(source[i], heard[i], i + " 字目は元の文に無い字");
+                kept++;
+            }
+            // 名の字はすべて空ける。場面 10 で初めて聞こえる
+            var at = source.IndexOf(GardenMemory.TwinName, System.StringComparison.Ordinal);
+            for (var i = at; i < at + GardenMemory.TwinName.Length; i++)
+                Assert.AreEqual(GardenMemory.Blank, heard[i], "名の字 " + source[i] + " が残っている");
+            // 話した言葉に見える程度には残し、半分より多くは残さない
             Assert.Greater(kept, 0);
-            Assert.Less(kept, source.Length - GardenMemory.TwinName.Length);
+            Assert.Less(kept, (source.Length - GardenMemory.TwinName.Length) / 2);
+        }
+
+        [Test]
+        public void TheCallComesOutOneLetterAtATimeInTheSameWidth()
+        {
+            var whole = GardenMemory.Call;
+            Assert.AreEqual(whole, GardenMemory.CallUpTo(whole.Length));
+            Assert.AreEqual(whole, GardenMemory.CallUpTo(whole.Length + 5));
+            // 出していない字は空白で埋め、幅を出し終えた形と揃える
+            for (var n = 0; n < whole.Length; n++)
+            {
+                var part = GardenMemory.CallUpTo(n);
+                Assert.AreEqual(whole.Length, part.Length);
+                Assert.AreEqual(whole.Substring(0, n), part.Substring(0, n));
+                Assert.AreEqual(new string(GardenMemory.Blank, whole.Length - n), part.Substring(n));
+            }
+        }
+
+        [Test]
+        public void TheGarbledNameIsTheHeroinesNameReadInTheWrongEncoding()
+        {
+            // 主人公の名「ローズ」（Reunion.HeroineName）を UTF-8 で書いた字を Shift_JIS で読み違えた並び
+            var bytes = System.Text.Encoding.UTF8.GetBytes("ローズ");
+            System.Text.Encoding sjis;
+            try { sjis = System.Text.Encoding.GetEncoding(932); }
+            catch (System.Exception) { Assert.Ignore("Shift_JIS の符号表が無い"); return; }
+            Assert.AreEqual(sjis.GetString(bytes), GardenMemory.Garbled);
         }
 
         [Test]
@@ -73,13 +91,6 @@ namespace HalfAware.Tests
             var line = GardenMemory.Call;
             Assert.IsTrue(line.StartsWith("「") && line.EndsWith("」"));
             Assert.AreEqual(string.Empty, Speech.Who(line));
-        }
-
-        [Test]
-        public void BrokenLettersAreOnlyGivenForKnownShapes()
-        {
-            Assert.AreEqual("コ", GardenMemory.BrokenOf('ロ'));
-            Assert.AreEqual(string.Empty, GardenMemory.BrokenOf('ぬ'));
         }
 
         // ---- 場面の番号と頭の行 -------------------------------------------------------
@@ -265,6 +276,49 @@ namespace HalfAware.Tests
                 Assert.AreEqual(PlayerController.PitchDownLimit, player.Pitch, 1e-4f);
                 // 場面をまたぐ決まりの式は 40 度のまま
                 Assert.AreEqual(PlayerController.PitchDownLimit, PlayerController.ClampPitch(70f), 1e-4f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void SheNoticesOnlyAfterTheEyeWanderedAndCameBack()
+        {
+            // 目を離していた時間が足りなければ、見つめていても気づかない
+            Assert.IsFalse(GardenMemoryDirector.Notices(3.9f, 4f, 5f, 0.8f, 10f, 35f));
+            // 目を離した後で、留めた秒が足りなければまだ
+            Assert.IsFalse(GardenMemoryDirector.Notices(4.2f, 4f, 0.7f, 0.8f, 10f, 35f));
+            // 両方そろえば気づく
+            Assert.IsTrue(GardenMemoryDirector.Notices(4.2f, 4f, 0.8f, 0.8f, 10f, 35f));
+            // 目を離さない人にも、保険の秒で同じ流れを始める。止まる道は無い
+            Assert.IsTrue(GardenMemoryDirector.Notices(0f, 4f, 0f, 0.8f, 35f, 35f));
+        }
+
+        [Test]
+        public void TheEveningBirdsSingOnlyInTheEvening()
+        {
+            Assert.AreEqual(0.25f, VillageAmbience.Birds(VillageHour.Hour.Evening, 0.25f), 1e-6f);
+            Assert.AreEqual(0f, VillageAmbience.Birds(VillageHour.Hour.Morning, 0.25f), 1e-6f);
+        }
+
+        [Test]
+        public void TheCallWaitsForTheWholeLineBeforeAskingAgain()
+        {
+            var go = new GameObject("GardenMemoryDirector");
+            try
+            {
+                var d = go.AddComponent<GardenMemoryDirector>();
+                d.Begin();
+                // 口が動いて字幕が出きるまでは、E を押しても聞き返さない
+                d.Step(0.5f, true);
+                Assert.AreEqual(GardenMemoryDirector.Beat.Calling, d.Current);
+                Assert.IsFalse(d.CanAsk);
+                d.Step(3f, false);
+                Assert.IsTrue(d.CanAsk);
+                d.Step(0.1f, true);
+                Assert.AreEqual(GardenMemoryDirector.Beat.Leaning, d.Current);
             }
             finally
             {

@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Text;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -10,8 +10,10 @@ namespace HalfAware.EditorTools
     /// <summary>
     /// 場面 9 の終わりと場面 10（対面）を、再生せずに時計を進めて撮る。場面 6 の <see cref="CheckGarden"/> に倣う。
     ///
-    /// 村を開き、卓の区画の外に立たせてから、プレイヤーの足を毎秒 1.4 m で運び（歩きの速さ）、演出の一歩（<see cref="ReunionDirector.Step"/>）と
-    /// 片割れの動き（<see cref="PersonMotion.Step"/>・<see cref="PersonMotion.Late"/>）を再生中と同じ順に回す。
+    /// 村を開き、トンネルを抜けた小路に立たせてから、プレイヤーの足を毎秒 1.4 m で運び（歩きの速さ）、場面 6 の椅子の脇でテーブルを調べ、
+    /// 演出の一歩（<see cref="ReunionDirector.Step"/>）と片割れの動き（<see cref="PersonMotion.Step"/>・<see cref="PersonMotion.Late"/>）を再生中と同じ順に回す。
+    /// 歩み寄る段ではプレイヤーは動かない（片割れが自分で寄ってくることを見る）。
+    /// モンタージュの絵は、再生中は演出が作る Canvas に敷かれるが、撮る道具は HUD の Canvas しか描かないので、目の前の板に貼って代わりにする（<see cref="Run.Over"/>。頬の手が板の手前に写ることがある）。
     /// 目を片割れへ向ける動き（<see cref="PlayerController.Follow"/>）は再生中にしか回らないので、撮る所では目を直に向ける。
     /// 撮るのは HUD を重ねたゲームの見え方（<see cref="ConsoleShot.Shoot(string,int,int,float,bool,float,bool,ConsoleShot.Stage)"/>、960×540、中 320×180）。
     ///
@@ -47,47 +49,63 @@ namespace HalfAware.EditorTools
                 run = new Run();
                 if (!run.Ready(sb)) return sb.ToString();
 
-                // 場面 9 の終わり。トンネルの南の口から下りる小路の上（区画の外）から、テラスの北西の角へ歩いて入る
-                // （2026-09-28。格子戸から卓までは必ずトンネルを通るので、卓の区画に入るのはこの小路からだけ）
+                // 場面 9 の終わり。トンネルの南の口から下りる小路を歩いて、テラスの北の縁を東へ、場面 6 で主が座っていた椅子（北の一脚）の脇まで
                 run.Place(new Vector3(-3.45f, 0.06f, 20.2f), 170f);
-                run.WalkTo(new Vector3(-3.1f, 0.06f, 18.3f), () => run.D.Current != ReunionDirector.Beat.Waiting);
-                // 区画に入ると、演出が卓の前まで歩かせる（卓の北を回る）
-                var from = run.Where();
-                run.Until(() => run.D.Current == ReunionDirector.Beat.Musing, false);
-                sb.AppendLine("区画に入った所 " + from + " から卓の前 " + run.Where() + " へ（秒は段の移りの Arriving から Musing）");
-                run.Hold(0.3f);
-                sb.AppendLine(run.Note("1 卓の前") + " → " + run.Shot(dir + "/r10_1_table.png"));
-                // 独白を送ると場面 10。戸が開いて片割れが出てきて立ち止まった所
+                run.WalkTo(new Vector3(-3.1f, 0.06f, 18.3f), () => false);
+                run.WalkTo(new Vector3(-1.05f, 0.16f, 18.25f), () => false);
+                // テーブルを狙うと「テーブル」の案内。調べると独白を一ページずつ
+                run.Look(BuildVillage.TablePoint);
+                run.Step(false);
+                sb.AppendLine(run.Note("0 テーブルを狙う") + " → " + run.Shot(dir + "/r9_0_table_prompt.png"));
                 run.Step(true);
+                for (var page = 0; run.D.Current == ReunionDirector.Beat.Musing && page < 8; page++)
+                {
+                    run.Hold(0.3f);
+                    sb.AppendLine(run.Note("1 テーブルの独白 " + (page + 1)) + " → " + run.Shot(dir + "/r9_1_table_" + (page + 1) + ".png"));
+                    run.Step(true);
+                }
+                // 最後のページを送ると場面 10。目は裏口へ向く。戸の音と戸が開く所
+                run.Until(() => run.D.Clock >= 0.9f, false);
+                run.Look(BuildVillage.DoorLook);
+                sb.AppendLine(run.Note("1b 裏口が開く") + " → " + run.Shot(dir + "/r10_1_door_opens.png"));
+                // 戸が開いて片割れが出てきて立ち止まった所
                 run.Until(() => run.D.Clock >= run.D.StopAt + 0.1f, true);
                 sb.AppendLine(run.Note("2 出てきた片割れ") + " → " + run.Shot(dir + "/r10_2_door.png"));
+                sb.AppendLine("2z 顔の寄り → " + run.Zoom(dir + "/r10_2z_face.png"));
                 // 口元を覆った所
                 run.Until(() => run.D.Clock >= run.D.GaspAt + 0.8f, true);
                 sb.AppendLine(run.Note("2a 口元を覆う") + " → " + run.Shot(dir + "/r10_2a_gasp.png"));
-                // 封じが解けたら、片割れの方へ歩く。半ばで撮る
+                sb.AppendLine("2az 顔の寄り → " + run.Zoom(dir + "/r10_2az_face.png"));
+                // 封じが解けても動かない。片割れが自分で寄ってくる。半ばで撮る
                 run.Until(() => run.D.Current == ReunionDirector.Beat.Approach, true);
                 var start = run.D.Apart;
-                run.WalkToward(() => run.D.Apart <= (start + 1f) * 0.5f || run.D.Current != ReunionDirector.Beat.Approach);
-                sb.AppendLine(run.Note("3 歩み寄る途中") + " → " + run.Shot(dir + "/r10_3_approach.png"));
+                run.Until(() => run.D.Apart <= (start + 1f) * 0.5f || run.D.Current != ReunionDirector.Beat.Approach, true);
+                sb.AppendLine(run.Note("3 歩み寄る途中（プレイヤーは動かない）") + " → " + run.Shot(dir + "/r10_3_approach.png"));
                 sb.AppendLine("3b 歩み寄る途中（横から） → " + run.Side(dir + "/r10_3b_approach_side.png"));
-                run.WalkToward(() => run.D.Current != ReunionDirector.Beat.Approach);
+                run.Until(() => run.D.Current != ReunionDirector.Beat.Approach, true);
+                sb.AppendLine("片割れが寄りきるまでの秒（歩み寄りの段） " + run.D.BeatClock.ToString("0.0"));
                 // 頬に触れる所（手を伸ばし切った所）
                 run.Until(() => run.D.Current == ReunionDirector.Beat.Montage, true);
                 sb.AppendLine(run.Note("4 頬に触れる") + " → " + run.Shot(dir + "/r10_4_touch.png"));
                 sb.AppendLine("4b 頬に触れる（横から） → " + run.Side(dir + "/r10_4b_touch_side.png"));
-                // モンタージュ (c) はその場の絵
-                run.Until(() => run.D.MontageFrame == 2, true);
-                sb.AppendLine(run.Note("5c モンタージュ (c)") + " → " + run.Shot(dir + "/r10_5c_twin.png"));
-                // 聞き取れなかった言葉
-                run.Until(() => run.D.Current == ReunionDirector.Beat.Voice, true);
-                run.Hold(0.2f);
-                sb.AppendLine(run.Note("6 聞こえた言葉") + " → " + run.Shot(dir + "/r10_6_voice.png"));
+                sb.AppendLine("4z 顔の寄り → " + run.Zoom(dir + "/r10_4z_face.png"));
+                // モンタージュ。三枚と、その上の字
+                sb.AppendLine(run.Note("5a モンタージュ (a)") + " → " + run.Over(0, dir + "/r10_5a_montage_mirror.png"));
+                run.Until(() => run.D.MontageFrame == 1 && run.D.Page >= 0, false);
+                sb.AppendLine(run.Note("5b モンタージュ (b) と独白") + " → " + run.Over(1, dir + "/r10_5b_montage_twin.png"));
+                while (run.D.MontageFrame == 1) run.Step(true);
+                run.Until(() => run.D.MontageFrame == 2 && run.D.Page >= 0, false);
+                sb.AppendLine(run.Note("5c モンタージュ (c) と聞こえた言葉") + " → " + run.Over(2, dir + "/r10_5c_montage_garden.png"));
                 run.Step(true);
+                // 今の場面へ戻る。最後の独白
                 run.Hold(0.2f);
-                sb.AppendLine(run.Note("7 片割れの言葉") + " → " + run.Shot(dir + "/r10_7_words.png"));
-                run.Step(true);
-                run.Hold(0.2f);
-                sb.AppendLine(run.Note("8 最後の独白") + " → " + run.Shot(dir + "/r10_8_last.png"));
+                sb.AppendLine(run.Note("6 最後の独白") + " → " + run.Shot(dir + "/r10_6_last.png"));
+                while (run.D.Current == ReunionDirector.Beat.Last) run.Step(true);
+                // 名を呼ぶ一行と右上の行
+                run.Until(() => run.D.Page >= 0, true);
+                run.Hold(0.1f);
+                sb.AppendLine(run.Note("7 名を呼ぶ") + " → " + run.Shot(dir + "/r10_7_words.png"));
+                sb.AppendLine("7z 顔の寄り → " + run.Zoom(dir + "/r10_7z_face.png"));
                 run.Step(true);
                 // 暗転の半ば
                 run.Until(() => run.D.BeatClock >= 1.1f, false);
@@ -343,6 +361,72 @@ namespace HalfAware.EditorTools
             public string Shot(string path)
             {
                 return ConsoleShot.Shoot(path, 960, 540, UiLens.Scale, false, 0f, false, null);
+            }
+
+            /// <summary>片割れの顔を目から 4 倍に寄せて撮る（HUD は重ねない）。粗い画面での顔の見え方を拡大して見る</summary>
+            public string Zoom(string path)
+            {
+                var main = GameObject.Find("Player/Main Camera");
+                if (main == null) return "Player/Main Camera が無い";
+                GameObject go = null;
+                try
+                {
+                    go = new GameObject("CheckReunionZoom") { hideFlags = HideFlags.HideAndDontSave };
+                    var cam = go.AddComponent<Camera>();
+                    cam.enabled = false;
+                    cam.CopyFrom(main.GetComponent<Camera>());
+                    UnityEngine.Rendering.Universal.CameraExtensions.GetUniversalAdditionalCameraData(cam).renderPostProcessing = true;
+                    var eye = player.Eye.position;
+                    var face = D.Face() + Vector3.down * 0.05f;
+                    cam.fieldOfView = main.GetComponent<Camera>().fieldOfView / 4f;
+                    go.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(face - eye, Vector3.up));
+                    var shot = CheckDiveSky.Grab(cam, 960, 540);
+                    CheckDiveSky.Save(shot, path);
+                    Object.DestroyImmediate(shot);
+                    return path + "（顔まで " + Vector3.Distance(eye, face).ToString("0.00") + " m）";
+                }
+                finally
+                {
+                    if (go != null) Object.DestroyImmediate(go);
+                }
+            }
+
+            /// <summary>
+            /// モンタージュの frame 枚目の絵を画面いっぱいに敷いて、HUD（字幕）を重ねて撮る。再生中は絵を敷く Canvas を演出が作るが、
+            /// 撮る道具は HUD の Canvas しか描かないので、絵を目の前の板に貼って代わりにする
+            /// </summary>
+            public string Over(int frame, string path)
+            {
+                var names = new[] { "mirrorShot", "twinShot", "gardenShot" };
+                var pic = (Texture2D)new SerializedObject(D).FindProperty(names[frame]).objectReferenceValue;
+                if (pic == null) return "モンタージュの絵が無い: " + names[frame];
+                var main = GameObject.Find("Player/Main Camera");
+                var cam = main != null ? main.GetComponent<Camera>() : null;
+                if (cam == null) return "Player/Main Camera が無い";
+                GameObject quad = null;
+                Material mat = null;
+                try
+                {
+                    quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                    quad.hideFlags = HideFlags.HideAndDontSave;
+                    Object.DestroyImmediate(quad.GetComponent<Collider>());
+                    mat = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { hideFlags = HideFlags.HideAndDontSave };
+                    mat.SetTexture("_BaseMap", pic);
+                    pic.filterMode = FilterMode.Point;
+                    var r = quad.GetComponent<MeshRenderer>();
+                    r.sharedMaterial = mat;
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    var at = cam.nearClipPlane + 0.005f;
+                    var high = 2f * at * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+                    quad.transform.SetPositionAndRotation(cam.transform.position + cam.transform.forward * at, cam.transform.rotation);
+                    quad.transform.localScale = new Vector3(high * 16f / 9f * 1.01f, high * 1.01f, 1f);
+                    return Shot(path);
+                }
+                finally
+                {
+                    if (quad != null) Object.DestroyImmediate(quad);
+                    if (mat != null) Object.DestroyImmediate(mat);
+                }
             }
 
             public string Note(string what)

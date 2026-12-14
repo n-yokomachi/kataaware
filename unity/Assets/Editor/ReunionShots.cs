@@ -27,22 +27,106 @@ namespace HalfAware.EditorTools
     {
         public const string RoomPath = "Assets/Scenes/Room.unity";
 
-        /// <summary>(a) の目。正面のモニターの表の芯から、手前へ・上へ（m）</summary>
-        static readonly Vector3 MirrorFrom = new Vector3(0f, 0.06f, -0.60f);
+        /// <summary>
+        /// (a) の映り込みの煙草の時刻（<see cref="MirrorSmoking"/> の一巡りの中。秒）。吐き終えて煙草を脇に下ろした所。
+        /// 口元とほくろが手に隠れない
+        /// </summary>
+        public static float MirrorClock = 5.6f;
+
+        /// <summary>(a) の明るさの掛け目。映り込みのカメラの絵は暗い部屋の灯りだけで撮るので、口元と首が読める明るさへ上げる</summary>
+        public static float MirrorGain = 1.0f;
+
+        /// <summary>撮る絵の大きさ。ゲームの粗い画面と同じ 320×180</summary>
+        const int Wide = 320, High = 180;
 
         /// <summary>
-        /// (b) の女性の顔と、主の目の隔たり（上から見て）。m。途切れる所（1.6 m）より近く、歩いてくる線の終わり（主の椅子の前）の近く。
-        /// 座った主が、前に立った女性の顔を見上げる。0.95 m では顔が画面の中で小さく、(a)・(c) の顔の大きさと揃わなかった
+        /// (a)・(b) の写す範囲。目から下へ、鼻の下（3.5 cm）から胸の上（23 cm）まで（<see cref="TerminalReflection.Span"/> の Mouth）。目は入れない。
+        /// 二枚とも同じ置き方で撮り、口元とほくろが画面の同じ所に同じ大きさで来るようにする
+        /// </summary>
+        static readonly Vector2 Span = TerminalReflection.Span(TerminalReflection.Extent.Mouth);
+
+        /// <summary>(a)・(b) を撮る目の、顔の前への離れ（m）。目の高さから正面に置き、範囲の真ん中を少し見下ろす</summary>
+        const float FrameDistance = 0.6f;
+
+        /// <summary>
+        /// 口 mouth の人を、顔の向き forward の正面、目の高さの FrameDistance 前から撮るようにカメラを置く。
+        /// 範囲（<see cref="Span"/>）の真ん中を見て、範囲の高さが絵の縦いっぱい（少し余り）に収まる視野。
+        /// 口元を基準に置くので、二枚の口元とほくろが画面の同じ所に同じ大きさで来る（目を基準にすると、座った写しと立った片割れで口の高さがずれた）
+        /// </summary>
+        static void Frame(Camera cam, Vector3 mouth, Vector3 forward)
+        {
+            forward.y = 0f;
+            forward.Normalize();
+            var centre = mouth + Vector3.down * MouthToCentre;
+            var at = centre + Vector3.up * EyeAboveCentre + forward * FrameDistance;
+            cam.transform.SetPositionAndRotation(at, Quaternion.LookRotation(centre - at, Vector3.up));
+            cam.ResetProjectionMatrix();
+            cam.nearClipPlane = 0.05f;
+            cam.aspect = Wide / (float)High;
+            cam.fieldOfView = 2f * Mathf.Atan((Span.y - Span.x) * 0.5f * 1.1f / Vector3.Distance(at, centre)) * Mathf.Rad2Deg;
+        }
+
+        /// <summary>口（両の口角の真ん中）から範囲の真ん中までの下がりと、範囲の真ん中から撮る目までの上がり（目の高さ）。m</summary>
+        const float MouthToCentre = 0.065f, EyeAboveCentre = 0.13f;
+
+        /// <summary>両の口角の骨の真ん中。骨が無ければ目から 6.5 cm 下</summary>
+        static Vector3 Mouth(Animator an)
+        {
+            Transform l = null, r = null;
+            foreach (var t in an.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == "Bip01 LMouthCorner") l = t;
+                else if (t.name == "Bip01 RMouthCorner") r = t;
+            }
+            if (l != null && r != null) return (l.position + r.position) * 0.5f;
+            return BodyPoser.Eyes(an) + Vector3.down * 0.065f;
+        }
+
+        /// <summary>絵を読み出す。flip なら左右を返し、gain を掛ける</summary>
+        static Texture2D Read(RenderTexture rt, bool flip, float gain)
+        {
+            var was = RenderTexture.active;
+            RenderTexture.active = rt;
+            var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGBA32, false);
+            tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+            RenderTexture.active = was;
+            var px = tex.GetPixels();
+            var w = rt.width;
+            var outPx = new Color[px.Length];
+            for (var y = 0; y < rt.height; y++)
+                for (var x = 0; x < w; x++)
+                {
+                    var c = px[y * w + (flip ? w - 1 - x : x)];
+                    outPx[y * w + x] = new Color(Mathf.Clamp01(c.r * gain), Mathf.Clamp01(c.g * gain), Mathf.Clamp01(c.b * gain), 1f);
+                }
+            tex.SetPixels(outPx);
+            tex.Apply();
+            return tex;
+        }
+
+        static string Save(Texture2D tex, string path)
+        {
+            try
+            {
+                CheckDiveSky.Save(tex, path);
+                TitleShots.Import(path);
+                return path + "（" + tex.width + "×" + tex.height + "）";
+            }
+            finally
+            {
+                Object.DestroyImmediate(tex);
+            }
+        }
+
+        /// <summary>
+        /// (c) の女性の顔と、主の目の隔たり（上から見て）。m。途切れる所（1.6 m）より近く、歩いてくる線の終わり（主の椅子の前）の近く
         /// </summary>
         public const float GardenApart = 0.6f;
 
-        /// <summary>
-        /// (b) を撮る目と女性の目の隔たり。m。主の目から女性の顔への線の上で、顔へ寄せる（場面 6 の頭で聞き返すように身を乗り出した形の続き）。
-        /// 座った目のままでは、顔は画面の高さの 2 割ほどで、(c) の目の前の顔と釣り合わなかった
-        /// </summary>
+        /// <summary>(c) を撮る目と女性の目の隔たり。m。主の目から女性の顔への線の上で、顔へ寄せる</summary>
         public const float GardenLean = 0.42f;
 
-        /// <summary>(b) で女性の顔を起こす灯り（撮る間だけ）。主の目の側、顔の前から。強さ。0 なら足さない</summary>
+        /// <summary>(c) で女性の顔を起こす灯り（撮る間だけ）。顔の上前から。強さ。0 なら足さない</summary>
         public const float GardenFill = 1.4f;
 
         [MenuItem("HalfAware/Shoot the reunion montage", false, 185)]
@@ -66,6 +150,7 @@ namespace HalfAware.EditorTools
                 ShaderUtil.allowAsyncCompilation = false;
                 Directory.CreateDirectory(Path.GetDirectoryName(BuildVillage.MirrorShotPath));
                 sb.AppendLine(Mirror());
+                sb.AppendLine(Twin());
                 sb.AppendLine(Garden());
             }
             catch (Exception e)
@@ -104,31 +189,104 @@ namespace HalfAware.EditorTools
                 pose.Bind();
                 pose.Apply();
             }
-            foreach (var g in Object.FindObjectsByType<Garment>(FindObjectsInactive.Include, FindObjectsSortMode.None)) g.Worn = true;
+            // 場面 1 でモニターを調べた時は、まだジャケットを着ていない（着るのはモニターの後）
+            foreach (var g in Object.FindObjectsByType<Garment>(FindObjectsInactive.Include, FindObjectsSortMode.None)) g.Worn = false;
+            // 映り込みの中の煙草の一巡りのうち、煙草を脇に下ろして吐き終えた所（口元とほくろが手に隠れない）。煙は消す
+            if (reflection.Smoking != null)
+            {
+                reflection.Smoking.Rehearse(MirrorClock);
+                foreach (var ps in reflection.Smoking.GetComponentsInChildren<ParticleSystem>(true)) ps.Clear(true);
+            }
             reflection.Aim(player.Eye.position, 1f);
-            reflection.RenderNow(true);
-            var screen = reflection.Panes[0].screen;
-            var from = screen.position + screen.rotation * MirrorFrom;
-            var look = screen.position - from;
-            var shot = Shoot(from, Quaternion.LookRotation(look, Vector3.up), BuildVillage.MirrorShotPath);
-            // 映り込みのカメラの絵を捨てる（再生中は TerminalReflection が OnDestroy で捨てる物）
-            foreach (var p in reflection.Panes)
-                if (p != null && p.target != null)
-                {
-                    if (p.camera != null) p.camera.targetTexture = null;
-                    p.target.Release();
-                    Object.DestroyImmediate(p.target);
-                    p.target = null;
-                }
+            // 映り込みのカメラ（主人公の写しと煙草だけを撮る）を、(b) と同じ置き方に据え直して、320×180 に直に撮る。
+            // モニターの面に薄く重ねた形では、ほぼ黒い画面に暗い染みが残るだけで顔に見えなかった
+            var pane = reflection.Panes[0];
+            var rt = new RenderTexture(Wide, High, 16, RenderTextureFormat.ARGB32) { hideFlags = HideFlags.HideAndDontSave };
+            string shot;
+            try
+            {
+                var before = pane.camera.targetTexture;
+                // 口は映り込みの煙草が煙を吐く唇の間（場面の主人公の頭のボーンから見た所。写しの頭も同じ所にある）
+                var mouth = reflection.Smoking != null ? reflection.Smoking.Mouth : player.Eye.position + Vector3.down * 0.065f;
+                Frame(pane.camera, mouth, Quaternion.Euler(0f, player.transform.eulerAngles.y, 0f) * Vector3.forward);
+                foreach (var p in reflection.Panes) if (p != null && p != pane && p.camera != null) p.camera.enabled = false;
+                pane.camera.targetTexture = rt;
+                reflection.RenderNow(false);
+                // 鏡に映った形にする（左右を返す）。ほくろは画面の左に来る
+                shot = Save(Read(rt, true, MirrorGain), BuildVillage.MirrorShotPath);
+                pane.camera.targetTexture = before;
+            }
+            finally
+            {
+                rt.Release();
+                Object.DestroyImmediate(rt);
+            }
             return "(a) " + shot;
         }
 
-        /// <summary>(b) 場面 6 の続き。振り返った女性の顔</summary>
+        /// <summary>
+        /// (b) 目の前の片割れの口元。(a) の映り込みと同じ構図（鼻の下から胸の上を、口元とほくろが画面の同じ所に来るように）。
+        /// 村の朝のテラスに立たせ、顔を起こす灯りを点け、頭を傾けて目を伏せた顔（場面 10 の頬の段と同じ表情）で撮る。
+        /// 片割れは模型ごと裏返した鏡像なので、正面から撮るとほくろは (a) の映り込みと同じ側（画面の左）に来る
+        /// </summary>
+        static string Twin()
+        {
+            EditorSceneManager.OpenScene(BuildVillage.ScenePath, OpenSceneMode.Single);
+            var d = Object.FindFirstObjectByType<ReunionDirector>(FindObjectsInactive.Include);
+            if (d == null) return "(b) 村に場面 10 の進行が無い";
+            var so = new SerializedObject(d);
+            var twin = (PersonMotion)so.FindProperty("twin").objectReferenceValue;
+            var reunion = (GameObject)so.FindProperty("reunion").objectReferenceValue;
+            var lamp = (Light)so.FindProperty("faceLight").objectReferenceValue;
+            if (twin == null || reunion == null) return "(b) 片割れが無い";
+            try
+            {
+                reunion.SetActive(true);
+                if (lamp != null) lamp.enabled = true;
+                foreach (var smr in twin.GetComponentsInChildren<SkinnedMeshRenderer>(true)) smr.forceMatrixRecalculationPerRender = true;
+                // テラスの上、卓の東。西（プレイヤーの立つ側）を向く
+                twin.transform.SetPositionAndRotation(new Vector3(0.9f, 0.1f, 16.4f), Quaternion.Euler(0f, 270f, 0f));
+                twin.Watch(null);
+                twin.Pose(ReunionDirector.CheekPose, 0f);
+                twin.Mood(ReunionDirector.MovedMood, 1f);
+                twin.Lean(0f, 0f);
+                twin.Sample(twin.Idle, 0.3f);
+                var an = twin.GetComponentInChildren<Animator>();
+                var main = TitleShots.Main();
+                if (main == null) return "(b) カメラが無い";
+                GameObject go = null;
+                var rt = new RenderTexture(Wide, High, 16, RenderTextureFormat.ARGB32) { hideFlags = HideFlags.HideAndDontSave };
+                try
+                {
+                    go = new GameObject("ReunionShotTwin") { hideFlags = HideFlags.HideAndDontSave };
+                    var cam = go.AddComponent<Camera>();
+                    cam.enabled = false;
+                    cam.CopyFrom(main);
+                    UnityEngine.Rendering.Universal.CameraExtensions.GetUniversalAdditionalCameraData(cam).renderPostProcessing = true;
+                    Frame(cam, Mouth(an), twin.transform.forward);
+                    cam.targetTexture = rt;
+                    cam.Render();
+                    return "(b) " + Save(Read(rt, false, 1f), BuildVillage.TwinShotPath);
+                }
+                finally
+                {
+                    if (go != null) Object.DestroyImmediate(go);
+                    rt.Release();
+                    Object.DestroyImmediate(rt);
+                }
+            }
+            finally
+            {
+                twin.Close();
+            }
+        }
+
+        /// <summary>(c) 場面 6 の続き。振り返った女性の顔</summary>
         static string Garden()
         {
             EditorSceneManager.OpenScene(BuildVillage.ScenePath, OpenSceneMode.Single);
             var d = Object.FindFirstObjectByType<GardenMemoryDirector>(FindObjectsInactive.Include);
-            if (d == null) return "(b) 村に場面 6 の進行が無い";
+            if (d == null) return "(c) 村に場面 6 の進行が無い";
             var so = new SerializedObject(d);
             var motion = (PersonMotion)so.FindProperty("womanMotion").objectReferenceValue;
             var mover = (Mover)so.FindProperty("woman").objectReferenceValue;
@@ -152,8 +310,11 @@ namespace HalfAware.EditorTools
             mover.transform.rotation = Quaternion.Euler(0f, Mathf.Atan2(toward.x, toward.z) * Mathf.Rad2Deg, 0f);
             motion.Watch(player.Eye);
             motion.Sample(motion.Idle, 0.3f);
-            // 逆光の影は掛けない（顔が初めて見える一枚）
+            // 逆光の影は掛けない（顔が初めて見える一枚）。女性だけを照らす縁の光と口元の灯り（場面 6 の演出が毎こま置き場を決める）も切り、
+            // 顔は撮る間だけの灯り（GardenFill）で起こす
             foreach (var r in motion.GetComponentsInChildren<Renderer>(true)) r.SetPropertyBlock(null);
+            foreach (var l in mover.GetComponentsInChildren<Light>(true)) l.enabled = false;
+            foreach (var l in motion.GetComponentsInChildren<Light>(true)) l.enabled = false;
             var at = BodyPoser.Eyes(an);
             var look = at + Vector3.down * 0.03f - eye;
             GameObject lamp = null;
@@ -165,14 +326,15 @@ namespace HalfAware.EditorTools
                     lamp = new GameObject("ReunionShotFill") { hideFlags = HideFlags.HideAndDontSave };
                     var l = lamp.AddComponent<Light>();
                     l.type = LightType.Point;
-                    l.range = 1.4f;
+                    l.range = 1.2f;
                     l.intensity = GardenFill;
                     l.color = new Color(1f, 0.9f, 0.78f);
                     l.shadows = LightShadows.None;
-                    lamp.transform.position = at - look.normalized * 0.55f + Vector3.up * 0.05f;
+                    // 顔の正面の高さに置くと、目の玉の艶がこちらへまっすぐ返って目が白く光った。上から当て、艶の返りを上瞼の下に隠す
+                    lamp.transform.position = at - look.normalized * 0.45f + Vector3.up * 0.45f;
                 }
                 var from = at - look.normalized * GardenLean;
-                return string.Format("(b) 主の目から女性の目まで {0:0.00} m（上から見て {1:0.00} m）・撮る目は顔から {2:0.00} m・灯り {3} → {4}", look.magnitude,
+                return string.Format("(c) 主の目から女性の目まで {0:0.00} m（上から見て {1:0.00} m）・撮る目は顔から {2:0.00} m・灯り {3} → {4}", look.magnitude,
                     new Vector2(look.x, look.z).magnitude, GardenLean, GardenFill, Shoot(from, Quaternion.LookRotation(look, Vector3.up), BuildVillage.GardenShotPath));
             }
             finally

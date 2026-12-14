@@ -11,7 +11,7 @@ namespace HalfAware.EditorTools
         public const string AmbienceName = "Ambience";
 
         /// <summary>インスペクターで決める値の名。組み直しても前の値を引き継ぐ</summary>
-        static readonly string[] AmbienceKnobs = { "morningVillage", "morningWheat", "eveningWheat", "follow", "wheatFadeFrom", "wheatFadeTo" };
+        static readonly string[] AmbienceKnobs = { "morningVillage", "morningWheat", "eveningWheat", "follow", "wheatFadeFrom", "wheatFadeTo", "eveningBirds" };
 
         /// <summary>
         /// 前に置いた環境音の大きさを控える。**Player を落とす前に呼ぶ。**
@@ -42,12 +42,15 @@ namespace HalfAware.EditorTools
 
             var village = Loop(go.transform, "Village", VillageAudioImport.MorningPath);
             var wheat = Loop(go.transform, "Wheat", VillageAudioImport.WheatPath);
+            // 夕方（場面 6 の庭）だけ鳴らす、遠くの鳥の声
+            var evening = Loop(go.transform, "EveningBirds", GardenAudioImport.BirdsPath);
 
             var amb = go.AddComponent<VillageAmbience>();
             var so = new SerializedObject(amb);
             so.FindProperty("hour").objectReferenceValue = hours.GetComponent<VillageHour>();
             so.FindProperty("village").objectReferenceValue = village;
             so.FindProperty("wheat").objectReferenceValue = wheat;
+            so.FindProperty("evening").objectReferenceValue = evening;
             if (heard != null)
                 for (var i = 0; i < AmbienceKnobs.Length; i++) so.FindProperty(AmbienceKnobs[i]).floatValue = heard[i];
             so.ApplyModifiedPropertiesWithoutUndo();

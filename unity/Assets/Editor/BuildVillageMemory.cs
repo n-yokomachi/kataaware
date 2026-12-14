@@ -73,6 +73,9 @@ namespace HalfAware.EditorTools
             new Vector3(-3.9f, 0.02f, 19.95f),
         };
 
+        /// <summary>下を向ける限り。度。60 度では胸元の帯が画面の下に大きく入ったので浅くした</summary>
+        public const float HostPitchDown = 50f;
+
         /// <summary>主の体の置き場の名</summary>
         public const string MemoryName = "GardenMemory";
         public const string DirectorName = "GardenMemoryDirector";
@@ -83,6 +86,12 @@ namespace HalfAware.EditorTools
         const string HoseClipPath = "Assets/Audio/GardenHose.wav";
         const string HoseStopClipPath = "Assets/Audio/GardenHoseStop.wav";
         const string GlitchClipPath = "Assets/Audio/SignalGlitch.wav";
+        /// <summary>女性の足音。サンダルで煉瓦の小路とテラスを歩く。硬い床の組を小さく鳴らす</summary>
+        static readonly string[] WomanSteps =
+        {
+            "Assets/Audio/HardFloor1.wav", "Assets/Audio/HardFloor2.wav", "Assets/Audio/HardFloor3.wav", "Assets/Audio/HardFloor4.wav",
+            "Assets/Audio/HardFloor5.wav", "Assets/Audio/HardFloor6.wav", "Assets/Audio/HardFloor7.wav",
+        };
         const string CutClipPath = "Assets/Audio/SignalCut.wav";
         const string SprayMatPath = "Assets/Materials/Village/GardenSpray.mat";
         const string PuffPath = "Assets/Textures/SmokePuff.png";
@@ -111,6 +120,11 @@ namespace HalfAware.EditorTools
             AudioSource water, stop;
             ParticleSystem spray;
             var hose = Hose(memory, hand, woman, out spray, out water, out stop);
+            Light[] rims;
+            Light mouth;
+            Backlight(woman, out rims, out mouth);
+            var steps = WomanFootsteps(woman);
+            Tea(memory);
             var caption = Screen6();
             BuildDive.Panel(root);
             var panel = root.Find("HoloPanel");
@@ -121,7 +135,7 @@ namespace HalfAware.EditorTools
             noise.playOnAwake = false;
             noise.loop = false;
             noise.spatialBlend = 0f;
-            noise.volume = 0.8f;
+            noise.volume = 0.55f;
             var director = go.AddComponent<GardenMemoryDirector>();
             var so = new SerializedObject(director);
             so.FindProperty("player").objectReferenceValue = Object.FindFirstObjectByType<PlayerController>(FindObjectsInactive.Include);
@@ -129,6 +143,7 @@ namespace HalfAware.EditorTools
             so.FindProperty("caption").objectReferenceValue = caption;
             so.FindProperty("panel").objectReferenceValue = panel != null ? panel.GetComponent<HoloPanel>() : null;
             so.FindProperty("hour").objectReferenceValue = hours.GetComponent<VillageHour>();
+            so.FindProperty("ambience").objectReferenceValue = Object.FindFirstObjectByType<VillageAmbience>(FindObjectsInactive.Include);
             so.FindProperty("memory").objectReferenceValue = memory.gameObject;
             var gates = Object.FindObjectsByType<SwingGate>(FindObjectsInactive.Include, FindObjectsSortMode.InstanceID);
             var off = so.FindProperty("morningOnly");
@@ -136,6 +151,7 @@ namespace HalfAware.EditorTools
             for (var i = 0; i < gates.Length; i++) off.GetArrayElementAtIndex(i).objectReferenceValue = gates[i];
             so.FindProperty("seat").objectReferenceValue = seat;
             so.FindProperty("seatEyeHeight").floatValue = eyeHeight;
+            so.FindProperty("pitchDown").floatValue = HostPitchDown;
             // 主の椅子。朝の向き（卓へ）で保存し、場面 6 の間だけ演出が夕日の方へ回す
             var turned = root.Find("Garden/" + TurnedChairName);
             if (turned == null) note.AppendLine("回す椅子が無い: Garden/" + TurnedChairName);
@@ -152,6 +168,15 @@ namespace HalfAware.EditorTools
             so.FindProperty("noise").objectReferenceValue = noise;
             so.FindProperty("glitch").objectReferenceValue = Clip(GlitchClipPath, note);
             so.FindProperty("cut").objectReferenceValue = Clip(CutClipPath, note);
+            so.FindProperty("breath").objectReferenceValue = Clip(GardenAudioImport.InhalePath, note);
+            so.FindProperty("steps").objectReferenceValue = steps;
+            var clips = so.FindProperty("stepClips");
+            clips.arraySize = WomanSteps.Length;
+            for (var i = 0; i < WomanSteps.Length; i++) clips.GetArrayElementAtIndex(i).objectReferenceValue = Clip(WomanSteps[i], note);
+            var rimProp = so.FindProperty("rims");
+            rimProp.arraySize = rims.Length;
+            for (var i = 0; i < rims.Length; i++) rimProp.GetArrayElementAtIndex(i).objectReferenceValue = rims[i];
+            so.FindProperty("mouthLight").objectReferenceValue = mouth;
             // 途切れた次のフレームに場面 7（自室・気づき）へ
             so.FindProperty("nextScene").stringValue = NextScene;
             so.ApplyModifiedPropertiesWithoutUndo();
@@ -159,6 +184,106 @@ namespace HalfAware.EditorTools
             // 場面 9 では伏せたまま。起こすのは場面 6 の演出
             memory.gameObject.SetActive(false);
         }
+
+        /// <summary>
+        /// 場面 6 の物だけを組み直す。夕方の日と空（Hours/Evening と VillageHour の夕方）、場面 6 の物と進行（<see cref="Memory"/>）、
+        /// 夕方の鳥の声の音源（Player/Ambience の EveningBirds）。村のほかの物（家・庭・路地・朝・対面）には触らない。
+        /// 村のシーンを開いて組み、保存する
+        /// </summary>
+        [MenuItem("HalfAware/Build the garden memory", false, 274)]
+        public static void BuildMemoryMenu()
+        {
+            if (EditorApplication.isPlaying) { Debug.LogError("再生中は組み直さない。止めてからもう一度"); return; }
+            if (!Open()) return;
+            Debug.Log(RebuildMemory());
+            var scene = UnityEditor.SceneManagement.EditorSceneManager.GetActiveScene();
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
+            UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene);
+            AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>
+        /// 開いている村に、場面 6 の物だけを組み直す（保存はしない）。結果の文を返す。
+        /// 新しく作る物は村のシーンに入るよう、呼ぶ前に村を開いて、作業のシーンにしておく
+        /// </summary>
+        public static string RebuildMemory()
+        {
+            var note = new StringBuilder();
+            GameObject root = null;
+            foreach (var r in UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects())
+                if (r.name == "Village") root = r;
+            if (root == null) return "村の場面の根に Village が無い。村を作業のシーンにしてから呼ぶ";
+            var hours = root.transform.Find("Hours");
+            if (hours == null || hours.Find("Evening") == null) return "Village/Hours/Evening が無い。先に HalfAware/Build the village";
+            // 夕方の日と空。朝の物には触らない
+            // 日と空の代わりの灯りだけを置き替える。遠景の書き割り（VillageBackdropEvening）は残す
+            var evening = hours.Find("Evening");
+            foreach (var lamp in new[] { "Sun", "Fill" })
+            {
+                var had = evening.Find(lamp);
+                if (had != null) Object.DestroyImmediate(had.gameObject);
+            }
+            EveningLights(evening);
+            if (evening.Find("VillageBackdropEvening") == null) FarBackdrop.Place(evening, VillageRing(false), ShootMenu, Generated);
+            var hour = hours.GetComponent<VillageHour>();
+            var wasActive = evening.gameObject.activeSelf;
+            evening.gameObject.SetActive(true);
+            var hso = new SerializedObject(hour);
+            WriteSky(hso.FindProperty("evening"), EveningSky(evening));
+            hso.ApplyModifiedPropertiesWithoutUndo();
+            evening.gameObject.SetActive(wasActive);
+            hour.Apply();
+            // 夕方の鳥の声。前の組み立ての環境音に足す
+            var amb = Object.FindFirstObjectByType<VillageAmbience>(FindObjectsInactive.Include);
+            if (amb != null)
+            {
+                var had = amb.transform.Find("EveningBirds");
+                var birds = had != null ? had.GetComponent<AudioSource>() : Loop(amb.transform, "EveningBirds", GardenAudioImport.BirdsPath);
+                var aso = new SerializedObject(amb);
+                aso.FindProperty("evening").objectReferenceValue = birds;
+                aso.FindProperty("eveningWheat").floatValue = EveningWheat;
+                aso.ApplyModifiedPropertiesWithoutUndo();
+            }
+            else note.AppendLine("村の環境音が無い。夕方の鳥の声を足せない");
+            // 場面 6 の物と進行
+            foreach (var old in new[] { MemoryName, DirectorName })
+            {
+                var had = root.transform.Find(old);
+                if (had != null) Object.DestroyImmediate(had.gameObject);
+            }
+            Memory(root.transform, hours, note);
+            return "庭の記憶の物を組み直した。\n" + note;
+        }
+
+        /// <summary>
+        /// 夕方の遠景の書き割りの絵だけを撮り直す（朝の絵には触らない）。夕方の空と日を変えた後に呼ぶ。
+        /// 開いている村で撮り、時刻を朝へ戻す。書き割りの板は同じ絵の名を引くので置き直さなくてよい
+        /// </summary>
+        public static string ShootEveningBackdrop()
+        {
+            GameObject root = null;
+            foreach (var r in UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects())
+                if (r.name == "Village") root = r;
+            var hour = Object.FindFirstObjectByType<VillageHour>(FindObjectsInactive.Include);
+            if (root == null || hour == null) return "村が開いていない";
+            var kept = hour.Current;
+            try
+            {
+                SetHour(VillageHour.Hour.Evening);
+                var ring = VillageRing(false);
+                var picture = FarBackdrop.Take(root.transform, hour.SkyOf(VillageHour.Hour.Evening), ring, VillageTown);
+                if (picture == null) return "夕方の遠景を撮れなかった";
+                FarBackdrop.Write(ring, picture);
+                return "夕方の遠景を撮り直した: " + ring.Picture;
+            }
+            finally
+            {
+                SetHour(kept);
+            }
+        }
+
+        /// <summary>夕方（場面 6 の庭）の麦の風の大きさ。夕方の鳥の声を聞かせるため、前の 0.6 から下げた</summary>
+        public const float EveningWheat = 0.2f;
 
         static AudioClip Clip(string path, StringBuilder note)
         {
@@ -226,8 +351,11 @@ namespace HalfAware.EditorTools
         /// </summary>
         const float ToeLift = 20f;
 
-        /// <summary>手首を置く所（腿の付け根から膝への割合と、腿の骨の芯からの高さ m。布の載る丸の半径に手の厚みの半分を足した値）と、指を腿の向きから下げる割合</summary>
-        const float HandAlong = 0.33f, HandLift = 0.11f, HandDip = 0.05f;
+        /// <summary>
+        /// 手首を置く所（腿の付け根から膝への割合と、腿の骨の芯からの高さ m。布の載る丸の半径に手の厚みを足した値）と、指を腿の向きから下げる割合。
+        /// 高さを布の載る丸の半径に手の厚みの半分を足した 0.11 m、指を 0.05 下げた形では、手が裾に沈んで見下ろすと穴か染みのように見えた。裾の上の面に載せた
+        /// </summary>
+        const float HandAlong = 0.33f, HandLift = 0.125f, HandDip = 0.02f;
 
         /// <summary>
         /// 両手を腿の上に楽に置く。手首を腿の上の面に下ろし、指を腿に沿って前へ少し下げ、手の甲を上へ向け、指を揃えて軽く曲げる。
@@ -666,9 +794,10 @@ namespace HalfAware.EditorTools
                 headKeep = 1f,
                 // 右の脚（模型の +x。裏返した片割れでは体の左、卓の脇の空いたテラスの側）を斜め前へ楽に伸ばし、左は膝を曲げて足を膝より奥へ引く（膝から垂れた裾の中に脛が収まる。膝の前へ出すと、脛が裾の前から覗いた）。
                 // 両足とも膝の少し前（足首 0.62・0.66 m）に置くと、目から見て膝と裾の向こうに隠れ、爪先しか見えなかった。
-                // 右を真っすぐ前（0.71 m）へ伸ばしても、膝の上の裾の向こうに足の甲が細く覗くだけだった。斜めに開くと、裾の脇に脛と足首とサンダルが出る
+                // 右を真っすぐ前（0.71 m）へ伸ばしても、膝の上の裾の向こうに足の甲が細く覗くだけだった。斜めに開くと、裾の脇に脛と足首とサンダルが出る。
+                // 下を向ける限りを 50 度に浅くしたので、伸ばした足首は 0.62 m から 0.70 m へ前へ出し、膝の線の向こうに見えるようにした
                 ankleL = P(-0.10f, 0.085f, 0.32f),
-                ankleR = P(0.38f, 0.085f, 0.62f),
+                ankleR = P(0.40f, 0.085f, 0.70f),
                 kneePoleL = P(-0.10f, 0.9f, 1.2f),
                 kneePoleR = P(0.34f, 0.9f, 1.2f),
                 footPoint = 0f,
@@ -762,6 +891,8 @@ namespace HalfAware.EditorTools
             mso.FindProperty("head").objectReferenceValue = headBone;
             mso.FindProperty("headAim").vector3Value = headAim.normalized;
             mso.ApplyModifiedPropertiesWithoutUndo();
+            // 縁の光の灯り（女性だけを照らす描画の層）を受ける
+            foreach (var r in her.GetComponentsInChildren<Renderer>(true)) r.renderingLayerMask |= RimLayer;
             her.transform.localPosition = new Vector3(0f, drop, 0f);
             motion.Still();
 
@@ -885,6 +1016,121 @@ namespace HalfAware.EditorTools
                 Object.DestroyImmediate(scratch);
             }
         }
+
+        // ---- 逆光 -----------------------------------------------------------------------
+
+        /// <summary>縁の光の灯りだけが照らす描画の層（Rendering Layer の 6 番）。女性のレンダラーにだけ付ける</summary>
+        public const uint RimLayer = 1u << 6;
+
+        /// <summary>
+        /// 女性の逆光の灯り。女性の後ろの左右に置く縁の光の二つ（暖色、女性だけを照らす）と、寄ってくると口元だけを照らす灯り。
+        /// 置き場は演出（GardenMemoryDirector.Shadow）が毎フレーム女性と主の目から決める。影は落とさない
+        /// </summary>
+        static void Backlight(Transform woman, out Light[] rims, out Light mouth)
+        {
+            rims = new Light[2];
+            for (var i = 0; i < rims.Length; i++)
+            {
+                var go = new GameObject(i == 0 ? "RimLeft" : "RimRight");
+                go.transform.SetParent(woman, false);
+                var l = go.AddComponent<Light>();
+                l.type = LightType.Spot;
+                l.color = new Color(1f, 0.62f, 0.32f);
+                l.range = 3f;
+                l.spotAngle = 70f;
+                l.innerSpotAngle = 40f;
+                l.intensity = 7f;
+                l.shadows = LightShadows.None;
+                l.renderingLayerMask = (int)RimLayer;
+                rims[i] = l;
+            }
+            var m = new GameObject("MouthLight");
+            m.transform.SetParent(woman, false);
+            mouth = m.AddComponent<Light>();
+            mouth.type = LightType.Spot;
+            // 夕日の照り返しの橙。白に近い色では顔の下半分だけが白く浮いた
+            mouth.color = new Color(1f, 0.60f, 0.32f);
+            mouth.range = 2f;
+            mouth.spotAngle = 20f;
+            mouth.innerSpotAngle = 8f;
+            mouth.intensity = 0f;
+            mouth.enabled = false;
+            mouth.shadows = LightShadows.None;
+            mouth.renderingLayerMask = (int)RimLayer;
+        }
+
+        /// <summary>女性の足音の音源。女性の根の足元の 3D の単発</summary>
+        static AudioSource WomanFootsteps(Transform woman)
+        {
+            var go = new GameObject("Steps");
+            go.transform.SetParent(woman, false);
+            go.transform.localPosition = new Vector3(0f, 0.05f, 0f);
+            var a = go.AddComponent<AudioSource>();
+            a.playOnAwake = false;
+            a.loop = false;
+            a.volume = 0.35f;
+            a.spatialBlend = 1f;
+            a.rolloffMode = AudioRolloffMode.Logarithmic;
+            a.minDistance = 1.5f;
+            a.maxDistance = 20f;
+            a.dopplerLevel = 0f;
+            return a;
+        }
+
+        // ---- お茶の支度 -------------------------------------------------------------------
+
+        /// <summary>盆を置く、卓の中心から見た向き（度。卓の東から北回り）と隔たり（m）。主の椅子（80 度）の寄りの、目から見えやすい西の側</summary>
+        const float TeaDeg = 108f, TeaReach = 0.26f;
+
+        /// <summary>
+        /// パラソルの卓の主に近い縁に、お茶の支度の盆を出す。ティーコジーを掛けたティーポットと、受け皿に伏せた二客のカップ。
+        /// 場面 6 の物の入れ物の下に置くので夕方だけ出る。当たりは入れない。三つのマテリアルで、ポリゴン数は 300 ほど
+        /// </summary>
+        static void Tea(Transform memory)
+        {
+            var root = new GameObject("Tea").transform;
+            root.SetParent(memory, false);
+            var a = TeaDeg * Mathf.Deg2Rad;
+            var centre = TableAt + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * TeaReach + Vector3.up * TableTopY;
+            // 盆の長い辺を、卓の縁に沿わせる
+            var along = Quaternion.Euler(0f, 90f - TeaDeg, 0f);
+            System.Func<float, float, float, Vector3> P = (x, y, z) => centre + along * new Vector3(x, y, z);
+
+            var tray = new Bank { Texel = 0.5f };
+            tray.Box(P(0f, 0.006f, 0f), new Vector3(0.40f, 0.012f, 0.28f), along);
+            foreach (var sx in new[] { -1f, 1f })
+                tray.Box(P(sx * 0.195f, 0.022f, 0f), new Vector3(0.012f, 0.032f, 0.28f), along);
+            foreach (var sz in new[] { -1f, 1f })
+                tray.Box(P(0f, 0.022f, sz * 0.135f), new Vector3(0.40f, 0.032f, 0.012f), along);
+            Emit(root, "TeaTray", tray, Paint("GardenTeaTray", new Color(0.40f, 0.25f, 0.15f), 0.35f), false);
+
+            // ティーポットに掛けたティーコジー（毛糸の覆い）。丸い肩と、天辺の房
+            var cosy = new Bank { Texel = 0.5f };
+            var pot = P(-0.09f, 0.012f, 0.0f);
+            Prism(cosy, pot, 0.085f, 0.09f, 10, 0.08f);
+            Prism(cosy, pot + Vector3.up * 0.09f, 0.08f, 0.035f, 10, 0.055f);
+            Prism(cosy, pot + Vector3.up * 0.125f, 0.055f, 0.02f, 10, 0.02f);
+            Prism(cosy, pot + Vector3.up * 0.145f, 0.018f, 0.02f, 6, 0.012f);
+            Emit(root, "TeaCosy", cosy, Paint("GardenTeaCosy", new Color(0.66f, 0.38f, 0.36f), 0.05f), false);
+
+            // 白い陶器。コジーから覗く注ぎ口と取っ手、受け皿に伏せた二客のカップ
+            var china = new Bank { Texel = 0.5f };
+            var spoutFrom = pot + along * new Vector3(0.07f, 0.05f, 0f);
+            var spoutTo = pot + along * new Vector3(0.14f, 0.095f, 0f);
+            Beam(china, spoutFrom, spoutTo, 0.018f, 0.018f);
+            china.Box(pot + along * new Vector3(-0.09f, 0.06f, 0f), new Vector3(0.012f, 0.05f, 0.03f), along);
+            foreach (var z in new[] { -0.065f, 0.065f })
+            {
+                var at = P(0.09f, 0.012f, z);
+                Prism(china, at, 0.06f, 0.008f, 12, 0.065f);
+                // 伏せたカップ。口が下で、底（小さい方）が上
+                Prism(china, at + Vector3.up * 0.008f, 0.042f, 0.05f, 12, 0.03f);
+            }
+            Emit(root, "TeaChina", china, Paint("GardenTeaChina", new Color(0.93f, 0.91f, 0.87f), 0.6f), false);
+        }
+
+        /// <summary>卓の天板の上の面の、テラスの上面からの高さ（BuildVillageGarden の Parasol の天板）</summary>
+        const float TableTopY = 0.715f;
 
         // ---- ホース ---------------------------------------------------------------------
 
@@ -1056,6 +1302,12 @@ namespace HalfAware.EditorTools
             var hud = Object.FindFirstObjectByType<HudView>(FindObjectsInactive.Include);
             if (hud == null) { Debug.LogWarning("Hud が無い。見出しと膜を足せない"); return null; }
             var font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(BuildDive.FontPath);
+            // 組み直す時は前の膜と見出しを置き替える（Hud ごと作り直す村の組み立てでは、前の物は無い）
+            foreach (var old in new[] { "Haze", "Caption" })
+            {
+                var had = hud.transform.Find(old);
+                if (had != null) Object.DestroyImmediate(had.gameObject);
+            }
 
             var haze = new GameObject("Haze", typeof(RectTransform), typeof(CanvasRenderer), typeof(ScreenHaze));
             haze.transform.SetParent(hud.transform, false);

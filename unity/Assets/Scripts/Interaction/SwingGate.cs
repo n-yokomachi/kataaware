@@ -10,6 +10,7 @@ namespace HalfAware
     /// 調べる操作で開く。選び方は <see cref="InteractionPicker.Select"/> で、距離と視線の角度もほかの場面と同じ。
     /// 開くと戸の板（丁番を原点にした子）を y まわりに回し、閉じている間の当たりを切る。開いたままにする。
     /// 開けたら、ほかの場面で調べたときと同じく目を戸へ向け（<see cref="PlayerController.Face"/>）、開き切るまで見回しと歩きを封じる。
+    /// 文面（RoomScript の lines）があれば、開き切った後に一ページずつ出し（E で送る）、読み終えるまで封じたままにする（作り込みの設計書 7.2 節）。
     ///
     /// **場面の進行（SceneFlow）には繋がない。** 必須や出来事はまだ入れない（設計書 4 節）。
     /// 場面の流れが入ったら、この案内と SceneFlow の案内がぶつからないよう、どちらかへまとめる。
@@ -63,8 +64,8 @@ namespace HalfAware
                     t = Mathf.Min(1f, t + Time.deltaTime / Mathf.Max(0.05f, seconds));
                     Pose(t);
                 }
-                // 開き切ったら見回しと歩きを返す
-                if (t >= 1f) Release();
+                // 開き切ったら、文面があれば一ページずつ出し（E で送る）、読み終えてから見回しと歩きを返す
+                if (t >= 1f) Read(player != null && player.InteractPressed);
                 return;
             }
             if (player == null || hud == null || items.Count == 0) return;
@@ -97,12 +98,48 @@ namespace HalfAware
             player.FreeMove(this);
         }
 
+        /// <summary>開けた後の文面のページ。-1 なら出していない（読み終えた・文面が無い・思い出した）、0 からが出しているページ</summary>
+        int page = -2;
+
+        /// <summary>開けた後の文面を出しているか。動作確認から読む</summary>
+        public bool Reading { get { return page >= 0; } }
+
+        /// <summary>
+        /// 開き切った後の一歩。文面（item の lines）があれば一ページ目を出し、press で送る。最後のページを送るか文面が無ければ見回しと歩きを返す。
+        /// エディタで撮るときは直に呼ぶ
+        /// </summary>
+        public void Read(bool press)
+        {
+            var lines = item != null ? item.Lines : null;
+            if (page == -2)
+            {
+                page = lines != null && lines.Count > 0 ? 0 : -1;
+                if (page == 0) Page(lines[0]);
+                else Release();
+                return;
+            }
+            if (page < 0) { Release(); return; }
+            if (!press) return;
+            page++;
+            if (page < lines.Count) { Page(lines[page]); return; }
+            page = -1;
+            if (hud != null) hud.SetSubtitle(null);
+            Release();
+        }
+
+        void Page(string line)
+        {
+            ConsoleLog.Said(line);
+            if (hud != null) hud.SetSubtitle(line, SubtitleKind.Line, true);
+        }
+
         /// <summary>開ける。当たりを切り、音を鳴らし、板を回し始める</summary>
         public void Open()
         {
             if (open) return;
             open = true;
             t = 0f;
+            page = -2;
             if (shut != null) shut.enabled = false;
             if (hud != null && prompting) hud.SetPrompt(null);
             prompting = false;
@@ -167,6 +204,8 @@ namespace HalfAware
             Remember();
             open = opened;
             t = opened ? 1f : 0f;
+            // 思い出した時と場面 10 の頭から入った時は、開けた後の文面を出さない
+            page = -1;
             if (shut != null) shut.enabled = !opened;
             Pose(t);
         }

@@ -24,49 +24,26 @@ namespace HalfAware.EditorTools
         /// <summary>一歩の秒。再生中の 60 こまに近く</summary>
         const float Dt = 1f / 30f;
 
-        /// <summary>流れを頭から回して、決めた所で撮る。dir に PNG を書く。結果の文を返す</summary>
-        public static string Shoot(string dir)
+        /// <summary>
+        /// 村を追加で開いて作業のシーンにし、body を回し、保存せずに閉じる。開いているほかのシーンには触らない
+        /// （同じエディタで別の作業が別のシーンを開いていても壊さない）。村がもう開いていれば、そのまま使って開き直して捨てる
+        /// </summary>
+        static string InVillage(System.Func<StringBuilder, string> body)
         {
-            for (var i = 0; i < SceneManager.sceneCount; i++)
-                if (SceneManager.GetSceneAt(i).isDirty) return "未保存の変更がある: " + SceneManager.GetSceneAt(i).path;
             var sb = new StringBuilder();
-            var loose = CheckVillage.LooseRenderTextures();
-            sb.AppendLine("RenderTexture（どのアセットにも属さない）: 始め " + loose);
-            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
-            // エディタは shader の型をまだ作っていない間、仮の水色で描く。撮る絵に水色の人が出るので、撮る間はその場で作らせる
+            sb.AppendLine("RenderTexture（どのアセットにも属さない）: 始め " + CheckVillage.LooseRenderTextures());
+            var prev = SceneManager.GetActiveScene();
+            var had = SceneManager.GetSceneByPath(ScenePath);
+            if (had.IsValid() && had.isLoaded && had.isDirty) return "村に未保存の変更がある";
+            var opened = !(had.IsValid() && had.isLoaded);
+            var village = opened ? EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive) : had;
             var async = ShaderUtil.allowAsyncCompilation;
             ShaderUtil.allowAsyncCompilation = false;
+            var filter = Shader.GetGlobalFloat("_HaFilter");
             try
             {
-                var run = new Run();
-                if (!run.Ready(sb)) return sb.ToString();
-                // 1. 頭。名を呼ばれ、目が女性の顔へ向いた所（明けて 1 秒回した後、口が動いている）
-                run.Until(() => run.D.Clock >= 1.75f, false);
-                run.Look(run.Face());
-                sb.AppendLine(run.Note("1 頭") + " → " + run.Shot(dir + "/g6_1_call.png"));
-                // 2. 送って、乗り出して戻り、女性が向き直って水を撒いている所で目を留めると板が出る
-                run.Step(true);
-                run.Until(() => run.D.Current == GardenMemoryDirector.Beat.Garden && run.D.Garden >= 7f, false);
-                run.Until(() => run.D.Showing || run.D.Garden >= 9f, true);
-                sb.AppendLine(run.Note("2 板") + " → " + run.Shot(dir + "/g6_2_board.png"));
-                // 3. 下を向く（首は体の向きのまま、下は向けられる限り）。膝の先に裾から出た足首とサンダル
-                run.Until(() => run.D.Garden >= 12f, false);
-                run.Hold(0f, run.PitchDown, 0.3f);
-                sb.AppendLine(run.Note("3 下") + " → " + run.Shot(dir + "/g6_3_down.png"));
-                // 3a. ほかの場面の限り（40 度）まで下を向いた所。膝と両手
-                run.Hold(0f, PlayerController.PitchDownLimit, 0.3f);
-                sb.AppendLine(run.Note("3a 下 40 度") + " → " + run.Shot(dir + "/g6_3_down40.png"));
-                // 3b. 庭を見回す（女性と花の縁とトンネルの口）
-                run.Hold(-10f, 2f, 0.3f);
-                sb.AppendLine(run.Note("3b 庭") + " → " + run.Shot(dir + "/g6_3b_garden.png"));
-                // 4. 近づいて、途切れる直前
-                // 途切れる隔たり（演出の cutDistance）の少し手前
-                var cutAt = new SerializedObject(run.D).FindProperty("cutDistance").floatValue;
-                run.Until(() => run.D.Garden >= BuildVillage.WalkAt && run.D.Apart <= cutAt + 0.12f || run.D.Current == GardenMemoryDirector.Beat.Cut, true);
-                sb.AppendLine(run.Note("4 途切れる直前") + " → " + run.Shot(dir + "/g6_4_near.png"));
-                run.Until(() => run.D.Current == GardenMemoryDirector.Beat.Cut || run.D.Garden >= 75f, true);
-                sb.AppendLine(run.Note("5 途切れ"));
-                sb.AppendLine(run.Timeline());
+                SceneManager.SetActiveScene(village);
+                body(sb);
             }
             catch (System.Exception e)
             {
@@ -75,11 +52,104 @@ namespace HalfAware.EditorTools
             finally
             {
                 ShaderUtil.allowAsyncCompilation = async;
+                Shader.SetGlobalFloat("_HaFilter", filter);
                 GardenHandoff.Clear();
-                EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+                if (prev.IsValid() && prev != village) SceneManager.SetActiveScene(prev);
+                if (opened) EditorSceneManager.CloseScene(village, true);
+                // 前から開いていた村は、始めに保存済みだったことを確かめてあるので、ファイルから開き直して撮る間の変更を捨てる
+                else
+                {
+                    var single = SceneManager.sceneCount == 1;
+                    EditorSceneManager.OpenScene(ScenePath, single ? OpenSceneMode.Single : OpenSceneMode.Additive);
+                    if (!single) { EditorSceneManager.CloseScene(SceneManager.GetSceneByPath(ScenePath), true); EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive); }
+                }
+                EditorUtility.UnloadUnusedAssetsImmediate();
                 sb.AppendLine("RenderTexture（どのアセットにも属さない）: 終わり " + CheckVillage.LooseRenderTextures());
             }
             return sb.ToString();
+        }
+
+        /// <summary>
+        /// 流れを頭から回して、決めた所で撮る。dir に PNG を書く。結果の文を返す。
+        /// 女性から目を離して庭を見回し、女性に目を戻して気づかせる道（視線で進む道）を通る
+        /// </summary>
+        public static string Shoot(string dir)
+        {
+            return InVillage(sb =>
+            {
+                var run = new Run();
+                if (!run.Ready(sb)) return null;
+                // 1. 明けた直後の正面。目はまだ体の向き
+                run.Until(() => run.D.Clock >= 0.3f, false);
+                sb.AppendLine(run.Note("1 明けた直後") + " → " + run.Shot(dir + "/g6_01_open.png"));
+                // 2. 字幕が出ていく途中（口が動いている）
+                var so = new SerializedObject(run.D);
+                var voiceAt = so.FindProperty("voiceAt").floatValue;
+                var mouth = so.FindProperty("mouthSeconds").floatValue;
+                run.Until(() => run.D.Clock >= voiceAt + mouth * 0.5f, true);
+                sb.AppendLine(run.Note("2 字幕の途中") + "・下げ " + run.D.Duck.ToString("0.00") + " → " + run.Shot(dir + "/g6_02_typing.png"));
+                // 3. 出し終えて、聞き返す案内が出た所
+                run.Until(() => run.D.CanAsk, true);
+                run.Until(() => run.D.Clock >= voiceAt + mouth + 0.2f, true);
+                sb.AppendLine(run.Note("3 出し終えた") + "・下げ " + run.D.Duck.ToString("0.00") + " → " + run.Shot(dir + "/g6_03_asked.png"));
+                // 4. 聞き返して身を乗り出した所
+                run.Step(true);
+                run.Until(() => run.D.Garden >= 0.9f, true);
+                sb.AppendLine(run.Note("4 乗り出し") + " → " + run.Shot(dir + "/g6_04_lean.png"));
+                // 5. 庭を見る。女性に目を留めて板を出す
+                run.Until(() => run.D.Current == GardenMemoryDirector.Beat.Garden && run.D.Garden >= 3.5f, true);
+                run.Until(() => run.D.Showing || run.D.Garden >= 6f, true);
+                run.Hold(run.Head() , run.Pitch(), 0.2f);
+                sb.AppendLine(run.Note("5 板") + " → " + run.Shot(dir + "/g6_05_board.png"));
+                // 6. 板に E を押した返り
+                run.Step(true);
+                run.Hold(run.Head(), run.Pitch(), 0.06f);
+                sb.AppendLine(run.Note("6 板に E") + " → " + run.Shot(dir + "/g6_06_board_press.png"));
+                // 7. 左・右・下を見る（ここで女性から目を離した時間が溜まる）
+                run.Hold(-75f, 8f, 1.4f);
+                sb.AppendLine(run.Note("7 左") + " → " + run.Shot(dir + "/g6_07_left.png"));
+                run.Hold(-89f, 25f, 1.0f);
+                sb.AppendLine(run.Note("8 お茶の支度") + " → " + run.Shot(dir + "/g6_08_tea.png"));
+                run.Hold(70f, 5f, 1.2f);
+                sb.AppendLine(run.Note("9 右") + " → " + run.Shot(dir + "/g6_09_right.png"));
+                run.Hold(0f, run.PitchDown, 1.0f);
+                sb.AppendLine(run.Note("10 下") + " → " + run.Shot(dir + "/g6_10_down.png"));
+                sb.AppendLine(string.Format("  目を離した合計 {0:0.00} 秒・気づいた {1:0.00}", run.D.Away, run.D.NoticeAt));
+                // 11. 女性に目を戻す。0.8 秒で気づく
+                run.Until(() => run.D.NoticeAt >= 0f || run.D.Garden >= 40f, true);
+                sb.AppendLine(string.Format("  気づいた: 庭 {0:0.00} 秒（目を戻してから）", run.D.NoticeAt));
+                run.Until(() => run.D.Garden >= run.D.NoticeAt + 1.6f, true);
+                sb.AppendLine(run.Note("11 こちらを向いた") + " → " + run.Shot(dir + "/g6_11_lookback.png"));
+                // 12. 歩いてくる途中。歩き出すと目は女性の顔へ向いて追う（演出の Follow は再生中にしか回らないので、ここで向ける）
+                run.Until(() => run.D.Apart <= 2.6f || run.D.Current == GardenMemoryDirector.Beat.Cut, true);
+                sb.AppendLine(run.Note("12 歩いてくる") + " → " + run.Shot(dir + "/g6_12_walking.png"));
+                // 13. 途切れる直前（細り始めた所）
+                run.Until(() => run.D.Thinning || run.D.Current == GardenMemoryDirector.Beat.Cut, true);
+                sb.AppendLine(run.Note("13 途切れる直前") + "・下げ " + run.D.Duck.ToString("0.00") + " → " + run.Shot(dir + "/g6_13_before_cut.png"));
+                run.Until(() => run.D.Current == GardenMemoryDirector.Beat.Cut || run.D.Garden >= 75f, false);
+                sb.AppendLine(run.Note("14 途切れ") + "・下げ " + run.D.Duck.ToString("0.00"));
+                sb.AppendLine(run.Timeline());
+                return null;
+            });
+        }
+
+        /// <summary>
+        /// 目を離さずに女性を見続けて、保険の秒（noticeLatest）で流れが始まる道を回す。撮らずに段の移りだけを返す
+        /// </summary>
+        public static string Insurance()
+        {
+            return InVillage(sb =>
+            {
+                var run = new Run();
+                if (!run.Ready(sb)) return null;
+                run.Until(() => run.D.CanAsk, true);
+                run.Step(true);
+                run.Until(() => run.D.Current == GardenMemoryDirector.Beat.Cut || run.D.Garden >= 80f, true);
+                sb.AppendLine(string.Format("目を離した合計 {0:0.00} 秒・気づいた 庭 {1:0.00} 秒", run.D.Away, run.D.NoticeAt));
+                sb.AppendLine(run.Note("途切れ"));
+                sb.AppendLine(run.Timeline());
+                return null;
+            });
         }
 
         /// <summary>
@@ -302,65 +372,57 @@ namespace HalfAware.EditorTools
         /// </summary>
         public static string Host(string dir, bool hires = false)
         {
-            for (var i = 0; i < SceneManager.sceneCount; i++)
-                if (SceneManager.GetSceneAt(i).isDirty) return "未保存の変更がある: " + SceneManager.GetSceneAt(i).path;
-            var sb = new StringBuilder();
             var urp = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
             var scale = urp != null ? urp.renderScale : 1f;
-            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
-            var async = ShaderUtil.allowAsyncCompilation;
-            ShaderUtil.allowAsyncCompilation = false;
             try
             {
-                if (hires && urp != null) urp.renderScale = 1f;
-                var tag = hires ? "_hi" : "";
-                var d = Object.FindFirstObjectByType<GardenMemoryDirector>(FindObjectsInactive.Include);
-                var so = new SerializedObject(d);
-                var memory = (GameObject)so.FindProperty("memory").objectReferenceValue;
-                BuildVillage.SetHour(VillageHour.Hour.Evening);
-                memory.SetActive(true);
-                // 主の椅子を、演出が場面 6 の頭でするのと同じく夕日の方へ回す
-                var chair = (Transform)so.FindProperty("turnedChair").objectReferenceValue;
-                if (chair != null) chair.rotation = Quaternion.Euler(0f, so.FindProperty("turnedChairYaw").floatValue, 0f);
-                else sb.AppendLine("回す椅子が繋がっていない");
-                var down = so.FindProperty("pitchDown").floatValue;
-                var seat = (Transform)so.FindProperty("seat").objectReferenceValue;
-                var eye = seat.position + Vector3.up * so.FindProperty("seatEyeHeight").floatValue + seat.forward * 0.22f;
-                foreach (var pitch in new[] { down, PlayerController.PitchDownLimit })
+                return InVillage(sb =>
                 {
-                    var name = "host_down_" + Mathf.RoundToInt(pitch) + tag;
-                    sb.AppendLine(CheckVillage.Game(new CheckVillage.View(name, eye, seat.eulerAngles.y, pitch), dir + "/" + name + ".png"));
-                }
-                var an = memory.transform.Find("Host").GetComponent<Animator>();
-                var knee = an.GetBoneTransform(HumanBodyBones.LeftLowerLeg).position;
-                var foot = an.GetBoneTransform(HumanBodyBones.LeftFoot).position;
-                var mid = (knee + foot) * 0.5f;
-                var side = Quaternion.Euler(0f, seat.eulerAngles.y - 90f, 0f) * Vector3.forward;
-                var from = mid + side * 1.2f + Vector3.up * 0.15f;
-                var look = mid - from;
-                sb.AppendLine(CheckVillage.Game(new CheckVillage.View("host_legs" + tag, from, Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg, 6f), dir + "/host_legs" + tag + ".png"));
-                if (hires)
-                {
-                    // 前から、膝の高さの少し上から見上げずに
-                    var lap = seat.position + Vector3.up * 0.6f + seat.forward * 0.35f;
-                    var front = lap + seat.forward * 1.4f + Vector3.up * 0.35f;
-                    var fl = lap - front;
-                    sb.AppendLine(CheckVillage.Game(new CheckVillage.View("host_front" + tag, front, Mathf.Atan2(fl.x, fl.z) * Mathf.Rad2Deg, -Mathf.Atan2(fl.y, new Vector2(fl.x, fl.z).magnitude) * Mathf.Rad2Deg), dir + "/host_front" + tag + ".png"));
-                }
-                var other = an.GetBoneTransform(HumanBodyBones.RightFoot).position;
-                sb.AppendLine("足: 左 " + foot.ToString("F3") + "、目から前へ " + Vector3.Dot(foot - eye, seat.forward).ToString("F2") + " m・下へ " + (eye.y - foot.y).ToString("F2") + " m。右 " + other.ToString("F3") + "（足首の骨の高さはテラスから左 " + (foot.y - seat.position.y).ToString("F3") + "・右 " + (other.y - seat.position.y).ToString("F3") + " m）");
-            }
-            catch (System.Exception e)
-            {
-                sb.AppendLine("例外: " + e);
+                    if (hires && urp != null) urp.renderScale = 1f;
+                    var tag = hires ? "_hi" : "";
+                    var d = Object.FindFirstObjectByType<GardenMemoryDirector>(FindObjectsInactive.Include);
+                    var so = new SerializedObject(d);
+                    var memory = (GameObject)so.FindProperty("memory").objectReferenceValue;
+                    BuildVillage.SetHour(VillageHour.Hour.Evening);
+                    memory.SetActive(true);
+                    // 主の椅子を、演出が場面 6 の頭でするのと同じく夕日の方へ回す
+                    var chair = (Transform)so.FindProperty("turnedChair").objectReferenceValue;
+                    if (chair != null) chair.rotation = Quaternion.Euler(0f, so.FindProperty("turnedChairYaw").floatValue, 0f);
+                    else sb.AppendLine("回す椅子が繋がっていない");
+                    var down = so.FindProperty("pitchDown").floatValue;
+                    var seat = (Transform)so.FindProperty("seat").objectReferenceValue;
+                    var eye = seat.position + Vector3.up * so.FindProperty("seatEyeHeight").floatValue + seat.forward * 0.22f;
+                    foreach (var pitch in new[] { down, PlayerController.PitchDownLimit })
+                    {
+                        var name = "host_down_" + Mathf.RoundToInt(pitch) + tag;
+                        sb.AppendLine(CheckVillage.Game(new CheckVillage.View(name, eye, seat.eulerAngles.y, pitch), dir + "/" + name + ".png"));
+                    }
+                    var an = memory.transform.Find("Host").GetComponent<Animator>();
+                    var knee = an.GetBoneTransform(HumanBodyBones.LeftLowerLeg).position;
+                    var foot = an.GetBoneTransform(HumanBodyBones.LeftFoot).position;
+                    var mid = (knee + foot) * 0.5f;
+                    var side = Quaternion.Euler(0f, seat.eulerAngles.y - 90f, 0f) * Vector3.forward;
+                    var from = mid + side * 1.2f + Vector3.up * 0.15f;
+                    var look = mid - from;
+                    sb.AppendLine(CheckVillage.Game(new CheckVillage.View("host_legs" + tag, from, Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg, 6f), dir + "/host_legs" + tag + ".png"));
+                    if (hires)
+                    {
+                        // 前から、膝の高さの少し上から見上げずに
+                        var lap = seat.position + Vector3.up * 0.6f + seat.forward * 0.35f;
+                        var front = lap + seat.forward * 1.4f + Vector3.up * 0.35f;
+                        var fl = lap - front;
+                        sb.AppendLine(CheckVillage.Game(new CheckVillage.View("host_front" + tag, front, Mathf.Atan2(fl.x, fl.z) * Mathf.Rad2Deg, -Mathf.Atan2(fl.y, new Vector2(fl.x, fl.z).magnitude) * Mathf.Rad2Deg), dir + "/host_front" + tag + ".png"));
+                    }
+                    var other = an.GetBoneTransform(HumanBodyBones.RightFoot).position;
+                    sb.AppendLine("足: 左 " + foot.ToString("F3") + "、目から前へ " + Vector3.Dot(foot - eye, seat.forward).ToString("F2") + " m・下へ " + (eye.y - foot.y).ToString("F2") + " m。右 " + other.ToString("F3") + "（足首の骨の高さはテラスから左 " + (foot.y - seat.position.y).ToString("F3") + "・右 " + (other.y - seat.position.y).ToString("F3") + " m）");
+
+                    return null;
+                });
             }
             finally
             {
                 if (urp != null) urp.renderScale = scale;
-                ShaderUtil.allowAsyncCompilation = async;
-                EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
             }
-            return sb.ToString();
         }
 
         /// <summary>場面 6 を回す一式</summary>
@@ -377,6 +439,9 @@ namespace HalfAware.EditorTools
             readonly List<string> marks = new List<string>();
             GardenMemoryDirector.Beat last;
             bool dropped;
+            bool noticed;
+            bool askable;
+            bool thin;
 
             public bool Ready(StringBuilder sb)
             {
@@ -406,11 +471,15 @@ namespace HalfAware.EditorTools
                 D.Step(Dt, press);
                 played += Dt;
                 if (motion != null) { motion.Step(Dt); motion.Late(); }
+                foreach (var l in Object.FindObjectsByType<HoloPanel>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)) l.PlaceNow();
                 if (hose != null) hose.Refresh();
                 D.Mouth();
                 Physics.SyncTransforms();
                 if (D.Current != last) { marks.Add(string.Format("{0:0.00} 秒（庭 {1:0.00}）: {2}", D.Clock, D.Garden, D.Current)); last = D.Current; }
                 if (hose != null && hose.Dropped && !dropped) { dropped = true; marks.Add(string.Format("{0:0.00} 秒（庭 {1:0.00}）: ホースを置いて歩き出す", D.Clock, D.Garden)); }
+                if (D.NoticeAt >= 0f && !noticed) { noticed = true; marks.Add(string.Format("{0:0.00} 秒（庭 {1:0.00}）: 女性が気づく（目を離した合計 {2:0.00} 秒）", D.Clock, D.Garden, D.Away)); }
+                if (D.CanAsk && !askable) { askable = true; marks.Add(string.Format("{0:0.00} 秒: 聞き返す案内", D.Clock)); }
+                if (D.Thinning && !thin) { thin = true; marks.Add(string.Format("{0:0.00} 秒（庭 {1:0.00}）: 細り始める（顔まで {2:0.00} m）", D.Clock, D.Garden, D.Apart)); }
             }
 
             /// <summary>条件が立つまで回す。watch なら女性の顔へ目を向けたまま（板が出るように）</summary>
@@ -422,6 +491,10 @@ namespace HalfAware.EditorTools
                     Step(false);
                 }
             }
+
+            /// <summary>いまの首の向き（体から、度）と上下</summary>
+            public float Head() { return player.HeadYaw; }
+            public float Pitch() { return player.Pitch; }
 
             /// <summary>下を向ける限り（演出が場面 6 の頭で広げた値）</summary>
             public float PitchDown { get { return player.PitchDown; } }

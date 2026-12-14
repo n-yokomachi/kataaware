@@ -3,7 +3,7 @@ using UnityEngine;
 namespace HalfAware
 {
     /// <summary>
-    /// 村と庭の場所（<c>Village.unity</c>）の環境音。朝は朝の村（鳥の声の輪）と麦の風の輪を重ね、夕方は麦の風だけを流す。
+    /// 村と庭の場所（<c>Village.unity</c>）の環境音。朝は朝の村（鳥の声の輪）と麦の風の輪を重ね、夕方は麦の風と夕方の鳥の声（遠くのクロウタドリ）を流す。
     /// 自室の空気の音（<see cref="RoomTone"/>）と同じく、プレイヤーの頭上で 2D の輪にして流す。
     ///
     /// 鳴らす物は時刻（<see cref="VillageHour.Current"/>）で決める。時刻が替わったら <see cref="follow"/> 秒かけて入れ替える。
@@ -23,6 +23,8 @@ namespace HalfAware
         public const float DefaultMorningVillage = 0.4f;
         public const float DefaultMorningWheat = 0.5f;
         public const float DefaultEveningWheat = 0.6f;
+        /// <summary>夕方の鳥の声の輪（EveningBirds）の既定の大きさ。遠くで鳴く程度</summary>
+        public const float DefaultEveningBirds = 0.25f;
         /// <summary>
         /// 朝の麦の風が薄れ始める x（オーナー、2026-09-27「もう少し手前からフェードアウトするように」で前より西へ動かした）。
         /// 車を降りた所（<c>BuildVillage.ArriveAt.x</c> -76.3）から 6 m ほど、農場の門（車の着く所の側、x -73.6〜-70.2）を
@@ -41,6 +43,8 @@ namespace HalfAware
         [SerializeField] AudioSource village;
         [Tooltip("麦の風の輪（WheatWind）")]
         [SerializeField] AudioSource wheat;
+        [Tooltip("夕方の鳥の声の輪（EveningBirds）。夕方（場面 6 の庭）だけ鳴らす")]
+        [SerializeField] AudioSource evening;
 
         [Header("大きさ")]
         [Tooltip("朝の、朝の村の輪")]
@@ -49,6 +53,8 @@ namespace HalfAware
         [SerializeField, Range(0f, 1f)] float morningWheat = DefaultMorningWheat;
         [Tooltip("夕方の、麦の風の輪。夕方は朝の村を鳴らさない")]
         [SerializeField, Range(0f, 1f)] float eveningWheat = DefaultEveningWheat;
+        [Tooltip("夕方の、鳥の声の輪。朝は鳴らさない")]
+        [SerializeField, Range(0f, 1f)] float eveningBirds = DefaultEveningBirds;
         [Tooltip("時刻が替わったとき、入れ替えにかける秒数")]
         [SerializeField] float follow = 2f;
 
@@ -60,6 +66,19 @@ namespace HalfAware
 
         float villageLevel = -1f;
         float wheatLevel = -1f;
+        float birdsLevel = -1f;
+
+        /// <summary>
+        /// 全部の輪に掛ける倍率。1 でそのまま、0 で無音。演出が一時に下げる（場面 6 の名を呼ぶ口元のあいだと途切れ）。
+        /// 時刻の入れ替えの寄せ（follow）とは別に、掛けた値がその場で効く
+        /// </summary>
+        public float Duck { get; set; } = 1f;
+
+        /// <summary>夕方の鳥の声を鳴らす大きさ。夕方だけ birds、朝は 0</summary>
+        public static float Birds(VillageHour.Hour h, float birds)
+        {
+            return h == VillageHour.Hour.Evening ? birds : 0f;
+        }
 
         /// <summary>
         /// 時刻 h で鳴らしたい大きさ。朝は朝の村と麦の風、夕方は麦の風だけ（朝の村は 0）
@@ -109,8 +128,12 @@ namespace HalfAware
             // 場面の頭は寄せずに、その大きさから始める
             villageLevel = villageLevel < 0f ? v : Ease(villageLevel, v, Time.deltaTime, follow);
             wheatLevel = wheatLevel < 0f ? w : Ease(wheatLevel, w, Time.deltaTime, follow);
-            Drive(village, villageLevel);
-            Drive(wheat, wheatLevel);
+            var b = Birds(h, eveningBirds);
+            birdsLevel = birdsLevel < 0f ? b : Ease(birdsLevel, b, Time.deltaTime, follow);
+            var duck = Mathf.Clamp01(Duck);
+            Drive(village, villageLevel * duck);
+            Drive(wheat, wheatLevel * duck);
+            Drive(evening, birdsLevel * duck);
         }
 
         /// <summary>大きさを渡し、0 になったら止め、0 より大きくなったら鳴らし始める</summary>
