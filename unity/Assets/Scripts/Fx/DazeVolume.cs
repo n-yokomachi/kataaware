@@ -22,6 +22,8 @@ namespace HalfAware
 
         public void Decay(float blur, float wobble, float seconds) => daze.Decay(blur, wobble, seconds);
 
+        public void Ease(float blur, float wobble, float seconds) => daze.Ease(blur, wobble, seconds);
+
         public void Clear() => daze.Clear();
 
         void OnEnable() => Push();

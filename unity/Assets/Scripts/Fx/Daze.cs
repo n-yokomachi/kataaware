@@ -4,12 +4,15 @@ namespace HalfAware
 {
     /// <summary>
     /// 眩暈の強さ。ぼかしと輪郭の揺れを 0〜1 で持つ。
-    /// Hold で保ち、Decay で時間をかけて 0 にする。見え方は段階 4 の後処理が受け持つ
+    /// Hold で保ち、Decay で時間をかけて 0 にする。Ease は今の濃さから決めた濃さへ寄せて、そこで保つ（場面 5 の一服ごとに薄れる眩暈）。
+    /// 見え方は段階 4 の後処理が受け持つ
     /// </summary>
     public sealed class Daze
     {
         float fromBlur;
         float fromWobble;
+        float toBlur;
+        float toWobble;
         float total;
         float left;
 
@@ -37,10 +40,28 @@ namespace HalfAware
             }
             fromBlur = blur;
             fromWobble = wobble;
+            toBlur = 0f;
+            toWobble = 0f;
             total = seconds;
             left = seconds;
             Blur = blur;
             Wobble = wobble;
+        }
+
+        /// <summary>今の強さから blur・wobble へ seconds 秒かけて寄せ、着いたらその強さで保つ。seconds が 0 以下なら即その強さ</summary>
+        public void Ease(float blur, float wobble, float seconds)
+        {
+            if (seconds <= 0f)
+            {
+                Hold(blur, wobble);
+                return;
+            }
+            fromBlur = Blur;
+            fromWobble = Wobble;
+            toBlur = blur;
+            toWobble = wobble;
+            total = seconds;
+            left = seconds;
         }
 
         public void Clear()
@@ -53,8 +74,8 @@ namespace HalfAware
             if (total <= 0f) return;
             left = Mathf.Max(0f, left - dt);
             var k = left / total;
-            Blur = fromBlur * k;
-            Wobble = fromWobble * k;
+            Blur = Mathf.Lerp(toBlur, fromBlur, k);
+            Wobble = Mathf.Lerp(toWobble, fromWobble, k);
             if (left <= 0f) total = 0f;
         }
     }

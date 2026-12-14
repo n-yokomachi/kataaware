@@ -5,19 +5,19 @@ namespace HalfAware.Tests
     /// <summary>場面 7（自室・気づき）の対象の並びと前提（シナリオ設計 11 節）</summary>
     public sealed class NoticeIdsTests
     {
-        // 調べられるのは四つだけ。寄り道させない
+        // 調べられるのは五つだけ。寄り道させない。始まりは吸いさしの煙草
         [Test]
-        public void OnlyFourThingsCanBeExamined()
+        public void OnlyFiveThingsCanBeExamined()
         {
-            CollectionAssert.AreEqual(new[] { "log", "jack", "coat", "door" }, NoticeIds.Order);
+            CollectionAssert.AreEqual(new[] { "smoke", "log", "jack", "coat", "door" }, NoticeIds.Order);
             CollectionAssert.AllItemsAreUnique(NoticeIds.Order);
         }
 
-        // ログ → ジャック → ジャケット → ドアの順。一つ前が済むまで次は選べない
+        // 煙草 → ログ → ジャック → ジャケット → ドアの順。一つ前が済むまで次は選べない
         [Test]
         public void EachWaitsForTheOneBefore()
         {
-            Assert.That(NoticeIds.After(NoticeIds.Log), Is.Empty);
+            Assert.That(NoticeIds.After(NoticeIds.Smoke), Is.Empty);
             for (var i = 1; i < NoticeIds.Order.Length; i++)
                 CollectionAssert.AreEqual(new[] { NoticeIds.Order[i - 1] }, NoticeIds.After(NoticeIds.Order[i]), NoticeIds.Order[i]);
         }

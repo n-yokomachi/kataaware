@@ -5,14 +5,13 @@ using UnityEngine;
 namespace HalfAware.EditorTools
 {
     /// <summary>
-    /// 場面 7（自室・気づき）の文面を書き出す。シナリオ設計 11 節の流れの文をここに持ち、
-    /// `Assets/Data/NoticeScript.asset` へ流し込む。**台詞を直すならここを直して走らせ直す。**
-    /// 頭の独白（<see cref="NoticeLines"/>）は対象に紐づかないので、アセットではなく組み立て（BuildNotice）が
-    /// <see cref="NoticeDirector"/> へ書き込む。直したら組み直す。
+    /// 場面 7（自室・気づき）の文面を書き出す。**台詞の原稿は docs/scenario/07-notice.md。直したらここへ写して走らせ直す。**
+    /// `Assets/Data/NoticeScript.asset` へ流し込む。
+    /// 原稿の `&lt;br/&gt;` は改行（\n）、**リスト** はページの頭にリストの印（<see cref="ListFormat.Mark"/>）を付けて写す（場面 1 の取り込みの道具と同じ）。
+    /// 冒頭の 1 ページ（<see cref="OpeningLines"/>）と、煙草をふかした後の気づく独白（<see cref="NoticeLines"/>）は対象に紐づかないので、
+    /// アセットではなく組み立て（BuildNotice）が <see cref="NoticeDirector"/> へ書き込む。直したら組み直す。
     ///
-    /// **本文はどれも仮置き。** 流れを通すための叩き台で、原作の 36〜38 段から短く抜いた。
-    /// 独白は 2（気づく）と 3（ログの後の一行）だけ（ゲーム設計 5 節）。ジャック・ジャケット・ドアは文を持たず、
-    /// 抜く・着る・出るのしぐさと音だけで表す
+    /// ジャックとジャケットは文を持たず、抜く・着るのしぐさと音だけで表す
     /// </summary>
     public static class WriteNoticeScript
     {
@@ -25,25 +24,30 @@ namespace HalfAware.EditorTools
         public const string Village = "ロウアー・ハザーウィック";
         /// <summary>村のある州（仮）。コッツウォルズの丘の西側</summary>
         public const string County = "グロスターシャー";
-        /// <summary>
-        /// 庭の記憶の日時（仮）。場面 6 の見出しの「2163/08/16 19:45」と同じ時刻（シナリオ設計 10.3）。
-        /// 表は空白で列を分けるので、日付と時刻のあいだに空白を入れない書き方にする（場面 1 の走査条件の「2156年3月2日」に揃えた）
-        /// </summary>
-        public const string Stamp = "2163年8月16日19時45分";
+        /// <summary>明けたところで出す 1 ページ（場面 1 の冒頭と同じ出し方。NoticeDirector が出す）</summary>
+        public static readonly string[] OpeningLines =
+        {
+            "強制的に自分のモニターの画面に戻された私は思わずため息をついた。\nおそらく向こうがネットワークから切断したのだろう。こうなればもう私からできることはない。",
+        };
 
-        /// <summary>
-        /// 戻った時の独白（2〜3 行、仮）。原作の「あの違和感がないという違和感」「視力の違いも、伸ばした手の距離感も」の筋を短く言い切る
-        /// </summary>
+        /// <summary>煙草を調べた時の 1 ページ。送ると一服する</summary>
+        public static readonly string[] SmokeLines =
+        {
+            "吸いさしの煙草をふかしながらまた自分の体の感覚を取り戻そうとする。",
+        };
+
+        /// <summary>一服を吐き終わったところで出す、気づく独白（NoticeDirector が出す）</summary>
         public static readonly string[] NoticeLines =
         {
-            "違和感が来ない。他人の記憶から戻った時の、あの違和感が",
-            "視力の違いも、伸ばした手の距離感も、何もずれていなかった",
-            "まるで、私自身の記憶を観ていたみたいに",
+            "そして気づく。今までになかった違和感が私を包む。\nいや、違和感ならいつものことだ。他人の思い出から帰ってきたときの違和感。",
+            "それが今の私に襲い掛かるはずなのだ。\nそれとは違う違和感。あの違和感がないという違和感。",
+            "そうだ、あの人の感覚と私の感覚にほとんどギャップがなかったのだ。",
+            "視力の違いも、伸ばした手の距離感も、体重や口の中の歯の位置も、\nまるで私自身の記憶を観たかのように、今の私には自然すぎる思い出だった。",
         };
 
         /// <summary>
-        /// アクセスログの画面（1 ページにまとめて出す）と、その後の独白の一行（どちらも仮）。
-        /// 並びは表に組まれる（空白で区切った塊が列になる）。どの行も「項目　値」の 2 列にそろえ、値の中に空白を入れない
+        /// アクセスログの 1 ページ目の独白、リスト（場面 1 と同じ「項目: 値」の形）、その後の独白。
+        /// 接続先と記憶の日時は場面 6 の右上の行と同じ値（<see cref="GardenMemory"/>）から組む
         /// </summary>
         public static string[] LogLines
         {
@@ -51,13 +55,21 @@ namespace HalfAware.EditorTools
             {
                 return new[]
                 {
-                    "記憶の日時　" + Stamp + "\n" +
-                    "端末の場所　" + Village + "（" + County + "）\n" +
-                    "切断　接続先の側から",
-                    "やはり田舎の村だ。名前に覚えはない",
+                    "初めての感覚に戸惑いながら、非同期でダウンロードしていた個人情報を読み込む。",
+                    ListFormat.Mark + "接続先: 女 " + GardenMemory.TwinAge + " 『" + GardenMemory.TwinName + "』\n" +
+                    "記憶の日時: " + GardenMemory.Stamp + "\n" +
+                    "所在地: " + Village + "（" + County + "）\n" +
+                    "切断: 接続先から",
+                    "アクセスログを見るとやはりイングランドの田舎、グロスターから少し離れた村だ。",
                 };
             }
         }
+
+        /// <summary>ドアを調べた時の 1 ページ。二択の前に出す。場面 8 はガレージから始まる</summary>
+        public static readonly string[] DoorLines =
+        {
+            "ナーヴ・ターミナルのローカルストレージにデータを保存した。\nアパートメントの共有ガレージから車を出そう。",
+        };
 
         /// <summary>
         /// 書き出す項目をそのまま組んで返す。Write はこれをアセットへ流し込むだけにしてある。
@@ -66,14 +78,16 @@ namespace HalfAware.EditorTools
         public static List<ScriptEntry> Entries()
         {
             var entries = new List<ScriptEntry>();
+            // 吸いさしを一度ふかす。1 ページを送ると一服し、吐き終わりの独白は NoticeDirector が出す
+            entries.Add(Say(NoticeIds.Smoke, "煙草をふかす", SmokeLines));
             entries.Add(Say(NoticeIds.Log, "アクセスログを見る", LogLines));
-            // 場面 1 と同じ抜き方と印。文は持たない（独白は 2 と 3 だけ）
-            entries.Add(Say(NoticeIds.Jack, "インプラントジャックを抜く", new string[0]));
-            // 場面 3 で掛けたジャケットを取って着る。文は持たず、着る音と見た目は NoticeDirector が出す。印は仮置き
+            // 場面 1 と同じ抜き方と対象の名前。文は持たない
+            entries.Add(Say(NoticeIds.Jack, "ケーブルを抜く", new string[0]));
+            // 場面 3 で掛けたジャケットを取って着る。文は持たず、着る音と見た目は NoticeDirector が出す
             entries.Add(Say(NoticeIds.Coat, "ジャケットを着る", new string[0]));
-            // 出れば場面が閉じて戻れないので、場面 1 のドアと同じく二択で確かめる
-            var door = Say(NoticeIds.Door, "ドア", new string[0]);
-            door.choice = new ScriptChoice { question = "部屋を出る", afterYes = new string[0] };
+            // 出れば場面が閉じて戻れないので、場面 1 のドアと同じく二択で問う。1 ページは二択の前に出る
+            var door = Say(NoticeIds.Door, "ドア", DoorLines);
+            door.choice = new ScriptChoice { question = "家を出る", afterYes = new string[0] };
             entries.Add(door);
             return entries;
         }

@@ -58,6 +58,12 @@ namespace HalfAware
         [Tooltip("音の終わりから、脱がせるまでさかのぼる秒")]
         [SerializeField] float swapBeforeEnd = 0.6f;
 
+        [Header("潜る音")]
+        [Tooltip("「潜る」の「はい」で鳴らす、ジャックを挿す音（JackPlug.wav）。場面 5 から場面 6 へ潜る時と同じ音（DiveSound）")]
+        [SerializeField] AudioClip divePlug;
+        [Tooltip("挿す音に重ねる、データが飛ぶ音（SignalGlitch.wav）。頭だけ鳴らす")]
+        [SerializeField] AudioClip diveGlitch;
+
         [Header("座る")]
         [Tooltip("腰を下ろす場所。足元の位置")]
         [SerializeField] Vector3 seatSpot = new Vector3(1.5f, 0.05f, 1.2f);
@@ -111,6 +117,8 @@ namespace HalfAware
             Shut(jackItem);
             Shut(monitorItem);
             pauseLine = PauseLine();
+            // Web: 潜る音は読み替えの直前に鳴らすので、頭で展開を始めておく
+            SoundLoad.Warm(divePlug, diveGlitch);
             flow.Examined += OnExamined;
         }
 
@@ -221,6 +229,8 @@ namespace HalfAware
             // 暗転していく画面が流れたままにならない
             scrolling = false;
             if (screen != null) screen.Scroll(false);
+            // 潜る音。次の場面を読んでも鳴り残る
+            DiveSound.Play(divePlug, diveGlitch);
         }
 
         /// <summary>

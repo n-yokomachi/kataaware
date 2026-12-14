@@ -10,7 +10,7 @@ namespace HalfAware.EditorTools
     /// 場面 7（自室・気づき）の <c>Notice.unity</c> を、場面 3 の <c>Connect.unity</c> から組む（場面 5 の BuildRest と同じ作り）。
     ///
     /// 同じ部屋の、庭の記憶が途切れた直後の姿。座ったまま、ジャックは挿さったまま、モニターは灯ったまま、
-    /// ジャケットは玄関先のコートハンガーに掛けたまま（場面 5 と同じ形）。場面 3 の複製なので、灯した画面の窓も、
+    /// ジャケットは玄関先のコートハンガーに掛けたまま（場面 5 と同じ形）。右手には場面 5 の吸いさしの煙草があり、煙が立つ（NoticeDirector）。場面 3 の複製なので、灯した画面の窓も、
     /// 売り切った抜き差し台も、ハンガーのジャケットも場面 3 のものがそのまま来る。
     ///
     /// **ジャックを抜くしぐさだけは場面 1 から写す。** 場面 3 の組み立ては、抜く側（<see cref="JackPull"/>）を挿す側へ写したあと落としている。
@@ -353,8 +353,9 @@ namespace HalfAware.EditorTools
         // ---- 調べる対象 ------------------------------------------------------
 
         /// <summary>
-        /// 四つとも必須で、一度調べたら終わり。前提は <see cref="NoticeIds.After"/>（一つ前が済むまで選べない）。
-        /// ログだけは伏せて始め、気づく独白を出したところで <see cref="NoticeDirector"/> が開く。
+        /// 五つとも必須で、一度調べたら終わり。前提は <see cref="NoticeIds.After"/>（一つ前が済むまで選べない）。
+        /// 煙草は伏せて始め、冒頭の 1 ページと一緒に NoticeDirector が開く。右手の人差し指の骨に付けて指先で拾う（煙の一筋が立つ所）。
+        /// ログは伏せて始め、ふかした後の気づく独白を出したところで <see cref="NoticeDirector"/> が開く。
         /// ジャックの対象はジャックに付けて手首で拾う（場面 1 と同じ）
         /// </summary>
         static Dictionary<string, GameObject> Items(Transform jack)
@@ -366,6 +367,15 @@ namespace HalfAware.EditorTools
             if (script == null)
                 Debug.LogWarning("場面 7 の文面が無い。先に HalfAware/Write the notice script を走らせる: " + ScriptPath);
 
+            var finger = BuildConnect.Bone(HumanBodyBones.RightIndexIntermediate);
+            if (finger == null) Debug.LogWarning("右手の人差し指の骨が無い。煙草の対象を手首に付ける");
+            var holder = finger != null ? finger : BuildConnect.Bone(HumanBodyBones.RightHand);
+            if (holder != null)
+            {
+                var smoke = Put(holder, "Smoke", holder.position, script, NoticeIds.Smoke, BuildConnect.JackRadius, false);
+                smoke.transform.localPosition = Vector3.zero;
+                made[NoticeIds.Smoke] = smoke;
+            }
             made[NoticeIds.Log] = Put(parent, "Log", BuildConnect.ScreenAt, script, NoticeIds.Log, BuildConnect.ItemRadius, false);
             if (jack != null)
             {
@@ -420,6 +430,19 @@ namespace HalfAware.EditorTools
             lines.arraySize = WriteNoticeScript.NoticeLines.Length;
             for (var i = 0; i < WriteNoticeScript.NoticeLines.Length; i++)
                 lines.GetArrayElementAtIndex(i).stringValue = WriteNoticeScript.NoticeLines[i];
+            so.FindProperty("cigarette").objectReferenceValue = Object.FindFirstObjectByType<Cigarette>(FindObjectsInactive.Include);
+            so.FindProperty("smokeId").stringValue = NoticeIds.Smoke;
+            // 右手の指に挟む煙草。場面 1 の映り込みの煙草と同じ形とマテリアル
+            so.FindProperty("heldCigarette").objectReferenceValue = HandCigarette.Build(Look("Player/Protagonist"));
+            GameObject smokeItem;
+            so.FindProperty("smokeItem").objectReferenceValue = items.TryGetValue(NoticeIds.Smoke, out smokeItem) ? smokeItem : null;
+            var opening = so.FindProperty("openingLines");
+            opening.arraySize = WriteNoticeScript.OpeningLines.Length;
+            for (var i = 0; i < WriteNoticeScript.OpeningLines.Length; i++)
+                opening.GetArrayElementAtIndex(i).stringValue = WriteNoticeScript.OpeningLines[i];
+            so.FindProperty("logId").stringValue = NoticeIds.Log;
+            GameObject coat;
+            so.FindProperty("turnTo").objectReferenceValue = items.TryGetValue(NoticeIds.Coat, out coat) ? coat.transform : null;
             so.FindProperty("coatId").stringValue = NoticeIds.Coat;
             var pro = Look("Player/Protagonist");
             so.FindProperty("garment").objectReferenceValue = pro != null ? pro.GetComponentInChildren<Garment>(true) : null;
@@ -474,6 +497,16 @@ namespace HalfAware.EditorTools
             GameObject log;
             if (items.TryGetValue(NoticeIds.Log, out log) && log.activeSelf)
                 Debug.LogWarning("見直し: モニターが頭から開いている。気づく前に調べられる");
+            GameObject smoke;
+            if (!items.TryGetValue(NoticeIds.Smoke, out smoke)) Debug.LogWarning("見直し: 煙草の対象が無い");
+            else if (smoke.activeSelf) Debug.LogWarning("見直し: 煙草が頭から開いている。冒頭の 1 ページの前に調べられる");
+            var director = Object.FindFirstObjectByType<NoticeDirector>(FindObjectsInactive.Include);
+            if (director != null)
+            {
+                var dso = new SerializedObject(director);
+                foreach (var f in new[] { "cigarette", "turnTo", "logItem", "smokeItem" })
+                    if (dso.FindProperty(f).objectReferenceValue == null) Debug.LogWarning("見直し: NoticeDirector の " + f + " が繋がっていない");
+            }
 
             var flow = Object.FindFirstObjectByType<SceneFlow>(FindObjectsInactive.Include);
             if (flow != null)

@@ -486,6 +486,57 @@ namespace HalfAware.Tests
             StringAssert.Contains("true", d.Capture());
         }
 
+        // 煙草を対象にする前のセーブ（吸い終えた形だけを残した物）でも、煙草を済ませた形になる。済ませないと場面が閉じない
+        [Test]
+        public void AnOldRestSaveMarksTheCigaretteDone()
+        {
+            var player = Player();
+            var flow = Flow(player);
+            var d = Make("RestDirector").AddComponent<RestDirector>();
+            Wire(d, "flow", flow);
+            var pack = Make("PackItem");
+            Wire(d, "cigaretteItem", pack);
+            flow.Use(new IInteractable[]
+            {
+                new FakeItem(RoomIds.Cigarette, Vector3.zero) { Required = true },
+                new FakeItem(ConnectIds.Dive, Vector3.zero) { Required = true },
+            }, new ISceneMemory[] { d });
+            d.Restore(JsonUtility.ToJson(new RestDirector.Memo { smoked = true }));
+            Assert.IsTrue(flow.Progress.Done.Contains(RoomIds.Cigarette));
+        }
+
+        // 吸う前に残した形は、吸う前から始まる（モニターは伏せたまま、眩暈は Start が掛け直す）
+        [Test]
+        public void RestBeforeTheSmokeStaysBeforeIt()
+        {
+            var player = Player();
+            var flow = Flow(player);
+            var d = Make("RestDirector").AddComponent<RestDirector>();
+            Wire(d, "flow", flow);
+            var dive = Make("DiveItem");
+            Wire(d, "diveItem", dive);
+            flow.Use(new IInteractable[]
+            {
+                new FakeItem(RoomIds.Cigarette, Vector3.zero) { Required = true },
+                new FakeItem(ConnectIds.Dive, Vector3.zero) { Required = true },
+            }, new ISceneMemory[] { d });
+            d.Restore(d.Capture());
+            Assert.IsFalse(d.Smoked);
+            Assert.IsFalse(dive.activeSelf, "吸う前はモニターを選べない");
+            Assert.IsFalse(flow.Progress.Done.Contains(RoomIds.Cigarette));
+        }
+
+        // 眩暈の濃さは場面 4 で渡った人数で決まる。`切断` が押せる人数で薄く、さらに同じだけ渡るといちばん濃い
+        [Test]
+        public void TheRestDazeDeepensWithTheHops()
+        {
+            Assert.AreEqual(RestDirector.Shallow, RestDirector.Depth(false, 20), 1e-5f, "場面 4 を通らずに始めた時");
+            Assert.AreEqual(RestDirector.Shallow, RestDirector.Depth(true, RestDirector.DeepFrom), 1e-5f);
+            Assert.AreEqual(RestDirector.Deepest, RestDirector.Depth(true, RestDirector.DeepFrom + RestDirector.DeepSpan), 1e-5f);
+            Assert.AreEqual(RestDirector.Deepest, RestDirector.Depth(true, 99), 1e-5f);
+            Assert.That(RestDirector.Depth(true, 12), Is.GreaterThan(RestDirector.Shallow).And.LessThan(RestDirector.Deepest));
+        }
+
         // ---- 場面 8（車内） ----------------------------------------------------
 
         [Test]

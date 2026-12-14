@@ -28,6 +28,12 @@ namespace HalfAware
         float level = -1f;
 
         /// <summary>
+        /// ふだんの大きさに掛ける倍率。既定は 1。場面 5 は眩暈の濃さに合わせて大きめから始め、一服ごとに 1 へ戻す（<see cref="RestDirector"/>）。
+        /// 掛けた大きさは 1 で頭打ち
+        /// </summary>
+        public float Boost { get; set; } = 1f;
+
+        /// <summary>
         /// 鳴らしたい大きさ。場面を終えている（closing）ときだけ、暗転の濃さ dark（0〜1）の分だけ絞る
         /// </summary>
         public static float Target(float volume, bool closing, float dark)
@@ -45,7 +51,7 @@ namespace HalfAware
         void Update()
         {
             if (sound == null) return;
-            var target = Target(volume, flow != null && flow.Completed, hud != null ? hud.Fade : 0f);
+            var target = Target(Mathf.Min(1f, volume * Mathf.Max(0f, Boost)), flow != null && flow.Completed, hud != null ? hud.Fade : 0f);
             // 場面の頭は寄せずに、その大きさから始める
             level = level < 0f ? target : Ease(level, target, volume, Time.deltaTime, follow);
             sound.volume = level;

@@ -804,6 +804,7 @@ namespace HalfAware.EditorTools
             else if (DoorShut.clip == null || AssetDatabase.GetAssetPath(DoorShut.clip) != DoorShutPath)
                 Debug.LogWarning("帰ってきた頭の音が DoorShut.wav ではない: " + (DoorShut.clip != null ? AssetDatabase.GetAssetPath(DoorShut.clip) : "無し"));
             so.FindProperty("doorShut").objectReferenceValue = DoorShut;
+            DiveSounds(so, "divePlug", "diveGlitch");
             // モニターの方。部屋は z の正の向きに机が並んでいる
             so.FindProperty("seatYaw").floatValue = 0f;
             so.ApplyModifiedPropertiesWithoutUndo();
@@ -982,6 +983,24 @@ namespace HalfAware.EditorTools
                 return cut < 0 ? go.transform : go.transform.Find(path.Substring(cut + 1));
             }
             return null;
+        }
+
+        // ---- 潜る音（場面 3 から場面 4、場面 5 から場面 6 で同じ） ----------------
+
+        /// <summary>潜る音。ジャックを挿す音</summary>
+        public const string DivePlugPath = "Assets/Audio/JackPlug.wav";
+        /// <summary>潜る音に重ねる、データが飛ぶ音（頭だけ鳴らす）</summary>
+        public const string DiveGlitchPath = "Assets/Audio/SignalGlitch.wav";
+
+        /// <summary>演出の plugField と glitchField に潜る音（<see cref="DiveSound"/>）を繋ぐ。ApplyModifiedProperties は呼び手がする</summary>
+        public static void DiveSounds(SerializedObject so, string plugField, string glitchField)
+        {
+            var plug = AssetDatabase.LoadAssetAtPath<AudioClip>(DivePlugPath);
+            var glitch = AssetDatabase.LoadAssetAtPath<AudioClip>(DiveGlitchPath);
+            if (plug == null) Debug.LogWarning("潜る音が無い: " + DivePlugPath);
+            if (glitch == null) Debug.LogWarning("潜る音に重ねる音が無い: " + DiveGlitchPath);
+            so.FindProperty(plugField).objectReferenceValue = plug;
+            so.FindProperty(glitchField).objectReferenceValue = glitch;
         }
     }
 }

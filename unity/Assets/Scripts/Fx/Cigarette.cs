@@ -9,7 +9,8 @@ namespace HalfAware
     /// ジッポの音と火が移った音が鳴りきってから最初の吸う息までには、向き直す間（turn）を挟める（場面 1）。
     /// 場面 1 は火を点けたまま、向き直す手前で時刻表を止めておける（hold。煙草を取った 1 ページを送るまで。<see cref="Release"/> で進める）。
     /// 煙は火が点いたところから立ちはじめ、吐く息に合わせてひと吹き足す。
-    /// 場面 1・5・8 が同じ仕組みを使う（同じ主人公の同じジッポ）
+    /// 場面 1・5・8 が同じ仕組みを使う（同じ主人公の同じジッポ）。
+    /// 場面 7 は吸いさしをふかす（<see cref="Puff"/>）。火は点いているのでジッポは鳴らさず、一度だけ吸って吐く。指先の一筋はそのまま立て続ける
     /// </summary>
     [DefaultExecutionOrder(15)]
     public sealed class Cigarette : MonoBehaviour
@@ -34,6 +35,8 @@ namespace HalfAware
         bool caught;
         /// <summary>向き直す手前で時刻表を止めておくか</summary>
         bool held;
+        /// <summary>吸いさしをふかしている（<see cref="Puff"/>）。時刻表は SmokeBeats の Puff の側を使う</summary>
+        bool puffing;
 
         /// <summary>吐き始めるたびに知らせる。何服目かを渡す。0 から数える</summary>
         public event Action<int> Blew;
@@ -66,11 +69,29 @@ namespace HalfAware
             this.drags = Mathf.Max(0, drags);
             this.turn = Mathf.Max(0f, turn);
             held = hold;
+            puffing = false;
             elapsed = 0f;
             nextDrag = 0;
             nextBlow = 0;
             opened = false;
             caught = false;
+        }
+
+        /// <summary>
+        /// 吸いさしを一度だけふかす（場面 7）。ジッポも火が移る音も鳴らさず、<see cref="SmokeBeats.PuffDragAt"/> で吸い、
+        /// <see cref="SmokeBeats.PuffBlowAt"/> で吐いて口元から一息を出す。立っている指先の一筋（<see cref="Smolder"/>）には触らない
+        /// </summary>
+        public void Puff()
+        {
+            drags = 1;
+            turn = 0f;
+            held = false;
+            puffing = true;
+            elapsed = 0f;
+            nextDrag = 0;
+            nextBlow = 0;
+            opened = true;
+            caught = true;
         }
 
         /// <summary>
@@ -105,12 +126,18 @@ namespace HalfAware
         {
             elapsed = -1f;
             held = false;
+            puffing = false;
             if (puffs != null) puffs.Cancel();
         }
 
         void Update()
         {
             if (elapsed < 0f) return;
+            if (puffing)
+            {
+                TickPuff();
+                return;
+            }
             float stalled;
             elapsed = SmokeBeats.Advance(elapsed, Time.deltaTime, held, out stalled);
             // 止めた分だけ煙を延ばす。吸い終わる所で煙も尽きるように
@@ -142,6 +169,27 @@ namespace HalfAware
             }
             if (elapsed < SmokeBeats.Total(drags, turn)) return;
             elapsed = -1f;
+        }
+
+        /// <summary>ふかす一回ぶん。吸う音、吐く音と一息。吐き終えたら終わる</summary>
+        void TickPuff()
+        {
+            elapsed += Time.deltaTime;
+            if (nextDrag < 1 && elapsed >= SmokeBeats.PuffDragAt)
+            {
+                nextDrag = 1;
+                Play(drag);
+            }
+            if (nextBlow < 1 && elapsed >= SmokeBeats.PuffBlowAt)
+            {
+                nextBlow = 1;
+                Play(blow);
+                if (puffs != null) puffs.Blow();
+                if (Blew != null) Blew(0);
+            }
+            if (elapsed < SmokeBeats.PuffTotal) return;
+            elapsed = -1f;
+            puffing = false;
         }
 
         void Play(AudioClip clip)

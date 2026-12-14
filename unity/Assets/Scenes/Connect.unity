@@ -16650,6 +16650,8 @@ MonoBehaviour:
   voice: {fileID: 154678549}
   jacketOff: {fileID: 8300000, guid: 622f4a633f1314a4b95b340f59f0d1ae, type: 3}
   swapBeforeEnd: 0.6
+  divePlug: {fileID: 8300000, guid: 2bbdb75921a71bc499f822d1e435d43a, type: 3}
+  diveGlitch: {fileID: 8300000, guid: 435b7837168f09d42bed888e82848567, type: 3}
   seatSpot: {x: 1.5, y: 0.05, z: 1.2}
   seatEyeHeight: 1.2589887
   seatYaw: 0

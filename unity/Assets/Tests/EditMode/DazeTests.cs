@@ -71,6 +71,23 @@ namespace HalfAware.Tests
         }
 
         [Test]
+        public void EaseMovesFromTheCurrentStrengthAndHoldsThere()
+        {
+            var daze = new Daze();
+            daze.Hold(0.8f, 0.8f);
+            daze.Ease(0.4f, 0.2f, 2f);
+            Assert.That(daze.Blur, Is.EqualTo(0.8f).Within(1e-4f));
+            daze.Tick(1f);
+            Assert.That(daze.Blur, Is.EqualTo(0.6f).Within(1e-4f));
+            Assert.That(daze.Wobble, Is.EqualTo(0.5f).Within(1e-4f));
+            daze.Tick(5f);
+            Assert.That(daze.Blur, Is.EqualTo(0.4f).Within(1e-4f));
+            daze.Tick(5f);
+            Assert.That(daze.Wobble, Is.EqualTo(0.2f).Within(1e-4f));
+            Assert.That(daze.IsClear, Is.False);
+        }
+
+        [Test]
         public void ClearStopsEverything()
         {
             var daze = new Daze();

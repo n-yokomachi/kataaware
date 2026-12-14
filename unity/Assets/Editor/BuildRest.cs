@@ -10,7 +10,7 @@ namespace HalfAware.EditorTools
     /// 場面 5（小休止）の <c>Rest.unity</c> を、場面 3 の <c>Connect.unity</c> から組む。
     ///
     /// 同じ部屋の、潜って戻ってきた直後の姿。座ったまま、ジャックは挿さったまま、
-    /// モニターは灯ったまま。調べられるのはそのモニターひとつだけ。
+    /// モニターは灯ったまま。調べられるのは煙草の箱（明けて少し後に開く）と、吸い終わってから開くモニターの二つだけ。
     ///
     /// **開いてから名前を移すまでのあいだは何も触らない。** ここで手を入れると、
     /// 保存が途中で失敗したときに場面 3 が書き換わったまま残る。
@@ -41,8 +41,9 @@ namespace HalfAware.EditorTools
             Plugged();
             Lit();
             var cigarette = Smoke();
+            var pack = PackItem();
             var item = Item();
-            Director(cigarette, item);
+            Director(cigarette, item, pack);
             Tone();
             Register();
 
@@ -50,7 +51,7 @@ namespace HalfAware.EditorTools
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             AssetDatabase.SaveAssets();
-            Check(item);
+            Check(item, pack);
             Debug.Log(string.Format("小休止の部屋を組んだ。調べる対象 {0} 個、煙草 {1}、"
                 + "ジャックは挿さったまま、画面は灯ったまま",
                 Object.FindObjectsByType<Interactable>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length,
@@ -231,8 +232,62 @@ namespace HalfAware.EditorTools
 
         // ---- 調べる対象 ------------------------------------------------------
 
+        /// <summary>煙草の箱の上に立てる対象を、箱からどれだけ上に置くか。m</summary>
+        const float PackAbove = 0.02f;
+
         /// <summary>
-        /// モニターひとつだけ。必須で、二択は無い。伏せて始め、
+        /// 煙草の箱（灰皿の脇。場面 1 と同じ物）。必須で、文も二択も無い。伏せて始め、明けて少し後に <see cref="RestDirector"/> が開く。
+        /// 調べると一服が流れる
+        /// </summary>
+        static GameObject PackItem()
+        {
+            var parent = Look("Interactables");
+            if (parent == null) return null;
+            var script = AssetDatabase.LoadAssetAtPath<RoomScript>(ScriptPath);
+            var pack = Pack();
+            if (pack == null) Debug.LogWarning("煙草の箱（" + PackName + "）が見つからない。煙草の対象を机の左に置く");
+            var at = pack != null ? Top(pack) + Vector3.up * PackAbove : BuildConnect.ScreenAt + new Vector3(-0.45f, -0.35f, -0.35f);
+            var go = new GameObject("Interactable_Cigarette");
+            go.transform.SetParent(parent, false);
+            go.transform.position = at;
+            var item = go.AddComponent<Interactable>();
+            var so = new SerializedObject(item);
+            so.FindProperty("id").stringValue = RoomIds.Cigarette;
+            so.FindProperty("script").objectReferenceValue = script;
+            so.FindProperty("radius").floatValue = BuildConnect.ItemRadius;
+            so.FindProperty("required").boolValue = true;
+            so.FindProperty("once").boolValue = true;
+            so.FindProperty("after").arraySize = 0;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            go.SetActive(false);
+            return go;
+        }
+
+        /// <summary>場面 1 の机の煙草の箱の名前</summary>
+        public const string PackName = "CigarettePack";
+
+        /// <summary>部屋の中の煙草の箱。Room の下を名前で探す</summary>
+        static Transform Pack()
+        {
+            var room = GameObject.Find("Room");
+            if (room == null) return null;
+            foreach (var t in room.GetComponentsInChildren<Transform>(true))
+                if (t.name == PackName) return t;
+            return null;
+        }
+
+        /// <summary>物の上の面の真ん中。レンダラーが無ければ置き場</summary>
+        static Vector3 Top(Transform t)
+        {
+            var rs = t.GetComponentsInChildren<Renderer>(true);
+            if (rs.Length == 0) return t.position;
+            var b = rs[0].bounds;
+            foreach (var r in rs) b.Encapsulate(r.bounds);
+            return new Vector3(b.center.x, b.max.y, b.center.z);
+        }
+
+        /// <summary>
+        /// モニター。必須で、文とリスト 2 枚の後に「潜る」の二択を出す。伏せて始め、
         /// 吸い終えて独白を出したところで <see cref="RestDirector"/> が開く
         /// </summary>
         static GameObject Item()
@@ -262,7 +317,7 @@ namespace HalfAware.EditorTools
         // ---- 繋ぎ込み --------------------------------------------------------
 
         /// <summary>段の進行。SceneFlow と同じ GameObject に置く</summary>
-        static void Director(Cigarette cigarette, GameObject item)
+        static void Director(Cigarette cigarette, GameObject item, GameObject pack)
         {
             var flow = Object.FindFirstObjectByType<SceneFlow>(FindObjectsInactive.Include);
             if (flow == null) { Debug.LogWarning("SceneFlow が無い。RestDirector を繋げない"); return; }
@@ -276,6 +331,24 @@ namespace HalfAware.EditorTools
             so.FindProperty("pose").objectReferenceValue =
                 Object.FindFirstObjectByType<SeatedPose>(FindObjectsInactive.Include);
             so.FindProperty("diveItem").objectReferenceValue = item;
+            so.FindProperty("cigaretteItem").objectReferenceValue = pack;
+            // 右手の指に挟む煙草。場面 1 の映り込みの煙草と同じ形とマテリアル
+            so.FindProperty("heldCigarette").objectReferenceValue = HandCigarette.Build(Look("Player/Protagonist"));
+            so.FindProperty("cigaretteId").stringValue = RoomIds.Cigarette;
+            so.FindProperty("screen").objectReferenceValue =
+                Object.FindFirstObjectByType<TerminalScreen>(FindObjectsInactive.Include);
+            so.FindProperty("tone").objectReferenceValue =
+                Object.FindFirstObjectByType<RoomTone>(FindObjectsInactive.Include);
+            var voice = Look("Player/Main Camera/Voice");
+            so.FindProperty("voice").objectReferenceValue = voice != null ? voice.GetComponent<AudioSource>() : null;
+            var pull = AssetDatabase.LoadAssetAtPath<AudioClip>(PlaceRoomOpening.PackPullPath);
+            if (pull == null) Debug.LogWarning("箱から一本取る音が無い: " + PlaceRoomOpening.PackPullPath);
+            so.FindProperty("packPull").objectReferenceValue = pull;
+            BuildConnect.DiveSounds(so, "plug", "glitch");
+            var lines = so.FindProperty("afterSmokeLines");
+            lines.arraySize = WriteRestScript.SmokeLines.Length;
+            for (var i = 0; i < WriteRestScript.SmokeLines.Length; i++)
+                lines.GetArrayElementAtIndex(i).stringValue = WriteRestScript.SmokeLines[i];
             so.FindProperty("seatEyeHeight").floatValue = BuildConnect.SeatEyeHeight();
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(director);
@@ -306,17 +379,27 @@ namespace HalfAware.EditorTools
         // ---- 見直し ----------------------------------------------------------
 
         /// <summary>組み終えたら必ず見直す。目で気づくまで放っておかない</summary>
-        static void Check(GameObject item)
+        static void Check(GameObject item, GameObject pack)
         {
             var items = Object.FindObjectsByType<Interactable>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-            if (items.Length != 1)
-                Debug.LogWarning("見直し: 調べる対象が " + items.Length + " 個ある。場面 5 はモニターひとつだけ");
+            if (items.Length != 2)
+                Debug.LogWarning("見直し: 調べる対象が " + items.Length + " 個ある。場面 5 は煙草とモニターの二つだけ");
             if (item == null) Debug.LogWarning("見直し: モニターの対象が置けていない");
             else if (item.activeSelf) Debug.LogWarning("見直し: モニターが頭から開いている。吸う前に調べられる");
+            if (pack == null) Debug.LogWarning("見直し: 煙草の対象が置けていない");
+            else if (pack.activeSelf) Debug.LogWarning("見直し: 煙草が頭から開いている。明けきる前にピンが立つ");
 
             var script = AssetDatabase.LoadAssetAtPath<RoomScript>(ScriptPath);
-            if (script != null && script.Find(ConnectIds.Dive).id == null)
-                Debug.LogWarning("見直し: 文面に " + ConnectIds.Dive + " が無い");
+            if (script != null)
+                foreach (var id in new[] { RoomIds.Cigarette, ConnectIds.Dive })
+                    if (script.Find(id).id == null) Debug.LogWarning("見直し: 文面に " + id + " が無い");
+            var director = Object.FindFirstObjectByType<RestDirector>(FindObjectsInactive.Include);
+            if (director != null)
+            {
+                var dso = new SerializedObject(director);
+                foreach (var f in new[] { "voice", "packPull", "plug", "glitch", "screen", "tone" })
+                    if (dso.FindProperty(f).objectReferenceValue == null) Debug.LogWarning("見直し: RestDirector の " + f + " が繋がっていない");
+            }
 
             var flow = Object.FindFirstObjectByType<SceneFlow>(FindObjectsInactive.Include);
             if (flow != null)

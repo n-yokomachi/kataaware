@@ -116,7 +116,7 @@ namespace HalfAware.Tests
         public void AfterTheLogSheIsStillSeatedWithTheJackIn()
         {
             var a = MakeNotice();
-            a.flow.Progress.Done.Add(NoticeIds.Log);
+            foreach (var id in new[] { NoticeIds.Smoke, NoticeIds.Log }) a.flow.Progress.Done.Add(id);
             a.player.PlaceAt(Vector3.zero, 0f, HeadTurn.DefaultLimit, 25f, 6f, 1.26f);
             var memo = ThroughTheStore(a.flow.Capture());
 
@@ -136,7 +136,7 @@ namespace HalfAware.Tests
         public void AfterTheJackSheStandsWithTheJackParked()
         {
             var a = MakeNotice();
-            foreach (var id in new[] { NoticeIds.Log, NoticeIds.Jack }) a.flow.Progress.Done.Add(id);
+            foreach (var id in new[] { NoticeIds.Smoke, NoticeIds.Log, NoticeIds.Jack }) a.flow.Progress.Done.Add(id);
             a.player.PlaceAt(new Vector3(1f, 0f, -1f), 180f, 0f, 0f, 10f, PlayerController.StandingEyeHeight);
             a.player.CanMove = true;
             var memo = ThroughTheStore(a.flow.Capture());
@@ -150,13 +150,14 @@ namespace HalfAware.Tests
             Assert.That(b.chair.position.z, Is.LessThan(1f), "椅子は押し下げた形");
             Assert.AreEqual(PlayerController.StandingEyeHeight, b.player.EyeHeight, 1e-4f, "立った目の高さ");
             Assert.IsTrue(b.player.CanMove);
+            Assert.IsTrue(b.director.Turned, "立った後なら向き直しは済んでいる");
         }
 
         [Test]
         public void AfterTheCoatSheWearsTheJacketAndTheHookIsEmpty()
         {
             var a = MakeNotice();
-            foreach (var id in new[] { NoticeIds.Log, NoticeIds.Jack, NoticeIds.Coat }) a.flow.Progress.Done.Add(id);
+            foreach (var id in new[] { NoticeIds.Smoke, NoticeIds.Log, NoticeIds.Jack, NoticeIds.Coat }) a.flow.Progress.Done.Add(id);
             a.player.PlaceAt(new Vector3(1.2f, 0f, -2f), 180f, 0f, 0f, 0f, PlayerController.StandingEyeHeight);
             a.player.CanMove = true;
             var memo = ThroughTheStore(a.flow.Capture());
@@ -168,6 +169,31 @@ namespace HalfAware.Tests
             Assert.AreSame(b.parked, b.jack.parent);
             Assert.That(Vector3.Distance(b.player.transform.position, new Vector3(1.2f, 0f, -2f)), Is.LessThan(1e-4f));
             CollectionAssert.IsSupersetOf(b.flow.Progress.Done, new[] { NoticeIds.Log, NoticeIds.Jack, NoticeIds.Coat });
+        }
+
+        // 煙草をふかす前に残した形は、ふかす前から始まる。モニターは伏せたまま、曲も気づきも無い
+        [Test]
+        public void BeforeTheSmokeNothingIsNoticedYet()
+        {
+            var a = MakeNotice();
+            var memo = ThroughTheStore(a.flow.Capture());
+            var b = MakeNotice();
+            b.flow.Restore(memo);
+            Assert.IsFalse(b.director.Noticed);
+            Assert.IsFalse(b.log.activeSelf, "モニターは伏せたまま");
+            Assert.IsFalse(b.director.Turned);
+        }
+
+        // 煙草を対象にする前のセーブ（ログから先の印だけ）でも、煙草を済ませた形になる。済ませないと場面が閉じない
+        [Test]
+        public void AnOldSaveWithTheLogMarksTheSmokeDone()
+        {
+            var a = MakeNotice();
+            a.flow.Progress.Done.Add(NoticeIds.Log);
+            var memo = ThroughTheStore(a.flow.Capture());
+            var b = MakeNotice();
+            b.flow.Restore(memo);
+            Assert.IsTrue(b.flow.Progress.Done.Contains(NoticeIds.Smoke));
         }
 
         // 頭の間と独白の間は残さない。独白を読み終えるまで、手動のセーブは場面の頭を書く
