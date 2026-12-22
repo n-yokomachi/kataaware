@@ -13,7 +13,9 @@ namespace HalfAware.EditorTools
     ///
     /// コマンドラインからは <c>-batchmode -quit -executeMethod HalfAware.EditorTools.WebBuild.Release -haOut 出力先</c>。
     /// <see cref="Bench"/> は計測の道具（<c>WebBench</c>）を加えた書き出しで、公開には使わない。
-    /// PlayerSettings は書き換えない（計測の HALFAWARE_BENCH は、この書き出しの間だけ渡す）
+    /// PlayerSettings は書き換えない（計測の HALFAWARE_BENCH は、この書き出しの間だけ渡す）。
+    /// <c>-haNames</c> を付けると関数の名前を残す。Chrome のプロファイラで、時間のかかる関数を名前で読むため（run.mjs の --profile）。
+    /// build.wasm が大きくなるので、容量の比較には使わない
     /// </summary>
     public static class WebBuild
     {
@@ -43,7 +45,17 @@ namespace HalfAware.EditorTools
                 options = BuildOptions.None,
                 extraScriptingDefines = defines,
             };
-            var report = BuildPipeline.BuildPlayer(options);
+            var symbols = PlayerSettings.WebGL.debugSymbolMode;
+            if (Environment.GetCommandLineArgs().Contains("-haNames")) PlayerSettings.WebGL.debugSymbolMode = WebGLDebugSymbolMode.Embedded;
+            BuildReport report;
+            try
+            {
+                report = BuildPipeline.BuildPlayer(options);
+            }
+            finally
+            {
+                PlayerSettings.WebGL.debugSymbolMode = symbols;
+            }
             var text = Summary(report, output);
             Debug.Log(text);
             if (Directory.Exists(output)) File.WriteAllText(Path.Combine(output, "build-report.txt"), text);

@@ -1,5 +1,7 @@
 // 書き出したブラウザ版（WebBuild.Bench）を Chrome で開き、場面ごとの速さと画面を保存する。
-//   node run.mjs --build <書き出しの場所> --out <保存の場所> [--size 1920x1080] [--only alley] [--vary noshadow,nocopy] [--settle 3] [--frames 180] [--headed]
+//   node run.mjs --build <書き出しの場所> --out <保存の場所> [--size 1920x1080] [--only alley] [--vary noshadow,nocopy] [--settle 3] [--frames 180] [--headed] [--profile]
+// --profile は、位置ごとに Chrome のプロファイラで関数ごとの時間を数える（profile.md と <位置の名>.cpuprofile）。
+// 関数の名前を残した書き出し（WebBuild に -haNames）で使う。プロファイラの分だけ遅くなるので、速さの値は使わない
 // 保存する物: result.json（全部の値）、table.md（表）、<位置の名>.png（画面。キャンバスの画素そのまま）
 import fs from "node:fs";
 import path from "node:path";
@@ -48,11 +50,60 @@ page.on("console", (m) => {
 });
 page.on("pageerror", (e) => messages.push("pageerror: " + e.message));
 
+const profiles = [];
+let queue = Promise.resolve();
+if (option.profile) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Profiler.enable");
+  await cdp.send("Profiler.setSamplingInterval", { interval: 100 });
+  let name = null;
+  page.on("console", (m) => {
+    const text = m.text();
+    if (!text.startsWith("[BENCH] ")) return;
+    const mark = JSON.parse(text.slice(8));
+    queue = queue.then(async () => {
+      // 場面の読み込みで止まる間も数える
+      if (mark.phase === "load" || mark.phase === "begin") {
+        if (name) profiles.push({ name, profile: (await cdp.send("Profiler.stop")).profile });
+        name = mark.phase === "load" ? "読み込み " + mark.name : mark.name;
+        await cdp.send("Profiler.start");
+      } else if ((mark.phase === "end" || mark.phase === "loaded") && name) {
+        profiles.push({ name, profile: (await cdp.send("Profiler.stop")).profile });
+        name = null;
+      }
+    });
+  });
+}
+
+/** 関数ごとに、その関数だけの時間と、中で呼んだ分も含めた時間を ms で返す */
+function functions(profile) {
+  const nodes = new Map(profile.nodes.map((n) => [n.id, n]));
+  const parent = new Map();
+  for (const n of profile.nodes) for (const c of n.children || []) parent.set(c, n.id);
+  const self = new Map();
+  profile.samples.forEach((id, i) => self.set(id, (self.get(id) || 0) + (profile.timeDeltas[i] || 0) / 1000));
+  const label = (n) => n.callFrame.functionName || "(名前無し) " + n.callFrame.url.split("/").pop() + ":" + n.callFrame.lineNumber;
+  const rows = new Map();
+  for (const [id, ms] of self) {
+    const seen = new Set();
+    for (let at = id; at !== undefined; at = parent.get(at)) {
+      const key = label(nodes.get(at));
+      const row = rows.get(key) || { name: key, self: 0, total: 0 };
+      if (at === id) row.self += ms;
+      if (!seen.has(key)) row.total += ms;
+      seen.add(key);
+      rows.set(key, row);
+    }
+  }
+  return [...rows.values()];
+}
+
 const query = ["bench=1"];
 for (const key of ["only", "vary", "settle", "frames"]) if (option[key]) query.push(key + "=" + option[key]);
 const started = Date.now();
 await page.goto("http://127.0.0.1:" + server.address().port + "/?" + query.join("&"));
 await page.waitForFunction(() => window.__bench.done, null, { timeout: Number(option.timeout || 1800) * 1000, polling: 1000 });
+await queue;
 const bench = await page.evaluate(() => {
   const { shots, ...rest } = window.__bench;
   return { ...rest, names: Object.keys(shots), memory: performance.memory && performance.memory.usedJSHeapSize };
@@ -63,6 +114,20 @@ for (const name of bench.names) {
 }
 await browser.close();
 server.close();
+
+if (profiles.length) {
+  const text = [];
+  for (const { name, profile } of profiles) {
+    fs.writeFileSync(path.join(out, name.replace(/[^\w\u3000-\u9fff+-]/g, "_") + ".cpuprofile"), JSON.stringify(profile));
+    const all = functions(profile);
+    const row = (r) => `| ${r.name.slice(0, 110)} | ${r.self.toFixed(1)} | ${r.total.toFixed(1)} |`;
+    text.push(`## ${name}（${((profile.endTime - profile.startTime) / 1000).toFixed(0)} ms の間）`, "", "| その関数だけの時間の順 | 自身 ms | 中も含む ms |", "|---|--:|--:|");
+    text.push(...all.sort((a, b) => b.self - a.self).slice(0, 25).map(row));
+    text.push("", "| 中で呼んだ分も含めた時間の順 | 自身 ms | 中も含む ms |", "|---|--:|--:|");
+    text.push(...all.sort((a, b) => b.total - a.total).slice(0, 60).map(row), "");
+  }
+  fs.writeFileSync(path.join(out, "profile.md"), text.join("\n") + "\n");
+}
 
 const sorted = (a) => [...a].sort((x, y) => x - y);
 const at = (a, p) => (a.length ? sorted(a)[Math.min(a.length - 1, Math.floor(a.length * p))] : NaN);
