@@ -789,10 +789,7 @@ namespace HalfAware.EditorTools
             var blade = Shape("NeonBlade", 0.5f, b => b.Box(Vector3.zero, new Vector3(0.80f, 0.90f, 0.10f)));
             var sheen = Shape("Sheen", 0.25f, b => b.FaceY(SheenY, Lane(-RoadHalf), Lane(RoadHalf), 0f, TileLength, 1));
             var walk = WalkMesh();
-            var hues = new[]
-            {
-                new Color(1f, 0.30f, 0.34f), new Color(0.36f, 0.72f, 1f), new Color(0.44f, 1f, 0.62f),
-            };
+            var hues = NeonHues;
 
             // 濡れた舗装に落ちるネオンの映り込み。**看板と同じ色を、同じ割り付けで引く。**
             // 板そのものは色を持たず、マテリアルが看板ごとに 1 枚ずつ要る
@@ -844,7 +841,8 @@ namespace HalfAware.EditorTools
             // 路面に貼る面は CheckDrive.Paving に名前で載っているものしか道へ出せない。
             // 帯 1 の溜まりと同じ名前にしておけば、そちらの並びにそのまま乗る
             var pool = Card("CityPool", CityPoolWide, CityPoolDeep);
-            var poolMat = GlowMat("CityPool", "Pool", CityLampHue, 0.38f, CityPoolWide, CityPoolDeep);
+            // 高速の溜まりと同じ理由で 0.38 から下げた。真下は灯り（<see cref="CityLanterns"/>）が照らす
+            var poolMat = GlowMat("CityPool", "Pool", CityLampHue, 0.26f, CityPoolWide, CityPoolDeep);
             Along(slices, CityLampStep, (slice, z, k) =>
             {
                 var side = LampSide(k);
@@ -852,6 +850,12 @@ namespace HalfAware.EditorTools
                     .localPosition = new Vector3(Lane((CityLampAt - CityLampReach) * side), 0f, z);
             });
         }
+
+        /// <summary>看板の色。看板・路面の映り込み・看板の灯り（<see cref="CityLanterns"/>）が同じ割り付けで引く</summary>
+        static readonly Color[] NeonHues =
+        {
+            new Color(1f, 0.30f, 0.34f), new Color(0.36f, 0.72f, 1f), new Color(0.44f, 1f, 0.62f),
+        };
 
         /// <summary>ネオンの映り込みの板の幅。濡れた舗装の映り込みは看板より広がる</summary>
         const float SmearWide = 3.2f;
@@ -1762,7 +1766,9 @@ namespace HalfAware.EditorTools
                 b.Box(new Vector3(LampArm, 6.86f, 0f), new Vector3(0.54f, 0.10f, 0.30f));
             });
             var pool = Card("LampPool", PoolWide, PoolDeep);
-            var poolMat = GlowMat("LampPool", "Pool", LampHue, 0.34f, PoolWide, PoolDeep);
+            // **0.34 から下げた。** 街灯が本物の灯りになり（<see cref="MotorLanterns"/>）、真下の路面は
+            // 灯りの側で明るくなる。板は遠くの溜まりの形を画素に残す役だけにする
+            var poolMat = GlowMat("LampPool", "Pool", LampHue, 0.22f, PoolWide, PoolDeep);
 
             Along(slices, LampStep, (slice, z, k) => Sides("Lamp" + k, LampAt, (at, side, name) =>
             {
@@ -2525,9 +2531,43 @@ namespace HalfAware.EditorTools
                 var at = new Vector3(Lane((LampAt - LampArm) * side), 6.95f, z);
                 Blot(c.Haze, at, new Vector3(HaloWide * 0.5f, 0f, 0f), new Vector3(0f, HaloHigh * 0.5f, 0f));
                 Blot(c.Haze, at, new Vector3(0f, 0f, HaloWide * 0.5f), new Vector3(0f, HaloHigh * 0.5f, 0f));
+                Shaft(c.Haze, at, Vector3.right);
+                Shaft(c.Haze, at, Vector3.forward);
                 Blot(c.Haze,
                     new Vector3(Lane(PuddleAt * side), -ShoulderDrop + 0.010f, z + 2.6f),
                     new Vector3(PuddleWide * 0.5f, 0f, 0f), new Vector3(0f, 0f, PuddleDeep * 0.5f));
+            }
+        }
+
+        /// <summary>光の筋の下の端。車の屋根（1.97）より上で止める。下まで伸ばすと、くぐる瞬間に札が車内を横切る</summary>
+        const float ShaftLow = 2.3f;
+        /// <summary>光の筋の、上の端と下の端の半幅。m</summary>
+        const float ShaftTop = 0.35f;
+        const float ShaftFoot = 3.1f;
+
+        /// <summary>
+        /// 街灯の頭から下へ開く光の筋。雨の粒が灯りを受けて見える分。
+        ///
+        /// 絵は暈と同じ丸い溜まり（DrivePool）で、縦は中心から縁までの半分だけを使う。
+        /// 灯りの頭が一番明るく、下と横へ向かって消える。台形に 1 枚で張ると対角線で絵が折れるので四段に割る
+        /// </summary>
+        static void Shaft(Bank b, Vector3 head, Vector3 across)
+        {
+            const int steps = 4;
+            for (var i = 0; i < steps; i++)
+            {
+                var t0 = i / (float)steps;
+                var t1 = (i + 1) / (float)steps;
+                var y0 = Mathf.Lerp(head.y - 0.15f, ShaftLow, t0);
+                var y1 = Mathf.Lerp(head.y - 0.15f, ShaftLow, t1);
+                var w0 = across * Mathf.Lerp(ShaftTop, ShaftFoot, t0);
+                var w1 = across * Mathf.Lerp(ShaftTop, ShaftFoot, t1);
+                var p0 = new Vector3(head.x, y0, head.z);
+                var p1 = new Vector3(head.x, y1, head.z);
+                var v0 = 0.5f + 0.5f * t0;
+                var v1 = 0.5f + 0.5f * t1;
+                b.Patch(p1 - w1, p1 + w1, p0 + w0, p0 - w0,
+                    new Vector2(0f, v1), new Vector2(1f, v1), new Vector2(1f, v0), new Vector2(0f, v0));
             }
         }
 

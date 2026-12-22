@@ -251,6 +251,7 @@ namespace HalfAware.EditorTools
             eye.localRotation = Quaternion.identity;
 
             Rain(parent);
+            OpenGlass(parent);
         }
 
         // ---- 前照灯の照らし。メートル ----------------------------------------

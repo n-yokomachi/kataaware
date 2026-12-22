@@ -54,6 +54,13 @@
 //
 // 渡す値は Wipers が Shader.SetGlobal で置く。マテリアルの側には持たせない。
 // 置かれていなければ amp も速さも 0 で、全面が溜まりきったままになる
+//
+// ---- 灯りを受けて光るところ ---------------------------------------------------
+//
+// ガラスの水は、灯りの方を向いた所だけ光る。水の粒は後ろから来た光をほとんど前へ通すので、
+// 目と粒と灯りが一直線に近いほど明るい。街灯が近づくと、灯りのまわりの粒だけが橙に光り、
+// 頭の上へ抜けると消える。灯りの位置と色は LampSweep が Shader.SetGlobal で置く
+// （置かれていなければ何も光らない）。面ぜんたいを明るくするのではないので、水が白く浮くことは無い
 Shader "HalfAware/Screenwater"
 {
     Properties
@@ -73,6 +80,7 @@ Shader "HalfAware/Screenwater"
         _Up ("後ろへ引かれる筋。列の間隔 / 長さ / 速さ / 半幅。m", Vector) = (0.165, 0.60, 1.70, 0.0030)
         _Down ("落ちる筋。列の間隔 / 長さ / 速さ / 半幅。m", Vector) = (0.270, 0.44, 0.38, 0.0052)
         _Dart ("ちぎれて飛ぶ水。列の間隔 / 長さ / 速さ / 半幅。m", Vector) = (0.058, 0.115, 2.40, 0.0026)
+        _Catch ("灯りの方を向いた粒が光る量", Range(0, 2)) = 0.6
     }
 
     SubShader
@@ -98,6 +106,7 @@ Shader "HalfAware/Screenwater"
             float4 _Up;
             float4 _Down;
             float4 _Dart;
+            half _Catch;
         CBUFFER_END
 
         // ---- ワイパーから渡る値。Wipers.Set が置く -----------------------
@@ -115,6 +124,13 @@ Shader "HalfAware/Screenwater"
         /// Wipers が 0 から数え直して 10 分で畳んだものを渡す。
         /// **筋が動いて見えるのはこの値が進んでいるからで、位相だけでは水は流れない**
         float _WipeWash;
+
+        // ---- 流れる灯り。LampSweep が置く。数は LampSweep.Lanes と同じ --------
+
+        /// 灯りの位置（xyz、世界）と強さ（w）
+        float4 _SweepAt[3];
+        /// 灯りの色（rgb、線形）
+        float4 _SweepHue[3];
 
         static const float Tau = 6.28318531;
 
@@ -352,16 +368,36 @@ Shader "HalfAware/Screenwater"
             float2 uv : TEXCOORD0;
         };
 
+        /// <summary>この画素の水が、流れる灯りから受けて目へ返す光</summary>
+        half3 Caught(float3 positionWS)
+        {
+            float3 view = normalize(positionWS - GetCameraPositionWS());
+            half3 sum = 0;
+            for (int k = 0; k < 3; k++)
+            {
+                float3 to = _SweepAt[k].xyz - positionWS;
+                float d2 = max(dot(to, to), 1.0);
+                half c = saturate(dot(view, to * rsqrt(d2)));
+                // 灯りのすぐまわりの鋭い光と、その外の淡い広がり
+                half c8 = c * c; c8 *= c8; c8 *= c8;
+                half c48 = c8 * c8; c48 = c48 * c48 * c48;
+                sum += _SweepHue[k].rgb * (_SweepAt[k].w / d2) * (0.90 * c48 + 0.12 * c8);
+            }
+            return sum;
+        }
+
         struct Varyings
         {
             float4 positionCS : SV_POSITION;
             float2 uv : TEXCOORD0;
+            float3 positionWS : TEXCOORD1;
         };
 
         Varyings Vert(Attributes v)
         {
             Varyings o;
-            o.positionCS = TransformObjectToHClip(v.positionOS.xyz);
+            o.positionWS = TransformObjectToWorld(v.positionOS.xyz);
+            o.positionCS = TransformWorldToHClip(o.positionWS);
             o.uv = v.uv;
             return o;
         }
@@ -427,7 +463,9 @@ Shader "HalfAware/Screenwater"
             {
                 float cover, lit;
                 Water(i.uv, cover, lit);
-                return half4(lerp(_BaseColor.rgb, _Glint.rgb, lit), cover * _BaseColor.a);
+                half3 water = lerp(_BaseColor.rgb, _Glint.rgb, lit);
+                water += Caught(i.positionWS) * _Catch * (0.55 + 0.9 * lit);
+                return half4(water, cover * _BaseColor.a);
             }
             ENDHLSL
         }

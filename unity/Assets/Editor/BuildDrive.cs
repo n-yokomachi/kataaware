@@ -843,7 +843,7 @@ namespace HalfAware.EditorTools
             shapes.Clear();
 
             var root = Root("Drive");
-            Prune(root, new[] { "Car", "Road", "Roadsides", "Oncoming", "Sky", "Garage", "Items" });
+            Prune(root, new[] { "Car", "Road", "Roadsides", "Oncoming", "Sky", "Garage", "Items", "Sweep" });
             // Stage より先に呼ぶ。Stage は Player/Main Camera があればそちらへ譲るので、
             // 後から rig を作ると札と AudioListener が二つずつになる
             Rig();
@@ -857,6 +857,8 @@ namespace HalfAware.EditorTools
             Clouds(root);
             Garage(root);
             Items(root);
+            // 沿道・対向車・車・主人公が揃ってから。まとめる前に、受ける灯りの番号を付ける
+            Lights(root);
             Wire(root);
             // 同じマテリアルの物をまとめる。見直しはまとめた後の形で行う
             Merge(root);
