@@ -66,7 +66,7 @@ namespace HalfAware.EditorTools
 
             var root = Root("Alley");
             // 前の作りで残っている束を落とす
-            Prune(root, new[] { "Shell", "Fixtures", "Lamps", "Puddles", "Neon", "Market", "Boards", "Litter", "Crowd", "Backdrop", "Sky", "Bounds", "Roofs", "Items" });
+            Prune(root, new[] { "Shell", "Fixtures", "Lamps", "Puddles", "Neon", "Market", "Boards", "Litter", "Crowd", "Backdrop", "Sky", "Bounds", "Roofs", "Items", "Wet" });
             Shell(Child(root, "Shell"));
             Fixtures(Child(root, "Fixtures"));
             Lamps(Child(root, "Lamps"));
@@ -91,6 +91,8 @@ namespace HalfAware.EditorTools
             var temp = GameObject.Find("TempGround");
             if (temp != null) Object.DestroyImmediate(temp);
             Place(root);
+            // 濡れた路面の映り込み。光る物を一つずつ拾うので、箱をまとめる前に組む
+            BuildAlleyWet.Build(root, Child(root, "Wet"), PoolRims);
             // 小さな箱をマテリアルごとにまとめる。見直しはまとめた後の形で行う
             Merge(root);
             // 組み終えたら必ず見直す。目で気づくまで放っておかない
@@ -758,6 +760,7 @@ namespace HalfAware.EditorTools
         static void Puddles(Transform parent)
         {
             Clear(parent);
+            PoolRims.Clear();
             // 水は下の地面を透かして見せる。単色の板を置くと、暗い場では黒い穴になる。
             // 濡れた縁 → 水面 の 2 枚を重ねて、乾いた地面へなだらかに繋ぐ
             var roadDamp = new Bank { Texel = 0.22f };
@@ -836,6 +839,9 @@ namespace HalfAware.EditorTools
             return Mathf.Max(w, d) * 0.5f * Swell + 0.20f;
         }
 
+        /// <summary>置いた水たまりの輪郭（x と z）。映り込みの地図（<see cref="BuildAlleyWet"/>）が読む</summary>
+        static readonly List<Vector2[]> PoolRims = new List<Vector2[]>();
+
         /// <summary>うねりで半径が膨らむ上限。Pool のうねりの振れ幅と揃える</summary>
         const float Swell = 1.60f;
 
@@ -871,6 +877,7 @@ namespace HalfAware.EditorTools
             }
             damp.FanY(new Vector3(cx, y, cz), edge);
             wet.FanY(new Vector3(cx, y + 0.004f, cz), rim);
+            PoolRims.Add(rim);
         }
 
         /// <summary>
@@ -2550,7 +2557,8 @@ namespace HalfAware.EditorTools
             m.SetTexture("_BaseMap", tex);
             m.SetColor("_BaseColor", new Color(1.7f, 1.7f, 1.7f, 1f));
             m.SetFloat("_Surface", 1f);
-            m.SetFloat("_Blend", 0f);
+            // 2 は URP の Additive。0（Alpha）のままだと、エディタが開くたびに _DstBlend を通常の透過へ書き戻す
+            m.SetFloat("_Blend", 2f);
             m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
             m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
             m.SetFloat("_ZWrite", 0f);
