@@ -106,6 +106,15 @@ namespace HalfAware.EditorTools
                 run.Hold(0.1f);
                 sb.AppendLine(run.Note("7 名を呼ぶ") + " → " + run.Shot(dir + "/r10_7_words.png"));
                 sb.AppendLine("7z 顔の寄り → " + run.Zoom(dir + "/r10_7z_face.png"));
+                // 聞き返す操作がある時は案内が出た所で聞き返して2度目の呼びかけと右上の行が出きるまで待つ
+                if (!run.D.CanClose)
+                {
+                    run.Until(() => run.D.CanAsk, true);
+                    sb.AppendLine(run.Note("7b 聞き返す案内") + " → " + run.Shot(dir + "/r10_7b_ask.png"));
+                    run.Step(true);
+                    run.Until(() => run.D.CanClose, true);
+                    sb.AppendLine(run.Note("7c 2度目の呼びかけと右上の行") + " → " + run.Shot(dir + "/r10_7c_again.png"));
+                }
                 run.Step(true);
                 // 暗転の半ば
                 run.Until(() => run.D.BeatClock >= 1.1f, false);
