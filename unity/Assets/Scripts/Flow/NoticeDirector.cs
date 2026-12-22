@@ -11,8 +11,8 @@ namespace HalfAware
     /// 組み立て（BuildNotice）は SceneFlow に眩暈を繋がず、黒からの明けも 0 秒にする（庭が途切れた次のフレームに部屋が映る）。
     ///
     /// **始まりは冒頭の 1 ページと煙草。** 明けたところで冒頭の 1 ページ（<see cref="openingLines"/>）を出し（場面 1 の冒頭と同じ出し方）、
-    /// 同時に煙草（<see cref="NoticeIds.Smoke"/>）を開く（ピンはページを送ってから立つ）。調べると煙草の 1 ページが出て、送ると場面 5 と同じ吸う音と吐く音で
-    /// 一度だけふかし（<see cref="Cigarette.Puff"/>）、吐き終わったところで違和感が無いことに気づく独白を出し、曲を入れ、モニターを開く。
+    /// 同時に煙草（<see cref="NoticeIds.Smoke"/>）を開く（ピンはページを送ってから立つ）。調べると煙草の 1 ページが出る。送ると場面5と同じ
+    /// 長押しの操作（<see cref="SmokeInput"/>）を一口だけ受ける。吐き終わったところで違和感が無いことに気づく独白を出し、曲を入れ、モニターを開く。
     /// 場面 5 では吸うと薄れた眩暈が、ここでは最初から無い。その差を独白より先に渡す。
     /// 指先の煙は、モニター（アクセスログ）を読み終えたところで細くして止める（場面 1 と同じ）。
     ///
@@ -83,6 +83,7 @@ namespace HalfAware
         [Tooltip("音の終わりから、着せ替えるまでさかのぼる秒")]
         [SerializeField] float swapBeforeEnd = 0.6f;
 
+        readonly SmokeInput input = new SmokeInput();
         bool puffing;
         bool smoldering;
         bool turned;
@@ -93,8 +94,11 @@ namespace HalfAware
         /// <summary>気づく独白を出したか（モニターを開いたか）。動作確認から読む</summary>
         public bool Noticed { get; private set; }
 
-        /// <summary>煙草をふかしている最中か。動作確認から読む</summary>
+        /// <summary>煙草を調べてから気づく独白が出るまでの間か。長押しの操作を待っている間も含む。動作確認から読む</summary>
         public bool Puffing { get { return puffing; } }
+
+        /// <summary>heldがtrueの間は煙草をふかす操作を押したままにする。実際の入力の代わりに動作確認から呼ぶ</summary>
+        public void HoldInteract(bool held) { input.Forced = held; }
 
         /// <summary>指先から煙が立っているか。動作確認から読む</summary>
         public bool Smoldering { get { return smoldering; } }
@@ -132,6 +136,7 @@ namespace HalfAware
                 if (turning && flow.Player != null) flow.Player.FreeLook(this);
             }
             StopAllCoroutines();
+            input.Close(flow, cigarette);
             puffing = false;
             turning = false;
             dressing = false;
@@ -215,7 +220,8 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// 煙草の 1 ページを送ってから吸いさしを一度ふかし、吐き終わってから気づく。ふかす間は調べる操作を止める
+        /// 煙草の 1 ページを送ってから長押しで一口だけ吸わせ、吐き終わってから気づく。一口の長さは操作で決まる。眩暈も部屋の音も変えない。
+        /// 操作を待つ間とふかす間は調べる操作を止める
         /// （ページを読む間は止めない。止めると送れない）。見回しは、ページを読む間だけ SceneFlow が煙草へ目を向けて預かる
         /// </summary>
         IEnumerator PuffAndNotice()
@@ -229,8 +235,22 @@ namespace HalfAware
                     if (flow.Completed) yield break;
                     yield return null;
                 }
-                if (cigarette != null) cigarette.Puff();
-                var until = Time.time + SmokeBeats.PuffTotal + afterPuff;
+                if (cigarette != null)
+                {
+                    input.Open(cigarette, heldCigarette);
+                    var begun = false;
+                    while (true)
+                    {
+                        if (flow.Completed) yield break;
+                        flow.Freeze(FreezeMargin);
+                        if (cigarette.Breathing) begun = true;
+                        else if (begun) break;
+                        input.Step(flow, cigarette, !begun);
+                        yield return null;
+                    }
+                    input.Close(flow, cigarette);
+                }
+                var until = Time.time + afterPuff;
                 while (Time.time < until)
                 {
                     if (flow.Completed) yield break;
@@ -241,6 +261,7 @@ namespace HalfAware
             finally
             {
                 puffing = false;
+                input.Close(flow, cigarette);
             }
             Notice();
         }
