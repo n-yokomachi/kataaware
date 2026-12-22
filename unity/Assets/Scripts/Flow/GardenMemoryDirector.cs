@@ -1003,6 +1003,8 @@ namespace HalfAware
             if (hud != null) { hud.SetSubtitle(null); hud.SetPrompt(null); }
             if (SceneExit.Continues(nextScene))
             {
+                // 右上の行を持ち越す。自室で字が抜けて消える（LingerRow）
+                DiveHandoff.KeepRow(GardenMemory.Row, caption != null ? caption.fontSize : 0f);
                 if (Application.isPlaying) StartCoroutine(Next());
                 return;
             }

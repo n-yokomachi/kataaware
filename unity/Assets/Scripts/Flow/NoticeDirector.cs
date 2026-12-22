@@ -141,6 +141,8 @@ namespace HalfAware
         IEnumerator Start()
         {
             if (flow == null || resumed) yield break;
+            // 記憶の中で右上に出ていた行を出す。思い出した時は出さない
+            LingerRow.Begin(flow);
             Smolder();
             if (openingAfter > 0f) yield return new WaitForSeconds(openingAfter);
             if (flow.Completed) yield break;

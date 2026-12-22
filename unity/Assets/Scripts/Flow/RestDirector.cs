@@ -140,6 +140,8 @@ namespace HalfAware
                 yield break;
             }
             Seat();
+            // 記憶の中で右上に出ていた行を明けてから出す。思い出した時は出さない
+            if (!resumed) LingerRow.Begin(flow);
             // 思い出した時は、吸い終わった後なら眩暈も一服も出さない（Restore がモニターを開いてある）
             if (resumed && Smoked) yield break;
             depth = Depth(DiveHandoff.FromDive, DiveHandoff.Hops);
