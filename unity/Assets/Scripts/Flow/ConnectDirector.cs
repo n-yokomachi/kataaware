@@ -20,6 +20,9 @@ namespace HalfAware
     /// その途中で次の対象が拾えてしまう。演出の終わりで開けば、開く時刻が演出の終わりと一致する。
     /// SceneFlow.Awake は切ってある対象も数えるので、伏せて始めても必須の数え上げは狂わない
     ///
+    /// **リストを送る間は間をおく行でモニターの文字の流れが止まる。** 原作の「個人情報リストのスクロールが止まっているのに気づいて」に当たる。
+    /// 次の行へ送ると流れが戻る（<see cref="TerminalScreen.Pace"/>）
+    ///
     /// **思い出した時**（<see cref="ISceneMemory"/>）は、ドアを閉める音を鳴らさず、調べ済みの印から段を戻す。
     /// コートハンガーの後ならジャケットを掛けた形、椅子の後なら座った形（ジャックを開く）、ジャックの後なら画面を灯しきった形
     /// （モニターを開く。挿さった形は <see cref="JackPlug"/> が戻す）、リストの後なら画面を流す
@@ -85,6 +88,10 @@ namespace HalfAware
         [SerializeField] int pauseAfterLine = 4;
         [Tooltip("その間の長さ。秒")]
         [SerializeField] float pauseSeconds = 2f;
+        [Tooltip("間をおく行が出てからモニターの文字の流れが止まるまでの秒。間（pauseSeconds）より短くする")]
+        [SerializeField] float stallSeconds = 1.6f;
+        [Tooltip("次の行へ送ってから流れが元の速さへ戻るまでの秒")]
+        [SerializeField] float resumeSeconds = 0.5f;
 
         /// <summary>間をおく行。文面から引いておく</summary>
         string pauseLine;
@@ -95,6 +102,7 @@ namespace HalfAware
         bool opened;
         bool scrolling;
         bool paused;
+        bool stalled;
 
         /// <summary>もう座ったか。動作確認から読む</summary>
         public bool Seated { get { return seated; } }
@@ -184,11 +192,26 @@ namespace HalfAware
                     Open(monitorItem);
                 }
             }
-            if (!scrolling || paused || pauseLine == null) return;
-            if (flow.CurrentLine != pauseLine) return;
+            if (!scrolling || pauseLine == null) return;
+            var onPauseLine = flow.CurrentLine == pauseLine;
+            if (paused)
+            {
+                // 止めた流れは次の行へ送った所で戻す
+                if (stalled && !onPauseLine)
+                {
+                    stalled = false;
+                    if (screen != null) screen.Pace(1f, resumeSeconds);
+                }
+                return;
+            }
+            if (!onPauseLine) return;
             // **一度だけ。** 毎フレーム掛け直すと、この行から先へ送れなくなる
             paused = true;
             flow.Freeze(pauseSeconds);
+            // 原作はこの行の後に「個人情報リストのスクロールが止まっているのに気づいて私は思わず首を振った」と続く。
+            // 主人公は思考でリストを送っているので考え事に沈むと止まる。間の中で流れを止めて次の行へ送った所で戻す
+            stalled = true;
+            if (screen != null) screen.Pace(0f, stallSeconds);
         }
 
         /// <summary>
