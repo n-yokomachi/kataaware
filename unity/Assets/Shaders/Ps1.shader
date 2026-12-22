@@ -3,6 +3,7 @@
 // - 標準: 色ごとに _Levels 段へ刻み、4×4 の規則的な点で段のあいだを埋める
 // - 減色＋ディザ: 色の組（52 色）の近い二色を、画面に貼り付いた青色雑音の点で混ぜる（ScreenFilter.hlsl）。
 //   強さ（色の寄せ・点の濃さ）もグローバルの値 _HaFilterTint・_HaFilterDots で受ける（設定の「減色の強さ」「ディザの強さ」）
+// どちらの型でも、その前に現実のロンドンの場面だけ黄・緑・茶を薄める（LostColor.hlsl、グローバルの値 _HaLost）
 Shader "HalfAware/Ps1"
 {
     Properties
@@ -30,7 +31,7 @@ Shader "HalfAware/Ps1"
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
-            #include "ScreenFilter.hlsl"
+            #include "LostColor.hlsl"
 
             float _Levels;
             float _Dither;
@@ -50,6 +51,9 @@ Shader "HalfAware/Ps1"
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 float4 src = SAMPLE_TEXTURE2D_X_LOD(_BlitTexture, sampler_PointClamp, input.texcoord, _BlitMipLevel);
                 if (_Amount <= 0.0) return src;
+
+                UNITY_BRANCH
+                if (_HaLost > 0.0) src.rgb = HaLose(src.rgb);
 
                 UNITY_BRANCH
                 if (_HaFilter > 0.5)
