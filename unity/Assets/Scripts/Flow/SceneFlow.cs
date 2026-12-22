@@ -190,6 +190,12 @@ namespace HalfAware
         /// </summary>
         public bool Held { get; set; }
 
+        /// <summary>
+        /// 調べる対象を選んでいない間に出す案内。null なら出さない。<see cref="HudView.Prompt"/> の書式の文字をそのまま渡す。
+        /// 調べる操作を止めたまま別の操作を受ける演出（場面5と場面7の煙草）が使う。使い終えたら null に戻す
+        /// </summary>
+        public string ActionPrompt { get; set; }
+
         void Awake()
         {
             if (player == null || hud == null)
@@ -312,7 +318,7 @@ namespace HalfAware
                 var eye = player.Eye;
                 selected = InteractionPicker.Select(eye.position, eye.forward, items, progress.Done, maxAngle);
             }
-            hud.SetPrompt(selected != null ? HudView.Prompt(selected.Label) : null);
+            hud.SetPrompt(selected != null ? HudView.Prompt(selected.Label) : ActionPrompt);
             if (selected != null && interact)
             {
                 // 目は先に向け始める。同じフレームで演出が見回しを預かるか向きを書き換えたら、そちらが勝つ

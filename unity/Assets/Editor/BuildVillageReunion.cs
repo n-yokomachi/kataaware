@@ -263,7 +263,7 @@ namespace HalfAware.EditorTools
         };
 
         /// <summary>
-        /// 片割れ。片割れの模型（茶の髪、白いワンピース、素足にサンダル、黒子は口元の右。<see cref="BuildRocketboxProtagonist.Build(Transform, bool)"/> の twin）を立たせ、
+        /// 片割れ。片割れの模型（茶の髪、青灰のブラウスと紺の長いスカート、素足にサンダル、黒子は口元の右。<see cref="BuildRocketboxProtagonist.Build(Transform, bool)"/> の twin）を立たせ、
         /// 場面 4 の記憶の人と同じく <see cref="PersonMotion"/> が骨で動かす（線は演出が運ぶ）。首と頭はプレイヤーの目へ向ける。
         /// 口元を覆う手と頬へ伸ばす手の形（<see cref="ReunionDirector.MouthPose"/>・<see cref="ReunionDirector.CheekPose"/>）を持たせる
         /// </summary>
@@ -467,21 +467,22 @@ namespace HalfAware.EditorTools
         static readonly Vector3 MouthElbow = new Vector3(0.18f, -0.35f, 0.15f);
 
         /// <summary>
-        /// プレイヤーの目から、手のひらの真ん中を寄せる所（プレイヤーの左の頬の上、片割れの右）。目の脇の 8.5 cm 外、2 cm 下、1 cm 手前。
-        /// 目のカメラは頭の芯にあるので、頬に当てた手首から先は画面の外に出る。画面には片割れの肩から頬へ伸びる腕だけが、画面の左の縁へ入る。
+        /// プレイヤーの目から、手のひらの真ん中を寄せる所（プレイヤーの左の頬の上、片割れの右）。目の脇の 8.5 cm 外、9 cm 下、5 cm 手前。
+        /// 目のカメラは頭の芯にあるので、頬に当てた手首から先は画面の外に出る。画面には片割れの袖と、そこから下へ抜ける上腕だけが入る。
+        /// 肘を肩の高さへ張って腕を画面の左へ通した形は、目のすぐ前の前腕が太く写り、断面で切れて見えた。
         /// 手の外側の縁と手首を画面の左下に入れた形は、白く飛んだ三角の塊に見えて手と読めなかった
         /// 頬そのものに当てた形は、手のひらの内の縁の親指が目の前を横切り、顔を隠した。手を下から上げた形は、親指の目立つ肌色の塊に見えた。
         /// 手のひらを目へ向けて目の前 13 cm に寄せた形は、大きな手のひらが画面の左を覆った
         /// </summary>
-        static readonly Vector3 CheekFromEye = new Vector3(0.085f, -0.02f, -0.01f);
-        /// <summary>頬へ寄せる指の向き（上へ、耳の方へ）と、肘を寄せる所（肩から。外へ張り、肩の高さ）。腕が画面の左の縁へ頬の高さで入る。手のひらはプレイヤーの頭の芯の方へ向ける（<see cref="CheekPalmAt"/>）</summary>
-        static readonly Vector3 CheekFingers = new Vector3(0.1f, 0.9f, 0.4f);
+        static readonly Vector3 CheekFromEye = new Vector3(0.085f, -0.09f, -0.05f);
+        /// <summary>頬へ寄せる指の向き（上へ、耳の方へ）と、肘を寄せる所（肩から。少し外の下）。肘が下がるので、腕は画面の下の縁へ抜ける。手のひらはプレイヤーの頭の芯の方へ向ける（<see cref="CheekPalmAt"/>）</summary>
+        static readonly Vector3 CheekFingers = new Vector3(0.05f, 0.95f, 0.25f);
         /// <summary>
         /// 手のひらを向ける所。プレイヤーの目から、頭の芯の側（目の後ろ）。手のひらは頬に沿ってプレイヤーの頭の方を向き、
         /// 画面には手の外側の縁（小指の側）と手首が左下から入る。手のひらを目へ向けた形は、大きな手のひらが画面の左を覆って押し止める手に見えた
         /// </summary>
         static readonly Vector3 CheekPalmAt = new Vector3(0f, 0f, 0.08f);
-        static readonly Vector3 CheekElbow = new Vector3(0.28f, 0.18f, 0.12f);
+        static readonly Vector3 CheekElbow = new Vector3(0.10f, -0.35f, 0.12f);
         /// <summary>頬の手の指の曲げ（Humanoid の筋肉の Stretched。1 で伸び切り）と、親指の曲げと開き（Stretched を負にして手のひらへ折り、開きを負にして人差し指の脇へ寄せる）</summary>
         const float CheekFingerStretch = 0.6f, CheekThumbStretch = -0.6f, CheekThumbSpread = -1f;
 

@@ -41,6 +41,8 @@ namespace HalfAware
         public const string SightOk = "正常";
         public const string Memory = "記憶領域";
         public const string Checking = "照合中…";
+        /// <summary>クリアした後の記憶領域の値。照合中の代わりに出す</summary>
+        public const string Found = "1件";
         /// <summary>
         /// 項目と値のあいだの罫。案は細い罫（U+2500）だが、Noto Sans JP の細い罫は線の太さが 0.04 em しかなく、
         /// 粗い画面では 1 画素に満たずに消える。太い罫（U+2501、0.12 em）にして 1 画素の線で残す
@@ -61,6 +63,12 @@ namespace HalfAware
 
         /// <summary>設定の枠の行。コンソールと同じ表の最後に「戻る」（思い出すの枠に揃える）</summary>
         public static readonly SettingRow[] SettingRows = ConsoleSettings.WithBack(Back);
+
+        /// <summary>起動の表示の記憶領域の値。クリアした後だけ件数になる</summary>
+        public static string MemoryValue(bool cleared)
+        {
+            return cleared ? Found : Checking;
+        }
 
         /// <summary>ボタンを押せるか。思い出すはセーブが一つでも無ければ押せない</summary>
         public static bool ButtonUsable(int button, bool canRecall)
@@ -298,7 +306,7 @@ namespace HalfAware
             canRecall = false;
             for (var i = 0; i < slots.Length; i++) canRecall |= slots[i] != null;
             BuildBackdrop();
-            BuildScreen(TitleBackdrops.BootPlace(cleared, newest, divingLine));
+            BuildScreen(TitleBackdrops.BootPlace(cleared, newest, divingLine), MemoryValue(cleared));
             Hide();
         }
 
@@ -749,7 +757,7 @@ namespace HalfAware
         }
 
         /// <summary>枠・起動の表示・題・ボタン・思い出すの枠。粗い画面で描く Canvas</summary>
-        void BuildScreen(string place)
+        void BuildScreen(string place, string memory)
         {
             var go = new GameObject("Screen", typeof(RectTransform));
             go.layer = UiLens.UiLayer;
@@ -764,7 +772,7 @@ namespace HalfAware
             root = ImplantConsole.Rect(go.transform, "Root");
             ImplantConsole.Stretch(root, 0f, 0f, 0f, 0f);
             scan = Scanlines(root);
-            BuildBoot(root, place);
+            BuildBoot(root, place, memory);
 
             var c = ImplantConsole.Rect(root, "Chrome");
             ImplantConsole.Stretch(c, 0f, 0f, 0f, 0f);
@@ -838,13 +846,14 @@ namespace HalfAware
         }
 
         /// <summary>起動の表示。左上に四行。英数字は等幅、値だけ明るく</summary>
-        void BuildBoot(RectTransform parent, string place)
+        void BuildBoot(RectTransform parent, string place, string memory)
         {
             var lines = new[]
             {
                 ImplantConsole.Mono(Implant) + "　" + Bright(ImplantConsole.Mono(Version)),
                 Sight + " " + Rule + " " + Bright(SightOk),
-                Memory + " " + Rule + " " + Checking,
+                // 照合中は途中の表示なので暗いままにする。件数は確定した値なので正常と同じ明るさにする
+                Memory + " " + Rule + " " + (memory == Found ? Bright(memory) : memory),
                 ImplantConsole.Mono(place),
             };
             for (var i = 0; i < lines.Length; i++)

@@ -81,7 +81,7 @@ namespace HalfAware.EditorTools.Rocketbox
             var her = (GameObject)Object.Instantiate(src, parent);
             // 差込口の mesh は模型の名前で残す（BuildProps.WristPort）。場面 6 の水を撒く女性（過去の主人公）は体が主人公と違うので、
             // 主人公の名で組むと主人公の差込口の mesh を女性の前腕の形で上書きしてしまう。別の名にする
-            her.name = twin ? "Twin" : who.GardenWear ? "Woman" : "Protagonist";
+            her.name = twin ? "Twin" : who.OverShirt ? "Woman" : "Protagonist";
             her.transform.localPosition = Vector3.zero;
             her.transform.localRotation = Quaternion.identity;
             her.transform.localScale = twin && mode == TwinMode.MirrorWhole ? new Vector3(-1f, 1f, 1f) : Vector3.one;

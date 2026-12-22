@@ -292,6 +292,15 @@ namespace HalfAware
             }
         }
 
+        /// <summary>途切れ始める隔たり。m。場面10の歩み寄りが同じ距離を使うために読む</summary>
+        public float CutDistance { get { return cutDistance; } }
+
+        /// <summary>途切れる時に足音と環境音を細くする秒。場面10の歩み寄りが同じ秒を使うために読む</summary>
+        public float ThinSeconds { get { return thinSeconds; } }
+
+        /// <summary>身を乗り出す動きの形。場面10の聞き返す操作が同じ動きをするために読む</summary>
+        public LeanShape LeanForm { get { return new LeanShape(leanOut, leanHold, leanBack, leanReach, leanDrop); } }
+
         /// <summary>いまの逆光の影の暗さ（色に掛けている値）。動作確認から読む</summary>
         public float Shade { get { return shade; } }
 
@@ -615,12 +624,8 @@ namespace HalfAware
         void Lean()
         {
             if (player == null) return;
-            float k;
-            if (garden < leanOut) k = Gaze.Ease(garden / Mathf.Max(1e-3f, leanOut));
-            else if (garden < leanOut + leanHold) k = 1f;
-            else k = 1f - Gaze.Ease(Mathf.Clamp01((garden - leanOut - leanHold) / Mathf.Max(1e-3f, leanBack)));
             var ahead = Quaternion.Euler(0f, player.HeadYaw, 0f) * Vector3.forward;
-            player.EyeOffset = ahead * (leanReach * k) + Vector3.down * (leanDrop * k);
+            player.EyeOffset = LeanForm.Offset(garden, ahead);
         }
 
         /// <summary>乗り出し終えた。目を離して、首の届く範囲で見回せるようにする</summary>
@@ -1003,6 +1008,8 @@ namespace HalfAware
             if (hud != null) { hud.SetSubtitle(null); hud.SetPrompt(null); }
             if (SceneExit.Continues(nextScene))
             {
+                // 右上の行を持ち越す。自室で字が抜けて消える（LingerRow）
+                DiveHandoff.KeepRow(GardenMemory.Row, caption != null ? caption.fontSize : 0f);
                 if (Application.isPlaying) StartCoroutine(Next());
                 return;
             }

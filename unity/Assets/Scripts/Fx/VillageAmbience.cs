@@ -74,6 +74,9 @@ namespace HalfAware
         /// </summary>
         public float Duck { get; set; } = 1f;
 
+        /// <summary>夕方の鳥の声の素材。音源が無ければnull。場面9の<see cref="MemoryEcho"/>が短く鳴らすために読む</summary>
+        public AudioClip EveningClip { get { return evening != null ? evening.clip : null; } }
+
         /// <summary>夕方の鳥の声を鳴らす大きさ。夕方だけ birds、朝は 0</summary>
         public static float Birds(VillageHour.Hour h, float birds)
         {
@@ -131,16 +134,19 @@ namespace HalfAware
             var b = Birds(h, eveningBirds);
             birdsLevel = birdsLevel < 0f ? b : Ease(birdsLevel, b, Time.deltaTime, follow);
             var duck = Mathf.Clamp01(Duck);
-            Drive(village, villageLevel * duck);
-            Drive(wheat, wheatLevel * duck);
-            Drive(evening, birdsLevel * duck);
+            Drive(village, villageLevel, duck);
+            Drive(wheat, wheatLevel, duck);
+            Drive(evening, birdsLevel, duck);
         }
 
-        /// <summary>大きさを渡し、0 になったら止め、0 より大きくなったら鳴らし始める</summary>
-        static void Drive(AudioSource source, float level)
+        /// <summary>
+        /// 音量をlevel×duckにする。levelが0になったら止める。0より大きくなったら鳴らし始める。
+        /// duckが0でも止めない。止めると演出が倍率を戻した時に素材の頭から鳴り直す
+        /// </summary>
+        static void Drive(AudioSource source, float level, float duck)
         {
             if (source == null) return;
-            source.volume = level;
+            source.volume = level * duck;
             if (level <= 0f)
             {
                 if (source.isPlaying) source.Stop();

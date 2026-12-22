@@ -150,6 +150,12 @@ namespace HalfAware
         public bool InteractPressed { get; private set; }
 
         /// <summary>
+        /// 調べる操作（<see cref="InteractPressed"/> と同じ入力）を押し続けているか。ロック中に押し始めた入力だけを数えるので
+        /// カーソルをロックするためのクリックは入らない。二択の札を指している間（<see cref="Pointing"/>）は false
+        /// </summary>
+        public bool InteractHeld { get; private set; }
+
+        /// <summary>
         /// 上下の送り。1 で上（車輪を奥へ回す・上の矢印・PageUp）、-1 で下、0 で据え置き。
         /// 場面 4 の板の `潜る`・`切断` の選びが読む。TAB のコンソールは自分で鍵盤を読む
         /// </summary>
@@ -450,6 +456,8 @@ namespace HalfAware
 
         void Update()
         {
+            // 押し始めた後は離すまで続いているとみなす。コンソールを開いている間もここで読む。押したままコンソールを閉じた時に離したことにしないため
+            InteractHeld = InteractHeld && interact.IsPressed();
             InteractPressed = false;
             LogStep = 0;
             ChoiceStep = 0;
@@ -468,6 +476,7 @@ namespace HalfAware
             Steer(Time.deltaTime);
             if (pointing)
             {
+                InteractHeld = false;
                 Point();
                 Aim();
                 return;
@@ -475,6 +484,7 @@ namespace HalfAware
             if (CursorLocked)
             {
                 InteractPressed = interact.WasPressedThisFrame();
+                if (InteractPressed) InteractHeld = true;
                 var stick = move.ReadValue<Vector2>();
                 ChoiceStep = SideStep(stick);
                 // 目を向けている間と、調べている間は、マウスで見回さない
@@ -485,6 +495,7 @@ namespace HalfAware
             }
             else
             {
+                InteractHeld = false;
                 // ロックが外れている間はカーソルを見せる。ロックするためのクリックは調べる操作に使わない
                 Cursor.visible = true;
                 if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) Lock();

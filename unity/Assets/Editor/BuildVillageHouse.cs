@@ -7,8 +7,8 @@ namespace HalfAware.EditorTools
     /// 片割れの家と、小さな前庭、脇の煉瓦の小路の格子戸（設計書 2 節の 4）。
     ///
     /// **石の二階建てで、寝室が二つか三つのふつうの一戸建て。** 間口 8 m・奥行き 6.2 m の一重の棟に、
-    /// 急勾配（50 度）の石版の屋根を切妻で載せる。コッツウォルズの家の形を三つ大きく置く:
-    /// **妻の立ち上がりと笠石**、**両妻の煙突**、**石の桟と水切りの付いた窓**。
+    /// 急勾配（50 度）の白い石版の屋根を切妻で載せる。スコットランド低地の家の形を三つ大きく置く:
+    /// **階段状の妻（クロウステップ）**、**両妻の煙突**、**平らな砂岩の枠を回した窓**。
     /// 家の中は作らない。窓の奥に暗い室内の面を置き、両脇にカーテンを下げて、空っぽに見えないようにする。
     ///
     /// **開ける物は形を分けておく。** 裏口の戸（場面 10 で開く）と格子戸は、丁番の所を原点にした
@@ -28,12 +28,10 @@ namespace HalfAware.EditorTools
         public const float HouseRear = 15.2f;
         /// <summary>軒の高さ。二階建て</summary>
         const float Eaves = 5.0f;
-        /// <summary>屋根の勾配。度。コッツウォルズの石版の屋根は急</summary>
+        /// <summary>屋根の勾配。度。石版の屋根は急</summary>
         const float Pitch = 50f;
-        /// <summary>妻の壁の厚み。屋根の上に立ち上がって笠石を載せる</summary>
+        /// <summary>妻の壁の厚み。屋根の上に段になって立ち上がる</summary>
         const float Gable = 0.4f;
-        /// <summary>妻の立ち上がりの、屋根の面からの高さ</summary>
-        const float Parapet = 0.3f;
         /// <summary>軒の出</summary>
         const float Overhang = 0.28f;
 
@@ -96,7 +94,7 @@ namespace HalfAware.EditorTools
 
         // ---- 壁と屋根 -------------------------------------------------------------------
 
-        /// <summary>四方の壁の外の面。窓と戸の抜けを避けて張る。妻は軒より上を三角と立ち上がりで</summary>
+        /// <summary>四方の壁の外の面。窓と戸の抜けを避けて張る。妻は軒より上を三角と、階段状の立ち上がりで</summary>
         static void HouseWalls(Banks b)
         {
             var front = new List<Vector4>();
@@ -114,66 +112,22 @@ namespace HalfAware.EditorTools
             b.Stone.FaceXHoles(HouseWest, HouseFront, HouseRear, 0f, Eaves, -1, west);
             b.Stone.FaceX(HouseEast, HouseFront, HouseRear, 0f, Eaves, 1);
 
-            // 妻。軒から上の三角に、屋根の面から Parapet だけ立ち上がる帯を足す
+            // 妻。軒から上の三角と、その頭の階段状の立ち上がり
             foreach (var x in new[] { HouseWest, HouseEast })
             {
                 var o = x < 1f ? -1f : 1f;
-                var f0 = new Vector3(x, Eaves, HouseFront);
-                var r0 = new Vector3(x, Eaves, HouseRear);
-                var top = new Vector3(x, Ridge + Parapet, RidgeZ);
-                var f1 = new Vector3(x, Eaves + Parapet, HouseFront);
-                var r1 = new Vector3(x, Eaves + Parapet, HouseRear);
-                Face(b.Stone, f0, r0, r1, f1, Vector3.right * o);
-                Face(b.Stone, f1, r1, top, top, Vector3.right * o);
-                // 立ち上がりの内の面（屋根の上に見える）
-                var xi = x - o * Gable;
-                RoofRise(b.Stone, xi, -o);
-                // 笠石。立ち上がりの頭に斜面に沿って。軒の端に持ち送りの石（kneeler）
+                var top = new Vector3(x, Ridge, RidgeZ);
+                Face(b.Stone, new Vector3(x, Eaves, HouseFront), new Vector3(x, Eaves, HouseRear), top, top, Vector3.right * o);
+                CrowSteps(b.Stone, b.Dressed, true, x, o, Gable, HouseFront, HouseRear, Eaves, Ridge, 0.15f);
+                // 軒の端の持ち送りの石。軒の出の先まで伸ばし、屋根の端の切り口を隠す
                 var xc = x - o * Gable * 0.5f;
-                Beam(b.Dressed, new Vector3(xc, Eaves + Parapet + 0.02f, HouseFront - 0.06f),
-                    new Vector3(xc, Ridge + Parapet + 0.06f, RidgeZ), Gable + 0.12f, 0.12f);
-                Beam(b.Dressed, new Vector3(xc, Eaves + Parapet + 0.02f, HouseRear + 0.06f),
-                    new Vector3(xc, Ridge + Parapet + 0.06f, RidgeZ), Gable + 0.12f, 0.12f);
-                // 持ち送りの石は軒の出の先まで伸ばし、屋根の端の切り口を隠す
                 var kz = 0.3f + Overhang + 0.05f;
                 b.Dressed.Box(new Vector3(xc + o * 0.03f, Eaves - 0.1f, HouseFront + 0.3f - kz * 0.5f), new Vector3(Gable + 0.16f, 0.8f, kz));
                 b.Dressed.Box(new Vector3(xc + o * 0.03f, Eaves - 0.1f, HouseRear - 0.3f + kz * 0.5f), new Vector3(Gable + 0.16f, 0.8f, kz));
-                // 頂の飾り
-                b.Dressed.Box(new Vector3(xc, Ridge + Parapet + 0.24f, RidgeZ), new Vector3(0.22f, 0.30f, 0.22f));
-                b.Dressed.Box(new Vector3(xc, Ridge + Parapet + 0.24f, RidgeZ), new Vector3(0.22f, 0.30f, 0.22f), Quaternion.Euler(0f, 45f, 0f));
             }
 
-            // 正面と裏の隅石。角を少し出した大きめの石を互い違いに積む。320×180 では角の明るい縁として効く
-            foreach (var x in new[] { HouseWest, HouseEast })
-                foreach (var z in new[] { HouseFront, HouseRear })
-                {
-                    var ox = x < 1f ? 1f : -1f;
-                    var oz = z < 12f ? 1f : -1f;
-                    for (var i = 0; i < 12; i++)
-                    {
-                        var y = 0.2f + i * 0.4f;
-                        var longX = i % 2 == 0;
-                        var sx = longX ? 0.46f : 0.26f;
-                        var sz = longX ? 0.26f : 0.46f;
-                        b.Dressed.Box(new Vector3(x + ox * (sx * 0.5f - 0.02f), y, z + oz * (sz * 0.5f - 0.02f)), new Vector3(sx, 0.36f, sz));
-                    }
-                }
-        }
-
-        /// <summary>屋根の面の上に見える、妻の立ち上がりの内の面。x は内の面の位置、sign はその面の向き</summary>
-        static void RoofRise(Bank b, float x, float sign)
-        {
-            var t = Mathf.Tan(Pitch * Mathf.Deg2Rad);
-            var zs = new[] { HouseFront - Overhang, RidgeZ, HouseRear + Overhang };
-            for (var k = 0; k < 2; k++)
-            {
-                var za = zs[k];
-                var zb = zs[k + 1];
-                var ya = RoofY(za, t);
-                var yb = RoofY(zb, t);
-                Face(b, new Vector3(x, ya, za), new Vector3(x, yb, zb), new Vector3(x, yb + Parapet, zb), new Vector3(x, ya + Parapet, za),
-                    Vector3.right * sign);
-            }
+            // 四隅の隅石。320×180 では角の明るい縁になる
+            Quoins(b, HouseWest, HouseEast, HouseFront, HouseRear, Eaves);
         }
 
         static float RoofY(float z, float tan)
@@ -183,8 +137,8 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>
-        /// 石版の屋根。妻の立ち上がりの内側に、正面と裏の二つの斜面。
-        /// 軒は Overhang だけ出して、軒先の小口と軒裏も張る。棟に棟石
+        /// 白い石版の屋根。妻の立ち上がりの内側に、正面と裏の二つの斜面。
+        /// 軒は Overhang だけ出して、軒先の小口と軒裏も張る。棟にも白い石版
         /// </summary>
         static void HouseRoof(Banks b)
         {
@@ -209,8 +163,8 @@ namespace HalfAware.EditorTools
                 // 雨樋
                 b.Iron.Box(new Vector3((x0 + x1) * 0.5f, yEave - 0.16f, zEave + side * 0.05f), new Vector3(x1 - x0 + 0.1f, 0.11f, 0.12f));
             }
-            // 棟石
-            b.Dressed.Box(new Vector3((x0 + x1) * 0.5f, Ridge + 0.04f, RidgeZ), new Vector3(x1 - x0, 0.16f, 0.30f));
+            // 棟の石版
+            b.Slate.Box(new Vector3((x0 + x1) * 0.5f, Ridge + 0.04f, RidgeZ), new Vector3(x1 - x0, 0.16f, 0.30f));
         }
 
         /// <summary>両妻の煙突。妻の立ち上がりの上に石の胴を立て、笠石と土管を二本ずつ</summary>
@@ -251,7 +205,7 @@ namespace HalfAware.EditorTools
         /// z が一定の壁の窓。sign は壁の外の向き（正面は -1、裏は +1）。
         ///
         /// 石の抜け（側・下・上の面）の奥に暗い室内の面、その手前の両脇にカーテン。
-        /// 開口の中に白い窓枠と、幅のある窓は真ん中に石の桟。外には石の窓台と、上に水切り（hood mould）
+        /// 開口の中に白い窓枠と、幅のある窓は真ん中に太い縦の框。外には石の窓台と、側と上に平らな砂岩の枠
         /// </summary>
         static void WindowZ(Banks b, float z, int sign, Vector4 w)
         {
@@ -283,14 +237,14 @@ namespace HalfAware.EditorTools
             // 桟の横。上の欄間を仕切る
             b.Paint.Box(new Vector3(w.x, y0 + (y1 - y0) * 0.68f, fz), new Vector3(w.y, 0.04f, 0.04f));
             if (w.y > 0.9f)
-                b.Dressed.Box(new Vector3(w.x, (y0 + y1) * 0.5f, z - s * 0.08f), new Vector3(0.11f, y1 - y0, 0.16f));
+                b.Paint.Box(new Vector3(w.x, (y0 + y1) * 0.5f, fz), new Vector3(0.09f, y1 - y0, 0.07f));
             else
                 b.Paint.Box(new Vector3(w.x, (y0 + y1) * 0.5f, fz), new Vector3(0.04f, y1 - y0, 0.04f));
-            // 窓台と水切り
-            b.Dressed.Box(new Vector3(w.x, y0 - 0.04f, z + s * 0.04f), new Vector3(w.y + 0.16f, 0.09f, 0.14f));
-            b.Dressed.Box(new Vector3(w.x, y1 + 0.10f, z + s * 0.04f), new Vector3(w.y + 0.26f, 0.08f, 0.10f));
-            b.Dressed.Box(new Vector3(x0 - 0.09f, y1 + 0.02f, z + s * 0.04f), new Vector3(0.08f, 0.18f, 0.10f));
-            b.Dressed.Box(new Vector3(x1 + 0.09f, y1 + 0.02f, z + s * 0.04f), new Vector3(0.08f, 0.18f, 0.10f));
+            // 窓台と、側と上の枠
+            b.Dressed.Box(new Vector3(w.x, y0 - 0.04f, z + s * 0.04f), new Vector3(w.y + 0.30f, 0.10f, 0.14f));
+            b.Dressed.Box(new Vector3(w.x, y1 + 0.09f, z + s * 0.01f), new Vector3(w.y + 0.28f, 0.18f, 0.06f));
+            b.Dressed.Box(new Vector3(x0 - 0.07f, (y0 + y1) * 0.5f, z + s * 0.01f), new Vector3(0.14f, y1 - y0, 0.06f));
+            b.Dressed.Box(new Vector3(x1 + 0.07f, (y0 + y1) * 0.5f, z + s * 0.01f), new Vector3(0.14f, y1 - y0, 0.06f));
         }
 
         /// <summary>x が一定の壁（西の妻）の窓。WindowZ を 90 度回した形</summary>
@@ -317,8 +271,10 @@ namespace HalfAware.EditorTools
             b.Paint.Box(new Vector3(fx, (y0 + y1) * 0.5f, z0 + 0.03f), new Vector3(0.05f, y1 - y0, 0.06f));
             b.Paint.Box(new Vector3(fx, (y0 + y1) * 0.5f, z1 - 0.03f), new Vector3(0.05f, y1 - y0, 0.06f));
             b.Paint.Box(new Vector3(fx, (y0 + y1) * 0.5f, w.x), new Vector3(0.04f, y1 - y0, 0.04f));
-            b.Dressed.Box(new Vector3(x + s * 0.04f, y0 - 0.04f, w.x), new Vector3(0.14f, 0.09f, w.y + 0.16f));
-            b.Dressed.Box(new Vector3(x + s * 0.04f, y1 + 0.10f, w.x), new Vector3(0.10f, 0.08f, w.y + 0.26f));
+            b.Dressed.Box(new Vector3(x + s * 0.04f, y0 - 0.04f, w.x), new Vector3(0.14f, 0.10f, w.y + 0.30f));
+            b.Dressed.Box(new Vector3(x + s * 0.01f, y1 + 0.09f, w.x), new Vector3(0.06f, 0.18f, w.y + 0.28f));
+            b.Dressed.Box(new Vector3(x + s * 0.01f, (y0 + y1) * 0.5f, z0 - 0.07f), new Vector3(0.06f, y1 - y0, 0.14f));
+            b.Dressed.Box(new Vector3(x + s * 0.01f, (y0 + y1) * 0.5f, z1 + 0.07f), new Vector3(0.06f, y1 - y0, 0.14f));
         }
 
         /// <summary>
@@ -370,7 +326,7 @@ namespace HalfAware.EditorTools
             return pivot;
         }
 
-        /// <summary>玄関。石の戸枠に、上へ石の庇を持ち送りで。戸は閉じる</summary>
+        /// <summary>玄関。石の戸枠に、上へ白い石版の庇を石の持ち送りで。戸は閉じる</summary>
         static void FrontDoor(Transform parent, Banks b)
         {
             const float wide = 1.0f;
@@ -378,8 +334,8 @@ namespace HalfAware.EditorTools
             Doorway(b, HouseFront, -1, FrontDoorX, wide, high);
             // 丁番は西の抜けの縁。子の -z（外）が路地の側を向くよう、そのまま置く
             Leaf(parent, "FrontDoor", new Vector3(FrontDoorX - wide * 0.5f + 0.02f, 0.01f, HouseFront + 0.14f), 0f, wide - 0.04f, high - 0.02f);
-            // 石の庇
-            b.Dressed.Box(new Vector3(FrontDoorX, high + 0.42f, HouseFront - 0.3f), new Vector3(wide + 0.8f, 0.12f, 0.62f));
+            // 庇
+            b.Slate.Box(new Vector3(FrontDoorX, high + 0.42f, HouseFront - 0.3f), new Vector3(wide + 0.8f, 0.12f, 0.62f));
             foreach (var dx in new[] { -0.55f, 0.55f })
             {
                 b.Dressed.Box(new Vector3(FrontDoorX + dx, high + 0.26f, HouseFront - 0.14f), new Vector3(0.12f, 0.22f, 0.28f));
@@ -703,6 +659,32 @@ namespace HalfAware.EditorTools
                 var bump = 0.06f + Hash(seed, i) * 0.14f;
                 b.Hedge.BoxOpenBottom(at + Vector3.up * (high + bump * 0.5f - 0.02f), new Vector3(thick * 0.86f, bump, len / n * 0.9f), rot);
             }
+        }
+
+        /// <summary>頭を斜めに刈った生け垣。high0 から high1 へ下げ、頭にだけ小さな不揃いを付ける</summary>
+        static void SlopedHedge(Banks b, Vector3 from, Vector3 to, float high0, float high1, float thick, int seed)
+        {
+            var run = to - from;
+            var dir = run.normalized;
+            var across = Vector3.Cross(Vector3.up, dir) * (thick * 0.5f);
+            var n = Mathf.Max(2, Mathf.RoundToInt(run.magnitude / 0.25f));
+            System.Func<int, Vector3> foot = i => from + run * (i / (float)n);
+            System.Func<int, Vector3> up = i => Vector3.up * (Mathf.Lerp(high0, high1, i / (float)n) + (i == 0 || i == n ? 0f : (Hash(seed, i) - 0.5f) * 0.05f));
+            // 肩を落として、頭の角を丸く見せる
+            var shoulder = Vector3.down * 0.07f;
+            for (var i = 0; i < n; i++)
+            {
+                Vector3 a = foot(i), c = foot(i + 1), ua = up(i), uc = up(i + 1);
+                foreach (var s in new[] { -1f, 1f })
+                {
+                    var o = across * s;
+                    Face(b.Hedge, a + o, c + o, c + o + uc + shoulder, a + o + ua + shoulder, o);
+                    Face(b.Hedge, a + o + ua + shoulder, c + o + uc + shoulder, c + o * 0.6f + uc, a + o * 0.6f + ua, o + Vector3.up * thick);
+                }
+                Face(b.Hedge, a - across * 0.6f + ua, c - across * 0.6f + uc, c + across * 0.6f + uc, a + across * 0.6f + ua, Vector3.up);
+            }
+            Face(b.Hedge, from - across, from + across, from + across + up(0) + shoulder, from - across + up(0) + shoulder, -dir);
+            Face(b.Hedge, to - across, to + across, to + across + up(n) + shoulder, to - across + up(n) + shoulder, dir);
         }
 
         /// <summary>丸く刈ったツゲの玉。向きを変えた箱を二つ重ねて角を丸める</summary>

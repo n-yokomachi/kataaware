@@ -13,6 +13,7 @@ namespace HalfAware.EditorTools
     /// 二本の柱に張った長い物干しに色の混じった洗濯物、物置。花は暖かい色（赤・橙・黄）</description></item>
     /// <item><term>家 B</term><description>庭いじりの長い年寄りの家。野菜の畝と豆の支柱、薪の山、冷床、ベンチ、
     /// リンゴの木。花は冷たい色（青・紫・白）。**路地の側の垣は低い**（片割れの裏庭の白いパラソルが覗く）</description></item>
+    /// <item><term>脇の小さな庭</term><description>路地から垣越しに覗ける四つ（<see cref="PeekGardens"/>）。家 A の西と家 C の東には、片割れの庭と似た日除けと椅子</description></item>
     /// <item><term>家 C・D</term><description>前庭と、路地から見える庭の端（家の脇の板の塀と木戸、その上に覗く木）まで</description></item>
     /// </list>
     /// 植え込みは片割れの庭と同じ <see cref="Border"/> と <see cref="Palette"/> で、家ごとに Palette を替える。
@@ -29,6 +30,8 @@ namespace HalfAware.EditorTools
         const int SwToyBlue = 16, SwToyRed = 17, SwLog = 18, SwPlastic = 19, SwSheet = 20, SwShirt = 21, SwPink = 22, SwLogEnd = 23;
         // 片割れの庭のアーチの横の小物（2026-09-27）。日に焼けたチークのベンチ、セージ色のオベリスク、手押し車の緑、鳥の餌
         const int SwSilver = 24, SwSage = 25, SwBarrow = 26, SwSeed = 27;
+        // 脇の小さな庭の日除けと椅子の布。生成り、くすんだ緑、藍の縞
+        const int SwCanvas = 28, SwSageCloth = 29, SwStripe = 30;
 
         /// <summary>升の色。sRGB。並びは上の番号と同じ</summary>
         static readonly Color[] Swatches =
@@ -40,6 +43,7 @@ namespace HalfAware.EditorTools
             new Color(0.12f, 0.32f, 0.70f), new Color(0.86f, 0.30f, 0.12f), new Color(0.40f, 0.28f, 0.18f), new Color(0.22f, 0.46f, 0.24f),
             new Color(0.93f, 0.93f, 0.90f), new Color(0.46f, 0.62f, 0.80f), new Color(0.92f, 0.62f, 0.70f), new Color(0.70f, 0.56f, 0.38f),
             new Color(0.60f, 0.57f, 0.51f), new Color(0.50f, 0.58f, 0.50f), new Color(0.20f, 0.36f, 0.27f), new Color(0.62f, 0.50f, 0.30f),
+            new Color(0.80f, 0.71f, 0.53f), new Color(0.50f, 0.60f, 0.52f), new Color(0.26f, 0.36f, 0.52f),
         };
 
         const int SwatchCell = 8;
@@ -133,6 +137,130 @@ namespace HalfAware.EditorTools
             YardA(b);
             YardB(b);
             YardSouth(b);
+            PeekGardens(parent, b);
+        }
+
+        // ---- 路地から垣越しに覗ける脇の庭 --------------------------------------------------
+
+        /// <summary>
+        /// 似た庭の日除けの所に置く空の物の名の頭と、片割れの庭の白いパラソルの所に置く空の物の名の頭。
+        /// 演出が名前で探す。日除けの形は素材ごとの一枚へ焼くので、位置だけを空の物で残す
+        /// </summary>
+        public const string EchoFaintName = "EchoFaint", EchoTrueName = "EchoTrue";
+
+        /// <summary>
+        /// 格子戸へ歩く途中で、路地から垣越しに覗ける脇の庭。西から順に、
+        /// 家 A の西（生成りのパラソルと白い椅子）、家 C の東（緑と生成りの縞のパラソルと白い椅子）、
+        /// 家 D の西（木のベンチと刈り込みの鉢）、家 B の東（縞の布の低い椅子）。
+        /// 初めの二つは片割れの庭と似せる。**白いパラソルは片割れの庭だけにする。**
+        /// 家 B の東は、片割れの白いパラソルを路地から見る線の下に収まる低い物だけ
+        /// </summary>
+        static void PeekGardens(Transform parent, Banks b)
+        {
+            Shade(parent, b, "A", new Vector3(-45.0f, 0f, 7.3f), 1.25f, SwCanvas, SwCanvas, new[] { 215f, 330f, 80f },
+                new[] { new Vector4(-65.5f, -57.5f, -2.8f, 3.2f), new Vector4(-57.5f, -48.5f, -2.8f, -0.2f), new Vector4(-48.5f, -28f, -2.8f, 3.2f) });
+            Shade(parent, b, "C", new Vector3(-40.1f, 0f, -6.5f), 1.15f, SwCanvas, SwSageCloth, new[] { 150f, 30f },
+                new[] { new Vector4(-60.5f, -37.5f, -2.8f, 3.2f), new Vector4(-26.5f, -20f, -2.8f, 3.2f) });
+
+            // 家 D の西。木のベンチと、両脇の鉢に、幹を立てて頭を玉に刈った木
+            var bench = new Vector3(-17.6f, 0f, -7.5f);
+            Tint(b.Swatch, bench + new Vector3(0f, 0.45f, 0f), new Vector3(1.3f, 0.05f, 0.45f), Quaternion.identity, SwBench);
+            Tint(b.Swatch, bench + new Vector3(0f, 0.80f, -0.22f), new Vector3(1.3f, 0.36f, 0.05f), Quaternion.identity, SwBench);
+            foreach (var dx in new[] { -0.6f, 0.6f })
+            {
+                Tint(b.Swatch, bench + new Vector3(dx, 0.49f, -0.22f), new Vector3(0.07f, 0.98f, 0.07f), Quaternion.identity, SwBench);
+                Tint(b.Swatch, bench + new Vector3(dx, 0.32f, 0.18f), new Vector3(0.07f, 0.64f, 0.07f), Quaternion.identity, SwBench);
+            }
+            foreach (var at in new[] { new Vector3(-18.2f, 0f, -6.2f), new Vector3(-17.0f, 0f, -6.2f) })
+            {
+                Prism(b.Clay, at, 0.17f, 0.34f, 8, 0.22f);
+                Beam(b.Bark, at + Vector3.up * 0.34f, at + Vector3.up * 1.0f, 0.04f, 0.04f);
+                Prism(b.Yew, at + Vector3.up * 0.92f, 0.18f, 0.24f, 8, 0.32f);
+                Prism(b.Yew, at + Vector3.up * 1.16f, 0.32f, 0.26f, 8, 0.16f);
+            }
+
+            // 家 B の東。縞の布の低い椅子を二つ、路地の方へ
+            Deckchair(b, new Vector3(-11.6f, 0f, 7.6f), 205f);
+            Deckchair(b, new Vector3(-10.4f, 0f, 8.0f), 190f);
+        }
+
+        /// <summary>
+        /// 似た庭の日除けの卓。八枚の布の傘（二色を交互に）と木の柱、白い卓と椅子（<see cref="Chair"/>。片割れの庭と同じ形）。
+        /// 椅子は chairs の向き（度。卓の東から北回り）に。傘の芯に EchoFaint の空の物を置く
+        /// </summary>
+        static void Shade(Transform parent, Banks b, string tag, Vector3 at, float r, int cloth0, int cloth1, float[] chairs, Vector4[] from)
+        {
+            const float rim = 2.05f;
+            const float apex = 2.55f;
+            var top = at + Vector3.up * apex;
+            for (var i = 0; i < 8; i++)
+            {
+                var a0 = Mathf.PI * 2f * i / 8f;
+                var a1 = Mathf.PI * 2f * (i + 1) / 8f;
+                var p0 = at + new Vector3(Mathf.Cos(a0) * r, rim, Mathf.Sin(a0) * r);
+                var p1 = at + new Vector3(Mathf.Cos(a1) * r, rim, Mathf.Sin(a1) * r);
+                var mid = (a0 + a1) * 0.5f;
+                var side = new Vector3(Mathf.Cos(mid), 0f, Mathf.Sin(mid));
+                var c = i % 2 == 0 ? cloth0 : cloth1;
+                var drop = Vector3.down * 0.13f;
+                TintFace(b.Swatch, p0, p1, top, top, side + Vector3.up * 1.4f, c);
+                TintFace(b.Swatch, p0, p1, top, top, -side - Vector3.up * 1.4f, c);
+                TintFace(b.Swatch, p0 + drop, p1 + drop, p1, p0, side, c);
+                TintFace(b.Swatch, p0 + drop, p1 + drop, p1, p0, -side, c);
+            }
+            Tint(b.Swatch, at + Vector3.up * ((apex + 0.12f) * 0.5f), new Vector3(0.05f, apex + 0.12f, 0.05f), Quaternion.identity, SwBench);
+            Prism(b.Paint, at + Vector3.up * 0.70f, 0.42f, 0.03f, 10);
+            for (var i = 0; i < 3; i++)
+            {
+                var a = Mathf.PI * 2f * i / 3f + 0.3f;
+                Beam(b.Paint, at + Vector3.up * 0.70f, at + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 0.32f, 0.03f, 0.03f);
+            }
+            foreach (var deg in chairs)
+            {
+                var a = deg * Mathf.Deg2Rad;
+                var foot = at + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 0.80f;
+                Chair(b.Paint, foot, Quaternion.LookRotation(at - foot, Vector3.up));
+            }
+            var echo = Child(parent, EchoFaintName + tag);
+            echo.position = at + Vector3.up * ((rim + apex) * 0.5f);
+            foreach (var box in from) EchoRange(echo, box);
+        }
+
+        /// <summary>
+        /// 演出が反応できる立ち位置の箱を echo の子に置く（<see cref="EchoFrom"/>）。box は上から見た x の小・大、z の小・大。
+        /// 目の高さ 1.66 m から日除けの布が家と垣に隠れずに見える所だけを囲む
+        /// </summary>
+        static void EchoRange(Transform echo, Vector4 box)
+        {
+            var t = Child(echo, "EchoFrom" + (echo.childCount + 1));
+            t.position = new Vector3((box.x + box.y) * 0.5f, 0f, (box.z + box.w) * 0.5f);
+            t.localScale = new Vector3(box.y - box.x, 1f, box.w - box.z);
+        }
+
+        /// <summary>縞の布を張った低い木の椅子。yaw の +z が前</summary>
+        static void Deckchair(Banks b, Vector3 foot, float yaw)
+        {
+            var rot = Quaternion.Euler(0f, yaw, 0f);
+            System.Func<float, float, float, Vector3> at = (x, y, z) => foot + rot * new Vector3(x, y, z);
+            foreach (var x in new[] { -0.28f, 0.28f })
+            {
+                Beam(b.Bark, at(x, 0.02f, 0.45f), at(x, 0.92f, -0.45f), 0.035f, 0.035f);
+                Beam(b.Bark, at(x * 0.86f, 0.02f, -0.35f), at(x * 0.86f, 0.42f, 0.42f), 0.035f, 0.035f);
+            }
+            // 布は前の横木から垂れて背の頭へ上がる。幅を五本の縞に分ける
+            var line = new[] { new Vector2(0.42f, 0.40f), new Vector2(0.12f, 0.27f), new Vector2(-0.14f, 0.42f), new Vector2(-0.45f, 0.90f) };
+            for (var s = 0; s < 5; s++)
+            {
+                var x0 = -0.24f + s * 0.096f;
+                var x1 = x0 + 0.096f;
+                for (var k = 0; k + 1 < line.Length; k++)
+                {
+                    var c = s % 2 == 0 ? SwStripe : SwSheet;
+                    var n = rot * new Vector3(0f, 1f, 0.6f);
+                    TintFace(b.Swatch, at(x0, line[k].y, line[k].x), at(x1, line[k].y, line[k].x), at(x1, line[k + 1].y, line[k + 1].x), at(x0, line[k + 1].y, line[k + 1].x), n, c);
+                    TintFace(b.Swatch, at(x0, line[k].y, line[k].x), at(x1, line[k].y, line[k].x), at(x1, line[k + 1].y, line[k + 1].x), at(x0, line[k + 1].y, line[k + 1].x), -n, c);
+                }
+            }
         }
 
         /// <summary>
@@ -285,7 +413,7 @@ namespace HalfAware.EditorTools
                 if (at.z < 0f) Beam(b.Bark, at, at + new Vector3(0.05f, 1.35f, 0.02f), 0.18f, 0.16f);
         }
 
-        /// <summary>小さな物置。板張りの切妻に黒いフェルトの屋根、妻に戸。戸の色は升で</summary>
+        /// <summary>小さな物置。板張りの切妻に白い石版の屋根、妻に戸。戸の色は升で</summary>
         static void SimpleShed(Banks b, float x0, float x1, float z0, float z1, float ridge, int door)
         {
             var eaves = ridge - 0.5f;
@@ -300,7 +428,7 @@ namespace HalfAware.EditorTools
             {
                 var xe = side < 0f ? x0 - 0.15f : x1 + 0.15f;
                 var ye = eaves - 0.15f * (ridge - eaves) / (xm - x0);
-                Face(b.Iron, new Vector3(xe, ye, z0 - 0.15f), new Vector3(xe, ye, z1 + 0.15f), new Vector3(xm, ridge + 0.02f, z1 + 0.15f), new Vector3(xm, ridge + 0.02f, z0 - 0.15f), new Vector3(side, 2f, 0f));
+                Face(b.Slate, new Vector3(xe, ye, z0 - 0.15f), new Vector3(xe, ye, z1 + 0.15f), new Vector3(xm, ridge + 0.02f, z1 + 0.15f), new Vector3(xm, ridge + 0.02f, z0 - 0.15f), new Vector3(side, 2f, 0f));
                 Face(b.Iron, new Vector3(xe, ye - 0.04f, z0 - 0.15f), new Vector3(xe, ye - 0.04f, z1 + 0.15f), new Vector3(xm, ridge - 0.02f, z1 + 0.15f), new Vector3(xm, ridge - 0.02f, z0 - 0.15f), new Vector3(-side, -2f, 0f));
             }
             // 戸は家の側（路地に近い側）の妻に
@@ -364,7 +492,7 @@ namespace HalfAware.EditorTools
         };
 
         /// <summary>家 C の前庭。白とアジサイの青。背の高い物は置かない</summary>
-        static readonly Palette BrickPlan = new Palette
+        static readonly Palette HarlPlan = new Palette
         {
             Mid = new[] { Kind.Hydrangea, Kind.EchWhite, Kind.Rosemary },
             MidW = new[] { 2.5f, 1.5f, 1f },
@@ -396,7 +524,7 @@ namespace HalfAware.EditorTools
         {
             return new List<Border>
             {
-                AlongX("AFront", PlotAWest + 1.0f, -34.0f - 0.7f, NorthEdge + 0.85f, 6.35f, FrontWarmPlan, 401),
+                AlongX("AFront", -42.6f, -34.0f - 0.7f, NorthEdge + 0.85f, 6.35f, FrontWarmPlan, 401),
                 AlongX("AWingFront", -34.0f + 0.7f, PlotAEast - 0.5f, NorthEdge + 0.85f, 8.15f, FrontWarmPlan, 403),
                 AlongZ("AWest", 17.8f, 34.6f, PlotAWest + 1.6f, PlotAWest + 0.6f, WarmPlan, 405),
                 AlongX("ABack", PlotAWest + 1.5f, -32.0f, 34.2f, BackHedge - 0.55f, WarmPlan, 407),
@@ -413,9 +541,9 @@ namespace HalfAware.EditorTools
         {
             return new List<Border>
             {
-                AlongX("CFront0", PlotCWest + 1.0f, -47.5f - 0.85f, -NorthEdge - 0.85f, -6.95f, BrickPlan, 421),
-                AlongX("CFront1", -47.5f + 0.85f, PlotCEast - 0.6f, -NorthEdge - 0.85f, -6.95f, BrickPlan, 423),
-                AlongX("DFront0", PlotDWest + 0.6f, -10.6f - 0.75f, -NorthEdge - 0.9f, -6.35f, MixPlan, 425),
+                AlongX("CFront0", PlotCWest + 1.0f, -47.5f - 0.85f, -NorthEdge - 0.85f, -6.95f, HarlPlan, 421),
+                AlongX("CFront1", -47.5f + 0.85f, -42.2f, -NorthEdge - 0.85f, -6.95f, HarlPlan, 423),
+                AlongX("DFront0", -16.4f, -10.6f - 0.75f, -NorthEdge - 0.9f, -6.35f, MixPlan, 425),
                 AlongX("DFront1", -10.6f + 0.75f, PlotDEast - 0.5f, -NorthEdge - 0.9f, -6.35f, MixPlan, 427),
             };
         }
@@ -458,7 +586,7 @@ namespace HalfAware.EditorTools
             }
             foreach (var r in DoorRoses)
                 WallRose(g, new Vector3(r.x, 0f, r.y), Vector3.right, r.w, Kind.Roses);
-            // 家 B の正面の壁のバラ（茅の軒の下）と、家 A の西の妻のアイビー、家 D の壁のアイビー
+            // 家 B の正面の壁のバラ（軒の下）と、家 A の西の妻のアイビー、家 D の壁のアイビー
             for (var k = 0; k < 3; k++)
                 Flat(g, Kind.Roses, new Vector3(-21.4f + k * 3.2f, 0.05f, 6.2f - 0.07f), new Vector3(0.4f, 0f, 0f), Vector3.up * 1.3f);
             for (var k = 0; k < 4; k++)

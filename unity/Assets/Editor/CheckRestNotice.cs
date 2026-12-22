@@ -81,11 +81,12 @@ namespace HalfAware.EditorTools
             var took = script.Find(RoomIds.Cigarette).Lines;
             log.AppendLine(Shot(dir, "r1d_cigarette_page_daze" + Pct(deepest), player, null, h => h.SetSubtitle(took.Count > 0 ? took[0] : "", SubtitleKind.Line, true)));
 
-            // 2. 一服の途中。吸い終えた所（一段下げた濃さ）と、吐き終わり
-            Daze(shallow * dso.FindProperty("afterDrag").floatValue);
+            // 2. 一服の途中。必要な長さの半分まで吸った所と吸い終えた所
+            var afterBlow = dso.FindProperty("afterBlow").floatValue;
+            Daze(SmokeHold.Daze(shallow, afterBlow, 0.5f, 1f));
             log.AppendLine(Shot(dir, "r2_smoke_after_drag", player, null, null));
             Look(player, foot, seatEye, limit, 0f, 0f);
-            Daze(shallow * dso.FindProperty("afterBlow").floatValue);
+            Daze(shallow * afterBlow);
             log.AppendLine(Shot(dir, "r2b_smoke_after_blow", player, null, null));
 
             // 2c. 一服の間の右手。指に挟んだ煙草

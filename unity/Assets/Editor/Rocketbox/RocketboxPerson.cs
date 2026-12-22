@@ -11,7 +11,7 @@ namespace HalfAware.EditorTools.Rocketbox
     /// 組み合わせることもできる。Rocketbox の女性は骨の並びと束ねた姿勢が同じ（どの骨も 0.3 mm 以内）なので、
     /// 別の人の頭や髪を、体の人の骨にそのまま載せられる。組み合わせたメッシュは <see cref="RocketboxCompose"/> が作る。
     ///
-    /// 決まった二人は、主人公 <see cref="Face14Hair14BodySports02"/> と片割れ <see cref="Face14Hair14MadeDress"/>（主人公の <see cref="TwinPerson"/>）。
+    /// 決まった二人は、主人公 <see cref="Face14Hair14BodySports02"/> と片割れ <see cref="Face14Hair14GardenWear"/>（主人公の <see cref="TwinPerson"/>）。
     /// ほかの組み合わせは撮り比べた候補で、撮り比べの道具（<see cref="All"/> を回すメニュー）のために残してある
     /// </summary>
     public sealed class RocketboxPerson
@@ -32,7 +32,7 @@ namespace HalfAware.EditorTools.Rocketbox
         public RocketboxPerson HeadFrom { get { return FaceFrom; } }
 
         /// <summary>
-        /// 目の玉の絵の虹彩の位置と半径（頭のテクスチャの UV）。塗らない。撮り比べで虹彩の画素を測る印と、
+        /// 目の玉の絵の虹彩の位置と半径（頭のテクスチャの UV）。琥珀色を塗る所と、撮り比べで虹彩の画素を測る印と、
         /// 目の玉に艶を持たせる範囲にだけ使う
         /// </summary>
         public Vector2 IrisUv = new Vector2(0.2634f, 0.0675f);
@@ -85,6 +85,8 @@ namespace HalfAware.EditorTools.Rocketbox
         /// （体の人の面の残し方・頭の面の切り方・服の面の組の名は、ワンピースと同じ流れを通る）
         /// </summary>
         public bool GardenWear;
+        /// <summary>ワンピースの上にシャツを羽織る（<see cref="RocketboxOverShirt"/>）。<see cref="MadeDress"/> も立てて使う</summary>
+        public bool OverShirt;
         /// <summary>
         /// 一から作る革のライダースジャケット（<see cref="RocketboxJacket"/>）を着せる。組み立てで体の根の子の Jacket に付け、
         /// 着る・脱ぐは <see cref="HalfAware.Garment"/> で切り替える（体の面はそのまま残す）
@@ -160,6 +162,8 @@ namespace HalfAware.EditorTools.Rocketbox
         {
             k.blackenKnit = true;
             k.hairLowest = 0.17f;
+            // 場面 1 の独白「黒い髪に琥珀色の目」。0 で元の灰緑に戻る
+            k.irisTint = 1f;
             // 元の模型は口が少し開いていて、斜めから歯が見える。2.5 度で唇が軽く合う（4 度で下唇が潰れ、6 度で上唇を突き抜けた）
             k.jawClose = 2.5f;
             // 鼻を目立たなくする: 中（陰影・高さ・小鼻）に、小さな暗い所を寄せる・鼻のまわりだけぼかすを重ねる
@@ -362,27 +366,29 @@ namespace HalfAware.EditorTools.Rocketbox
         }
 
         /// <summary>
-        /// 片割れ（U。オーナーが決めた）: 女大 14 の顔と髪（元の茶）に、一から作った白いロングワンピース（<see cref="RocketboxDress"/>、参考画像）を着せた人。
-        /// 腕と手は女大 18、膝から下は女大 19（Party_02）の素足と紐のサンダル（茶に塗る）。華奢「強」。模型ごと裏返して組み立てる。
-        /// 麦わら帽子は Look.hat で被せる（既定は被らない）
+        /// 場面 6（庭の記憶）で水を撒く女性（過去の主人公）: 女大 14 の顔と髪（黒）に、一から作った白いロングワンピース（<see cref="RocketboxDress"/>、参考画像）を着せ、
+        /// オリーブ色のシャツ（<see cref="RocketboxOverShirt"/>）を前を開けて羽織らせた人。
+        /// 腕と手は女大 18、膝から下は女大 19（Party_02）の素足と紐のサンダル（茶に塗る）。華奢「強」。
+        /// 模型は裏返さない（黒子は本人の左、口元の左下）。革の上着は着ない（シナリオ設計書 1 節）
         /// </summary>
         public static readonly RocketboxPerson Face14Hair14MadeDress =
-            Legs(MadeDressOn(Dress(Compose("Face14_Hair14_MadeDress", "女大 14 の顔と髪、一から作ったワンピース（片割れ）", Adult14, Party01), OutfitMadeDress)), Party02, 0.50f);
+            Legs(MadeDressOn(Dress(Compose("Face14_Hair14_MadeDress", "女大 14 の顔と髪、一から作ったワンピースに羽織るシャツ（場面 6 の過去の主人公）", Adult14, Party01), OutfitMadeDress)), Party02, 0.50f);
 
         static RocketboxPerson MadeDressOn(RocketboxPerson p)
         {
             p.MadeDress = true;
+            p.OverShirt = true;
             p.Slim = true;
             return p;
         }
 
         /// <summary>
-        /// 場面 6（庭の記憶）で水を撒く女性（過去の主人公）: 片割れと同じ体（女大 18 の腕と手、膝から下は女大 19 の素足と紐のサンダル、華奢「強」）に、
-        /// 女大 14 の顔と髪（黒）と、一から作ったオリーブ色の半袖のシャツと生成りの長いスカート（<see cref="RocketboxGardenWear"/>）。
-        /// 模型は裏返さない（黒子は本人の左、口元の左下）。上着は着ない（シナリオ設計書 1 節）
+        /// 片割れ: 場面 6 の女性と同じ体（女大 18 の腕と手、膝から下は女大 19 の素足と紐のサンダル、華奢「強」）に、女大 14 の顔と髪（元の茶）と、
+        /// 一から作った淡い青灰の亜麻のブラウスと紺の長いスカート（<see cref="RocketboxGardenWear"/>）を着せた人。サンダルは低いヒールの付いた形（女大 19 の元の形）。
+        /// 模型ごと裏返して組み立てる。麦わら帽子は Look.hat で被せる（既定は被らない）
         /// </summary>
         public static readonly RocketboxPerson Face14Hair14GardenWear =
-            Legs(GardenWearOn(Dress(Compose("Face14_Hair14_GardenWear", "女大 14 の顔と髪（黒）、一から作ったシャツと長いスカート（場面 6 の過去の主人公）", Adult14, Party01), OutfitGardenWear)), Party02, 0.50f);
+            Legs(GardenWearOn(Dress(Compose("Face14_Hair14_GardenWear", "女大 14 の顔と髪、一から作ったブラウスと長いスカート（片割れ）", Adult14, Party01), OutfitGardenWear)), Party02, 0.50f);
 
         static RocketboxPerson GardenWearOn(RocketboxPerson p)
         {
@@ -392,14 +398,14 @@ namespace HalfAware.EditorTools.Rocketbox
             return p;
         }
 
-        /// <summary>場面 6 の女性の服: 胸元（女大 14 の頭の面の中のトップスとネックレス）は肌で塗り、腕と脚の肌を頭の肌に揃える。髪は主人公と同じ黒。サンダルは茶</summary>
+        /// <summary>片割れの服: 胸元（女大 14 の頭の面の中のトップスとネックレス）は肌で塗り、腕と脚の肌を頭の肌に揃える。髪は 14 の元の茶。サンダルは茶</summary>
         static void OutfitGardenWear(RocketboxPaint.Look k)
         {
             k.blackenKnit = false;
             k.shirt = false;
             k.chestSkin = true;
             k.matchSkinAll = true;
-            k.naturalHair = false;
+            k.naturalHair = true;
             k.brownShoes = true;
         }
 
@@ -423,14 +429,14 @@ namespace HalfAware.EditorTools.Rocketbox
             return p;
         }
 
-        /// <summary>片割れ（U）の服: 胸元（女大 14 の頭の面の中のトップスとネックレス）は肌で塗り、腕と脚の肌を頭の肌に揃える。髪は 14 の元の茶。サンダルは茶</summary>
+        /// <summary>場面 6 の女性の服: 胸元（女大 14 の頭の面の中のトップスとネックレス）は肌で塗り、腕と脚の肌を頭の肌に揃える。髪は主人公と同じ黒。サンダルは茶</summary>
         static void OutfitMadeDress(RocketboxPaint.Look k)
         {
             k.blackenKnit = false;
             k.shirt = false;
             k.chestSkin = true;
             k.matchSkinAll = true;
-            k.naturalHair = true;
+            k.naturalHair = false;
             k.brownShoes = true;
         }
 
@@ -457,8 +463,8 @@ namespace HalfAware.EditorTools.Rocketbox
         public static readonly RocketboxPerson Face14Hair14BodySports02Slim =
             SlimOn(BodyChest(Dress(Compose("Face14_Hair14_BodySports02_Slim", "女大 14 の顔と髪をスポーツ 02 の体に、華奢（主人公の候補）", Adult14, Sports02), OutfitProtagonistSports02)));
 
-        /// <summary>片割れ（<see cref="Face14Hair14MadeDress"/> と同じ人）。主人公の <see cref="TwinPerson"/> に据え、髪を 14 の元の茶にする</summary>
-        public static readonly RocketboxPerson Face14Hair14Twin = Twin(Face14Hair14BodySports02, Face14Hair14MadeDress);
+        /// <summary>片割れ（<see cref="Face14Hair14GardenWear"/> と同じ人）。主人公の <see cref="TwinPerson"/> に据え、髪を 14 の元の茶にする</summary>
+        public static readonly RocketboxPerson Face14Hair14Twin = Twin(Face14Hair14BodySports02, Face14Hair14GardenWear);
 
         /// <summary>
         /// 主人公の候補: スポーツ 02 の顔に女大 14 の髪（頭の面の髪の所と前髪の塊、髪の房）をかつらとして合わせた人。体は女大 14（前の主人公の服）。

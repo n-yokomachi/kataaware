@@ -18,12 +18,12 @@ namespace HalfAware.EditorTools
         const string Path = "Assets/Data/NoticeScript.asset";
 
         /// <summary>
-        /// 庭の記憶の主の端末の場所（仮）。村の作りに合わせた、コッツウォルズ寄りのイングランドの架空の村。
-        /// 原作のエディンバラ近郊は使わない（シナリオ設計 11.2、2026-09-27）
+        /// 庭の記憶の主の端末の場所。原作の「エディンバラから少し離れた田舎町」に合わせた、イースト・ロージアンの架空の町
+        /// （docs/superpowers/specs/2026-12-22-original-text-design.md の 1 節）
         /// </summary>
-        public const string Village = "ロウアー・ハザーウィック";
-        /// <summary>村のある州（仮）。コッツウォルズの丘の西側</summary>
-        public const string County = "グロスターシャー";
+        public const string Village = "ラマーカーク";
+        /// <summary>町のある州。エディンバラの東の麦畑の丘</summary>
+        public const string County = "イースト・ロージアン";
         /// <summary>明けたところで出す 1 ページ（場面 1 の冒頭と同じ出し方。NoticeDirector が出す）</summary>
         public static readonly string[] OpeningLines =
         {
@@ -60,7 +60,7 @@ namespace HalfAware.EditorTools
                     "記憶の日時: " + GardenMemory.Stamp + "\n" +
                     "所在地: " + Village + "（" + County + "）\n" +
                     "切断: 接続先から",
-                    "アクセスログを見るとやはりイングランドの田舎、グロスターから少し離れた村だ。",
+                    "アクセスログを見るとやはりスコットランド、エディンバラから少し離れた田舎町だ。",
                 };
             }
         }

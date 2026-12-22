@@ -43,7 +43,7 @@ namespace HalfAware.EditorTools
             {
                 new Spot { Name = "room", Scene = "Room", View = TitleShots.ViewOf(TitleBackdrop.Room), Way = Way.Game },
                 new Spot { Name = "alley", Scene = "Alley", View = TitleShots.ViewOf(TitleBackdrop.Alley), Way = Way.Game },
-                // 路地の途中から東へ。電話ボックスと茅葺きと朝の空
+                // 路地の途中から東へ。電話ボックスと白い屋根と朝の空
                 new Spot { Name = "village", Scene = "Village", View = lane, Way = Way.Game },
                 new Spot { Name = "estate", Scene = "Dive", View = TitleShots.ViewOf(TitleBackdrop.Dive), Way = Way.Dive },
                 // 運転席の目から前を。帯 0（倫敦の市街の夜、雨）を当てる

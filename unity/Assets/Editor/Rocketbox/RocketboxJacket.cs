@@ -312,7 +312,7 @@ namespace HalfAware.EditorTools.Rocketbox
             }
         }
 
-        static long EdgeKey(int a, int b)
+        internal static long EdgeKey(int a, int b)
         {
             return a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a;
         }

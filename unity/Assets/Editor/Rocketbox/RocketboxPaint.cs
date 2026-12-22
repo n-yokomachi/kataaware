@@ -9,7 +9,7 @@ namespace HalfAware.EditorTools.Rocketbox
     /// 値はすべて <see cref="Look"/> にあり、後から直せる。今の二人（女大 14 の頭）に使うのは次の所:
     ///
     /// - 髪を黒に（主人公だけ。頭のテクスチャの頭皮の髪と、透けの絵の髪の房。毛筋の明暗は残す）。片割れは元の茶のまま（naturalHair）
-    /// - 目は元の色のまま（目の色は変えない。虹彩は目の玉の部品で、左右の目が頭のテクスチャの同じ一枚の目の絵を使う）
+    /// - 目は茶に近い琥珀色（場面 1 の独白「黒い髪に琥珀色の目」。<see cref="Look.irisTint"/> を 0 にすると元の灰緑。虹彩は目の玉の部品で、左右の目が頭のテクスチャの同じ一枚の目の絵を使う）
     /// - 黒子（口の端の少し下の外。主人公は本人の左 = −x、片割れは模型ごと裏返して右 = +x）
     /// - 美人への弱めの手入れ（肌のむら、目元、眉、唇、頬から顎の陰り）と、鼻を目立たなくする手入れ
     /// - 体の人が別のとき、腕・脚・胸元の肌を頭の肌に揃える。主人公の胸元のネックレス、片割れの茶のサンダル
@@ -31,6 +31,9 @@ namespace HalfAware.EditorTools.Rocketbox
             public float hairLo = 0.06f, hairHi = 0.52f, hairGamma = 1.25f;
             [Tooltip("頭のテクスチャで髪と見なす明るさ。ぼかした明度が cut より暗ければ髪、fade より明るければ肌")]
             public float hairCut = 0.38f, hairFade = 0.50f;
+            [Tooltip("虹彩を琥珀色に塗る量（0 で元の色のまま）と、虹彩の色・縁の色（sRGB）")]
+            public float irisTint = 0f;
+            public Color irisColour = new Color(0.50f, 0.27f, 0.09f), irisRim = new Color(0.10f, 0.05f, 0.025f);
             [Tooltip("眉を髪に合わせて暗くする量（0〜1）")]
             public float browDarken = 0.40f;
             [Tooltip("頭のテクスチャで髪と見なす一番低い所（目の高さから下へ m）。これより下の暗い所は胸元の影などとして外す。長い髪の人は大きく")]
@@ -340,7 +343,7 @@ namespace HalfAware.EditorTools.Rocketbox
         /// twin なら黒子を本人の右（+x）へ（<see cref="BuildRocketboxProtagonist.TwinMode.MoleOnly"/> のときだけ。今の片割れは模型ごと裏返すので false で描く）。
         /// 黒子の所は moleUnderLip なら口の端の少し下の外（今の二人）、そうでなければ目の下
         /// </summary>
-        /// <param name="irisUv">目の玉の絵の虹彩の中心（UV）。塗らない。印の絵で虹彩を測るのにだけ使う</param>
+        /// <param name="irisUv">目の玉の絵の虹彩の中心（UV）</param>
         public static HeadResult Head(Color[] src, Surface s, Anchors a, Look k, bool twin, Vector2 irisUv, float irisRadius)
         {
             var n = s.N;
@@ -685,7 +688,7 @@ namespace HalfAware.EditorTools.Rocketbox
             // 6c. ネックレス（元の鎖を消した後に描き直す）
             Necklace(px, s, a, k);
 
-            // 7. 虹彩は塗らない。印の絵のために、瞳の外から虹彩の縁までの輪だけを覚える
+            // 7. 虹彩。元の筋の明暗を残して琥珀色を掛け、縁を濃くする（縮めた時に白目と混ざって白っぽくならないように）。瞳の外から縁までの輪は印の絵のために覚える
             var irisMask = new bool[n * n];
             {
                 var cx = irisUv.x * n;
@@ -696,7 +699,20 @@ namespace HalfAware.EditorTools.Rocketbox
                     for (var x = Mathf.Max(0, (int)cx - reach); x <= Mathf.Min(n - 1, (int)cx + reach); x++)
                     {
                         var r = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(cx, cy));
-                        if (r < R && r > R * 0.33f) irisMask[y * n + x] = true;
+                        var i = y * n + x;
+                        if (r < R && r > R * 0.33f) irisMask[i] = true;
+                        if (k.irisTint <= 0f || r > R * 1.12f) continue;
+                        var was = px[i];
+                        var lum = was.r * 0.3f + was.g * 0.59f + was.b * 0.11f;
+                        // 光の点は残す
+                        var glint = Smooth(0.62f, 0.85f, lum);
+                        var hue = k.irisColour * Mathf.Lerp(0.55f, 1.35f, Mathf.Clamp01(lum / 0.5f));
+                        hue = Color.Lerp(hue, k.irisRim, Smooth(0.62f, 0.95f, r / R));
+                        // 瞳は元の黒のまま
+                        var w = k.irisTint * Smooth(0.26f, 0.40f, r / R) * Smooth(1.12f, 1.0f, r / R) * (1f - glint);
+                        var c = Color.Lerp(was, hue, w);
+                        c.a = was.a;
+                        px[i] = c;
                     }
             }
 
@@ -1544,7 +1560,7 @@ namespace HalfAware.EditorTools.Rocketbox
             return HueNear(h * 360f, 20f, 15f, 6f) * Band(sat, 0.16f, 0.22f, 0.62f, 0.70f) * Smooth(0.25f, 0.35f, v);
         }
 
-        static Vector3 Lin(Color c)
+        internal static Vector3 Lin(Color c)
         {
             return new Vector3(Mathf.GammaToLinearSpace(c.r), Mathf.GammaToLinearSpace(c.g), Mathf.GammaToLinearSpace(c.b));
         }

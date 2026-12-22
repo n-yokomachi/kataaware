@@ -44,7 +44,7 @@ namespace HalfAware.EditorTools
                 // 1b は少し歩いて振り返り、路肩に寄せて停めた車と麦畑の未舗装路（場面 8 の最後の帯）を
                 new View("1_arrive", BuildVillage.ArriveAt + new Vector3(0.22f, 1.6f, -0.03f), BuildVillage.ArriveYaw, 3f),
                 new View("1b_back", new Vector3(-69.5f, 1.6f, -0.6f), 262f, 3f),
-                // 2. 路地の途中。家 A の前から東へ。電話ボックスと家 B の茅葺きが見える
+                // 2. 路地の途中。家 A の前から東へ。電話ボックスと家 B が見える
                 new View("2_lane", new Vector3(-44f, 1.6f, 0.4f), 80f, 2f),
                 // 3. 家 B と片割れの家のあいだ越しに、片割れの裏庭の白いパラソル
                 new View("3_parasol", new Vector3(-12.5f, 1.6f, 1.6f), 34f, -1f),
