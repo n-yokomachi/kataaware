@@ -17,7 +17,7 @@ namespace HalfAware
     /// 時間とドローコールの計測、画面の保存はブラウザの側（<c>tools/web-bench/run.mjs</c>）が行う。
     ///
     /// URL の引数:
-    /// <c>only=alley</c> 名の頭が一致する位置だけ／<c>vary=noshadow,nocopy</c> 同じ位置で設定を変えた計測を追加／<c>settle=3</c> 計測の前に待つ秒数／<c>frames=180</c> 計測するフレーム数
+    /// <c>only=alley</c> 名の頭が一致する位置だけ／<c>vary=noshadow,shadow25x2</c> 同じ位置で設定を変えた計測を追加（<see cref="Change"/>）／<c>settle=3</c> 計測の前に待つ秒数／<c>frames=180</c> 計測するフレーム数
     /// </summary>
     [DefaultExecutionOrder(20000)]
     public sealed class WebBench : MonoBehaviour
@@ -231,11 +231,21 @@ namespace HalfAware
                 asset.shadowDistance = 0f;
                 return () => asset.shadowDistance = kept;
             }
-            if (what == "shadow2")
+            if (what.StartsWith("shadow"))
             {
-                var kept = asset.shadowCascadeCount;
-                asset.shadowCascadeCount = 2;
-                return () => asset.shadowCascadeCount = kept;
+                // shadow25x2 なら、影を 25 m まで、カスケード 2 段で落とす
+                var parts = what.Substring(6).Split('x');
+                int metres, steps;
+                if (parts.Length != 2 || !int.TryParse(parts[0], out metres) || !int.TryParse(parts[1], out steps)) return null;
+                var distance = asset.shadowDistance;
+                var cascades = asset.shadowCascadeCount;
+                asset.shadowDistance = metres;
+                asset.shadowCascadeCount = steps;
+                return () =>
+                {
+                    asset.shadowDistance = distance;
+                    asset.shadowCascadeCount = cascades;
+                };
             }
             if (what == "nocopy")
             {
