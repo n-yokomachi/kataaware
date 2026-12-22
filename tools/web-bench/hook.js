@@ -9,6 +9,8 @@
   let gl = null;
   let timer = null;
   let now = null;
+  // リンクしたシェーダーの原文。shaders.json を作るため（run.mjs の --shaders）
+  bench.programs = [];
   let shot = null;
   let polled = [];
   let last = 0;
@@ -53,6 +55,19 @@
       wrap("bindFramebuffer", () => { count.passes++; });
       wrap("useProgram", () => { count.programs++; });
       wrap("bufferSubData", (a) => { count.upload += a[4] || (a[2] && a[2].byteLength) || 0; });
+      bench.attributes = attributes;
+      const sources = new WeakMap();
+      const parts = new WeakMap();
+      const part = (program) => parts.get(program) || parts.set(program, { shaders: [], bound: {} }).get(program);
+      wrap("shaderSource", (a) => { sources.set(a[0], a[1]); });
+      wrap("attachShader", (a) => { part(a[0]).shaders.push(a[1]); });
+      wrap("bindAttribLocation", (a) => { part(a[0]).bound[a[2]] = a[1]; });
+      wrap("linkProgram", (a) => {
+        const { shaders, bound } = part(a[0]);
+        const text = {};
+        for (const s of shaders) text[gl.getShaderParameter(s, gl.SHADER_TYPE) === gl.VERTEX_SHADER ? "vertex" : "fragment"] = sources.get(s);
+        bench.programs.push({ ...text, bound: { ...bound } });
+      });
       for (const kind in kinds)
         for (const name of kinds[kind]) {
           const real = gl[name];
