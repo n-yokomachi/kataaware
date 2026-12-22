@@ -294,6 +294,18 @@ namespace HalfAware
         /// <summary>独白・言葉のページ（段の中で 0 から）。出していなければ -1</summary>
         public int Page { get { return page; } }
 
+        /// <summary>テーブルの独白のページの数。文面が無ければ0。<see cref="MemoryEcho"/>が読む</summary>
+        public int TablePages { get { return TableLines.Count; } }
+
+        /// <summary>裏口の戸が開いたか。戸の音を鳴らすフレームでtrueになる。<see cref="MemoryEcho"/>が読む</summary>
+        public bool DoorOpened { get { return doorOpened; } }
+
+        /// <summary>プレイヤー。<see cref="MemoryEcho"/>が目と足元を読む</summary>
+        public PlayerController Player { get { return player; } }
+
+        /// <summary>画面の表示。<see cref="MemoryEcho"/>が霞を書く</summary>
+        public HudView Hud { get { return hud; } }
+
         /// <summary>クリアの印を付けたか</summary>
         public bool Cleared { get { return cleared; } }
 
@@ -363,6 +375,7 @@ namespace HalfAware
             }
             Hide();
             beat = Beat.Waiting;
+            if (GetComponent<MemoryEcho>() == null) gameObject.AddComponent<MemoryEcho>();
             if (!ReunionHandoff.Take()) return;
             // 場面 10 の頭から。セーブの流れ（sceneLoaded）が場面の番号を 10 にするよう、ここで立てる
             fromHead = true;

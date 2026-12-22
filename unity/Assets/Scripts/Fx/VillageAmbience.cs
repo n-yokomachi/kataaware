@@ -74,6 +74,9 @@ namespace HalfAware
         /// </summary>
         public float Duck { get; set; } = 1f;
 
+        /// <summary>夕方の鳥の声の素材。音源が無ければnull。場面9の<see cref="MemoryEcho"/>が短く鳴らすために読む</summary>
+        public AudioClip EveningClip { get { return evening != null ? evening.clip : null; } }
+
         /// <summary>夕方の鳥の声を鳴らす大きさ。夕方だけ birds、朝は 0</summary>
         public static float Birds(VillageHour.Hour h, float birds)
         {
