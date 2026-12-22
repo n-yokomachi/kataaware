@@ -32,6 +32,10 @@ namespace HalfAware
             public float pitch;
             /// <summary>カメラを動かさず、場面が決めた画角のまま計測する</summary>
             public bool asIs;
+            /// <summary>場面の動きが落ち着くまで、settle に加えて待つ秒数</summary>
+            public float wait;
+            /// <summary>場面の状態。セーブから戻すときと同じ JSON。車内を走行中の帯から始めるために使う</summary>
+            public string state;
 
             public View(string name, string entry, float x, float y, float z, float yaw, float pitch)
             {
@@ -41,9 +45,11 @@ namespace HalfAware
                 this.yaw = yaw;
                 this.pitch = pitch;
                 asIs = false;
+                wait = 0f;
+                state = null;
             }
 
-            public View(string name, string entry)
+            public View(string name, string entry, float wait = 0f, string state = null)
             {
                 this.name = name;
                 this.entry = entry;
@@ -51,6 +57,8 @@ namespace HalfAware
                 yaw = 0f;
                 pitch = 0f;
                 asIs = true;
+                this.wait = wait;
+                this.state = state;
             }
         }
 
@@ -59,6 +67,7 @@ namespace HalfAware
             new View("title", "Title"),
             new View("room", "Room", 1.50f, 1.6f, -0.9f, -12f, 4f),
             new View("alley_wide", "Alley", 0f, 1.7f, -2.9f, 0f, -14f),
+            new View("alley_play", "Alley"),
             new View("alley_start", "Alley", 0f, 1.65f, -2.9f, 0f, 4f),
             new View("alley_down", "Alley", 0f, 1.65f, 6f, 0f, 24f),
             new View("alley_back", "Alley", 0f, 1.65f, 22f, 240f, 0f),
@@ -71,11 +80,14 @@ namespace HalfAware
             new View("garden_evening", SceneMenu.Garden, -1.66f, 1.25f, 17.95f, 18f, 2f),
             new View("notice", "Notice"),
             new View("drive_garage", "Drive", 4.1f, 1.7f, -6.8f, 345f, 6f),
-            new View("drive", "Drive"),
+            new View("drive_city", "Drive", 4f, "{\"aboard\":true,\"band\":0}"),
+            new View("drive_night", "Drive", 4f, "{\"aboard\":true,\"band\":1}"),
+            new View("drive_dawn", "Drive", 4f, "{\"aboard\":true,\"band\":2}"),
             new View("village_lane", "Village", -44f, 1.6f, 0.4f, 80f, 0f),
             new View("village_arch", "Village", -3.85f, 1.6f, 20.6f, 12f, 6f),
-            new View("village_terrace", "Village", 1.9f, 1.6f, 25.2f, 190f, 7f),
-            new View("ending", "Ending"),
+            new View("village_terrace", "Village", 3.4f, 1.7f, 19.6f, 325f, 6f),
+            new View("reunion", SceneMenu.Reunion, 4f),
+            new View("ending", "Ending", 12f),
         };
 
         string only = string.Empty;
@@ -85,6 +97,7 @@ namespace HalfAware
 
         bool placing;
         View view;
+        DazeVolume daze;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Begin()
@@ -123,7 +136,7 @@ namespace HalfAware
             foreach (var v in Views)
             {
                 if (only.Length > 0 && !v.name.StartsWith(only)) continue;
-                if (v.entry != entry)
+                if (v.entry != entry || v.state != null)
                 {
                     entry = v.entry;
                     placing = false;
@@ -132,6 +145,8 @@ namespace HalfAware
                 view = v;
                 placing = !v.asIs;
                 Quiet(!v.asIs);
+                if (v.state != null) Put(v.state);
+                if (v.wait > 0f) yield return new WaitForSecondsRealtime(v.wait);
                 yield return Measure(v.name);
                 foreach (var change in vary)
                 {
@@ -185,9 +200,19 @@ namespace HalfAware
             }
         }
 
+        /// <summary>場面を途中の状態に置く。セーブから戻すときと同じ口を使う</summary>
+        static void Put(string state)
+        {
+            var drive = FindFirstObjectByType<DriveDirector>();
+            if (drive != null) drive.Restore(state);
+        }
+
         void LateUpdate()
         {
             if (!placing) return;
+            // 目覚めの眩暈が残っていると、画面がぼけて見比べられない
+            if (daze == null) daze = FindFirstObjectByType<DazeVolume>();
+            if (daze != null) daze.Clear();
             var eye = Camera.main;
             if (eye == null) return;
             eye.transform.SetPositionAndRotation(view.at, Quaternion.Euler(view.pitch, view.yaw, 0f));

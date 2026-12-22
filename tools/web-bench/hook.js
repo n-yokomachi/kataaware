@@ -2,6 +2,7 @@
 // - requestAnimationFrame の 1 回の長さ＝1 フレームの CPU の時間
 // - EXT_disjoint_timer_query_webgl2 で 1 フレームの GPU の時間
 // - WebGL の描く命令の数・ポリゴン数・描く先の切り替えの数
+// - 100 ms を超えたフレームは、WebGL のどの呼び出しで何 ms 止まったかの内訳（long の spent）
 // [BENCH] の begin から end までを一つの計測としてまとめ、end の直後のフレームの画面を保存する
 (() => {
   const bench = (window.__bench = { results: [], marks: [], shots: {}, done: false, errors: [] });
@@ -13,6 +14,19 @@
   let last = 0;
   const zero = () => ({ draws: 0, tris: 0, passes: 0, programs: 0, upload: 0 });
   let count = zero();
+  // 呼び出しごとに止まった時間と回数。1 フレームごとに 0 へ戻す
+  let spent = {};
+  const kinds = {
+    compile: ["compileShader", "shaderSource", "createShader", "attachShader"],
+    link: ["linkProgram"],
+    status: ["getProgramParameter", "getShaderParameter", "getProgramInfoLog", "getShaderInfoLog", "getActiveUniform", "getActiveUniforms",
+      "getActiveUniformBlockParameter", "getActiveUniformBlockName", "getUniformLocation", "getAttribLocation", "getActiveAttrib", "getUniformBlockIndex"],
+    texture: ["texImage2D", "texSubImage2D", "texStorage2D", "texImage3D", "texSubImage3D", "texStorage3D", "compressedTexImage2D",
+      "compressedTexSubImage2D", "compressedTexSubImage3D", "generateMipmap"],
+    buffer: ["bufferData", "bufferSubData"],
+    draw: ["drawElements", "drawArrays", "drawElementsInstanced", "drawArraysInstanced"],
+    wait: ["finish", "flush", "readPixels", "clientWaitSync", "getError", "checkFramebufferStatus", "getBufferSubData"],
+  };
 
   const context = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (type, attributes) {
@@ -39,6 +53,19 @@
       wrap("bindFramebuffer", () => { count.passes++; });
       wrap("useProgram", () => { count.programs++; });
       wrap("bufferSubData", (a) => { count.upload += a[4] || (a[2] && a[2].byteLength) || 0; });
+      for (const kind in kinds)
+        for (const name of kinds[kind]) {
+          const real = gl[name];
+          if (typeof real !== "function") continue;
+          gl[name] = function (...a) {
+            const from = performance.now();
+            const back = real.apply(gl, a);
+            const into = spent[kind] || (spent[kind] = { ms: 0, n: 0 });
+            into.ms += performance.now() - from;
+            into.n++;
+            return back;
+          };
+        }
     }
     return made;
   };
@@ -54,6 +81,7 @@
         gl.beginQuery(timer.TIME_ELAPSED_EXT, query);
       }
       count = zero();
+      spent = {};
       const from = performance.now();
       callback(time);
       const took = performance.now() - from;
@@ -69,7 +97,7 @@
           now.gap.push(from - last);
           for (const k in count) now[k].push(count[k]);
         }
-      } else if (took > 100) bench.marks.push({ phase: "long", ms: took });
+      } else if (took > 100) bench.marks.push({ phase: "long", at: from, ms: took, spent, draws: count.draws });
       last = from;
       if (shot && gl) {
         bench.shots[shot] = gl.canvas.toDataURL("image/png");

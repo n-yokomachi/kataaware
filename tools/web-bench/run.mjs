@@ -80,6 +80,14 @@ const rows = bench.results.map((r) => ({
   lights: r.info.lights,
   skinned: r.info.skinned,
 }));
+// 100 ms を超えて止まったフレームを、直前に読んでいた場面ごとに並べる
+const kinds = ["compile", "link", "status", "texture", "buffer", "draw", "wait"];
+const stops = [];
+let place = "起動";
+for (const m of bench.marks) {
+  if (m.phase === "load") place = m.name;
+  if (m.phase === "long") stops.push({ place, ...m });
+}
 const files = fs.readdirSync(path.join(option.build, "Build")).map((f) => ({ file: f, bytes: fs.statSync(path.join(option.build, "Build", f)).size }));
 const table = [
   `GPU: ${bench.gpu}（時間の計測 ${bench.timer ? "あり" : "無し"}）、キャンバス ${width}×${height}、${new Date(started).toISOString()}`,
@@ -92,6 +100,14 @@ const table = [
   "| 場面 | 読み込みで止まる秒 | 最初のフレームの秒 |",
   "|---|--:|--:|",
   ...bench.marks.filter((m) => m.phase === "loaded").map((m) => `| ${m.name} | ${m.load.toFixed(2)} | ${m.first.toFixed(2)} |`),
+  "",
+  "| 止まったフレーム（100 ms 以上） | ms | コンパイル | リンク | 結果待ち | テクスチャ | バッファ | 描く命令 | 同期待ち | それ以外 | ドローコール |",
+  "|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|",
+  ...stops.map((m) => {
+    const parts = kinds.map((k) => (m.spent && m.spent[k]) || { ms: 0, n: 0 });
+    const rest = m.ms - parts.reduce((sum, p) => sum + p.ms, 0);
+    return `| ${m.place} | ${m.ms.toFixed(0)} | ${parts.map((p) => p.ms.toFixed(0) + "（" + p.n + "）").join(" | ")} | ${rest.toFixed(0)} | ${m.draws} |`;
+  }),
   "",
   ...files.map((f) => `- ${f.file}: ${(f.bytes / 1048576).toFixed(2)} MB`),
   "",
