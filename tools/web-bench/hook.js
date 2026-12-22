@@ -47,6 +47,8 @@
   window.requestAnimationFrame = (callback) =>
     next((time) => {
       let query = null;
+      // callback の中で計測が終わると now は null になるので、始める前に取っておく
+      const into = now;
       if (gl && timer && now) {
         query = gl.createQuery();
         gl.beginQuery(timer.TIME_ELAPSED_EXT, query);
@@ -57,7 +59,7 @@
       const took = performance.now() - from;
       if (query) {
         gl.endQuery(timer.TIME_ELAPSED_EXT);
-        polled.push({ query, into: now });
+        polled.push({ query, into });
       }
       if (now) {
         // 計測の始まりのフレームは、数を数える処理が混ざるので捨てる
