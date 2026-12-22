@@ -68,6 +68,10 @@ namespace HalfAware
         float booted = -1f;
         float offset;
         bool scrolling;
+        // 流れの速さの倍率。1が元の速さで0は停止
+        float pace = 1f;
+        float paceTarget = 1f;
+        float paceSeconds;
 
         /// <summary>もう灯っているか</summary>
         public bool Lit { get { return booted >= 0f && ScreenBoot.Lit(booted); } }
@@ -98,10 +102,26 @@ namespace HalfAware
         /// <summary>文字を流すか</summary>
         public void Scroll(bool on) { scrolling = on; }
 
+        /// <summary>
+        /// 流れの速さの倍率をseconds秒かけてtargetへ近づける。0で止まり1で元の速さに戻る。
+        /// 場面3の主人公は思考でリストを送っている。考え事に沈むとリストが止まる（<see cref="ConnectDirector"/>）。
+        /// <see cref="Scroll"/>はその場で切り替える。こちらは流れている途中からなだらかに止めて止まった所からなだらかに戻す
+        /// </summary>
+        public void Pace(float target, float seconds)
+        {
+            paceTarget = Mathf.Clamp01(target);
+            paceSeconds = Mathf.Max(0f, seconds);
+            if (paceSeconds <= 0f) pace = paceTarget;
+        }
+
+        /// <summary>いまの流れの速さの倍率。動作確認から読む</summary>
+        public float PaceNow { get { return pace; } }
+
         void Update()
         {
             if (booted >= 0f && !ScreenBoot.Lit(booted)) booted += Time.deltaTime;
-            if (scrolling) offset += scrollSpeed * Time.deltaTime;
+            pace = ScrollPace.Step(pace, paceTarget, paceSeconds, Time.deltaTime);
+            if (scrolling) offset += scrollSpeed * ScrollPace.Speed(pace) * Time.deltaTime;
             Paint(booted < 0f ? 0f : ScreenBoot.Level(booted));
         }
 

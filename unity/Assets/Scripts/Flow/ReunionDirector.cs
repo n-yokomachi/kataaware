@@ -18,14 +18,20 @@ namespace HalfAware
     /// 1. 裏口の戸の音が鳴って戸が内へ回る。村の曲を絞り（鳥の声だけ残す）、目は片割れの顔へ向いて追う。片割れが戸口の暗がりから出てきて、
     ///    プレイヤーから <see cref="stopApart"/> の所で立ち止まる。歩く間は足元から小さな足音
     /// 2. 片割れが手で口元を覆い（<see cref="MouthPose"/>）、頭を傾けて目を伏せ、一歩踏み出す。このあいだ見回しと歩きは封じる
-    /// 3. 封じを解く。片割れは卓を回り込んでプレイヤーの方へ寄ってくる（プレイヤーが動かなくても寄る。寄れば早く進む）
+    /// 3. 封じを解く。片割れは卓を回り込んでプレイヤーの方へ寄ってくる（プレイヤーが動かなくても寄る。寄れば早く進む）。
+    ///    目と顔の距離が場面6の記憶の切れた距離（<see cref="GardenMemoryDirector.CutDistance"/>）を初めて切ると
+    ///    村の環境音と片割れの足音が場面6と同じ秒で0まで細る。少しおいて元へ戻る（<see cref="ThinBeats"/>）。片割れは止まらずに近づく
     /// 4. 目と顔が <see cref="meetDistance"/> まで近づくと、歩きと見回しを封じ、片割れがもう半歩寄って、手を頬へ伸ばす（<see cref="CheekPose"/>）。
     ///    触れた所で場面 10 の曲を小さく入れる
     /// 5. モンタージュ。暗転を挟まない直の切り替え。(a) 場面 1 のモニターに映った自分（決まった秒）、(b) 片割れの口元（同じ構図。独白を E で送る）、
     ///    (c) 場面 6 の続きで振り返った女性の顔（聞き取れなかった言葉を E で送る）
     /// 6. 今の場面へ戻る（頬の手のまま）。最後の独白を E で送る
-    /// 7. 片割れの口が動いて名を呼ぶ（<see cref="Reunion.TwinSays"/>）。画面の右上に主人公の行（<see cref="Reunion.Row"/>）を出し、暗転まで残す
-    /// 8. E で暗転（環境音と場面 10 の曲も同じ秒で絞る）。クリアの印を付け、エンディング（<see cref="nextScene"/>）を読む。
+    /// 7. 片割れの口が動いて名を呼ぶ（<see cref="Reunion.TwinSays"/>）。口が止まると場面6と同じ案内「聞き返す」が出る。
+    ///    Eを押すと場面6と同じ身の乗り出しをする。乗り出しきった所で片割れがもう一度名を呼ぶ。
+    ///    同時に画面の右上へ主人公の行（<see cref="Reunion.Row"/>）を口の動きの長さで頭から1字ずつ出す。行は暗転まで残す。
+    ///    <see cref="askAgain"/>がfalseなら聞き返す操作は無い。1度目の呼びかけと同時に右上の行を出す
+    /// 8. 2度目の口の動きと身の戻りが両方終わってからEで暗転する。それまでのEは無視する。
+    ///    環境音と場面10の曲も黒へ落とすのと同じ秒で絞る。クリアの印を付けてエンディング（<see cref="nextScene"/>）を読む。
     ///    エンディングがまだ組み立ての一覧に無い間は、タイトルの画面へ戻る
     ///
     /// **村は場面 6・9・10 が同じシーン。** 場面 6（<see cref="GardenHandoff"/>）で入った時は何もしない。
@@ -33,7 +39,7 @@ namespace HalfAware
     /// テーブルの脇（<see cref="headSpot"/>）に裏口を向いて立たせて黒から明ける。戸は明け切ってから開く。
     ///
     /// **記憶するは場面 10 の頭を残す**（<see cref="ISceneMemory"/>）。場面 10 を流している間は <see cref="Settled"/> が false で、
-    /// 記憶するは場面の頭（場面 10、テーブルの脇）を書く。場面 9 の間は邪魔しない（テーブルの独白の間に思い出すと、テーブルを調べる前に戻る）。
+    /// 記憶するは場面の頭（場面 10、テーブルの脇）を書く。思い出した時も歩み寄りから通るので音が細る動きは通常と同じに起きる。場面 9 の間は邪魔しない（テーブルの独白の間に思い出すと、テーブルを調べる前に戻る）。
     ///
     /// エディタで撮るときは、<see cref="Begin"/>・<see cref="Step"/> を直に呼び、人の動き（<see cref="PersonMotion.Step"/>・<see cref="PersonMotion.Late"/>）は呼び手が回す
     /// </summary>
@@ -168,6 +174,12 @@ namespace HalfAware
         [Tooltip("封じを解いてから、片割れが歩み寄り始めるまで")]
         [SerializeField] float approachAfter = 0.8f;
 
+        [Header("記憶が切れた距離を越える")]
+        [Tooltip("環境音と足音が細りきってから0のままおく秒。細り始める距離と細くする秒は場面6（GardenMemoryDirector）の値を使う")]
+        [SerializeField] float thinHold = 0.35f;
+        [Tooltip("環境音と足音を元の大きさへ戻す秒")]
+        [SerializeField] float thinBack = 1.0f;
+
         [Header("表情")]
         [Tooltip("頭の傾け。度（口元を覆う段から頬の段まで）")]
         [SerializeField] float tiltDegrees = 7f;
@@ -179,8 +191,12 @@ namespace HalfAware
         [SerializeField] float mouthOpen = 7f;
         [Tooltip("名を呼ぶ口が動いている秒")]
         [SerializeField] float mouthSeconds = 0.7f;
-        [Tooltip("口が動き出してから、名を呼ぶ一行と右上の行を出すまで")]
+        [Tooltip("1度目の呼びかけで口が動き出してから名を呼ぶ一行を出すまで。聞き返しがオフなら右上の行も同時に出す")]
         [SerializeField] float callDelay = 0.25f;
+
+        [Header("聞き返す")]
+        [Tooltip("名を呼ばれた所で聞き返せるようにする。オフにすると1度目の呼びかけと同時に右上の行を出してEで暗転する")]
+        [SerializeField] bool askAgain = true;
 
         [Header("頬")]
         [Tooltip("目と片割れの顔が、上から見てこれより近づくと、歩きと見回しを封じる。m")]
@@ -246,6 +262,23 @@ namespace HalfAware
         float stepLeft;
         int stepNext;
         Vector3 lastTwin;
+        /// <summary>同じシーンの場面6の演出。距離と秒を同じ値にするために読む。無ければnull</summary>
+        GardenMemoryDirector garden;
+        /// <summary>音が細り始めてからの秒。細っていなければ-1</summary>
+        float thinClock = -1f;
+        bool thinned;
+        ThinBeats thin;
+        float duckFrom = 1f;
+        float stepsFrom;
+        /// <summary>聞き返す案内を出しているか</summary>
+        bool canAsk;
+        /// <summary>聞き返してからの秒。まだなら-1</summary>
+        float askClock = -1f;
+        /// <summary>聞き返した時の片割れの顔の方。水平で長さ1</summary>
+        Vector3 leanTo;
+        /// <summary>右上の行を出した字の数。まだなら-1</summary>
+        int rowShown = -1;
+        bool canClose;
         float mood;
         float lean;
         int frame = -1;
@@ -278,6 +311,18 @@ namespace HalfAware
         /// <summary>独白・言葉のページ（段の中で 0 から）。出していなければ -1</summary>
         public int Page { get { return page; } }
 
+        /// <summary>テーブルの独白のページの数。文面が無ければ0。<see cref="MemoryEcho"/>が読む</summary>
+        public int TablePages { get { return TableLines.Count; } }
+
+        /// <summary>裏口の戸が開いたか。戸の音を鳴らすフレームでtrueになる。<see cref="MemoryEcho"/>が読む</summary>
+        public bool DoorOpened { get { return doorOpened; } }
+
+        /// <summary>プレイヤー。<see cref="MemoryEcho"/>が目と足元を読む</summary>
+        public PlayerController Player { get { return player; } }
+
+        /// <summary>画面の表示。<see cref="MemoryEcho"/>が霞を書く</summary>
+        public HudView Hud { get { return hud; } }
+
         /// <summary>クリアの印を付けたか</summary>
         public bool Cleared { get { return cleared; } }
 
@@ -302,6 +347,18 @@ namespace HalfAware
                 return new Vector2(f.x - e.x, f.z - e.z).magnitude;
             }
         }
+
+        /// <summary>歩み寄りの間に音が細り始める距離。m。場面6の演出が無ければ場面6の既定値</summary>
+        public float ThinDistance { get { return garden != null ? garden.CutDistance : 1.75f; } }
+
+        /// <summary>環境音と足音を細くしているか（戻しきるまでtrue）。動作確認から読む</summary>
+        public bool Thinning { get { return thinClock >= 0f; } }
+
+        /// <summary>聞き返す案内を出していてEで聞き返せるか。動作確認から読む</summary>
+        public bool CanAsk { get { return beat == Beat.Words && canAsk; } }
+
+        /// <summary>名を呼ぶ一行をEで送って暗転へ進めるか。動作確認から読む</summary>
+        public bool CanClose { get { return beat == Beat.Words && page >= 0 && (!askAgain || canClose); } }
 
         /// <summary>片割れの顔の点（両目の真ん中。目の骨が無ければ頭の骨の少し上）</summary>
         public Vector3 Face()
@@ -341,6 +398,7 @@ namespace HalfAware
             }
             Hide();
             beat = Beat.Waiting;
+            if (GetComponent<MemoryEcho>() == null) gameObject.AddComponent<MemoryEcho>();
             if (!ReunionHandoff.Take()) return;
             // 場面 10 の頭から。セーブの流れ（sceneLoaded）が場面の番号を 10 にするよう、ここで立てる
             fromHead = true;
@@ -386,6 +444,9 @@ namespace HalfAware
         void OnDisable()
         {
             if (beat == Beat.Off) return;
+            EndThin();
+            // 身を乗り出している途中なら目を元の位置へ戻す
+            if (askClock >= 0f && !canClose && player != null) player.EyeOffset = Vector3.zero;
             Release();
         }
 
@@ -435,7 +496,7 @@ namespace HalfAware
                     if (press && Turn(Reunion.LastLines)) Call();
                     break;
                 case Beat.Words:
-                    Words(press);
+                    Words(dt, press);
                     break;
                 case Beat.Closing:
                     Closing(dt);
@@ -444,6 +505,7 @@ namespace HalfAware
             if (beat >= Beat.Door && beat < Beat.Closing)
             {
                 Hush(dt);
+                Thin(dt);
                 Express(dt);
                 Footsteps();
             }
@@ -534,6 +596,10 @@ namespace HalfAware
         /// </summary>
         public void Begin(float at)
         {
+            EndThin();
+            thinned = false;
+            garden = FindGarden();
+            ResetAsk();
             beat = Beat.Door;
             clock = at;
             beatClock = 0f;
@@ -709,6 +775,7 @@ namespace HalfAware
                 var look = TowardEye(at);
                 if (look.sqrMagnitude > 1e-6f) twin.transform.rotation = Quaternion.Euler(0f, Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg, 0f);
             }
+            if (!thinned && Apart <= ThinDistance) StartThin();
             // 片割れが繋がっていなければ（動作確認）、そのまま頬の段へ
             if (twin == null || Apart <= meetDistance) Meet();
         }
@@ -922,24 +989,119 @@ namespace HalfAware
             beat = Beat.Words;
             beatClock = 0f;
             page = -1;
+            ResetAsk();
+        }
+
+        void ResetAsk()
+        {
+            canAsk = false;
+            askClock = -1f;
+            rowShown = -1;
+            canClose = false;
         }
 
         /// <summary>
-        /// 口が動き出して <see cref="callDelay"/> 秒で、名を呼ぶ一行（記憶の頭の名を呼ぶ声と同じ帯）と右上の主人公の行を出す。E で暗転へ
+        /// 口が動き出して<see cref="callDelay"/>秒で名を呼ぶ一行（記憶の頭の名を呼ぶ声と同じ帯）を出す。
+        /// <see cref="askAgain"/>がfalseなら右上の主人公の行も同時に出してEで暗転へ進む。trueなら口が止まってから聞き返す案内を出す
         /// </summary>
-        void Words(bool press)
+        void Words(float dt, bool press)
         {
             if (page < 0)
             {
                 if (beatClock < callDelay) return;
                 page = 0;
                 var line = Reunion.TwinSays;
-                if (hud != null) hud.SetSubtitle(line, SubtitleKind.Line, true);
+                // 聞き返す時はこの字幕をEで送れないので送りの印を出さない
+                if (hud != null) hud.SetSubtitle(line, SubtitleKind.Line, !askAgain);
                 ConsoleLog.Said(line);
-                if (caption != null) caption.text = Reunion.Row;
+                if (!askAgain && caption != null) caption.text = Reunion.Row;
                 return;
             }
-            if (press) Close();
+            if (CanClose)
+            {
+                if (press) Close();
+                return;
+            }
+            if (askClock >= 0f)
+            {
+                AskedAgain(dt);
+                return;
+            }
+            if (!canAsk)
+            {
+                if (beatClock < mouthSeconds) return;
+                canAsk = true;
+                if (hud != null) hud.SetPrompt(HudView.Prompt(GardenMemoryDirector.AskAgain));
+                return;
+            }
+            if (!press) return;
+            canAsk = false;
+            askClock = 0f;
+            if (hud != null) { hud.SetSubtitle(null); hud.SetPrompt(null); }
+            // 向きは乗り出す前に決める。途中で測り直すと目が顔に近いので向きが揺れる
+            leanTo = player != null && player.Eye != null ? Flat(Face() - player.Eye.position).normalized : Vector3.zero;
+        }
+
+        /// <summary>
+        /// 聞き返した後の進行。身を乗り出して乗り出しきった所で2度目の呼びかけの字幕と右上の行を出し始める。
+        /// 口の動きと身の戻りが両方終わったら送りの印を付けてEで暗転へ進めるようにする
+        /// </summary>
+        void AskedAgain(float dt)
+        {
+            askClock += dt;
+            Lean();
+            var t = askClock - LeanForm.Out;
+            if (t < 0f) return;
+            // 右上の行をまだ出していなければ乗り出しきった最初のフレーム
+            if (rowShown < 0)
+            {
+                if (hud != null) hud.SetSubtitle(Reunion.TwinSays, SubtitleKind.Line, false);
+                ConsoleLog.Said(Reunion.TwinSays);
+            }
+            var row = Reunion.Row;
+            var n = RowType.Shown(t, mouthSeconds, row.Length);
+            if (n != rowShown)
+            {
+                rowShown = n;
+                if (caption != null) caption.text = RowType.Upto(row, n);
+            }
+            if (askClock < AskSeconds) return;
+            canClose = true;
+            if (player != null) player.EyeOffset = Vector3.zero;
+            if (hud != null) hud.SetSubtitle(Reunion.TwinSays, SubtitleKind.Line, true);
+        }
+
+        /// <summary>身の乗り出しの形。場面6と同じ値を使う</summary>
+        LeanShape LeanForm { get { return garden != null ? garden.LeanForm : LeanShape.Default; } }
+
+        /// <summary>聞き返してからEで暗転へ進めるようになるまでの秒</summary>
+        public float AskSeconds
+        {
+            get
+            {
+                var shape = LeanForm;
+                return shape.Out + Mathf.Max(mouthSeconds, shape.Hold + shape.Back);
+            }
+        }
+
+        /// <summary>
+        /// 目が片割れの顔の方へ少し出て戻る。場面6の身の乗り出しと同じ形（<see cref="LeanShape"/>）。
+        /// EyeOffsetは体から見たずれなので世界の向きを体の向きに直して渡す。見回しと歩きを封じている間もPlayerControllerが毎フレーム目に加える
+        /// </summary>
+        void Lean()
+        {
+            if (player == null) return;
+            player.EyeOffset = LeanForm.Offset(askClock, player.transform.InverseTransformDirection(leanTo));
+        }
+
+        /// <summary>名を呼ぶ口が動き出してからの秒。聞き返して乗り出しきった後は2度目の呼びかけの秒</summary>
+        float MouthClock
+        {
+            get
+            {
+                var leanOut = LeanForm.Out;
+                return askClock >= leanOut ? askClock - leanOut : beatClock;
+            }
         }
 
         // ---- 音と表情 -------------------------------------------------------------
@@ -959,6 +1121,52 @@ namespace HalfAware
         }
 
         /// <summary>
+        /// 同じシーンの場面6の演出。朝の村では無効になっているので無効の物も探す
+        /// </summary>
+        GardenMemoryDirector FindGarden()
+        {
+            foreach (var g in FindObjectsByType<GardenMemoryDirector>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (g.gameObject.scene == gameObject.scene) return g;
+            return null;
+        }
+
+        /// <summary>場面6の記憶の切れた距離を越えた。環境音と片割れの足音を細くし始める。場面10の間に一度だけ起きる</summary>
+        void StartThin()
+        {
+            thinned = true;
+            thin = new ThinBeats(garden != null ? garden.ThinSeconds : 0.3f, thinHold, thinBack);
+            thinClock = 0f;
+            duckFrom = ambience != null ? ambience.Duck : 1f;
+            stepsFrom = steps != null ? steps.volume : 0f;
+        }
+
+        /// <summary>
+        /// 細る、0のままおく、戻すを進める。頬の段へ進んでも戻しきるまで続ける。
+        /// 書くのは環境音の倍率と片割れの足音だけ。暮らしの音（<see cref="Hush"/>）と曲（<see cref="MusicBed"/>）は別の音源なので重ならない
+        /// </summary>
+        void Thin(float dt)
+        {
+            if (thinClock < 0f) return;
+            thinClock += dt;
+            if (thinClock >= thin.End) { EndThin(); return; }
+            SetThin(thin.Level(thinClock));
+        }
+
+        /// <summary>細る前の大きさへ戻して終える。細っていなければ何もしない</summary>
+        void EndThin()
+        {
+            if (thinClock < 0f) return;
+            thinClock = -1f;
+            SetThin(1f);
+        }
+
+        void SetThin(float k)
+        {
+            if (ambience != null) ambience.Duck = duckFrom * k;
+            if (steps != null) steps.volume = stepsFrom * k;
+        }
+
+        /// <summary>
         /// 片割れの表情。口元を覆い始める所から頬の段の終わりまで、頭を傾けて目を伏せ、眉の内を上げる（<see cref="MovedMood"/>）。
         /// 今の場面へ戻ってからは頭の傾きを戻し、名を呼ぶ所で口元を緩めて口を動かす（<see cref="EaseMood"/>）
         /// </summary>
@@ -975,10 +1183,10 @@ namespace HalfAware
             var ease = beat == Beat.Words ? Mathf.Clamp01(beatClock / Mathf.Max(0.05f, moodSeconds)) : 0f;
             twin.Mood(EaseMood, Gaze.Ease(ease));
             var open = 0f;
-            if (beat == Beat.Words && beatClock < mouthSeconds)
+            if (beat == Beat.Words && MouthClock < mouthSeconds)
             {
                 // 二つの音（ロ・ーズ）。こまに刻んで開け閉めする
-                var tick = Mathf.Floor(beatClock * PersonMotion.Fps);
+                var tick = Mathf.Floor(MouthClock * PersonMotion.Fps);
                 open = mouthOpen * Mathf.Abs(Mathf.Sin(tick / (PersonMotion.Fps * mouthSeconds) * Mathf.PI * 2f));
             }
             twin.Jaw(open);
@@ -1009,6 +1217,8 @@ namespace HalfAware
         {
             beat = Beat.Closing;
             beatClock = 0f;
+            // 音を細くする動きが残っていてもここからは暗転の絞りだけが音源に書く
+            thinClock = -1f;
             if (hud != null) hud.SetSubtitle(null);
             // 場面 10 の曲も、黒へ落とすのと同じ秒で消す。エンディングの曲はエンディングの場面が鳴らす
             MusicBed.FadeOut(blackSeconds);

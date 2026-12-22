@@ -322,12 +322,25 @@ namespace HalfAware.Tests
                 d.Step(10f, false);
                 Assert.AreEqual(ReunionDirector.Beat.Last, d.Current);
                 for (var i = 0; i < Reunion.LastLines.Length; i++) d.Step(0.1f, true);
-                // 片割れが名を呼ぶ。口が動き出して少し後に一行が出て、E で暗転
+                // 片割れが名を呼ぶ。口が動き出して少し後に一行が出る
                 Assert.AreEqual(ReunionDirector.Beat.Words, d.Current);
                 d.Step(0.1f, true);
                 Assert.AreEqual(ReunionDirector.Beat.Words, d.Current, "一行が出る前の E は送らない");
-                d.Step(0.5f, false);
+                d.Step(0.4f, false);
                 Assert.AreEqual(0, d.Page);
+                d.Step(0.1f, true);
+                Assert.AreEqual(ReunionDirector.Beat.Words, d.Current, "口が動いている間のEは送らない");
+                Assert.IsFalse(d.CanAsk);
+                // 口が止まると聞き返せる。Eを押しても暗転しない。片割れがもう一度呼ぶ
+                d.Step(0.5f, false);
+                Assert.IsTrue(d.CanAsk);
+                d.Step(0.1f, true);
+                Assert.IsFalse(d.CanAsk);
+                Assert.IsFalse(d.CanClose);
+                d.Step(d.AskSeconds * 0.5f, true);
+                Assert.AreEqual(ReunionDirector.Beat.Words, d.Current, "2度目の呼びかけの間のEは無視する");
+                d.Step(d.AskSeconds, false);
+                Assert.IsTrue(d.CanClose);
                 d.Step(0.1f, true);
                 Assert.AreEqual(ReunionDirector.Beat.Closing, d.Current);
                 // 黒へ落として、クリアの印を付ける。タイトルと終わりのクレジットはエンディングの場面が受け持つ
@@ -344,6 +357,68 @@ namespace HalfAware.Tests
             {
                 Object.DestroyImmediate(go);
             }
+        }
+
+        [Test]
+        public void TheHeroineRowComesOutWithTheSecondCall()
+        {
+            var go = new GameObject("ReunionDirector");
+            var text = new GameObject("Caption");
+            try
+            {
+                var d = AtTheCall(go, text, true, out var caption);
+                d.Step(0.3f, false);
+                Assert.AreEqual(0, d.Page);
+                d.Step(0.6f, false);
+                Assert.IsTrue(d.CanAsk);
+                Assert.AreEqual(string.Empty, caption.text, "1度目の呼びかけでは出さない");
+                d.Step(0.1f, true);
+                d.Step(0.75f, false);
+                StringAssert.Contains(RowType.Hidden, caption.text);
+                Assert.AreEqual(Reunion.Row, caption.text.Replace(RowType.Hidden, string.Empty));
+                d.Step(d.AskSeconds, false);
+                Assert.AreEqual(Reunion.Row, caption.text);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+                Object.DestroyImmediate(text);
+            }
+        }
+
+        [Test]
+        public void WithoutAskingAgainTheFirstCallShowsTheRowAndGoesToTheBlackout()
+        {
+            var go = new GameObject("ReunionDirector");
+            var text = new GameObject("Caption");
+            try
+            {
+                var d = AtTheCall(go, text, false, out var caption);
+                d.Step(0.3f, false);
+                Assert.AreEqual(Reunion.Row, caption.text);
+                Assert.IsTrue(d.CanClose);
+                d.Step(0.1f, true);
+                Assert.AreEqual(ReunionDirector.Beat.Closing, d.Current);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+                Object.DestroyImmediate(text);
+            }
+        }
+
+        /// <summary>右上の行だけを繋いで片割れが名を呼び始めた所まで進めた演出</summary>
+        static ReunionDirector AtTheCall(GameObject go, GameObject text, bool askAgain, out TMPro.TMP_Text caption)
+        {
+            const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            var d = go.AddComponent<ReunionDirector>();
+            caption = text.AddComponent<TMPro.TextMeshPro>();
+            typeof(ReunionDirector).GetField("caption", Hidden).SetValue(d, caption);
+            typeof(ReunionDirector).GetField("askAgain", Hidden).SetValue(d, askAgain);
+            d.Begin();
+            typeof(ReunionDirector).GetMethod("Call", Hidden).Invoke(d, null);
+            Assert.AreEqual(ReunionDirector.Beat.Words, d.Current);
+            return d;
         }
 
         // ---- 人の形 ---------------------------------------------------------------

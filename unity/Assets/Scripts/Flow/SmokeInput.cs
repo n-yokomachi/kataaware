@@ -1,0 +1,59 @@
+using UnityEngine;
+
+namespace HalfAware
+{
+    /// <summary>
+    /// 押している間だけ吸う操作の入力（場面5と場面7）。<see cref="PlayerController.InteractHeld"/> を読んで <see cref="Cigarette"/> を動かす。
+    /// 1ページを送るのも同じ入力なので始めてから一度離すまでは押していないとみなす。そうしないとページを送った一押しで吸い始める
+    /// </summary>
+    public sealed class SmokeInput
+    {
+        bool armed;
+
+        /// <summary>入力の代わりに押したままにするか。動作確認から使う</summary>
+        public bool Forced { get; set; }
+
+        /// <summary>押されたままの入力を一度離すまで受けないようにする</summary>
+        public void Begin()
+        {
+            armed = false;
+        }
+
+        /// <summary>操作を受け始める。heldは指に挟んだ煙草。吸っている間に火を明るくする</summary>
+        public void Open(Cigarette cigarette, GameObject held)
+        {
+            Begin();
+            cigarette.OpenHold(held);
+        }
+
+        /// <summary>操作を受けるのを終えて案内を消す。吸っている途中なら吐いて終わる。受けていなければ案内を消すだけ</summary>
+        public void Close(SceneFlow flow, Cigarette cigarette)
+        {
+            if (flow != null) flow.ActionPrompt = null;
+            if (cigarette != null) cigarette.CloseHold();
+        }
+
+        /// <summary>入力がheldの時に吸う操作として押しているか</summary>
+        public bool Read(bool held)
+        {
+            if (!held) armed = true;
+            return Forced || (armed && held);
+        }
+
+        /// <summary>
+        /// 1フレームの操作。押していれば吸い始める。離していれば吐く。moreがfalseなら新しく吸い始めない。
+        /// 案内は吸える間だけ出して吐いている間は消す。コンソールを開いている間は秒が止まっているので何もしない
+        /// </summary>
+        public void Step(SceneFlow flow, Cigarette cigarette, bool more)
+        {
+            if (ImplantConsole.IsOpen) return;
+            var player = flow.Player;
+            if (Read(player != null && player.InteractHeld))
+            {
+                if (more && cigarette.CanDraw) cigarette.DrawIn();
+            }
+            else cigarette.LetOut();
+            flow.ActionPrompt = cigarette.Exhaling ? null : SmokeHold.Prompt;
+        }
+    }
+}

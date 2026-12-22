@@ -266,16 +266,6 @@ namespace HalfAware.Tests
             Assert.That(SmokeBeats.Settle(16f, 14f, -5f), Is.EqualTo(16f).Within(1e-4f));
         }
 
-        // 吸いさしをふかす（場面 7）。ジッポは無く一度だけ吸って吐く。最後の一服の前後の間も置かず、場面 5 の一服より短い
-        [Test]
-        public void APuffIsOneShortDragWithoutTheLighter()
-        {
-            Assert.AreEqual(SmokeBeats.PuffLead, SmokeBeats.PuffDragAt, 1e-5f);
-            Assert.AreEqual(SmokeBeats.PuffDragAt + SmokeBeats.DragSeconds + SmokeBeats.HoldSeconds, SmokeBeats.PuffBlowAt, 1e-5f);
-            Assert.AreEqual(SmokeBeats.PuffBlowAt + SmokeBeats.BlowSeconds, SmokeBeats.PuffTotal, 1e-5f);
-            Assert.That(SmokeBeats.PuffTotal, Is.LessThan(SmokeBeats.Total(1) - SmokeBeats.TurnAt));
-        }
-
         // 潜る音のデータが飛ぶ音は頭だけ。尻をなだらかに絞って、決めた長さで 0
         [Test]
         public void TheDiveGlitchIsOnlyItsHead()

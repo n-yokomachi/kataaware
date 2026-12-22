@@ -1459,6 +1459,8 @@ namespace HalfAware
             cutting = true;
             DiveHandoff.Hops = chain.Hops;
             DiveHandoff.FromDive = true;
+            // 右上の行も持ち越す。自室で字が抜けて消える（LingerRow）
+            if (caption != null) DiveHandoff.KeepRow(caption.text, caption.fontSize);
             // 曲は裂け目で断つ。借りた頭から抜けた瞬間に、記憶の曲も途切れる（ごく短く消して、波形の段で弾けないようにする）
             MusicBed.FadeOut(MusicBed.Snap);
             StartCoroutine(Cutting());

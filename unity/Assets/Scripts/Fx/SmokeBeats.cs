@@ -133,23 +133,6 @@ namespace HalfAware
             return scheduled > after ? scheduled : after;
         }
 
-        // ---- 吸いさしをふかす（場面 7） --------------------------------------------
-        //
-        // 火はもう点いている。ジッポも火が移る音も無く、一度だけ吸って吐く。最後の一服の前後の間（LastPauseSeconds）も置かない。
-        // 場面 5 と同じ吸う音と吐く音で、短い形にする
-
-        /// <summary>ふかし始めてから吸い始めるまで。調べた煙草へ目が向き始めてからの一拍</summary>
-        public const float PuffLead = 0.60f;
-
-        /// <summary>ふかす時に吸い始める時刻</summary>
-        public static float PuffDragAt { get { return PuffLead; } }
-
-        /// <summary>ふかす時に吐き始める時刻</summary>
-        public static float PuffBlowAt { get { return PuffDragAt + DragSeconds + HoldSeconds; } }
-
-        /// <summary>ふかし終える（吐き終わる）までの長さ</summary>
-        public static float PuffTotal { get { return PuffBlowAt + BlowSeconds; } }
-
         /// <summary>drags 服ぶんを吸い終えて、独白に移るまでの長さ</summary>
         public static float Total(int drags, float turn = 0f)
         {
