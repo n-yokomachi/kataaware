@@ -606,10 +606,48 @@ namespace HalfAware.EditorTools
             var laid = LayOnLegs(her, body.transform, uv, i => RocketboxGardenWear.TailDown(frame, uv[i]), v, n, dress);
             mesh.vertices = v;
             mesh.normals = n;
+            HideKnees(her, body.transform, mesh, v);
             mesh.RecalculateBounds();
             if (note != null)
                 note.AppendFormat("座った体をベイクした: 膝の下の布を {0:0.00} の長さへ詰めた頂点 {1}（詰め始めは UV {2:0.000}）、脚の上へ下ろした頂点 {3}", SeatedHem, moved, vTier, laid).AppendLine();
             return mesh;
+        }
+
+        /// <summary>脛の上の端から、布に隠れて見えない肌を除く所まで（脛の長さの割合）</summary>
+        const float KneeHidden = 0.10f;
+
+        /// <summary>座った布の下に隠れる膝の肌の面を除く。布のすぐ下にあり、曲げた膝の角で布の面から点になって出た</summary>
+        static void HideKnees(GameObject her, Transform body, Mesh mesh, Vector3[] v)
+        {
+            var an = her.GetComponent<Animator>();
+            var toWorld = body.localToWorldMatrix;
+            var legs = new[]
+            {
+                (an.GetBoneTransform(HumanBodyBones.LeftLowerLeg).position, an.GetBoneTransform(HumanBodyBones.LeftFoot).position),
+                (an.GetBoneTransform(HumanBodyBones.RightLowerLeg).position, an.GetBoneTransform(HumanBodyBones.RightFoot).position),
+            };
+            System.Func<int, bool> hidden = i =>
+            {
+                var p = toWorld.MultiplyPoint3x4(v[i]);
+                foreach (var (knee, ankle) in legs)
+                {
+                    var shin = ankle - knee;
+                    var t = Vector3.Dot(p - knee, shin) / shin.sqrMagnitude;
+                    if (t < KneeHidden && t > -0.5f && (p - knee).magnitude < 0.16f) return true;
+                }
+                return false;
+            };
+            var sub = mesh.subMeshCount - 2;
+            var tris = mesh.GetTriangles(sub);
+            var kept = new List<int>();
+            for (var t = 0; t < tris.Length; t += 3)
+            {
+                if (hidden(tris[t]) && hidden(tris[t + 1]) && hidden(tris[t + 2])) continue;
+                kept.Add(tris[t]);
+                kept.Add(tris[t + 1]);
+                kept.Add(tris[t + 2]);
+            }
+            mesh.SetTriangles(kept, sub);
         }
 
         /// <summary>腿・膝・脛の、骨の芯から布の載る面までの半径（m）。脚の太さに布の厚みを足した値</summary>

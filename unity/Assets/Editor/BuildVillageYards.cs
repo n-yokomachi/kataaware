@@ -157,8 +157,10 @@ namespace HalfAware.EditorTools
         /// </summary>
         static void PeekGardens(Transform parent, Banks b)
         {
-            Shade(parent, b, "A", new Vector3(-45.0f, 0f, 7.3f), 1.25f, SwCanvas, SwCanvas, new[] { 215f, 330f, 80f });
-            Shade(parent, b, "C", new Vector3(-40.1f, 0f, -6.5f), 1.15f, SwCanvas, SwSageCloth, new[] { 150f, 30f });
+            Shade(parent, b, "A", new Vector3(-45.0f, 0f, 7.3f), 1.25f, SwCanvas, SwCanvas, new[] { 215f, 330f, 80f },
+                new[] { new Vector4(-65.5f, -57.5f, -2.8f, 3.2f), new Vector4(-57.5f, -48.5f, -2.8f, -0.2f), new Vector4(-48.5f, -28f, -2.8f, 3.2f) });
+            Shade(parent, b, "C", new Vector3(-40.1f, 0f, -6.5f), 1.15f, SwCanvas, SwSageCloth, new[] { 150f, 30f },
+                new[] { new Vector4(-60.5f, -37.5f, -2.8f, 3.2f), new Vector4(-26.5f, -20f, -2.8f, 3.2f) });
 
             // 家 D の西。木のベンチと、両脇の鉢に、幹を立てて頭を玉に刈った木
             var bench = new Vector3(-17.6f, 0f, -7.5f);
@@ -186,7 +188,7 @@ namespace HalfAware.EditorTools
         /// 似た庭の日除けの卓。八枚の布の傘（二色を交互に）と木の柱、白い卓と椅子（<see cref="Chair"/>。片割れの庭と同じ形）。
         /// 椅子は chairs の向き（度。卓の東から北回り）に。傘の芯に EchoFaint の空の物を置く
         /// </summary>
-        static void Shade(Transform parent, Banks b, string tag, Vector3 at, float r, int cloth0, int cloth1, float[] chairs)
+        static void Shade(Transform parent, Banks b, string tag, Vector3 at, float r, int cloth0, int cloth1, float[] chairs, Vector4[] from)
         {
             const float rim = 2.05f;
             const float apex = 2.55f;
@@ -219,7 +221,20 @@ namespace HalfAware.EditorTools
                 var foot = at + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 0.80f;
                 Chair(b.Paint, foot, Quaternion.LookRotation(at - foot, Vector3.up));
             }
-            Child(parent, EchoFaintName + tag).position = at + Vector3.up * ((rim + apex) * 0.5f);
+            var echo = Child(parent, EchoFaintName + tag);
+            echo.position = at + Vector3.up * ((rim + apex) * 0.5f);
+            foreach (var box in from) EchoRange(echo, box);
+        }
+
+        /// <summary>
+        /// 演出が反応できる立ち位置の箱を echo の子に置く（<see cref="EchoFrom"/>）。box は上から見た x の小・大、z の小・大。
+        /// 目の高さ 1.66 m から日除けの布が家と垣に隠れずに見える所だけを囲む
+        /// </summary>
+        static void EchoRange(Transform echo, Vector4 box)
+        {
+            var t = Child(echo, "EchoFrom" + (echo.childCount + 1));
+            t.position = new Vector3((box.x + box.y) * 0.5f, 0f, (box.z + box.w) * 0.5f);
+            t.localScale = new Vector3(box.y - box.x, 1f, box.w - box.z);
         }
 
         /// <summary>縞の布を張った低い木の椅子。yaw の +z が前</summary>

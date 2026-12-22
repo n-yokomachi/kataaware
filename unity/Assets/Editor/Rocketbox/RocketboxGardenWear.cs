@@ -31,7 +31,7 @@ namespace HalfAware.EditorTools.Rocketbox
         /// <summary>袖の付け根と袖口（上腕の長さの割合）。半袖</summary>
         public const float SleeveT0 = 0.05f, SleeveT1 = 0.58f;
         /// <summary>袖と腕の間の隙間、袖口の折り返しの帯（袖の長さの割合）と厚み</summary>
-        public const float SleeveBase = 0.011f, SleeveCuff = 0.16f, CuffThick = 0.002f;
+        public const float SleeveBase = 0.007f, SleeveCuff = 0.16f, CuffThick = 0.002f;
         /// <summary>シャツの裾: 腰の切り替えからの下がり。スカートの面から外へ離す量</summary>
         public const float TailDrop = 0.17f, TailGap = 0.010f;
         /// <summary>スカートの上の縁を、シャツの裾の下の縁からどれだけ上（裾の内）に置くか。これより上のスカートは作らない</summary>
@@ -205,7 +205,7 @@ namespace HalfAware.EditorTools.Rocketbox
             var made = new Vector3[verts.Count];
             for (var i = 0; i < made.Length; i++) made[i] = toWorld.MultiplyPoint3x4(verts[i]);
             var bodice = new RocketboxCompose.Surface(made, outTris.ToArray());
-            for (var side = 0; side < 2; side++) sleeveTris += Sleeve(f, side, bodice, bw, templ, bodPos, bodW, toLocal, verts, norms, uvs, weights, outTris);
+            for (var side = 0; side < 2; side++) sleeveTris += Sleeve(f, side, bodice, bw, bwts, armBones, templ, bodPos, bodW, toLocal, verts, norms, uvs, weights, outTris);
 
             // ---- スカートと、その上に被さるシャツの裾 ----
             float[] rTop;
@@ -386,7 +386,7 @@ namespace HalfAware.EditorTools.Rocketbox
         }
 
         /// <summary>まっすぐな半袖。上腕のまわりの筒で、腕の太さに SleeveBase のゆとりを足す。袖口は折り返しの帯で CuffThick だけ厚い</summary>
-        static int Sleeve(RocketboxDress.Frame f, int side, RocketboxCompose.Surface bodice, Vector3[] bw, int[] templ, List<Vector3> bodPos, List<BoneWeight> bodW, Matrix4x4 toLocal,
+        static int Sleeve(RocketboxDress.Frame f, int side, RocketboxCompose.Surface bodice, Vector3[] bw, BoneWeight[] bwts, Dictionary<int, int> armBones, int[] templ, List<Vector3> bodPos, List<BoneWeight> bodW, Matrix4x4 toLocal,
             List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<BoneWeight> weights, List<int> outTris)
         {
             var s = f.shoulder[side];
@@ -396,15 +396,24 @@ namespace HalfAware.EditorTools.Rocketbox
             var inner = Vector3.ProjectOnPlane(chest - s, a).normalized;
             var side2 = Vector3.Cross(a, inner).normalized;
             var rRing = new float[SleeveRings + 1, SleeveSegs];
-            foreach (var i in new HashSet<int>(templ))
+            // 腕のボーンに付いた面だけで測る。脇の胴の頂点を拾うと、袖が風船のように張り出した。
+            // 上腕の途中は頂点がまばらなので、面の上の点を拾う
+            const int fine = 8;
+            for (var tri = 0; tri < templ.Length; tri += 3)
+            for (var m = 0; m < (fine + 1) * (fine + 1); m++)
             {
+                int i0 = templ[tri], i1 = templ[tri + 1], i2 = templ[tri + 2];
+                if (!armBones.ContainsKey(bwts[i0].boneIndex0) || !armBones.ContainsKey(bwts[i1].boneIndex0) || !armBones.ContainsKey(bwts[i2].boneIndex0)) break;
+                int b1 = m % (fine + 1), b2 = m / (fine + 1);
+                if (b1 + b2 > fine) continue;
+                var p = bw[i0] + (bw[i1] - bw[i0]) * (b1 / (float)fine) + (bw[i2] - bw[i0]) * (b2 / (float)fine);
                 float t, perp;
-                if (!f.Arm(bw[i], side, out t, out perp) || t < SleeveT0 - 0.04f || t > SleeveT1 + 0.05f) continue;
-                var v = Vector3.ProjectOnPlane(bw[i] - s, a);
+                if (!f.Arm(p, side, out t, out perp) || t < SleeveT0 - 0.04f || t > SleeveT1 + 0.05f) continue;
+                var v = Vector3.ProjectOnPlane(p - s, a);
                 var ang = Mathf.Atan2(Vector3.Dot(v, side2), Vector3.Dot(v, inner));
                 var k = ((int)Mathf.Round((ang + Mathf.PI) / (2f * Mathf.PI) * SleeveSegs)) % SleeveSegs;
                 for (var j = 0; j <= SleeveRings; j++)
-                    if (Mathf.Abs(t - Mathf.Lerp(SleeveT0, SleeveT1, j / (float)SleeveRings)) < 0.06f) rRing[j, k] = Mathf.Max(rRing[j, k], perp);
+                    if (Mathf.Abs(t - Mathf.Lerp(SleeveT0, SleeveT1, j / (float)SleeveRings)) < 0.04f) rRing[j, k] = Mathf.Max(rRing[j, k], perp);
             }
             for (var j = 0; j <= SleeveRings; j++)
             {
@@ -413,8 +422,8 @@ namespace HalfAware.EditorTools.Rocketbox
                         if (rRing[j, k] <= 0f) rRing[j, k] = Mathf.Max(rRing[j, (k + SleeveSegs - 1) % SleeveSegs], rRing[j, (k + 1) % SleeveSegs]);
                 var sm = new float[SleeveSegs];
                 for (var k = 0; k < SleeveSegs; k++) sm[k] = Mathf.Max(rRing[j, k], (rRing[j, (k + SleeveSegs - 1) % SleeveSegs] + rRing[j, k] + rRing[j, (k + 1) % SleeveSegs]) / 3f);
-                // 下へは細らせない（まっすぐな筒）
-                for (var k = 0; k < SleeveSegs; k++) rRing[j, k] = j > 0 ? Mathf.Max(sm[k], rRing[j - 1, k] - 0.002f) : sm[k];
+                // 袖口へ向けては腕に沿って細くなる
+                for (var k = 0; k < SleeveSegs; k++) rRing[j, k] = sm[k];
             }
             int upper;
             f.bone.TryGetValue(side == 0 ? "Bip01 L UpperArm" : "Bip01 R UpperArm", out upper);

@@ -373,24 +373,18 @@ namespace HalfAware.EditorTools
                 }
                 else if (i == TallHedgeSpans - 1)
                 {
-                    // 高い垣の北の区間（テラスの北西の角から格子戸からの小路の縁へ寄る所）は、北へ段々に低くして低い垣へつなぐ。
+                    // 高い垣の北の区間（テラスの北西の角から格子戸からの小路の縁へ寄る所）は、頭を斜めに刈り下げて低い垣へつなぐ。段々に下ろすと階段に見えた。
                     // 同じ高さで切ると、トンネルの南の口から四角い板が一枚立っているように見えた。卓を格子戸の側から隠すのは手前の区間
-                    var steps = new[] { TallHedgeHigh, 1.6f, 1.35f, 1.1f };
-                    for (var k = 0; k < steps.Length; k++)
-                    {
-                        var a0 = Vector3.Lerp(from, to, k / (float)steps.Length);
-                        var a1 = Vector3.Lerp(from, to, (k + 1f) / steps.Length);
-                        Hedge(tall, a0, a1 + (to - from).normalized * 0.05f, steps[k], LowHedgeThick * (1f - 0.02f * k), 61 + i * 3 + k);
-                    }
+                    SlopedHedge(tall, from, to, TallHedgeHigh + 0.10f, 1.05f, LowHedgeThick, 61 + i * 3);
                     Hedge(once, from, to, LowHedgeHigh, LowHedgeThick, 61 + i * 3);
                 }
                 else Hedge(b, from, to, LowHedgeHigh, LowHedgeThick, 61 + i * 3);
                 if (i == TallHedgeSpans)
                 {
-                    // 低い垣の頭の手前に一段（0.95 m）を足して、段々に下ろした高い垣の端を低い垣へつなぐ
+                    // 低い垣の頭の手前まで斜めを延ばして、高い垣の端を低い垣へつなぐ
                     var dir = (to - from).normalized;
                     var foot = new Vector3(LowHedge[i].x, 0f, LowHedge[i].y);
-                    Hedge(tall, foot, foot + dir * 0.45f, 0.95f, LowHedgeThick * 0.97f, 91);
+                    SlopedHedge(tall, foot - dir * 0.05f, foot + dir * 0.5f, 1.05f, LowHedgeHigh + 0.10f, LowHedgeThick * 0.98f, 91);
                 }
             }
             // 高い垣は朝（今。場面 9・10）だけ、同じ所の低い垣は夕方（三年前の記憶。場面 6）だけ点ける（時刻の入れ物 Hours の朝と夕方の子に置く。VillageHour が片方だけを点ける）。
@@ -451,7 +445,13 @@ namespace HalfAware.EditorTools
                 EditorUtility.SetDirty(mesh);
             }
             // 演出が名前で探す位置（似た庭の EchoFaint と対）
-            Child(parent, EchoTrueName + "Parasol").position = at + Vector3.up * ((rim + apex) * 0.5f);
+            var echo = Child(parent, EchoTrueName + "Parasol");
+            echo.position = at + Vector3.up * ((rim + apex) * 0.5f);
+            // 路地の西から近づく所、家 B の陰に入る所の南寄り、格子戸の前、格子戸からの小路
+            EchoRange(echo, new Vector4(-18.5f, -13.5f, -2.8f, 3.2f));
+            EchoRange(echo, new Vector4(-13.5f, -8.5f, -2.8f, 0.2f));
+            EchoRange(echo, new Vector4(-8.5f, -1.5f, -2.8f, 3.2f));
+            EchoRange(echo, new Vector4(-4.7f, -1.5f, 3.2f, 10.5f));
             b.Paint.Box(at + Vector3.up * (apex + 0.08f), new Vector3(0.06f, 0.16f, 0.06f));
             b.Paint.Box(at + Vector3.up * (apex * 0.5f), new Vector3(0.04f, apex, 0.04f));
 

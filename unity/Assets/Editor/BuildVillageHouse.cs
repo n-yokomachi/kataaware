@@ -661,6 +661,32 @@ namespace HalfAware.EditorTools
             }
         }
 
+        /// <summary>頭を斜めに刈った生け垣。high0 から high1 へ下げ、頭にだけ小さな不揃いを付ける</summary>
+        static void SlopedHedge(Banks b, Vector3 from, Vector3 to, float high0, float high1, float thick, int seed)
+        {
+            var run = to - from;
+            var dir = run.normalized;
+            var across = Vector3.Cross(Vector3.up, dir) * (thick * 0.5f);
+            var n = Mathf.Max(2, Mathf.RoundToInt(run.magnitude / 0.25f));
+            System.Func<int, Vector3> foot = i => from + run * (i / (float)n);
+            System.Func<int, Vector3> up = i => Vector3.up * (Mathf.Lerp(high0, high1, i / (float)n) + (i == 0 || i == n ? 0f : (Hash(seed, i) - 0.5f) * 0.05f));
+            // 肩を落として、頭の角を丸く見せる
+            var shoulder = Vector3.down * 0.07f;
+            for (var i = 0; i < n; i++)
+            {
+                Vector3 a = foot(i), c = foot(i + 1), ua = up(i), uc = up(i + 1);
+                foreach (var s in new[] { -1f, 1f })
+                {
+                    var o = across * s;
+                    Face(b.Hedge, a + o, c + o, c + o + uc + shoulder, a + o + ua + shoulder, o);
+                    Face(b.Hedge, a + o + ua + shoulder, c + o + uc + shoulder, c + o * 0.6f + uc, a + o * 0.6f + ua, o + Vector3.up * thick);
+                }
+                Face(b.Hedge, a - across * 0.6f + ua, c - across * 0.6f + uc, c + across * 0.6f + uc, a + across * 0.6f + ua, Vector3.up);
+            }
+            Face(b.Hedge, from - across, from + across, from + across + up(0) + shoulder, from - across + up(0) + shoulder, -dir);
+            Face(b.Hedge, to - across, to + across, to + across + up(n) + shoulder, to - across + up(n) + shoulder, dir);
+        }
+
         /// <summary>丸く刈ったツゲの玉。向きを変えた箱を二つ重ねて角を丸める</summary>
         static void Ball(Bank b, Vector3 centre, float r)
         {

@@ -538,7 +538,7 @@ namespace HalfAware.EditorTools
             {
                 BuildVillage.Emit(parent, prefix + "Stone", Stone, StoneMat(), false);
                 BuildVillage.Emit(parent, prefix + "Dressed", Dressed, Paint("VillageDressed", new Color(0.70f, 0.65f, 0.55f), 0.06f), false);
-                BuildVillage.Emit(parent, prefix + "Slate", Slate, Pictured("VillageSlate", "VillageSlate.png", Color.white, 0.10f), false);
+                BuildVillage.Emit(parent, prefix + "Slate", Slate, Whitened(Pictured("VillageSlate", "VillageSlate.png", Color.white, 0.10f)), false);
                 NoShadow(BuildVillage.Emit(parent, prefix + "Brick", Brick, Pictured("VillageBrick", "VillageBrick.png", Color.white, 0.06f), false));
                 NoShadow(BuildVillage.Emit(parent, prefix + "Flag", Flag, Pictured("VillageFlag", "VillageFlag.png", new Color(1.0f, 0.94f, 0.84f), 0.08f), false));
                 BuildVillage.Emit(parent, prefix + "Hedge", Hedge, Pictured("VillageHedge", "VillageHedge.png", Color.white, 0.04f), false);
@@ -618,6 +618,23 @@ namespace HalfAware.EditorTools
         {
             var m = Paint(name, tint, smooth);
             m.SetTexture("_BaseMap", Picture(picture, false));
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        /// <summary>
+        /// 白い屋根の陰の側を持ち上げる放射。朝は日が低く、路地と庭から見える面の多くが陰になる。空の光だけだと青灰に沈んで白い屋根に見えなかった。
+        /// 空の青を打ち消すよう暖かい側へ寄せる。日の当たる面は白く飛ばない
+        /// </summary>
+        static readonly Color RoofFill = new Color(0.25f, 0.21f, 0.14f);
+
+        static Material Whitened(Material m)
+        {
+            m.SetTexture("_EmissionMap", m.GetTexture("_BaseMap"));
+            m.SetColor("_EmissionColor", RoofFill);
+            m.EnableKeyword("_EMISSION");
+            // None にすると URP のマテリアルの見直しが _EMISSION を落とす
+            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
             EditorUtility.SetDirty(m);
             return m;
         }

@@ -32,7 +32,7 @@ namespace HalfAware.EditorTools.Rocketbox
         public RocketboxPerson HeadFrom { get { return FaceFrom; } }
 
         /// <summary>
-        /// 目の玉の絵の虹彩の位置と半径（頭のテクスチャの UV）。塗らない。撮り比べで虹彩の画素を測る印と、
+        /// 目の玉の絵の虹彩の位置と半径（頭のテクスチャの UV）。琥珀色を塗る所と、撮り比べで虹彩の画素を測る印と、
         /// 目の玉に艶を持たせる範囲にだけ使う
         /// </summary>
         public Vector2 IrisUv = new Vector2(0.2634f, 0.0675f);
@@ -162,6 +162,8 @@ namespace HalfAware.EditorTools.Rocketbox
         {
             k.blackenKnit = true;
             k.hairLowest = 0.17f;
+            // 場面 1 の独白「黒い髪に琥珀色の目」。0 で元の灰緑に戻る
+            k.irisTint = 1f;
             // 元の模型は口が少し開いていて、斜めから歯が見える。2.5 度で唇が軽く合う（4 度で下唇が潰れ、6 度で上唇を突き抜けた）
             k.jawClose = 2.5f;
             // 鼻を目立たなくする: 中（陰影・高さ・小鼻）に、小さな暗い所を寄せる・鼻のまわりだけぼかすを重ねる
