@@ -517,10 +517,8 @@ namespace HalfAware.EditorTools
             public readonly Bank Clay = new Bank { Texel = 0.5f };
             public readonly Bank Bark = new Bank { Texel = 0.5f };
             public readonly Bank Soil = new Bank { Texel = 0.5f };
-            /// <summary>家 B の白い漆喰の壁、家 C の赤煉瓦、家 B の茅</summary>
+            /// <summary>漆喰を塗った石の壁（ハール）。家 B と家 C</summary>
             public readonly Bank Render = new Bank { Texel = 0.5f };
-            public readonly Bank RedBrick = new Bank { Texel = 1f };
-            public readonly Bank Thatch = new Bank { Texel = 0.5f };
             /// <summary>色の升で塗る小物（戸・電話ボックス・郵便ポスト・道標・車・子どもの物）</summary>
             public readonly Bank Swatch = new Bank { Texel = 1f };
             /// <summary>
@@ -539,7 +537,7 @@ namespace HalfAware.EditorTools
             public void Emit(Transform parent, string prefix)
             {
                 BuildVillage.Emit(parent, prefix + "Stone", Stone, StoneMat(), false);
-                BuildVillage.Emit(parent, prefix + "Dressed", Dressed, Paint("VillageDressed", new Color(0.80f, 0.70f, 0.52f), 0.06f), false);
+                BuildVillage.Emit(parent, prefix + "Dressed", Dressed, Paint("VillageDressed", new Color(0.70f, 0.65f, 0.55f), 0.06f), false);
                 BuildVillage.Emit(parent, prefix + "Slate", Slate, Pictured("VillageSlate", "VillageSlate.png", Color.white, 0.10f), false);
                 NoShadow(BuildVillage.Emit(parent, prefix + "Brick", Brick, Pictured("VillageBrick", "VillageBrick.png", Color.white, 0.06f), false));
                 NoShadow(BuildVillage.Emit(parent, prefix + "Flag", Flag, Pictured("VillageFlag", "VillageFlag.png", new Color(1.0f, 0.94f, 0.84f), 0.08f), false));
@@ -555,9 +553,7 @@ namespace HalfAware.EditorTools
                 BuildVillage.Emit(parent, prefix + "Clay", Clay, Paint("VillageClay", new Color(0.58f, 0.30f, 0.18f), 0.08f), false);
                 BuildVillage.Emit(parent, prefix + "Bark", Bark, Paint("VillageBark", new Color(0.38f, 0.33f, 0.26f), 0.04f), false);
                 NoShadow(BuildVillage.Emit(parent, prefix + "Soil", Soil, Paint("VillageSoil", new Color(0.20f, 0.15f, 0.10f), 0.02f), false));
-                BuildVillage.Emit(parent, prefix + "Render", Render, Paint("VillageRender", new Color(0.86f, 0.83f, 0.74f), 0.05f), false);
-                BuildVillage.Emit(parent, prefix + "RedBrick", RedBrick, Pictured("VillageRedBrick", "VillageRedBrick.png", Color.white, 0.06f), false);
-                BuildVillage.Emit(parent, prefix + "Thatch", Thatch, Pictured("VillageThatch", "VillageThatch.png", new Color(0.84f, 0.80f, 0.74f), 0.03f), false);
+                BuildVillage.Emit(parent, prefix + "Render", Render, Pictured("VillageRender", "VillageHarl.png", Color.white, 0.03f), false);
                 BuildVillage.Emit(parent, prefix + "Swatch", Swatch, SwatchMat(), false);
                 BuildVillage.Emit(parent, prefix + "Yew", Yew, Pictured("VillageYew", "VillageHedge.png", new Color(0.56f, 0.66f, 0.60f), 0.06f), false);
                 BuildVillage.Emit(parent, prefix + "Beech", Beech, Pictured("VillageBeech", "VillageHedge.png", new Color(1.10f, 1.06f, 0.74f), 0.04f), false);
@@ -565,10 +561,11 @@ namespace HalfAware.EditorTools
             }
         }
 
-        static Material StoneMat() { return Pictured("VillageStone", "VillageStone.png", Color.white, 0.05f); }
+        /// <summary>灰みの黄土色の砂岩。家の壁・野石の塀・門柱・教会</summary>
+        static Material StoneMat() { return Pictured("VillageStone", "VillageSandstone.png", Color.white, 0.05f); }
         /// <summary>白く塗った木と鉄。格子戸・アーチ・東屋・温室の枠・窓枠・パラソル</summary>
         static Material PaintMat() { return Paint("VillagePaint", new Color(0.86f, 0.85f, 0.81f), 0.18f); }
-        /// <summary>戸の色。コッツウォルズの家に多い、くすんだ緑</summary>
+        /// <summary>戸の色。くすんだ緑</summary>
         static Material DoorMat() { return Paint("VillageDoor", new Color(0.30f, 0.39f, 0.33f), 0.22f); }
         static Material IronMat() { return Paint("VillageIron", new Color(0.05f, 0.05f, 0.055f), 0.35f); }
         /// <summary>窓の奥と戸口の奥。室内の暗がり</summary>

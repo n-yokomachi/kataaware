@@ -263,7 +263,7 @@ namespace HalfAware.EditorTools
         };
 
         /// <summary>
-        /// 片割れ。片割れの模型（茶の髪、白いワンピース、素足にサンダル、黒子は口元の右。<see cref="BuildRocketboxProtagonist.Build(Transform, bool)"/> の twin）を立たせ、
+        /// 片割れ。片割れの模型（茶の髪、青灰のブラウスと紺の長いスカート、素足にサンダル、黒子は口元の右。<see cref="BuildRocketboxProtagonist.Build(Transform, bool)"/> の twin）を立たせ、
         /// 場面 4 の記憶の人と同じく <see cref="PersonMotion"/> が骨で動かす（線は演出が運ぶ）。首と頭はプレイヤーの目へ向ける。
         /// 口元を覆う手と頬へ伸ばす手の形（<see cref="ReunionDirector.MouthPose"/>・<see cref="ReunionDirector.CheekPose"/>）を持たせる
         /// </summary>

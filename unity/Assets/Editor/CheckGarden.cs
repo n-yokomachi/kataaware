@@ -207,8 +207,8 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>
-        /// 服の突き抜けを見る。服の面の組を、スカート（UV の下半分）を赤、シャツの胴と裾を緑、袖を青の一色で塗り分け、
-        /// 粗くしない（render scale 1）で近くから撮る。シャツの緑の中に赤が出たら、スカートが裾から突き抜けている。
+        /// 服の突き抜けを見る。服の面の組を、スカート（UV の下半分）を赤、ワンピースの胴を緑、羽織るシャツを青の一色で塗り分け、
+        /// 粗くしない（render scale 1）で近くから撮る。シャツの青の中に赤や緑が出たら、ワンピースがシャツから突き抜けている。
         /// 塗り替えは撮る間だけで、場面は開き直して捨てる
         /// </summary>
         public static string Seams(string dir, bool twoSided = false)
@@ -313,7 +313,8 @@ namespace HalfAware.EditorTools
                     for (var e = 0; e < 3; e++)
                     {
                         var u = uv[tris[t + e]];
-                        if (!(u.y >= 0.5f && u.x < 0.46f)) shirt = false;
+                        // 羽織るシャツの胴と裾は、絵の右上の左側（RocketboxOverShirt の BodyUv）
+                        if (!(u.y >= 0.56f && u.x > 0.5f && u.x < 0.80f)) shirt = false;
                         if (!(u.y < 0.5f)) sk = false;
                     }
                     if (shirt)
@@ -350,7 +351,8 @@ namespace HalfAware.EditorTools
                         tested++;
                         RaycastHit hit;
                         var r = col.Raycast(new Ray(axis + dir * 0.6f, -dir), out hit, 0.6f) ? 0.6f - hit.distance : -1f;
-                        if (r >= dist) continue;
+                        // 前の開きの所にはシャツの面が無い
+                        if (r < 0f || r >= dist) continue;
                         pokes++;
                         worst = Mathf.Max(worst, dist - r);
                     }

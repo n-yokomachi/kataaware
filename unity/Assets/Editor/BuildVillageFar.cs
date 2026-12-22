@@ -71,7 +71,8 @@ namespace HalfAware.EditorTools
                 Debug.LogError("再生中とコンパイル中は撮らない");
                 return;
             }
-            var root = GameObject.Find("Village");
+            // 環境音の子（Player/Ambience/Village）も同じ名なので、根の物を道で指す
+            var root = GameObject.Find("/Village");
             var hour = Object.FindFirstObjectByType<VillageHour>(FindObjectsInactive.Include);
             if (root == null || hour == null)
             {
@@ -245,7 +246,7 @@ namespace HalfAware.EditorTools
         public static readonly Vector3 ChurchAt = new Vector3(ChurchYardWest + 9.5f, YardRise, 24f);
 
         /// <summary>
-        /// 村の教会。コッツウォルズの羊毛の教会の、胸壁と四隅の尖りを持つ四角い塔を西（村の側、路地の突き当たり）に、
+        /// 村の教会。スコットランド低地の教会（kirk）の、低い角錐の屋根を載せた四角い塔を西（村の側、路地の突き当たり）に、
         /// その東に石版の屋根の身廊と、一段低い内陣。南にポーチ。
         ///
         /// **近くで見られる細かさにする。** 路地から 10〜30 m で見るので、尖頭アーチの窓（<see cref="Lancet"/>）、
@@ -291,34 +292,25 @@ namespace HalfAware.EditorTools
                 foreach (var s in new[] { -0.55f, 0.55f })
                     Lancet(b, t + d * hw + side * s + Vector3.up * 19.2f, d, 0.8f, 2.8f, false);
             }
-            // 胸壁。四辺に帯を回し、上に凸の石を並べる。四隅に尖り
-            const float top = th;
-            b.Dressed.Box(t + Vector3.up * (top + 0.1f), new Vector3(tw + 0.4f, 0.2f, tw + 0.4f));
+            // 塔の頭。帯を回し、軒を少し出した低い角錐の屋根を載せる
+            const float spire = 3.0f;
+            b.Dressed.Box(t + Vector3.up * (th + 0.15f), new Vector3(tw + 0.4f, 0.3f, tw + 0.4f));
+            var tip = t + Vector3.up * (th + 0.3f + spire);
+            const float he = tw * 0.5f + 0.45f;
             for (var k = 0; k < 4; k++)
             {
                 var rot = Quaternion.Euler(0f, k * 90f, 0f);
                 var n = rot * Vector3.forward;
                 var r = rot * Vector3.right;
-                b.Stone.Box(t + n * hw + Vector3.up * (top + 0.55f), new Vector3(tw + 0.4f, 0.7f, 0.4f), rot);
-                for (var i = 0; i < 5; i++)
-                {
-                    var u = -hw + tw * (i + 0.5f) / 5f;
-                    b.Stone.Box(t + n * hw + r * u + Vector3.up * (top + 1.12f), new Vector3(0.62f, 0.45f, 0.4f), rot);
-                    b.Dressed.Box(t + n * hw + r * u + Vector3.up * (top + 1.38f), new Vector3(0.7f, 0.08f, 0.46f), rot);
-                }
+                var e0 = t + n * he - r * he + Vector3.up * (th + 0.3f);
+                var e1 = t + n * he + r * he + Vector3.up * (th + 0.3f);
+                Face(b.Slate, e0, e1, tip, tip, n * spire + Vector3.up * he);
+                Face(b.Slate, e0, e1, e1 + Vector3.up * -0.12f, e0 + Vector3.up * -0.12f, n);
+                Face(b.Dark, e0 + Vector3.up * -0.12f, e1 + Vector3.up * -0.12f, t + Vector3.up * (th + 0.18f), t + Vector3.up * (th + 0.18f), Vector3.down);
             }
-            foreach (var sx in new[] { -1f, 1f })
-                foreach (var sz in new[] { -1f, 1f })
-                {
-                    var c = t + new Vector3(sx * hw, 0f, sz * hw);
-                    b.Stone.Box(c + Vector3.up * (top + 1.3f), new Vector3(0.6f, 2.6f, 0.6f));
-                    b.Dressed.Box(c + Vector3.up * (top + 2.9f), new Vector3(0.36f, 0.8f, 0.36f), Quaternion.Euler(0f, 45f, 0f));
-                    b.Dressed.Box(c + Vector3.up * (top + 3.5f), new Vector3(0.14f, 0.6f, 0.14f));
-                }
-            // 風見。北東の尖りの上に
-            var vane = t + new Vector3(hw, top + 3.8f, hw);
-            b.Iron.Box(vane + Vector3.up * 0.5f, new Vector3(0.04f, 1.0f, 0.04f));
-            b.Iron.Box(vane + Vector3.up * 0.8f, new Vector3(0.7f, 0.18f, 0.03f), Quaternion.Euler(0f, 30f, 0f));
+            // 風見。屋根の頂に
+            b.Iron.Box(tip + Vector3.up * 0.5f, new Vector3(0.06f, 1.2f, 0.06f));
+            b.Iron.Box(tip + Vector3.up * 0.85f, new Vector3(0.7f, 0.18f, 0.03f), Quaternion.Euler(0f, 30f, 0f));
 
             // 身廊。塔の東に。控え壁を窓の間に
             const float nl = 16f;
@@ -837,19 +829,22 @@ namespace HalfAware.EditorTools
             }
         }
 
-        /// <summary>遠くの農家。二階建ての石の母屋と、長い納屋。yaw で向きを振る</summary>
+        /// <summary>遠くの農家。二階建ての石の母屋と、長い納屋。どちらも白い石版の屋根。yaw で向きを振る</summary>
         static void Farm(Bank stone, Bank slate, Bank dark, Bank wood, Vector3 at, float yaw)
         {
             at.y = HillY(at.x, at.z);
             var rot = Quaternion.Euler(0f, yaw, 0f);
             stone.Box(at + rot * new Vector3(0f, 3.2f, 0f), new Vector3(11f, 6.4f, 6f), rot);
             foreach (var side in new[] { -1f, 1f })
-                slate.Box(at + rot * new Vector3(0f, 8.2f, side * 1.6f), new Vector3(11.6f, 0.3f, 4.4f), rot * Quaternion.Euler(side * -45f, 0f, 0f));
+                slate.Box(at + rot * new Vector3(0f, 8.2f, side * 1.6f), new Vector3(11.6f, 0.3f, 4.4f), rot * Quaternion.Euler(side * 45f, 0f, 0f));
+            // 妻の三角。角材を 45 度回して屋根の下に詰める
+            stone.Box(at + rot * new Vector3(0f, 6.4f, 0f), new Vector3(11f, 4.2f, 4.2f), rot * Quaternion.Euler(45f, 0f, 0f));
             stone.Box(at + rot * new Vector3(-4.8f, 10f, 0f), new Vector3(0.9f, 2.6f, 0.8f), rot);
             var barn = at + rot * new Vector3(9f, 0f, 8f);
             stone.Box(barn + Vector3.up * 3f, new Vector3(16f, 6f, 7f), rot);
             foreach (var side in new[] { -1f, 1f })
-                slate.Box(barn + rot * new Vector3(0f, 7.3f, side * 1.9f), new Vector3(16.6f, 0.3f, 4.8f), rot * Quaternion.Euler(side * -40f, 0f, 0f));
+                slate.Box(barn + rot * new Vector3(0f, 7.3f, side * 1.9f), new Vector3(16.6f, 0.3f, 4.8f), rot * Quaternion.Euler(side * 40f, 0f, 0f));
+            stone.Box(barn + Vector3.up * 5.7f, new Vector3(16f, 3.9f, 3.9f), rot * Quaternion.Euler(45f, 0f, 0f));
             dark.Box(barn + rot * new Vector3(0f, 2.2f, 3.52f), new Vector3(4f, 4.4f, 0.05f), rot);
             Copse(wood, at + rot * new Vector3(-8f, 0f, -6f), 4f, 3, (int)(at.x * 7f));
         }

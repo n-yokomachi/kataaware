@@ -1544,7 +1544,7 @@ namespace HalfAware.EditorTools.Rocketbox
             return HueNear(h * 360f, 20f, 15f, 6f) * Band(sat, 0.16f, 0.22f, 0.62f, 0.70f) * Smooth(0.25f, 0.35f, v);
         }
 
-        static Vector3 Lin(Color c)
+        internal static Vector3 Lin(Color c)
         {
             return new Vector3(Mathf.GammaToLinearSpace(c.r), Mathf.GammaToLinearSpace(c.g), Mathf.GammaToLinearSpace(c.b));
         }

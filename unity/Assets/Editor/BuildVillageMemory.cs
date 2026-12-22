@@ -295,7 +295,7 @@ namespace HalfAware.EditorTools
         // ---- 主の体 ---------------------------------------------------------------------
 
         /// <summary>
-        /// 主（片割れ）の座った体。片割れの模型（白いワンピースとサンダル、<see cref="BuildRocketboxProtagonist.Build(Transform, bool)"/> の twin）を
+        /// 主（片割れ）の座った体。片割れの模型（青灰のブラウスと紺の長いスカート、サンダル、<see cref="BuildRocketboxProtagonist.Build(Transform, bool)"/> の twin）を
         /// 椅子に座らせて据える。頭は一人称のカメラに映さない（影だけ落とす、<see cref="PlaceProtagonist.SplitHead"/>）。
         ///
         /// **主は歩かないので、体は Player の子にしない。** 椅子の上に据え、動き（Animator）を止めて座った形のまま置く。
@@ -355,7 +355,7 @@ namespace HalfAware.EditorTools
         /// 手首を置く所（腿の付け根から膝への割合と、腿の骨の芯からの高さ m。布の載る丸の半径に手の厚みを足した値）と、指を腿の向きから下げる割合。
         /// 高さを布の載る丸の半径に手の厚みの半分を足した 0.11 m、指を 0.05 下げた形では、手が裾に沈んで見下ろすと穴か染みのように見えた。裾の上の面に載せた
         /// </summary>
-        const float HandAlong = 0.33f, HandLift = 0.125f, HandDip = 0.02f;
+        const float HandAlong = 0.40f, HandLift = 0.13f, HandDip = 0.10f;
 
         /// <summary>
         /// 両手を腿の上に楽に置く。手首を腿の上の面に下ろし、指を腿に沿って前へ少し下げ、手の甲を上へ向け、指を揃えて軽く曲げる。
@@ -384,7 +384,7 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>指の曲げ（Stretched の筋肉の値。1 で伸び切り、負で握る）と開き（Spread。負で閉じる）。四本の指と親指。中指の開きは 0 のまま</summary>
-        const float FingerStretch = 0.1f, FingerSpread = -1f, ThumbStretch = 0f, ThumbSpread = -1f;
+        const float FingerStretch = 0.5f, FingerSpread = -1f, ThumbStretch = 0f, ThumbSpread = -1f;
 
         /// <summary>
         /// 両手の指を、揃えて軽く曲げた形にする。Humanoid の指の筋肉の値で決め（関節の限りと曲げの面は骨組みに任せる）、指の骨の向きだけを書き換える。
@@ -444,13 +444,19 @@ namespace HalfAware.EditorTools
         const string HostSeatedPath = Generated + "HostSeated.asset";
 
         /// <summary>
-        /// 座った時のワンピースの裾の上げ方。裾の段の切り替え（膝の少し下）から下の布を、この割合の長さへ詰める。
+        /// 座った時の長いスカートの裾の上げ方。膝の少し下（<see cref="SeatedTier"/>）から下の布を、この割合の長さへ詰める。
         /// 裾は膝の先で脛へ垂れ、脛の中ほどで終わる。その先の脛と足首とサンダルは裾の外に出る
         /// </summary>
         const float SeatedHem = 0.3f;
 
+        /// <summary>裾を詰め始める高さ（立った形の床から m。膝の少し下）</summary>
+        const float SeatedTier = 0.44f;
+
+        /// <summary>ブラウスの裾を、スカートの載る面から離しておく量（m）</summary>
+        const float TailOver = 0.012f;
+
         /// <summary>
-        /// 座った体のワンピースを、座った形の布に作り直してベイクし（<see cref="SeatedMesh"/>）、骨で動く体の代わりに置く。
+        /// 座った体のスカートとブラウスの裾を、座った形の布に作り直してベイクし（<see cref="SeatedMesh"/>）、ボーンで動く体の代わりに置く。
         /// 主は歩かないので、座った形の体を一枚のメッシュにして置く（<see cref="HostSeatedPath"/>）。骨で動く元の体は切り、頭の影（HeadShadow）はそのまま残す
         /// </summary>
         static void SeatedDrape(GameObject her, StringBuilder note)
@@ -471,8 +477,8 @@ namespace HalfAware.EditorTools
             go.AddComponent<MeshFilter>().sharedMesh = saved;
             var r = go.AddComponent<MeshRenderer>();
             var mats = body.sharedMaterials;
-            // ワンピースは座った主だけの複製にして、陰を少し持ち上げる（SeatedDressFill）
-            mats[mats.Length - 1] = SeatedDressMat(mats[mats.Length - 1]);
+            // 服は座った主だけの複製にして、陰を少し持ち上げる（SeatedDressFill）
+            mats[mats.Length - 1] = FilledDress(mats[mats.Length - 1], SeatedDressPath, SeatedDressFill);
             r.sharedMaterials = mats;
             r.shadowCastingMode = body.shadowCastingMode;
             r.receiveShadows = body.receiveShadows;
@@ -482,32 +488,40 @@ namespace HalfAware.EditorTools
         const string SeatedDressPath = "Assets/Materials/Village/HostSeatedDress.mat";
 
         /// <summary>
-        /// 座った主のワンピースに足す、陰を持ち上げる明るさ（放射の強さ。布の絵の色に掛ける）。
-        /// 夕方の庭で見下ろすと、空の光だけを受ける膝の上の布が青みの灰色に沈み、日の当たる胸元だけが黄色く浮いて、
-        /// 白いワンピースに見えなかった。テラスから返る光の見立てで、陰の側を少しだけ明るくする
+        /// 座った主の服に加える、陰を持ち上げる明るさ（放射の強さ。布の絵の色に掛ける）。
+        /// 夕方の庭で見下ろすと、膝の上の布は空の光だけを受ける。放射が無いと紺のスカートが黒に沈み、
+        /// ブラウスの青灰との色の違いが読めない。テラスから返る光の見立てで、陰の側を少しだけ明るくする
         /// </summary>
         public const float SeatedDressFill = 0.2f;
 
-        /// <summary>座った主のワンピースのマテリアル。元のワンピース（片割れのもの）を写し、放射で陰を持ち上げる</summary>
-        public static Material SeatedDressMat(Material dress)
+        const string WomanDressPath = "Assets/Materials/Village/WomanDress.mat";
+
+        /// <summary>
+        /// 水を撒く女性の服に加える、陰を持ち上げる明るさ。座った目からは夕日の逆光になり、放射が無いと白いワンピースが灰色に沈んで、
+        /// シャツの暗いオリーブと分かれなかった。布の絵の色に掛けるので、白いワンピースだけが目立って明るくなる
+        /// </summary>
+        public const float WomanDressFill = 0.16f;
+
+        /// <summary>場面 6 だけで使う服のマテリアル。元の服のマテリアルを path へ写し、放射で陰を fill だけ持ち上げる</summary>
+        static Material FilledDress(Material dress, string path, float fill)
         {
-            var m = AssetDatabase.LoadAssetAtPath<Material>(SeatedDressPath);
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (m == null)
             {
-                m = new Material(dress) { name = "HostSeatedDress" };
-                AssetDatabase.CreateAsset(m, SeatedDressPath);
+                m = new Material(dress) { name = System.IO.Path.GetFileNameWithoutExtension(path) };
+                AssetDatabase.CreateAsset(m, path);
             }
             else m.CopyPropertiesFromMaterial(dress);
-            FillDress(m, dress.GetTexture("_BaseMap"));
+            FillDress(m, dress.GetTexture("_BaseMap"), fill);
             EditorUtility.SetDirty(m);
             return m;
         }
 
-        /// <summary>ワンピースのマテリアル m に、布の絵の色で陰を持ち上げる放射を掛ける</summary>
-        public static void FillDress(Material m, Texture map)
+        /// <summary>服のマテリアル m に、布の絵の色で陰を fill だけ持ち上げる放射を掛ける</summary>
+        static void FillDress(Material m, Texture map, float fill)
         {
             m.SetTexture("_EmissionMap", map);
-            m.SetColor("_EmissionColor", new Color(1f, 0.98f, 0.95f) * SeatedDressFill);
+            m.SetColor("_EmissionColor", new Color(1f, 0.98f, 0.95f) * fill);
             m.EnableKeyword("_EMISSION");
             // None にすると、URP のマテリアルの見直し（取り込みのたびや、場面を撮る前に走る）が _EMISSION を落とし、光らなくなった（BuildAlleyCrowd と同じ）
             m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
@@ -523,10 +537,10 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>
-        /// 座った形の体を一枚のメッシュにベイクし、ワンピースのスカートを座った形の布に作り直して返す（保存しない。確かめの道具からも呼ぶ）。
+        /// 座った形の体を一枚のメッシュにベイクし、長いスカートを座った形の布に作り直して返す（保存しない。確認の道具からも呼ぶ）。
         ///
         /// くるぶし丈のスカートは、骨に付いたままだと脛のまわりに輪で立ち、座ると上から足を隠す。
-        /// 1. 裾の下の段（膝の少し下から裾まで）の布を、同じ縦の列の上の方の布の所へ寄せて短くする（<see cref="SeatedHem"/>）。
+        /// 1. 膝の少し下から裾までの布を、同じ縦の列の上の方の布の所へ寄せて短くする（<see cref="SeatedHem"/>）。
         ///    列と段は布の絵の置き方（UV）で分かる。表と裏の布は別々に寄せる
         /// 2. 腰より前の布を、腿の上に沿わせて下ろし、膝の先では脛へ垂らし、脚の脇では回り込ませ、二本の脚のあいだでは少し沈める（<see cref="LayOnLegs"/>）
         /// 3. 動かした布の法線を、面の形から出し直す（陰の側が沈んで、布の起伏が見える）
@@ -545,12 +559,12 @@ namespace HalfAware.EditorTools
             var lining = new HashSet<int>();
             for (var t = 0; t < dress.Length; t++) (t < dress.Length / 2 ? front : lining).Add(dress[t]);
 
-            // 裾の段の切り替え（膝の少し下）の UV の高さ。ワンピースの UV は、腰で 0.5、裾で 0（RocketboxDress.Skirt）
+            // 詰め始める高さの UV の値。スカートの UV は、腰で 0.5、裾で 0（RocketboxGardenWear）
             var twin = BuildRocketboxProtagonist.Chosen.TwinPerson;
             var bodySmr = AssetDatabase.LoadAssetAtPath<GameObject>(twin.BodyFrom.Model).GetComponentInChildren<SkinnedMeshRenderer>();
             var frame = RocketboxDress.Frame.Of(bodySmr);
             var yTop = frame.waistY + 0.012f;
-            var vTier = 0.5f * (1f - (yTop - RocketboxDress.TierY) / (yTop - RocketboxDress.HemY));
+            var vTier = 0.5f * (1f - (yTop - SeatedTier) / (yTop - RocketboxGardenWear.HemY));
 
             var moved = 0;
             foreach (var set in new[] { front, lining })
@@ -589,12 +603,12 @@ namespace HalfAware.EditorTools
                 v = nv;
                 n = nn;
             }
-            var laid = LayOnLegs(her, body.transform, uv, v, n, dress);
+            var laid = LayOnLegs(her, body.transform, uv, i => RocketboxGardenWear.TailDown(frame, uv[i]), v, n, dress);
             mesh.vertices = v;
             mesh.normals = n;
             mesh.RecalculateBounds();
             if (note != null)
-                note.AppendFormat("座った体をベイクした: 裾の下の段を {0:0.00} の長さへ詰めた頂点 {1}（段の切り替えは UV {2:0.000}）、脚の上へ下ろした頂点 {3}", SeatedHem, moved, vTier, laid).AppendLine();
+                note.AppendFormat("座った体をベイクした: 膝の下の布を {0:0.00} の長さへ詰めた頂点 {1}（詰め始めは UV {2:0.000}）、脚の上へ下ろした頂点 {3}", SeatedHem, moved, vTier, laid).AppendLine();
             return mesh;
         }
 
@@ -621,10 +635,11 @@ namespace HalfAware.EditorTools
         /// - 二本の脚のあいだでは、二本の上の縁を結んだ線から少し沈む（<see cref="LapSag"/>）
         /// - 膝の先では、脛の上の縁に沿って下がる。布は膝から脛へ垂れる
         ///
+        /// ブラウスの裾（tail が腰の切り替えからの下がりを返す頂点。裾でなければ 0）は、スカートの載る面より <see cref="TailOver"/> 上までに抑え、膝の上のスカートに被せる。
         /// 脚より低い所の布（脇に垂れた布や腿の下の布）は動かさない。動かした布の法線は、面の形から出し直す（上へ向け揃えると、白い板に見えた）。
-        /// v と n は体のメッシュの中の位置と法線で、書き換える。tris はワンピースの面（前半が表、後半が裏）。下ろした頂点の数を返す
+        /// v と n は体のメッシュの中の位置と法線で、書き換える。tris は服の面（前半が表、後半が裏）。下ろした頂点の数を返す
         /// </summary>
-        static int LayOnLegs(GameObject her, Transform body, Vector2[] uv, Vector3[] v, Vector3[] n, int[] tris)
+        static int LayOnLegs(GameObject her, Transform body, Vector2[] uv, System.Func<int, float> tail, Vector3[] v, Vector3[] n, int[] tris)
         {
             var an = her.GetComponent<Animator>();
             System.Func<HumanBodyBones, Vector3> B = b => an.GetBoneTransform(b).position;
@@ -685,19 +700,41 @@ namespace HalfAware.EditorTools
             var laid = 0;
             for (var i = 0; i < v.Length; i++)
             {
-                if (uv[i].y >= 0.5f) continue;
+                var blouse = uv[i].y >= 0.5f;
+                var down = blouse ? tail(i) : 0f;
+                if (blouse && down <= 0f) continue;
                 var w = toWorld.MultiplyPoint3x4(v[i]);
                 var f = Vector3.Dot(w, ahead);
-                if (f < hipAhead + 0.08f) continue;
-                // 腰の近くは少しずつ効かせる（腰の布との継ぎ目に段を作らない）
-                var k = Mathf.Clamp01((f - hipAhead - 0.08f) / 0.12f);
+                if (f < hipAhead + 0.04f) continue;
+                // 腰の近くは少しずつ下ろす。ブラウスの裾は、腰の切り替えに近い所ほど下ろさず、胴とつないだままにする
+                var k = Mathf.Clamp01((f - hipAhead - 0.04f) / 0.08f);
+                if (blouse) k *= Mathf.SmoothStep(0f, 1f, down / 0.10f);
                 weight[i] = k;
-                var cap = top(w);
-                if (w.y <= cap) continue;
+                var cap = top(w) + (blouse ? TailOver : 0f);
+                // スカートの下へ少し潜ったブラウスの裾は、スカートの上へ出す
+                if (w.y <= cap && !(blouse && cap - w.y < 0.07f)) continue;
                 w.y = Mathf.Lerp(w.y, cap, k);
                 v[i] = toLocal.MultiplyPoint3x4(w);
                 laid++;
             }
+
+            // 布をならす。布の載る面は脚の丸と、あいだの線と、脇の傾きを継いだ形なので、そのままだと継ぎ目が折れて、膝の先の縁が角張って見えた
+            Relax(v, weight, tris, w =>
+            {
+                var p = toWorld.MultiplyPoint3x4(w);
+                foreach (var leg in legs)
+                    for (var part = 0; part < 2; part++)
+                    {
+                        // 腿と脛の芯から、上と前の側だけ、布の載る丸の外に保つ
+                        Vector3 from = leg[part], bone = leg[part + 1] - leg[part];
+                        var t = Mathf.Clamp01(Vector3.Dot(p - from, bone) / bone.sqrMagnitude);
+                        var off = p - from - bone * t;
+                        var r = (part == 0 ? Mathf.Lerp(ThighTop, KneeTop, t) : Mathf.Lerp(KneeTop, ShinTop, t)) - 0.002f;
+                        if (off.sqrMagnitude >= r * r || off.y + Vector3.Dot(off, ahead) <= 0f) continue;
+                        p = from + bone * t + off.normalized * r;
+                    }
+                return toLocal.MultiplyPoint3x4(p);
+            });
 
             // 膝の先で垂れた布の中から脛が前へ出ないよう、脛の前の面より奥にある布を前へ出す。前へだけ動かす
             // （脚の丸の外へ四方へ押し出すと、布の面が裏返って穴が開き、脚の肌が覗いた）
@@ -771,11 +808,73 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>
+        /// 布の頂点を、となりの頂点の平均へ少しずつ寄せてならす。同じ所の頂点はまとめて動かす。縁の頂点は縁のとなりとだけ平均する（裾が縮まない）。
+        /// weight は頂点ごとの動かす割合、keep は動かした後の位置を直す関数
+        /// </summary>
+        static void Relax(Vector3[] v, float[] weight, int[] tris, System.Func<Vector3, Vector3> keep)
+        {
+            const int passes = 14;
+            System.Func<Vector3, Vector3Int> key = p => Vector3Int.RoundToInt(p * 5000f);
+            var half = tris.Length / 2;
+            foreach (var from in new[] { 0, half })
+            {
+                var id = new Dictionary<Vector3Int, int>();
+                var node = new Dictionary<int, int>();
+                var pos = new List<Vector3>();
+                var wt = new List<float>();
+                var edges = new Dictionary<long, int>();
+                for (var t = from; t < from + half; t++)
+                {
+                    var i = tris[t];
+                    if (node.ContainsKey(i)) continue;
+                    int o;
+                    if (!id.TryGetValue(key(v[i]), out o)) { id[key(v[i])] = o = pos.Count; pos.Add(v[i]); wt.Add(weight[i]); }
+                    node[i] = o;
+                }
+                for (var t = from; t < from + half; t += 3)
+                    for (var e = 0; e < 3; e++)
+                    {
+                        int a = node[tris[t + e]], b = node[tris[t + (e + 1) % 3]];
+                        if (a == b) continue;
+                        var k = ((long)Mathf.Min(a, b) << 32) | (uint)Mathf.Max(a, b);
+                        int c;
+                        edges.TryGetValue(k, out c);
+                        edges[k] = c + 1;
+                    }
+                var near = new List<int>[pos.Count];
+                var rim = new List<int>[pos.Count];
+                foreach (var kv in edges)
+                {
+                    int a = (int)(kv.Key >> 32), b = (int)(kv.Key & 0xffffffff);
+                    (near[a] ?? (near[a] = new List<int>())).Add(b);
+                    (near[b] ?? (near[b] = new List<int>())).Add(a);
+                    if (kv.Value != 1) continue;
+                    (rim[a] ?? (rim[a] = new List<int>())).Add(b);
+                    (rim[b] ?? (rim[b] = new List<int>())).Add(a);
+                }
+                for (var pass = 0; pass < passes; pass++)
+                {
+                    var next = pos.ToArray();
+                    for (var i = 0; i < next.Length; i++)
+                    {
+                        var around = rim[i] ?? near[i];
+                        if (wt[i] <= 0f || around == null) continue;
+                        var sum = Vector3.zero;
+                        foreach (var j in around) sum += pos[j];
+                        next[i] = keep(Vector3.Lerp(pos[i], sum / around.Count, 0.5f * wt[i]));
+                    }
+                    for (var i = 0; i < next.Length; i++) pos[i] = next[i];
+                }
+                foreach (var kv in node) if (weight[kv.Key] > 0f) v[kv.Key] = pos[kv.Value];
+            }
+        }
+
+        /// <summary>
         /// 白い鉄のビストロの椅子（座面 0.45 m、丸く肘掛けは無い）に座った形。値は椅子の足元から見た位置で、+z が体の前。
         /// 腿は座面に乗せ、片脚を斜め前へ楽に伸ばし、もう片脚は膝を曲げて足を引き、サンダルをテラスに置く。手は腿の上。
         /// 座った目から見ると、足首が自分の膝の線を越えて見えるのは目から 0.65 m ほどより先。膝の真下や少し前の足は、膝と裾の向こうに隠れる。
         /// 裾は座った形で膝のすぐ下まで上げる（<see cref="SeatedDrape"/>）。場面 6 では下を 60 度まで向けられるので（演出の pitchDown）、
-        /// 下を向くと、膝の上の白いワンピースと両手、その先に脛と足首とサンダルが見える
+        /// 下を向くと、膝の上の紺のスカートと両手、その先に脛と足首とサンダルが見える
         /// mirror なら左右を入れ替える（片割れの模型は根の x を裏返してあり、左の骨が世界の右に来る）
         /// </summary>
         static BodyPoser.Sit HostSit(Transform chair, bool mirror)
@@ -826,8 +925,8 @@ namespace HalfAware.EditorTools
             HumanBodyBones.LeftLittleProximal, HumanBodyBones.LeftLittleIntermediate, HumanBodyBones.LeftLittleDistal,
         };
 
-        /// <summary>水を撒く女性（過去の主人公）の人。黒い髪、黒子は口元の左、オリーブのシャツと生成りの長いスカート（<see cref="RocketboxGardenWear"/>）</summary>
-        public static readonly RocketboxPerson WomanPerson = RocketboxPerson.Face14Hair14GardenWear;
+        /// <summary>水を撒く女性（過去の主人公）の人。黒い髪、黒子は口元の左、白いワンピースに羽織ったオリーブ色のシャツ（<see cref="RocketboxDress"/> と <see cref="RocketboxOverShirt"/>）</summary>
+        public static readonly RocketboxPerson WomanPerson = RocketboxPerson.Face14Hair14MadeDress;
 
         /// <summary>
         /// 女性の模型。服のメッシュがまだ無ければ先に組む（服の絵はメッシュの UV から描くので、描く前に要る）。
@@ -860,7 +959,14 @@ namespace HalfAware.EditorTools
             an.runtimeAnimatorController = null;
             an.applyRootMotion = false;
             an.cullingMode = AnimatorCullingMode.AlwaysAnimate;
-            foreach (var smr in her.GetComponentsInChildren<SkinnedMeshRenderer>(true)) smr.updateWhenOffscreen = true;
+            foreach (var smr in her.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                smr.updateWhenOffscreen = true;
+                if (smr.sharedMesh == null || smr.sharedMesh.subMeshCount < 5) continue;
+                var mats = smr.sharedMaterials;
+                mats[mats.Length - 1] = FilledDress(mats[mats.Length - 1], WomanDressPath, WomanDressFill);
+                smr.sharedMaterials = mats;
+            }
 
             var idle = BuildDiveCast.Clip(true, "Idle");
             var walk = BuildDiveCast.Clip(true, "Walk");

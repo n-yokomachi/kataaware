@@ -450,6 +450,8 @@ namespace HalfAware.EditorTools
                 mesh.normals = up;
                 EditorUtility.SetDirty(mesh);
             }
+            // 演出が名前で探す位置（似た庭の EchoFaint と対）
+            Child(parent, EchoTrueName + "Parasol").position = at + Vector3.up * ((rim + apex) * 0.5f);
             b.Paint.Box(at + Vector3.up * (apex + 0.08f), new Vector3(0.06f, 0.16f, 0.06f));
             b.Paint.Box(at + Vector3.up * (apex * 0.5f), new Vector3(0.04f, apex, 0.04f));
 
@@ -862,7 +864,7 @@ namespace HalfAware.EditorTools
         static readonly List<Vector3> GreenhousePots = new List<Vector3>();
 
         /// <summary>
-        /// 物置。縦板張りの切妻に、黒いフェルトの屋根。南の妻に戸、西に窓。
+        /// 物置。縦板張りの切妻に、白い石版の屋根。南の妻に戸、西に窓。
         /// 窓の奥の作業台に鉢と如雨露が見える
         /// </summary>
         static void Shed(Banks b)
@@ -886,7 +888,7 @@ namespace HalfAware.EditorTools
             {
                 var xe = side < 0f ? x0 - 0.15f : x1 + 0.15f;
                 var ye = eaves - 0.15f * (ridge - eaves) / (xm - x0);
-                Face(b.Iron, new Vector3(xe, ye, z0 - 0.15f), new Vector3(xe, ye, z1 + 0.15f), new Vector3(xm, ridge + 0.02f, z1 + 0.15f), new Vector3(xm, ridge + 0.02f, z0 - 0.15f),
+                Face(b.Slate, new Vector3(xe, ye, z0 - 0.15f), new Vector3(xe, ye, z1 + 0.15f), new Vector3(xm, ridge + 0.02f, z1 + 0.15f), new Vector3(xm, ridge + 0.02f, z0 - 0.15f),
                     new Vector3(side, 2f, 0f));
                 Face(b.Iron, new Vector3(xe, ye - 0.04f, z0 - 0.15f), new Vector3(xe, ye - 0.04f, z1 + 0.15f), new Vector3(xm, ridge - 0.02f, z1 + 0.15f), new Vector3(xm, ridge - 0.02f, z0 - 0.15f),
                     new Vector3(-side, -2f, 0f));

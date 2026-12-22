@@ -9,7 +9,7 @@
   - 花と葉のアトラス（VillageFlora.png）。花の縁・つる・木の札に貼る絵を一枚にまとめる。
     **α が形そのもの**（麦の札と同じ考え。make-drive.py の wheat）。札は交差させて株にし、
     シェーダー（HalfAware/Foliage）が閾値で抜く
-  - 面の繰り返しの絵。石灰岩の壁、石版の屋根、煉瓦の小路、敷石、生け垣の葉、木の板
+  - 面の繰り返しの絵。砂岩と漆喰の壁、白い石版の屋根、煉瓦の小路、敷石、生け垣の葉、木の板
 
 **描画解像度は 320×180 しか無い。** 花の縁を 5 m 先から見ると、1 m の株が 26 画素ほどになる。
 小さな花を細かく散らすと色の点の雑音にしか見えないので、花は大きめの塊で置き、
@@ -20,7 +20,7 @@
 **割り付けを変えたら BuildVillagePlants.cs の Cells も直す。**
 
     python tools/make-garden.py          # 全部
-    python tools/make-garden.py flora    # 花と葉のアトラスだけ
+    python tools/make-garden.py flora    # 花と葉のアトラスだけ（名前は PICTURES。いくつでも並べられる）
 """
 
 import importlib.util
@@ -1264,7 +1264,7 @@ def atlas():
 
 def stone():
     """
-    コッツウォルズの石灰岩の壁。256 画素で 2 m 四方（Texel 0.5）。
+    コッツウォルズの石灰岩の壁。エンディングの石垣（BuildEndingFarm）が使う。256 画素で 2 m 四方（Texel 0.5）。
     高さ 10〜20 cm の段に、長さの揃わない石を積む。石ごとに色を揺らし、目地は細く暗く
     """
     size = (256, 256)
@@ -1292,30 +1292,69 @@ def stone():
     return im
 
 
+def sandstone():
+    """
+    村の砂岩の壁。灰みの黄土色。256 画素で 2 m 四方（Texel 0.5）。
+    積み方は stone と同じ。石ごとの色の揺れを抑え、目地は石灰の明るい灰で太めに
+    """
+    size = (256, 256)
+    rng = random.Random(1401)
+    im = Image.new('RGB', size, (146, 138, 122))
+    w = D.Wrap(im)
+    y = 0
+    while y < 256:
+        hh = rng.choice((16, 19, 22, 26, 30))
+        if y + hh > 256 - 12:
+            hh = 256 - y
+        x = rng.uniform(0, 40)
+        while x < 256 + 40:
+            ww = rng.uniform(28, 70)
+            # 色ごとに揺らすと緑や桃色の石が混じるので、明るさと灰への寄りだけを揺らす
+            base = mix((172, 157, 129), (142, 138, 129), rng.random())
+            base = mix(base, (120, 112, 96), rng.random() * 0.22)
+            w.rect([x + 1, y + 1, x + ww - 2, y + hh - 2], fill=base)
+            w.rect([x + 1, y + hh - 4, x + ww - 2, y + hh - 2], fill=mix(base, (72, 68, 60), 0.28))
+            w.rect([x + 2, y + 1, x + ww - 3, y + 3], fill=mix(base, (232, 226, 212), 0.18))
+            x += ww
+        y += hh
+    D.shade(im, D.spread(D.clouds(size, 1403, 4, 1.0), 2.4), 0.12)
+    D.shade(im, D.noise(size, 1405, 100, 156), 0.08)
+    return im
+
+
+def harl():
+    """
+    漆喰を塗った石の壁（ハール）。256 画素で 2 m 四方（Texel 0.5）。
+    灰みの生成り。白い屋根より暗くする。小石を混ぜた粗い肌の粒と、下の石の丸みの緩いむら
+    """
+    size = (256, 256)
+    im = Image.new('RGB', size, (190, 184, 170))
+    D.shade(im, D.spread(D.clouds(size, 1421, 4, 1.0), 2.0), 0.07)
+    D.shade(im, D.noise(size, 1423, 96, 160), 0.12)
+    return im
+
+
 def slate():
     """
-    コッツウォルズの石版の屋根。256 画素で 2 m 四方。段ごとに下の縁へ暗い影、
-    石版ごとに灰茶を揺らし、黄色い地衣を点々と
+    白く塗った石版の屋根。256 画素で 2 m 四方。段の目地と石版の継ぎ目を薄い灰で残す。
+    苔や汚れは描かない
     """
     size = (256, 256)
     rng = random.Random(411)
-    im = Image.new('RGB', size, (70, 64, 58))
+    im = Image.new('RGB', size, (196, 197, 196))
     w = D.Wrap(im)
-    course = 21
-    for row in range(0, 256 // course + 1):
+    rows = 12
+    course = 256.0 / rows
+    for row in range(rows):
         y = row * course
         x = rng.uniform(0, 30)
         while x < 256 + 30:
             ww = rng.uniform(22, 44)
-            base = jitter((122, 112, 98), rng, 14)
+            base = mix((243, 242, 237), (230, 231, 229), rng.random())
             w.rect([x + 1, y, x + ww - 1, y + course - 1], fill=base)
-            w.rect([x + 1, y + course - 5, x + ww - 1, y + course - 1], fill=mix(base, (30, 26, 22), 0.55))
+            w.rect([x + 1, y + course - 3, x + ww - 1, y + course - 1], fill=mix(base, (150, 152, 154), 0.5))
             x += ww
-    for _ in range(90):
-        x, y = rng.uniform(0, 256), rng.uniform(0, 256)
-        r = rng.uniform(1.5, 4)
-        w.ellipse([x - r, y - r * 0.7, x + r, y + r * 0.7], fill=jitter((168, 156, 96), rng, 14))
-    D.shade(im, D.spread(D.clouds(size, 413, 4, 1.2), 2.0), 0.18)
+    D.shade(im, D.spread(D.clouds(size, 413, 4, 1.2), 2.0), 0.04)
     return im
 
 
@@ -1389,70 +1428,6 @@ def boards():
         x += ww
     grain = D.spread(D.clouds((128, 128), 453, 3, 0.6), 2.0)
     D.shade(im, grain, 0.14)
-    return im
-
-
-def thatch():
-    """
-    家 B の茅葺きの屋根。256 画素で 2 m 四方（Texel 0.5）。縦（絵の上下）が屋根の流れ。
-    麦藁の束の端を段に葺いた面で、束ごとに色を揺らし、段の下の縁へ暗い影。
-    何年か経った茅なので、金色ではなく灰色がかった麦藁色に沈め、ところどころ苔で緑に
-    """
-    size = (256, 256)
-    rng = random.Random(461)
-    im = Image.new('RGB', size, (104, 88, 60))
-    w = D.Wrap(im)
-    course = 32
-    for row in range(0, 256 // course + 1):
-        y = row * course
-        x = rng.uniform(0, 8)
-        while x < 256 + 8:
-            ww = rng.uniform(5, 11)
-            base = jitter((146, 124, 88), rng, 7)
-            base = mix(base, (118, 112, 98), rng.random() * 0.4)
-            w.rect([x, y, x + ww - 1, y + course - 1], fill=base)
-            # 藁の筋。上から下へ細く
-            for _ in range(3):
-                sx = x + rng.uniform(0, ww)
-                w.line([(sx, y + 2), (sx + rng.uniform(-1.5, 1.5), y + course - 3)],
-                       fill=mix(base, (190, 170, 120), 0.35), width=1)
-            w.rect([x, y + course - 4, x + ww - 1, y + course - 1], fill=mix(base, (40, 32, 22), 0.28))
-            x += ww
-    for _ in range(14):
-        x, y = rng.uniform(0, 256), rng.uniform(0, 256)
-        r = rng.uniform(3, 7)
-        w.ellipse([x - r, y - r * 0.5, x + r, y + r * 0.5], fill=jitter((92, 98, 60), rng, 10))
-    D.shade(im, D.spread(D.clouds(size, 463, 4, 1.4), 2.0), 0.20)
-    return im
-
-
-def redbrick():
-    """
-    家 C の赤煉瓦の壁。128 画素で 1 m 四方（Texel 1）。段は 75 mm で 13 段と少し、
-    フランドル積み（一段に長手と小口を交互に）。目地は明るい灰。焼きの揺らぎで煉瓦ごとに色を振り、
-    ところどころ焦げた暗い小口を混ぜる
-    """
-    size = (128, 128)
-    rng = random.Random(471)
-    im = Image.new('RGB', size, (168, 160, 146))
-    w = D.Wrap(im)
-    rows = 13
-    bh = 128.0 / rows
-    long_, head = 23.5, 11.0
-    for row in range(rows):
-        y = row * bh
-        x = -(row % 2) * (long_ + head) * 0.5
-        k = 0
-        while x < 128 + 40:
-            ww = long_ if k % 2 == 0 else head
-            base = jitter((150, 66, 44), rng, 18)
-            if k % 2 == 1 and rng.random() < 0.35:
-                base = mix(base, (70, 38, 34), 0.5)
-            base = mix(base, (176, 110, 80), rng.random() * 0.25)
-            w.rect([x + 1, y + 1, x + ww - 1, y + bh - 1.2], fill=base)
-            x += ww + 1.0
-            k += 1
-    D.shade(im, D.spread(D.clouds(size, 473, 3, 1.0), 2.0), 0.14)
     return im
 
 
@@ -1536,22 +1511,28 @@ def save(im, name):
     print('%-24s %dx%d' % (os.path.basename(path), im.size[0], im.size[1]))
 
 
+# 名前（引数）→ 描く関数と、書き出す絵の名
+PICTURES = {
+    'flora': (atlas, 'VillageFlora'),
+    'stone': (stone, 'VillageStone'),
+    'sandstone': (sandstone, 'VillageSandstone'),
+    'harl': (harl, 'VillageHarl'),
+    'slate': (slate, 'VillageSlate'),
+    'brick': (brick, 'VillageBrick'),
+    'flag': (flag, 'VillageFlag'),
+    'hedge': (hedge, 'VillageHedge'),
+    'boards': (boards, 'VillageBoards'),
+    'road': (road, 'VillageRoad'),
+}
+
+
 def main():
     import sys
     if not os.path.isdir(OUT):
         os.makedirs(OUT)
-    save(atlas(), 'VillageFlora')
-    if 'flora' in sys.argv[1:]:
-        return
-    save(stone(), 'VillageStone')
-    save(slate(), 'VillageSlate')
-    save(brick(), 'VillageBrick')
-    save(flag(), 'VillageFlag')
-    save(hedge(), 'VillageHedge')
-    save(boards(), 'VillageBoards')
-    save(thatch(), 'VillageThatch')
-    save(redbrick(), 'VillageRedBrick')
-    save(road(), 'VillageRoad')
+    for name in sys.argv[1:] or PICTURES:
+        draw, out = PICTURES[name]
+        save(draw(), out)
 
 
 if __name__ == '__main__':

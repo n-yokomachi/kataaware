@@ -38,8 +38,9 @@ namespace HalfAware.EditorTools
         {
             (SignId, "看板を読む", new[]
             {
-                ListFormat.SignMark + "｜Lower Hatherwick<ロウアー・ハザーウィック>",
-                "麦畑を突っ切った先にはいくつかの家々が好き勝手な間隔で並んでいる。\n街道の脇に車を停めて、私はあの記憶の庭を探した。",
+                ListFormat.SignMark + "｜Lammerkirk<ラマーカーク>",
+                "麦畑を突っ切った先にはいくつかの家々が好き勝手な間隔で並んでいて、\nどれも清潔感のある白い屋根をしている。",
+                "街道の脇に車を停めて、私はあの記憶の庭を探した。",
             }),
             (HousesId, "家並み", new[]
             {
@@ -107,7 +108,7 @@ namespace HalfAware.EditorTools
         public static readonly Vector3 SignAt = new Vector3(-71.6f, 0f, -2.75f);
         const float SignHigh = 1.15f;
 
-        /// <summary>窓の開いた家。家 B（白い漆喰に茅葺き）の正面の東の窓。窓の西の縁を丁番に、板を外へ開く</summary>
+        /// <summary>窓の開いた家。家 B（漆喰の壁の一階半）の正面の東の窓。窓の西の縁を丁番に、板を外へ開く</summary>
         static readonly Vector3 OpenWindowAt = new Vector3(-15.4f, 1.32f, 6.2f);
         const float OpenWindowWide = 1.1f, OpenWindowLow = 0.8f, OpenWindowTop = 1.85f;
 

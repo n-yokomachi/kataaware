@@ -175,12 +175,14 @@ namespace HalfAware.EditorTools.Rocketbox
                 templ.AddRange(bm.GetTriangles(bodySkinSub));
                 var bnw = new Vector3[bNorm.Length];
                 for (var i = 0; i < bnw.Length; i++) bnw[i] = bodyToWorld.MultiplyVector(bNorm[i]).normalized;
-                // 場面 6 の女性（過去の主人公）はシャツと長いスカート（RocketboxGardenWear）。形の作り方はワンピースと同じ
+                // 片割れはブラウスと長いスカート（RocketboxGardenWear）。形の作り方はワンピースと同じ。場面 6 の女性はワンピースにシャツを羽織る
                 dressOut = who.GardenWear
                     ? RocketboxGardenWear.Build(bodySmr, templ.ToArray(), bw, bnw, bWeights, verts, norms, uvs, weights, out dressNote)
-                    : RocketboxDress.Build(bodySmr, templ.ToArray(), bw, bnw, bWeights, verts, norms, uvs, weights, out dressNote);
+                    : RocketboxDress.Build(bodySmr, templ.ToArray(), bw, bnw, bWeights, verts, norms, uvs, weights, out dressNote, who.OverShirt);
                 bodyAll = who.GardenWear
                     ? RocketboxGardenWear.KeepArms(RocketboxDress.Frame.Of(bodySmr), bodyAll, bw)
+                    : who.OverShirt
+                    ? RocketboxOverShirt.KeepArms(RocketboxDress.Frame.Of(bodySmr), bodyAll, bw)
                     : RocketboxDress.KeepArms(RocketboxDress.Frame.Of(bodySmr), bodyAll, bw);
             }
             var bodyTris = Pack(bodyAll, i => bv[i], i => bNorm[i], i => bUv[i], i => bWeights[i], verts, norms, uvs, weights);
@@ -216,11 +218,16 @@ namespace HalfAware.EditorTools.Rocketbox
             if (who.MadeDress)
             {
                 var df = RocketboxDress.Frame.Of(bodySmr);
+                Func<Vector3, bool> under = at => who.GardenWear ? RocketboxGardenWear.UnderDress(df, at) : RocketboxDress.UnderDress(df, at);
                 var keepTris = new List<int>();
                 for (var t = 0; t < headAllTris.Length; t += 3)
                 {
-                    var c = (moved[headAllTris[t]] + moved[headAllTris[t + 1]] + moved[headAllTris[t + 2]]) / 3f;
-                    if (who.GardenWear ? RocketboxGardenWear.UnderDress(df, c) : RocketboxDress.UnderDress(df, c)) continue;
+                    Vector3 h0 = moved[headAllTris[t]], h1 = moved[headAllTris[t + 1]], h2 = moved[headAllTris[t + 2]];
+                    // 胸元（首の太さの内の前側）は、三つの頂点がどれも服の下のポリゴンだけを除く。重心だけで決めると、
+                    // 襟ぐりをまたぐポリゴンが抜けて、肌の下の縁が鋸の歯になり、隙間から服の背中の裏が見えた
+                    var c = (h0 + h1 + h2) / 3f;
+                    var front = c.z > df.neckZ + 0.03f && Mathf.Abs(c.x) < 0.075f;
+                    if (front ? under(h0) && under(h1) && under(h2) : under(c)) continue;
                     keepTris.Add(headAllTris[t]);
                     keepTris.Add(headAllTris[t + 1]);
                     keepTris.Add(headAllTris[t + 2]);
@@ -1095,6 +1102,8 @@ namespace HalfAware.EditorTools.Rocketbox
                 for (var k = 0; k < tris.Length; k += 3)
                 {
                     Vector3 a = v[t[k]], b = v[t[k + 1]], c = v[t[k + 2]];
+                    // 面積の無いポリゴンは、一番近い点の計算が NaN になるので入れない
+                    if (Vector3.Cross(b - a, c - a).sqrMagnitude < 1e-20f) continue;
                     var lo = Vector3.Min(a, Vector3.Min(b, c));
                     var hi = Vector3.Max(a, Vector3.Max(b, c));
                     for (var x = Mathf.FloorToInt(lo.x / Cell); x <= Mathf.FloorToInt(hi.x / Cell); x++)

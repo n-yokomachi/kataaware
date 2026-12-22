@@ -8,7 +8,7 @@ using UnityEngine.Rendering;
 namespace HalfAware.EditorTools.Rocketbox
 {
     /// <summary>
-    /// 片割れのワンピースを一から作る（既存の服の形は使わない）。参考画像の、白（<see cref="Cloth"/>）の綿か麻のロングワンピース。
+    /// 水を撒く女性（過去の主人公）のワンピースを一から作る（既存の服の形は使わない）。上にシャツ（<see cref="RocketboxOverShirt"/>）を羽織る人では、袖を作らない。参考画像の、白（<see cref="Cloth"/>）の綿か麻のロングワンピース。
     /// - 胴: 体の人（女大 18）の肌と服の面を型にして、数 mm 外へ出した面。襟ぐり（前は浅い V ネック、後ろは首に沿う小さな立ち上がり）・腰の切り替え・袖の付け根で、
     ///   三角を値の面で切る（三角の辺でぎざぎざにならない）。骨の付き方は型の頂点のまま
     /// - 袖: 上腕のまわりの筒を、中ほどで膨らませたパフ（<see cref="SleevePuff"/>）。袖口に帯。長さは上腕の <see cref="SleeveT1"/>。上腕の骨に付く
@@ -59,7 +59,7 @@ namespace HalfAware.EditorTools.Rocketbox
         {
             public Vector3 neck, pelvis;
             public float neckY, neckZ, waistY, kneeY, zc;
-            public Vector3[] shoulder = new Vector3[2], elbow = new Vector3[2];
+            public Vector3[] shoulder = new Vector3[2], elbow = new Vector3[2], hand = new Vector3[2];
             public Dictionary<string, int> bone = new Dictionary<string, int>();
 
             public static Frame Of(SkinnedMeshRenderer smr)
@@ -78,6 +78,8 @@ namespace HalfAware.EditorTools.Rocketbox
                 f.elbow[0] = at("Bip01 L Forearm");
                 f.shoulder[1] = at("Bip01 R UpperArm");
                 f.elbow[1] = at("Bip01 R Forearm");
+                f.hand[0] = at("Bip01 L Hand");
+                f.hand[1] = at("Bip01 R Hand");
                 return f;
             }
 
@@ -166,14 +168,17 @@ namespace HalfAware.EditorTools.Rocketbox
 
         /// <summary>
         /// ワンピースのメッシュを作り、verts などへ足して三角の並びを返す（体の人のメッシュの中の位置で）。
-        /// templ は型にする体の人の三角（体の面と頭の面）、bw・bn・bwts は体の人の頂点の束ねた姿勢の世界の位置・法線と骨の重み
+        /// templ は型にする体の人のポリゴン（体の面と頭の面）、bw・bn・bwts は体の人の頂点の束ねた姿勢の世界の位置・法線とボーンの重み。
+        /// over ならシャツを羽織る（<see cref="RocketboxOverShirt"/>。ワンピースの袖はシャツの袖の中に隠れるので作らない）
         /// </summary>
         public static int[] Build(SkinnedMeshRenderer bodySmr, int[] templ, Vector3[] bw, Vector3[] bn, BoneWeight[] bwts,
-            List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<BoneWeight> weights, out string note)
+            List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<BoneWeight> weights, out string note, bool over = false)
         {
             var f = Frame.Of(bodySmr);
             var toLocal = bodySmr.transform.worldToLocalMatrix;
             var outTris = new List<int>();
+            // 襟ぐり（と、羽織るシャツの前の端）が通る所の型のポリゴンを細かくする。粗いままだと、縁がポリゴンの辺で鋸の歯になった
+            Refine(ref templ, ref bw, ref bn, ref bwts, p => Mathf.Abs(Neck(f, p)) < 0.022f || over && Mathf.Abs(RocketboxOverShirt.Front(f, p)) < 0.02f);
 
             // ---- 胴: 型の三角を値の面で切り、外へ出す ----
             // 腕の骨（上腕・前腕・手・指）に付いた頂点の左右
@@ -302,10 +307,38 @@ namespace HalfAware.EditorTools.Rocketbox
 
             // ---- 袖 ----
             var sleeveTris = 0;
-            for (var side = 0; side < 2; side++) sleeveTris += Sleeve(f, side, bw, templ, bodPos, bodW, toLocal, verts, norms, uvs, weights, outTris);
+            for (var side = 0; side < 2 && !over; side++) sleeveTris += Sleeve(f, side, bw, templ, bodPos, bodW, toLocal, verts, norms, uvs, weights, outTris);
 
             // ---- スカート ----
-            var skirtTris = Skirt(f, bw, templ, bwts, bodPos, toLocal, verts, norms, uvs, weights, outTris);
+            var bodiceTris = outTris.Count;
+            Vector3[,] skirtPos;
+            Func<float, float, BoneWeight> legWeight;
+            var skirtTris = Skirt(f, bw, templ, bwts, bodPos, toLocal, verts, norms, uvs, weights, outTris, out skirtPos, out legWeight);
+
+            // ---- 羽織るシャツ ----
+            var overTris = 0;
+            if (over)
+            {
+                // ここまでの面（ワンピースの胴とスカート）を世界の位置で渡す。巻きは外向きに揃える
+                var dp = new Vector3[verts.Count];
+                for (var i = 0; i < dp.Length; i++) dp[i] = toWorld.MultiplyPoint3x4(verts[i]);
+                var dt = outTris.ToArray();
+                for (var t = 0; t < dt.Length; t += 3)
+                {
+                    var fn = Vector3.Cross(dp[dt[t + 1]] - dp[dt[t]], dp[dt[t + 2]] - dp[dt[t]]);
+                    if (Vector3.Dot(fn, toWorld.MultiplyVector(norms[dt[t]] + norms[dt[t + 1]] + norms[dt[t + 2]])) >= 0f) continue;
+                    var x = dt[t + 1];
+                    dt[t + 1] = dt[t + 2];
+                    dt[t + 2] = x;
+                }
+                overTris = RocketboxOverShirt.Build(f, templ, bw, bn, bwts, toLocal, dp, dt, skirtPos, legWeight, verts, norms, uvs, weights, outTris);
+                // シャツの下に隠れる胴は除く。残すと、腕を振ったときに脇からワンピースの白がシャツの外へ点で出た
+                Func<int, bool> hidden = i => RocketboxOverShirt.Front(f, dp[i]) > 0.05f && Neck(f, dp[i]) > 0.03f && dp[i].y > f.waistY + 0.02f;
+                var shown = new List<int>();
+                for (var t = 0; t < outTris.Count; t += 3)
+                    if (t >= bodiceTris || !(hidden(outTris[t]) && hidden(outTris[t + 1]) && hidden(outTris[t + 2]))) shown.AddRange(outTris.GetRange(t, 3));
+                outTris = shown;
+            }
 
             // 裏の布: 表の三角を向きを逆にして写し、LiningGap だけ内へ下げる（法線も内向き）。
             // 両面を一枚で描くと裏が表の向きの光で照らされて暗く、襟ぐりの両脇から灰色の三角に見えた
@@ -348,7 +381,58 @@ namespace HalfAware.EditorTools.Rocketbox
                 "袖 {7} 三角（上腕の {8:0.00}〜{9:0.00}、パフの膨らみ {10:0.0} cm）、スカート {11} 三角（裾 {12:0.00} m、半径 {13:0.00} m、段の切り替え {15:0.00} m、ひだ {14} 本）",
                 bodiceVerts, kept, clipped, NeckDropFront * 100f, NeckDropSide * 100f, NeckDropBack * 100f, f.waistY,
                 sleeveTris, SleeveT0, SleeveT1, SleevePuff * 100f, skirtTris, HemY, HemR, Waves, TierY);
+            if (over) note += string.Format(CultureInfo.InvariantCulture, "、羽織るシャツのポリゴン数 {0}", overTris);
             return outTris.ToArray();
+        }
+
+        /// <summary>
+        /// 型のポリゴンのうち、near の所を通る 9 mm より長い辺を真ん中で割る（三度まで）。割るかは辺だけで決めるので、隣のポリゴンとの間に隙間はできない
+        /// </summary>
+        static void Refine(ref int[] tris, ref Vector3[] w, ref Vector3[] n, ref BoneWeight[] wt, Func<Vector3, bool> near)
+        {
+            var ps = new List<Vector3>(w);
+            var ns = new List<Vector3>(n);
+            var bs = new List<BoneWeight>(wt);
+            for (var pass = 0; pass < 3; pass++)
+            {
+                var mid = new Dictionary<long, int>();
+                Func<int, int, int> split = (i, j) =>
+                {
+                    var key = RocketboxJacket.EdgeKey(i, j);
+                    int m;
+                    if (mid.TryGetValue(key, out m)) return m;
+                    m = -1;
+                    var c = (ps[i] + ps[j]) * 0.5f;
+                    if ((ps[i] - ps[j]).sqrMagnitude > 0.009f * 0.009f && (near(c) || near(ps[i]) || near(ps[j])))
+                    {
+                        m = ps.Count;
+                        ps.Add(c);
+                        ns.Add((ns[i] + ns[j]).normalized);
+                        bs.Add(Mix(bs[i], bs[j], 0.5f));
+                    }
+                    mid[key] = m;
+                    return m;
+                };
+                var next = new List<int>();
+                for (var t = 0; t < tris.Length; t += 3)
+                {
+                    var v = new[] { tris[t], tris[t + 1], tris[t + 2] };
+                    var m = new[] { split(v[0], v[1]), split(v[1], v[2]), split(v[2], v[0]) };
+                    var cuts = (m[0] >= 0 ? 1 : 0) + (m[1] >= 0 ? 1 : 0) + (m[2] >= 0 ? 1 : 0);
+                    if (cuts == 0) { next.AddRange(v); continue; }
+                    if (cuts == 3) { next.AddRange(new[] { v[0], m[0], m[2], m[0], v[1], m[1], m[2], m[1], v[2], m[0], m[1], m[2] }); continue; }
+                    // 割る辺が一つか二つなら、割る辺（二つならその間の角）が先頭に来るよう回して分ける
+                    var r = 0;
+                    while (!(cuts == 1 ? m[r] >= 0 : m[r] >= 0 && m[(r + 2) % 3] >= 0)) r++;
+                    int a = v[r], b = v[(r + 1) % 3], c = v[(r + 2) % 3], ab = m[r], ca = m[(r + 2) % 3];
+                    if (cuts == 1) next.AddRange(new[] { a, ab, c, ab, b, c });
+                    else next.AddRange(new[] { a, ab, ca, ab, b, c, ab, c, ca });
+                }
+                tris = next.ToArray();
+            }
+            w = ps.ToArray();
+            n = ns.ToArray();
+            wt = bs.ToArray();
         }
 
         static void SmoothBodice(int start, int end, List<int> tris, List<Vector3> bodPos, int[] templ, Vector3[] bw, Matrix4x4 toLocal,
@@ -532,7 +616,8 @@ namespace HalfAware.EditorTools.Rocketbox
         }
 
         static int Skirt(Frame f, Vector3[] bw, int[] templ, BoneWeight[] bwts, List<Vector3> bodPos, Matrix4x4 toLocal,
-            List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<BoneWeight> weights, List<int> outTris)
+            List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<BoneWeight> weights, List<int> outTris,
+            out Vector3[,] pos, out Func<float, float, BoneWeight> legWeight)
         {
             var yTop = f.waistY + 0.012f;
             Func<Vector3, float> angle = p => Mathf.Atan2(p.x, p.z - f.zc);
@@ -577,7 +662,7 @@ namespace HalfAware.EditorTools.Rocketbox
             f.bone.TryGetValue("Bip01 R Thigh", out rt);
             f.bone.TryGetValue("Bip01 L Calf", out lc);
             f.bone.TryGetValue("Bip01 R Calf", out rc);
-            var pos = new Vector3[SkirtRings + 1, SkirtSegs + 1];
+            pos = new Vector3[SkirtRings + 1, SkirtSegs + 1];
             for (var j = 0; j <= SkirtRings; j++)
             {
                 var upper = j <= UpperRings;
@@ -609,6 +694,17 @@ namespace HalfAware.EditorTools.Rocketbox
             }
             var grid = new int[SkirtRings + 1, SkirtSegs + 1];
             var total = yTop - HemY;
+            // 腰のボーンを中心に、脚のボーンは裾で LegShare まで。向きで左右の腿を混ぜ（前と後ろの真ん中は半分ずつ）、膝より下は脛を混ぜる。
+            // くるぶしまでの丈なので、脛の割合を膝の下で 5 割まで上げる（裾を脚について行かせ、踏み出す脛が裾から出ないように）
+            // 膝の高さ（丈の 6 割）までに脚の割合を LegShare まで上げ、左右の向きの混ぜ方を鋭くする（踏み出す膝の前の布がその脚について行く）
+            legWeight = (y, th) =>
+            {
+                var wp = Mathf.Lerp(1f, 1f - LegShare, RocketboxPaint.Smooth(0f, 0.6f, Mathf.Clamp01((yTop - y) / total)));
+                var legs = 1f - wp;
+                var sl = RocketboxPaint.Smooth(0.45f, -0.45f, Mathf.Sin(th));
+                var calf = 0.5f * RocketboxPaint.Smooth(f.kneeY + 0.05f, f.kneeY - 0.20f, y);
+                return Top4(new[] { pel, lt, rt, lc, rc }, new[] { wp, legs * sl * (1f - calf), legs * (1f - sl) * (1f - calf), legs * sl * calf, legs * (1f - sl) * calf });
+            };
             for (var j = 0; j <= SkirtRings; j++)
                 for (var k = 0; k <= SkirtSegs; k++)
                 {
@@ -623,14 +719,7 @@ namespace HalfAware.EditorTools.Rocketbox
                     if (Vector3.Dot(n, radial) < 0f) n = -n;
                     var s = Mathf.Clamp01((yTop - ringY[j]) / total);
                     var th = (k % SkirtSegs) / (float)SkirtSegs * 2f * Mathf.PI - Mathf.PI;
-                    // 腰の骨を中心に、脚の骨は裾で LegShare まで。向きで左右の腿を混ぜ（前と後ろの真ん中は半分ずつ）、膝より下は脛を混ぜる。
-                    // くるぶしまでの丈なので、脛の割合を膝の下で 5 割まで上げる（裾を脚について行かせ、踏み出す脛が裾から出ないように）
-                    // 膝の高さ（丈の 6 割）までに脚の割合を LegShare まで上げ、左右の向きの混ぜ方を鋭くする（踏み出す膝の前の布がその脚について行く）
-                    var wp = Mathf.Lerp(1f, 1f - LegShare, RocketboxPaint.Smooth(0f, 0.6f, s));
-                    var legs = 1f - wp;
-                    var sl = RocketboxPaint.Smooth(0.45f, -0.45f, Mathf.Sin(th));
-                    var calf = 0.5f * RocketboxPaint.Smooth(f.kneeY + 0.05f, f.kneeY - 0.20f, p.y);
-                    var w = Top4(new[] { pel, lt, rt, lc, rc }, new[] { wp, legs * sl * (1f - calf), legs * (1f - sl) * (1f - calf), legs * sl * calf, legs * (1f - sl) * calf });
+                    var w = legWeight(p.y, th);
                     grid[j, k] = Add(verts, norms, uvs, weights, toLocal, p, n, new Vector2(k / (float)SkirtSegs, 0.5f * (1f - s)), w);
                 }
             var tris = 0;
@@ -693,7 +782,8 @@ namespace HalfAware.EditorTools.Rocketbox
             var s = RocketboxPaint.Surface.Of(wv, mesh.uv, mesh.GetTriangles(mesh.subMeshCount - 1), n);
             var px = new Color[n * n];
             var yTop = f.waistY + 0.012f;
-            var lin = new Vector3(Mathf.GammaToLinearSpace(Cloth.r), Mathf.GammaToLinearSpace(Cloth.g), Mathf.GammaToLinearSpace(Cloth.b));
+            var lin = RocketboxPaint.Lin(Cloth);
+            var shirt = RocketboxPaint.Lin(RocketboxOverShirt.Cloth);
             var k512 = 512f / n;
             var vTip = f.neckY - VDepth;
             int onCount = 0;
@@ -709,7 +799,14 @@ namespace HalfAware.EditorTools.Rocketbox
                     shade += (Noise(x * 0.08f * k512, y * 0.9f * k512) - 0.5f) * 0.03f;
                     shade += (Noise(x * 0.9f * k512 + 50f, y * 0.08f * k512) - 0.5f) * 0.025f;
                     shade += (Noise(x * 0.02f * k512 + 11f, y * 0.02f * k512 + 7f) - 0.5f) * 0.03f;
-                    if (s.On[i])
+                    // 羽織るシャツは、作らない袖の場所（右上）に描く
+                    var over = who.OverShirt && v >= 0.5f && u >= 0.5f;
+                    if (over)
+                    {
+                        if (s.On[i]) onCount++;
+                        shade *= RocketboxOverShirt.Shade(f, s.On[i], s.P[i], u, v);
+                    }
+                    else if (s.On[i])
                     {
                         onCount++;
                         var p = s.P[i];
@@ -837,7 +934,7 @@ namespace HalfAware.EditorTools.Rocketbox
                             if (dA > 0.01f && dC > bandLen + 0.008f) shade *= 1f - 0.50f * Flower(along, t * len, 0.032f, 0.35f);
                         }
                     }
-                    var col = lin * shade;
+                    var col = (over ? shirt : lin) * shade;
                     px[i] = new Color(Mathf.LinearToGammaSpace(Mathf.Clamp01(col.x)), Mathf.LinearToGammaSpace(Mathf.Clamp01(col.y)), Mathf.LinearToGammaSpace(Mathf.Clamp01(col.z)), 1f);
                 }
             note = string.Format(CultureInfo.InvariantCulture, "ワンピースの絵: {0}×{0}、布の画素 {1}、色 {2}", n, onCount, Cloth);
@@ -929,7 +1026,7 @@ namespace HalfAware.EditorTools.Rocketbox
             return BuildRocketboxProtagonist.Lit("Dress", tex, 0.08f, false);
         }
 
-        static int Add(List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<BoneWeight> weights, Matrix4x4 toLocal,
+        internal static int Add(List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<BoneWeight> weights, Matrix4x4 toLocal,
             Vector3 p, Vector3 n, Vector2 uv, BoneWeight w)
         {
             verts.Add(toLocal.MultiplyPoint3x4(p));
@@ -939,7 +1036,7 @@ namespace HalfAware.EditorTools.Rocketbox
             return verts.Count - 1;
         }
 
-        static int Nearest(List<Vector3> ps, Vector3 p)
+        internal static int Nearest(List<Vector3> ps, Vector3 p)
         {
             var best = -1;
             var bd = float.MaxValue;
@@ -951,13 +1048,13 @@ namespace HalfAware.EditorTools.Rocketbox
             return best;
         }
 
-        static long Key(Vector3 p)
+        internal static long Key(Vector3 p)
         {
             return ((long)Mathf.RoundToInt(p.x * 5000f) + 100000) * 10000000000L + ((long)Mathf.RoundToInt(p.y * 5000f) + 100000) * 100000L + (Mathf.RoundToInt(p.z * 5000f) + 50000);
         }
 
         /// <summary>二つの重みを t（0 で a、1 で b）で混ぜ、大きい四つを取る</summary>
-        static BoneWeight Mix(BoneWeight a, BoneWeight b, float t)
+        internal static BoneWeight Mix(BoneWeight a, BoneWeight b, float t)
         {
             var acc = new Dictionary<int, float>();
             Action<int, float> add = (i, v) => { if (v <= 0f) return; float o; acc.TryGetValue(i, out o); acc[i] = o + v; };
@@ -969,7 +1066,7 @@ namespace HalfAware.EditorTools.Rocketbox
             return Top4(ids.ToArray(), ws.ToArray());
         }
 
-        static BoneWeight Top4(int[] ids, float[] ws)
+        internal static BoneWeight Top4(int[] ids, float[] ws)
         {
             var order = new List<int>();
             for (var i = 0; i < ids.Length; i++) if (ws[i] > 0f) order.Add(i);

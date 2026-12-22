@@ -31,7 +31,7 @@ namespace HalfAware.Tests
         public void PagesFollowTheManuscript()
         {
             var script = Load();
-            Assert.That(script.Find("village.sign").Lines.Count, Is.EqualTo(2));
+            Assert.That(script.Find("village.sign").Lines.Count, Is.EqualTo(3));
             Assert.That(script.Find("village.houses").Lines.Count, Is.EqualTo(2));
             Assert.That(script.Find("village.parasol").Lines.Count, Is.EqualTo(1));
             Assert.That(script.Find("village.gate").Lines.Count, Is.EqualTo(1));
@@ -43,7 +43,7 @@ namespace HalfAware.Tests
         {
             var sign = Load().Find("village.sign").Lines[0];
             Assert.That(ListFormat.IsSign(sign), Is.True, "看板の字は頭に看板の印を付けて真ん中の枠に出す");
-            StringAssert.Contains("Lower Hatherwick<ロウアー・ハザーウィック>", sign);
+            StringAssert.Contains("Lammerkirk<ラマーカーク>", sign);
             Assert.That(ListFormat.IsSign(Load().Find("village.sign").Lines[1]), Is.False);
         }
 

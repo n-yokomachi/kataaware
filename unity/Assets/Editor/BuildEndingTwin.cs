@@ -6,7 +6,7 @@ using HalfAware.EditorTools.Rocketbox;
 namespace HalfAware.EditorTools
 {
     /// <summary>
-    /// 助手席の片割れ。片割れの模型（<see cref="BuildRocketboxProtagonist.Build(Transform, bool)"/>。茶の髪、白いワンピース、素足にサンダル）を
+    /// 助手席の片割れ。片割れの模型（<see cref="BuildRocketboxProtagonist.Build(Transform, bool)"/>。茶の髪、青灰のブラウスと紺の長いスカート、素足にサンダル）を
     /// 下ろした助手席（<see cref="BuildEnding.PassengerDrop"/>）に座らせ、座った形のまま一枚のメッシュに焼いて置く。
     /// 焼き方は場面 6 の主と同じ（<see cref="BuildVillage.SeatedMesh"/>。裾を座った形の布に作り直す）。
     ///
