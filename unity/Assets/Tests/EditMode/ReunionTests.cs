@@ -374,8 +374,8 @@ namespace HalfAware.Tests
                 Assert.AreEqual(string.Empty, caption.text, "1度目の呼びかけでは出さない");
                 d.Step(0.1f, true);
                 d.Step(0.75f, false);
-                StringAssert.Contains(RowType.Hidden, caption.text);
-                Assert.AreEqual(Reunion.Row, caption.text.Replace(RowType.Hidden, string.Empty));
+                StringAssert.Contains(RowDrain.Hide, caption.text);
+                Assert.AreEqual(Reunion.Row, caption.text.Replace(RowDrain.Hide, string.Empty));
                 d.Step(d.AskSeconds, false);
                 Assert.AreEqual(Reunion.Row, caption.text);
             }
