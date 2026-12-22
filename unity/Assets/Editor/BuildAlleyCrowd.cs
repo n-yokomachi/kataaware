@@ -61,7 +61,7 @@ namespace HalfAware.EditorTools
         public const int NearTriangles = 4500;
         /// <summary>中ほどの段の三角の数（1 人）</summary>
         public const int MidTriangles = 1000;
-        /// <summary>近くの段から中ほどの段へ替わる距離（m）。WebGL の画質（Mobile、LOD の寄せ 1）での値。エディタの画質（PC、寄せ 2）では倍の距離で替わる</summary>
+        /// <summary>近くの段から中ほどの段へ替わる距離（m）。画質の LOD の寄せ（WebGL もエディタも PC の画質で 2）を <see cref="Relative"/> で打ち消すので、画面の上でもこの距離で替わる</summary>
         public const float NearUntil = 10f;
         /// <summary>同じ人を置く間合い（m）。通りでは、これより近くに同じ人を置かない</summary>
         public const float SameApart = 22f;
@@ -706,12 +706,13 @@ namespace HalfAware.EditorTools
 
         /// <summary>
         /// 距離 d で段が替わる、画面の高さに対する比（LODGroup の値）。
-        /// Unity は大きさ size の物を、size / 2 ÷（距離 × tan(視野角 / 2)）で測り、画質の LOD の寄せ（WebGL の Mobile は 1）を掛けて比べる
+        /// Unity は大きさ size の物を、size / 2 ÷（距離 × tan(視野角 / 2)）で測り、画質の LOD の寄せを掛けて比べる。
+        /// 寄せを先に掛けておかないと、寄せ 2 の画質では倍の距離まで近い段のままになる（WebGL の画質は PC なので、10 m のつもりが 20 m だった）
         /// </summary>
         static float Relative(float size, float d)
         {
             var fov = Camera.main != null ? Camera.main.fieldOfView : 70f;
-            return size * 0.5f / (d * Mathf.Tan(fov * 0.5f * Mathf.Deg2Rad));
+            return size * 0.5f / (d * Mathf.Tan(fov * 0.5f * Mathf.Deg2Rad)) * QualitySettings.lodBias;
         }
 
         // ---- 焼いた形 --------------------------------------------------------------
