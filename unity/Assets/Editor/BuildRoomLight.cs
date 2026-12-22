@@ -1,0 +1,238 @@
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
+
+namespace HalfAware.EditorTools
+{
+    /// <summary>
+    /// 自室の光（場面 1・3・5・7）。
+    ///
+    /// <list type="table">
+    /// <item><term>夕暮れ（場面 1）</term><description>沈みかけの日を北の二つの窓から低く入れる。向きは空の絵の日の沈む側（<see cref="SunAzimuth"/>）に合わせる。
+    /// 光は床と作業台を渡り、南の壁と廊下の口に窓の形で落ちる。通り道には光の筋と埃を置く（<see cref="SunAirKit"/>）。
+    /// 前は窓の影止め（ShadowStop）が日を止めていて、窓の外は夕焼けなのに部屋の中は一様な紺灰色だった</description></item>
+    /// <item><term>夜（場面 3・5・7）</term><description>日の灯りを消す。前は影止めで一筋も入らないまま、影の絵だけを毎フレーム描いていた。
+    /// 代わりに、下の通りを車が通るときだけ前照灯が天井を横切る（<see cref="PassingBeam"/>）</description></item>
+    /// <item><term>天井の明かり</term><description>影の無い点の明かり（RoomLight）一つで照らしていたので、机や椅子や棚の下に影が無く、物が床から浮いて見えた。
+    /// 明るさの三分の二を、同じ所から下へ向けた影つきの明かり（RoomLightDown）に分ける。床の明るさの合計は変えない</description></item>
+    /// </list>
+    ///
+    /// 部屋の形も物も動かさない。何度呼んでも同じになる
+    /// </summary>
+    public static partial class BuildRoomView
+    {
+        const string DownName = "RoomLightDown";
+        const string BounceName = "SunBounce";
+        const string BeamName = "PassingBeam";
+        const string AirName = "RoomAir";
+
+        /// <summary>沈みかけの日の高さ（度）。低いほど光が部屋の奥まで届く</summary>
+        const float SunHigh = 9f;
+
+        /// <summary>
+        /// 沈みかけの日の色。現実のロンドンでは黄が薄れる（<see cref="LostColor"/>）ので、ふつうの橙は灰になる。
+        /// 薄れない赤みの側へ寄せ、空の絵の薄紅と揃える
+        /// </summary>
+        static readonly Color SunHue = new Color(1f, 0.37f, 0.24f);
+
+        /// <summary>天井の明かりの強さの合計。場面 1 は日が入る分だけ下げる</summary>
+        const float LampDusk = 7f;
+        const float LampNight = 10f;
+        /// <summary>そのうち影を落とす側の割合</summary>
+        const float LampDown = 0.66f;
+
+        static readonly string[] RoomScenes =
+        {
+            RoomPath, "Assets/Scenes/Connect.unity", "Assets/Scenes/Rest.unity", "Assets/Scenes/Notice.unity",
+        };
+
+        /// <summary>
+        /// 自室の四つのシーンへ光だけを置き直す。部屋を組み直さなくても効く。
+        /// 時刻は窓の外の街並みのマテリアルから読む（<see cref="HourIn"/>）
+        /// </summary>
+        [MenuItem("HalfAware/Light the room scenes", false, 212)]
+        public static void LightMenu()
+        {
+            if (EditorApplication.isPlaying) { Debug.LogError("再生中は置き直さない。止めてからもう一度"); return; }
+            for (var i = 0; i < SceneManager.sceneCount; i++)
+                if (SceneManager.GetSceneAt(i).isDirty)
+                {
+                    Debug.LogError("開いているシーンに未保存の変更がある。保存するか捨ててからもう一度: " + SceneManager.GetSceneAt(i).path);
+                    return;
+                }
+            foreach (var path in RoomScenes)
+            {
+                var scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
+                var hour = HourIn(scene);
+                if (hour == null) { Debug.LogWarning("窓の外の景色が無い: " + path); continue; }
+                Debug.Log(scene.name + ": " + Relight(scene, hour.Value));
+                EditorSceneManager.MarkSceneDirty(scene);
+                EditorSceneManager.SaveScene(scene);
+            }
+            AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>開いているシーンの光を hour の姿にする。保存は呼ぶ側</summary>
+        static string Relight(Scene scene, RoomView.Hour hour)
+        {
+            Transform sun = null, lamp = null, view = null, room = null;
+            foreach (var r in scene.GetRootGameObjects())
+            {
+                if (r.name == "Directional Light") sun = r.transform;
+                else if (r.name == "RoomLight") lamp = r.transform;
+                else if (r.name == RootName) view = r.transform;
+                else if (r.name == "Room") room = r.transform;
+            }
+            if (sun == null || lamp == null || view == null || room == null) return "部屋か日か天井の明かりが無い。光を置けない";
+            var dusk = hour == RoomView.Hour.Dusk;
+            var notes = new List<string>();
+
+            // ---- 日 ----
+            var s = sun.GetComponent<Light>();
+            s.enabled = dusk;
+            if (dusk)
+            {
+                sun.rotation = Quaternion.Euler(SunHigh, SunAzimuth + 180f, 0f);
+                s.color = SunHue;
+                s.intensity = 5f;
+                s.shadows = LightShadows.Soft;
+                s.shadowStrength = 1f;
+            }
+            EditorUtility.SetDirty(s);
+            foreach (Transform t in view)
+                if (t.name.StartsWith("ShadowStop.") && t.name != "ShadowStop.Window")
+                {
+                    t.gameObject.SetActive(!dusk);
+                    EditorUtility.SetDirty(t.gameObject);
+                }
+            notes.Add(dusk ? "日 " + sun.eulerAngles.ToString("F0") : "日は消す");
+
+            // ---- 光の筋と埃 ----
+            var air = view.Find(AirName);
+            if (air != null) Object.DestroyImmediate(air.gameObject);
+            if (dusk)
+            {
+                // 窓の内側から南の壁まで。天井と床は少し越えて、縁の薄れを部屋の外へ出す
+                SunAirKit.Place(view, AirName, new Vector3(-1f, 1.35f, 0.75f), Quaternion.identity, new Vector3(8.2f, 3.1f, 4.9f), new SunAirKit.Look
+                {
+                    tint = Color.white,
+                    density = 0.075f,
+                    forward = 0.45f,
+                    edge = 0.10f,
+                    motes = 260,
+                    gain = 0.55f,
+                    dot = 0.0028f,
+                });
+                notes.Add("光の筋と埃");
+            }
+
+            // ---- 日の照り返し ----
+            // 南の壁の日だまりから戻る光。影の側の紺を少しだけ起こす
+            var bounce = Lamp(view, BounceName, new Vector3(1.5f, 0.75f, -1.05f), dusk);
+            if (bounce != null)
+            {
+                bounce.type = LightType.Point;
+                bounce.color = new Color(1f, 0.42f, 0.32f);
+                bounce.intensity = 1.1f;
+                bounce.range = 4.5f;
+                bounce.shadows = LightShadows.None;
+            }
+
+            // ---- 天井の明かり ----
+            var total = dusk ? LampDusk : LampNight;
+            var l = lamp.GetComponent<Light>();
+            l.intensity = total * (1f - LampDown);
+            EditorUtility.SetDirty(l);
+            var down = Lamp(lamp, DownName, Vector3.zero, true);
+            down.type = LightType.Spot;
+            down.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            down.color = l.color;
+            down.intensity = total * LampDown;
+            down.range = l.range;
+            down.spotAngle = 158f;
+            down.innerSpotAngle = 140f;
+            down.shadows = LightShadows.Soft;
+            down.shadowStrength = 0.9f;
+            down.shadowNearPlane = 0.2f;
+            Shadow(down, UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierHigh, SoftShadowQuality.Medium);
+            notes.Add(string.Format("天井の明かり {0:0.0} + 影つき {1:0.0}", l.intensity, down.intensity));
+
+            // ---- 窓からの空の明かり ----
+            // 夕暮れは空の絵の薄紅、夜は街のネオンの藤色
+            foreach (var name in new[] { "WindowLightFront", "WindowLightFrontWest" })
+            {
+                var w = room.Find(name);
+                var wl = w != null ? w.GetComponent<Light>() : null;
+                if (wl == null) { notes.Add("無い: " + name); continue; }
+                wl.color = dusk ? new Color(0.86f, 0.50f, 0.78f) : new Color(0.62f, 0.50f, 1f);
+                EditorUtility.SetDirty(wl);
+            }
+
+            // ---- 通りを走る車の前照灯 ----
+            var old = view.Find(BeamName);
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+            if (!dusk)
+            {
+                var go = new GameObject(BeamName);
+                go.transform.SetParent(view, false);
+                var b = Lamp(go.transform, "Beam", new Vector3(-20f, -9f, 13f), true);
+                b.type = LightType.Spot;
+                b.color = new Color(0.80f, 0.90f, 1f);
+                b.range = 34f;
+                b.spotAngle = 26f;
+                b.innerSpotAngle = 14f;
+                b.shadows = LightShadows.Soft;
+                b.shadowStrength = 1f;
+                b.shadowNearPlane = 4f;
+                b.enabled = false;
+                Shadow(b, UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierMedium, SoftShadowQuality.Medium);
+                var pass = go.AddComponent<PassingBeam>();
+                var so = new SerializedObject(pass);
+                so.FindProperty("beam").objectReferenceValue = b;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                notes.Add("通りの車の前照灯");
+            }
+            return string.Join("、", notes.ToArray());
+        }
+
+        /// <summary>parent の子の灯りを引く。無ければ作る。on が偽なら捨てて null</summary>
+        static Light Lamp(Transform parent, string name, Vector3 at, bool on)
+        {
+            var t = parent.Find(name);
+            if (!on)
+            {
+                if (t != null) Object.DestroyImmediate(t.gameObject);
+                return null;
+            }
+            if (t == null)
+            {
+                t = new GameObject(name).transform;
+                t.SetParent(parent, false);
+            }
+            t.localPosition = at;
+            var l = t.GetComponent<Light>();
+            if (l == null) l = t.gameObject.AddComponent<Light>();
+            l.lightmapBakeType = LightmapBakeType.Realtime;
+            l.renderMode = LightRenderMode.Auto;
+            l.GetUniversalAdditionalLightData();
+            EditorUtility.SetDirty(l);
+            return l;
+        }
+
+        /// <summary>影の絵の大きさと柔らかさ</summary>
+        static void Shadow(Light l, int tier, SoftShadowQuality soft)
+        {
+            var data = l.GetUniversalAdditionalLightData();
+            var so = new SerializedObject(data);
+            var p = so.FindProperty("m_AdditionalLightsShadowResolutionTier");
+            if (p != null) p.intValue = tier;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            data.softShadowQuality = soft;
+            EditorUtility.SetDirty(data);
+        }
+    }
+}
