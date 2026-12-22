@@ -99,6 +99,13 @@ namespace HalfAware.Tests
         }
 
         [Test]
+        public void AfterClearingTheBootCountsOneMemory()
+        {
+            Assert.AreEqual("照合中…", TitleScreen.MemoryValue(false));
+            Assert.AreEqual("1件", TitleScreen.MemoryValue(true));
+        }
+
+        [Test]
         public void TheNewestSaveChoosesTheBackdrop()
         {
             Assert.AreEqual(TitleBackdrop.Room, TitleBackdrops.Pick(false, At(1)));
