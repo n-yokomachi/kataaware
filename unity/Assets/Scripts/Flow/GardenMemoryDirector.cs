@@ -292,6 +292,12 @@ namespace HalfAware
             }
         }
 
+        /// <summary>途切れ始める隔たり。m。場面10の歩み寄りが同じ距離を使うために読む</summary>
+        public float CutDistance { get { return cutDistance; } }
+
+        /// <summary>途切れる時に足音と環境音を細くする秒。場面10の歩み寄りが同じ秒を使うために読む</summary>
+        public float ThinSeconds { get { return thinSeconds; } }
+
         /// <summary>いまの逆光の影の暗さ（色に掛けている値）。動作確認から読む</summary>
         public float Shade { get { return shade; } }
 

@@ -18,7 +18,9 @@ namespace HalfAware
     /// 1. 裏口の戸の音が鳴って戸が内へ回る。村の曲を絞り（鳥の声だけ残す）、目は片割れの顔へ向いて追う。片割れが戸口の暗がりから出てきて、
     ///    プレイヤーから <see cref="stopApart"/> の所で立ち止まる。歩く間は足元から小さな足音
     /// 2. 片割れが手で口元を覆い（<see cref="MouthPose"/>）、頭を傾けて目を伏せ、一歩踏み出す。このあいだ見回しと歩きは封じる
-    /// 3. 封じを解く。片割れは卓を回り込んでプレイヤーの方へ寄ってくる（プレイヤーが動かなくても寄る。寄れば早く進む）
+    /// 3. 封じを解く。片割れは卓を回り込んでプレイヤーの方へ寄ってくる（プレイヤーが動かなくても寄る。寄れば早く進む）。
+    ///    目と顔の距離が場面6の記憶の切れた距離（<see cref="GardenMemoryDirector.CutDistance"/>）を初めて切ると
+    ///    村の環境音と片割れの足音が場面6と同じ秒で0まで細る。少しおいて元へ戻る（<see cref="ThinBeats"/>）。片割れは止まらずに近づく
     /// 4. 目と顔が <see cref="meetDistance"/> まで近づくと、歩きと見回しを封じ、片割れがもう半歩寄って、手を頬へ伸ばす（<see cref="CheekPose"/>）。
     ///    触れた所で場面 10 の曲を小さく入れる
     /// 5. モンタージュ。暗転を挟まない直の切り替え。(a) 場面 1 のモニターに映った自分（決まった秒）、(b) 片割れの口元（同じ構図。独白を E で送る）、
@@ -33,7 +35,7 @@ namespace HalfAware
     /// テーブルの脇（<see cref="headSpot"/>）に裏口を向いて立たせて黒から明ける。戸は明け切ってから開く。
     ///
     /// **記憶するは場面 10 の頭を残す**（<see cref="ISceneMemory"/>）。場面 10 を流している間は <see cref="Settled"/> が false で、
-    /// 記憶するは場面の頭（場面 10、テーブルの脇）を書く。場面 9 の間は邪魔しない（テーブルの独白の間に思い出すと、テーブルを調べる前に戻る）。
+    /// 記憶するは場面の頭（場面 10、テーブルの脇）を書く。思い出した時も歩み寄りから通るので音が細る動きは通常と同じに起きる。場面 9 の間は邪魔しない（テーブルの独白の間に思い出すと、テーブルを調べる前に戻る）。
     ///
     /// エディタで撮るときは、<see cref="Begin"/>・<see cref="Step"/> を直に呼び、人の動き（<see cref="PersonMotion.Step"/>・<see cref="PersonMotion.Late"/>）は呼び手が回す
     /// </summary>
@@ -168,6 +170,12 @@ namespace HalfAware
         [Tooltip("封じを解いてから、片割れが歩み寄り始めるまで")]
         [SerializeField] float approachAfter = 0.8f;
 
+        [Header("記憶が切れた距離を越える")]
+        [Tooltip("環境音と足音が細りきってから0のままおく秒。細り始める距離と細くする秒は場面6（GardenMemoryDirector）の値を使う")]
+        [SerializeField] float thinHold = 0.35f;
+        [Tooltip("環境音と足音を元の大きさへ戻す秒")]
+        [SerializeField] float thinBack = 1.0f;
+
         [Header("表情")]
         [Tooltip("頭の傾け。度（口元を覆う段から頬の段まで）")]
         [SerializeField] float tiltDegrees = 7f;
@@ -246,6 +254,14 @@ namespace HalfAware
         float stepLeft;
         int stepNext;
         Vector3 lastTwin;
+        /// <summary>同じシーンの場面6の演出。距離と秒を同じ値にするために読む。無ければnull</summary>
+        GardenMemoryDirector garden;
+        /// <summary>音が細り始めてからの秒。細っていなければ-1</summary>
+        float thinClock = -1f;
+        bool thinned;
+        ThinBeats thin;
+        float duckFrom = 1f;
+        float stepsFrom;
         float mood;
         float lean;
         int frame = -1;
@@ -302,6 +318,12 @@ namespace HalfAware
                 return new Vector2(f.x - e.x, f.z - e.z).magnitude;
             }
         }
+
+        /// <summary>歩み寄りの間に音が細り始める距離。m。場面6の演出が無ければ場面6の既定値</summary>
+        public float ThinDistance { get { return garden != null ? garden.CutDistance : 1.75f; } }
+
+        /// <summary>環境音と足音を細くしているか（戻しきるまでtrue）。動作確認から読む</summary>
+        public bool Thinning { get { return thinClock >= 0f; } }
 
         /// <summary>片割れの顔の点（両目の真ん中。目の骨が無ければ頭の骨の少し上）</summary>
         public Vector3 Face()
@@ -386,6 +408,7 @@ namespace HalfAware
         void OnDisable()
         {
             if (beat == Beat.Off) return;
+            EndThin();
             Release();
         }
 
@@ -444,6 +467,7 @@ namespace HalfAware
             if (beat >= Beat.Door && beat < Beat.Closing)
             {
                 Hush(dt);
+                Thin(dt);
                 Express(dt);
                 Footsteps();
             }
@@ -534,6 +558,9 @@ namespace HalfAware
         /// </summary>
         public void Begin(float at)
         {
+            EndThin();
+            thinned = false;
+            garden = FindGarden();
             beat = Beat.Door;
             clock = at;
             beatClock = 0f;
@@ -709,6 +736,7 @@ namespace HalfAware
                 var look = TowardEye(at);
                 if (look.sqrMagnitude > 1e-6f) twin.transform.rotation = Quaternion.Euler(0f, Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg, 0f);
             }
+            if (!thinned && Apart <= ThinDistance) StartThin();
             // 片割れが繋がっていなければ（動作確認）、そのまま頬の段へ
             if (twin == null || Apart <= meetDistance) Meet();
         }
@@ -959,6 +987,52 @@ namespace HalfAware
         }
 
         /// <summary>
+        /// 同じシーンの場面6の演出。朝の村では無効になっているので無効の物も探す
+        /// </summary>
+        GardenMemoryDirector FindGarden()
+        {
+            foreach (var g in FindObjectsByType<GardenMemoryDirector>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (g.gameObject.scene == gameObject.scene) return g;
+            return null;
+        }
+
+        /// <summary>場面6の記憶の切れた距離を越えた。環境音と片割れの足音を細くし始める。場面10の間に一度だけ起きる</summary>
+        void StartThin()
+        {
+            thinned = true;
+            thin = new ThinBeats(garden != null ? garden.ThinSeconds : 0.3f, thinHold, thinBack);
+            thinClock = 0f;
+            duckFrom = ambience != null ? ambience.Duck : 1f;
+            stepsFrom = steps != null ? steps.volume : 0f;
+        }
+
+        /// <summary>
+        /// 細る、0のままおく、戻すを進める。頬の段へ進んでも戻しきるまで続ける。
+        /// 書くのは環境音の倍率と片割れの足音だけ。暮らしの音（<see cref="Hush"/>）と曲（<see cref="MusicBed"/>）は別の音源なので重ならない
+        /// </summary>
+        void Thin(float dt)
+        {
+            if (thinClock < 0f) return;
+            thinClock += dt;
+            if (thinClock >= thin.End) { EndThin(); return; }
+            SetThin(thin.Level(thinClock));
+        }
+
+        /// <summary>細る前の大きさへ戻して終える。細っていなければ何もしない</summary>
+        void EndThin()
+        {
+            if (thinClock < 0f) return;
+            thinClock = -1f;
+            SetThin(1f);
+        }
+
+        void SetThin(float k)
+        {
+            if (ambience != null) ambience.Duck = duckFrom * k;
+            if (steps != null) steps.volume = stepsFrom * k;
+        }
+
+        /// <summary>
         /// 片割れの表情。口元を覆い始める所から頬の段の終わりまで、頭を傾けて目を伏せ、眉の内を上げる（<see cref="MovedMood"/>）。
         /// 今の場面へ戻ってからは頭の傾きを戻し、名を呼ぶ所で口元を緩めて口を動かす（<see cref="EaseMood"/>）
         /// </summary>
@@ -1009,6 +1083,8 @@ namespace HalfAware
         {
             beat = Beat.Closing;
             beatClock = 0f;
+            // 音を細くする動きが残っていてもここからは暗転の絞りだけが音源に書く
+            thinClock = -1f;
             if (hud != null) hud.SetSubtitle(null);
             // 場面 10 の曲も、黒へ落とすのと同じ秒で消す。エンディングの曲はエンディングの場面が鳴らす
             MusicBed.FadeOut(blackSeconds);
