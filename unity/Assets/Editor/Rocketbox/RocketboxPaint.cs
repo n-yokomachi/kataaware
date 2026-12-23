@@ -128,6 +128,8 @@ namespace HalfAware.EditorTools.Rocketbox
             [Header("顔を寄せる（手入れの上に重ねる。0 と 1 倍で何もしない。色は顔のテクスチャへ、形は骨へ）")]
             [Tooltip("年齢の出る影（ほうれい線・目の下のくまとたるみ・額のしわ）を持ち上げる量（0〜1）")]
             public float ageSoften;
+            [Tooltip("疲れて見える影を頬の色へ近づける量（0〜1）。1 で、目頭と上瞼の窪みを 80 %、口の脇を 60 %、唇の下を 40 % まで")]
+            public float shadeSoften;
             [Tooltip("肌のむらを整える量（手入れの均しに足す。0〜1）")]
             public float skinEven;
             [Tooltip("頬と唇の血色（0〜1）")]
@@ -767,6 +769,9 @@ namespace HalfAware.EditorTools.Rocketbox
                 res.MoleUv = new Vector2((best % n + 0.5f) / n, (best / n + 0.5f) / n);
             }
 
+            // 8. 目の窪みと口の脇の影。虹彩と黒子まで描いた後に、それらと眉・まつ毛・唇を避けて掛ける
+            SoftenShade(px, hair, s, a, k.shadeSoften);
+
             // 印の絵: R = 黒子、G = 虹彩、B = 眉・唇・目の開き・口の中（他の部品）、地は灰
             var mask = new Color32[n * n];
             for (var i = 0; i < mask.Length; i++)
@@ -1169,6 +1174,63 @@ namespace HalfAware.EditorTools.Rocketbox
                     c.a = px[kv.Key].a;
                     px[kv.Key] = c;
                 }
+            }
+        }
+
+        /// <summary>
+        /// 元の絵に描き込まれた広い影（目頭から上瞼の窪み・口の脇・唇の下）を、頬の明るさと色へ近づける（<see cref="Look.shadeSoften"/>）。
+        /// ageSoften は細かい線と目の下だけを持ち上げるので、広い影は残る。
+        /// 頬の色は、頬の骨から 1 cm 以内の肌の明るさの真ん中の値。暗すぎる画素（眉・まつ毛・黒子）と赤い画素（唇・虹彩）は残す
+        /// </summary>
+        static void SoftenShade(Color[] px, float[] hair, Surface s, Anchors a, float amount)
+        {
+            if (amount <= 0f) return;
+            var refs = new List<Color>();
+            for (var i = 0; i < px.Length; i++)
+            {
+                if (!s.On[i] || hair[i] > 0.1f || s.P[i].z <= a.head.z) continue;
+                var p = s.P[i];
+                foreach (var c in new[] { a.cheekL, a.cheekR })
+                    if (Vector2.Distance(new Vector2(p.x, p.y), new Vector2(c.x, c.y)) < 0.010f) refs.Add(px[i]);
+            }
+            if (refs.Count == 0) return;
+            refs.Sort((x, y) => Lum(x).CompareTo(Lum(y)));
+            var cheek = refs[refs.Count / 2];
+            var bright = Lum(cheek);
+
+            for (var i = 0; i < px.Length; i++)
+            {
+                if (!s.On[i] || hair[i] > 0.3f) continue;
+                var p = s.P[i];
+                if (p.z < a.head.z + 0.01f) continue;
+                var w = 0f;
+                foreach (var eye in new[] { a.eyeL, a.eyeR })
+                {
+                    var inward = (p.x - eye.x) * -Mathf.Sign(eye.x);
+                    var e = Mathf.Sqrt(Sq((inward - 0.008f) / 0.020f) + Sq((p.y - eye.y - 0.004f) / 0.013f));
+                    w = Mathf.Max(w, Smooth(1f, 0.55f, e) * 0.8f);
+                }
+                var goal = bright * (w > 0f ? 0.86f : 0.92f);
+                foreach (var corner in new[] { a.mouthL, a.mouthR })
+                {
+                    var e = Mathf.Sqrt(Sq((p.x - corner.x * 1.15f) / 0.013f) + Sq((p.y - corner.y + 0.006f) / 0.014f));
+                    w = Mathf.Max(w, Smooth(1f, 0.4f, e) * 0.6f);
+                }
+                {
+                    var e = Mathf.Sqrt(Sq(p.x / 0.030f) + Sq((p.y - a.lowerLip.y + 0.030f) / 0.018f));
+                    w = Mathf.Max(w, Smooth(1f, 0.4f, e) * 0.4f);
+                }
+                if (w <= 0f) continue;
+                var c = px[i];
+                var y = Lum(c);
+                if (y >= goal) continue;
+                w *= amount * Smooth(bright * 0.42f, bright * 0.60f, y) * Smooth(0.42f, 0.34f, (c.r - c.g) / Mathf.Max(0.05f, c.r));
+                if (w <= 0f) continue;
+                var g = Mathf.Lerp(y, goal, w) / y;
+                var lit = new Color(c.r * g, c.g * g, c.b * g, c.a);
+                var to = Color.Lerp(lit, cheek * (Lum(lit) / bright), w * 0.4f);
+                to.a = c.a;
+                px[i] = to;
             }
         }
 
