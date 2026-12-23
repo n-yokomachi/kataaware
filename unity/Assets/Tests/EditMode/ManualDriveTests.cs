@@ -8,7 +8,10 @@ namespace HalfAware.Tests
     {
         const float Step = 0.02f;
 
-        /// <summary>DriveDirector の既定と同じ値。帯の速さは朝靄の未舗装路の11m/s</summary>
+        /// <summary>轍のある道の中心。車はここから走り出す</summary>
+        const float Centre = 1.75f;
+
+        /// <summary>DriveDirector の既定と同じ値。帯の速さは朝靄の未舗装路の11m/s。half は道の幅と車の幅の差の半分</summary>
         static DriveTune Tune()
         {
             return new DriveTune
@@ -23,8 +26,8 @@ namespace HalfAware.Tests
                 yaw = 9f,
                 align = 6f,
                 swing = 7f,
-                centre = 1.75f,
-                half = 1.9f,
+                centre = Centre,
+                half = DriveDirector.TrackHalf,
                 verge = 0.5f,
             };
         }
@@ -32,14 +35,18 @@ namespace HalfAware.Tests
         static ManualDrive Start()
         {
             var car = new ManualDrive();
-            car.Reset(11f);
+            car.Reset(11f, Centre);
             return car;
         }
 
         /// <summary>seconds 秒の間、同じ入力を踏み続ける</summary>
         static void Hold(ManualDrive car, float seconds, float pedal, float steer)
         {
-            var tune = Tune();
+            Hold(car, seconds, pedal, steer, Tune());
+        }
+
+        static void Hold(ManualDrive car, float seconds, float pedal, float steer, DriveTune tune)
+        {
             for (var t = 0f; t < seconds - 1e-4f; t += Step) car.Tick(Step, pedal, steer, tune);
         }
 
@@ -48,9 +55,42 @@ namespace HalfAware.Tests
         {
             var car = Start();
             Assert.AreEqual(11f, car.Speed, 1e-6f);
-            Assert.AreEqual(0f, car.Lateral, 1e-6f);
+            Assert.AreEqual(Centre, car.Lateral, 1e-6f, "轍のある道の真ん中から始まる");
             Assert.AreEqual(0f, car.Heading, 1e-6f);
             Assert.AreEqual(1f, car.Rumble, 1e-6f, "帯の頭の位置は揺れが増えない幅の内側");
+        }
+
+        /// <summary>切りきったまま走って揺れが増え始めた時に道の中心からどれだけ動いていたか</summary>
+        static float RoomBeforeTheRumble(float steer)
+        {
+            var car = Start();
+            var tune = Tune();
+            for (var t = 0f; t < 20f && car.Rumble <= 1f; t += Step) car.Tick(Step, 1f, steer, tune);
+            Assert.Greater(car.Rumble, 1f, "道の外へ出れば揺れが増える");
+            return Mathf.Abs(car.Lateral - Centre);
+        }
+
+        [Test]
+        public void TheRumbleBeginsEquallyFarOnBothSides()
+        {
+            var left = RoomBeforeTheRumble(-1f);
+            var right = RoomBeforeTheRumble(1f);
+            Assert.AreEqual(left, right, 1e-3f, "左右のどちらへも同じだけ動いた所で揺れが増え始める");
+            Assert.Greater(left, 1.3f, "車体が轍のある道からはみ出すまでは揺れが増えない");
+        }
+
+        [Test]
+        public void ThePedalReadIsKept()
+        {
+            var car = Start();
+            car.Tick(Step, 0.8f, 0f, Tune());
+            Assert.AreEqual(0.8f, car.Pedal, 1e-6f);
+            car.Tick(Step, 0.1f, 0f, Tune());
+            Assert.AreEqual(0f, car.Pedal, 1e-6f, "遊びの内は踏んでいないと読む");
+            car.Tick(Step, -3f, 0f, Tune());
+            Assert.AreEqual(-1f, car.Pedal, 1e-6f);
+            car.Reset(11f);
+            Assert.AreEqual(0f, car.Pedal, 1e-6f);
         }
 
         [Test]
@@ -105,13 +145,16 @@ namespace HalfAware.Tests
         [Test]
         public void SteeringRightMovesTheCarRightAndLettingGoStraightens()
         {
+            // 道の端の押し戻しが入らない広い道で見る
+            var tune = Tune();
+            tune.half = 100f;
             var car = Start();
-            Hold(car, 1f, 1f, 1f);
+            Hold(car, 1f, 1f, 1f, tune);
             Assert.Greater(car.Wheel, 0.99f, "切りきった");
             Assert.Greater(car.Heading, 0f);
-            Assert.Greater(car.Lateral, 0.3f, "右へ動く");
+            Assert.Greater(car.Lateral, Centre + 0.3f, "右へ動く");
             var turned = car.Lateral;
-            Hold(car, 3f, 1f, 0f);
+            Hold(car, 3f, 1f, 0f, tune);
             Assert.AreEqual(0f, car.Wheel, 1e-6f, "離すとハンドルが戻る");
             Assert.AreEqual(0f, car.Heading, 1e-4f, "車の向きも道の向きへ戻る");
             Assert.GreaterOrEqual(car.Lateral, turned, "動いた分は残る");
@@ -122,15 +165,13 @@ namespace HalfAware.Tests
         {
             var right = Start();
             var left = Start();
-            // 道の中心を車の位置へ置いて、左右で同じ幅にする
             var tune = Tune();
-            tune.centre = 0f;
             for (var t = 0f; t < 1f; t += Step)
             {
                 right.Tick(Step, 1f, 1f, tune);
                 left.Tick(Step, 1f, -1f, tune);
             }
-            Assert.AreEqual(right.Lateral, -left.Lateral, 1e-4f);
+            Assert.AreEqual(right.Lateral - Centre, Centre - left.Lateral, 1e-4f);
             Assert.AreEqual(right.Heading, -left.Heading, 1e-4f);
         }
 
@@ -141,7 +182,7 @@ namespace HalfAware.Tests
             Hold(car, 3f, -1f, 0f);
             Hold(car, 2f, -1f, 1f);
             Assert.AreEqual(0f, car.Heading, 1e-6f);
-            Assert.AreEqual(0f, car.Lateral, 1e-6f);
+            Assert.AreEqual(Centre, car.Lateral, 1e-6f);
         }
 
         [Test]
@@ -195,9 +236,9 @@ namespace HalfAware.Tests
         {
             var car = Start();
             Hold(car, 3f, 1f, 1f);
-            car.Reset(11f);
+            car.Reset(11f, Centre);
             Assert.AreEqual(11f, car.Speed, 1e-6f);
-            Assert.AreEqual(0f, car.Lateral, 1e-6f);
+            Assert.AreEqual(Centre, car.Lateral, 1e-6f);
             Assert.AreEqual(0f, car.Heading, 1e-6f);
             Assert.AreEqual(0f, car.Wheel, 1e-6f);
             Assert.AreEqual(0f, car.Surge, 1e-6f);
