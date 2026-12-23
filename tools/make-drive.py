@@ -1320,44 +1320,55 @@ def paint():
     """
     隣の車の塗り。**色は持たず、汚れと褪せだけを持つ。**
 
-    共用のガレージに 5 台を並べるので、車ごとに絵を焼くと絵だけで 5 枚増える。
+    共用のガレージに何台も並べるので、車ごとに絵を焼くと絵だけで 5 枚増える。
     平均をほぼ白に揃えた 1 枚を全部で使い回し、色はマテリアルの `_BaseColor` で
     掛ける（`Paint`）。URP の Lit は絵に地の色を掛けるので、これで色だけ差し替わる。
+
+    縦の 1 枚が 1.6 m にあたり、下の端が床（BuildDriveNeighbours の PaintUv）。
+    敷居のまわりに走った跡の泥が撥ね、上へ行くほど薄れる。上の半分は屋根とボンネットにも貼る。
+    前は一面に縦の筋と丸い剥げを散らしていて、節のある板で作った車に見えた
 
     自分の車（`CarBody`）はこれを使わない。あちらは褪せた緑そのものを絵が持っていて、
     斑も剥げもその色に合わせて描いてある
     """
     size = (SIZE, SIZE)
-    base = spread(clouds(size, 4441, 5, 2.4), 1.7)
-    im = tint(size, base, (196, 194, 192), (255, 255, 255))
-    w = Wrap(im)
+    im = tint(size, spread(clouds(size, 4441, 5, 9.0), 1.5), (214, 213, 212), (250, 250, 250))
     rng = random.Random(6661)
-    # 板の継ぎ目。縦に薄く。塗り分けではなく影の線として入れる
-    for x in (40, 128, 210):
-        w.line([(x, -10), (x + 6, SIZE + 10)], fill=(150, 148, 147), width=2)
-    # 洗っていない車の埃。上から下へ流れた筋
-    for _ in range(50):
+    # 乗った埃。細かい粒なので、近くで粉をふいて見えるだけ
+    im = shade(im, spread(noise(size, 771, 60, 196, 0.7), 1.2), 0.07)
+    # 泥。下の端がいちばん濃く、撥ねた粒が上へ散る
+    mask = Image.new('L', size, 0)
+    mx = mask.load()
+    cloud = spread(clouds(size, 9341, 5, 2.0), 2.4).load()
+    for y in range(SIZE):
+        # 絵の下の端からの高さ。m
+        up = (SIZE - 1 - y) / float(SIZE) * 1.6
+        near = max(0.0, 1.0 - max(0.0, up - 0.22) / 0.34)
+        for x in range(SIZE):
+            mx[x, y] = int(max(0, min(190, 190 * near ** 1.5 * (0.45 + 0.75 * cloud[x, y] / 255.0))))
+    d = ImageDraw.Draw(mask)
+    for _ in range(170):
+        up = 0.30 + abs(rng.gauss(0, 0.17))
+        x, y = rng.randrange(SIZE), SIZE - up / 1.6 * SIZE
+        r = rng.uniform(0.6, 1.9)
+        d.ellipse([x - r, y - r, x + r, y + r], fill=rng.randint(60, 140))
+    im = Image.composite(Image.new('RGB', size, (138, 124, 108)), im, mask.filter(ImageFilter.GaussianBlur(0.7)))
+    # 洗わずに雨に当たった跡。腰の線（0.7 の高さ）から下へ、ごく薄く
+    streak = Image.new('L', size, 128)
+    w = ImageDraw.Draw(streak)
+    for _ in range(16):
         x = rng.randrange(SIZE)
-        y = rng.randrange(SIZE)
-        ln = rng.randint(20, 90)
-        w.line([(x, y), (x + rng.randint(-4, 4), y + ln)],
-               fill=(176, 172, 168), width=rng.randint(1, 3))
-    im = tile_blur(im, 1.3)
-    # 擦り傷と、塗りの剥げた点。剥げは下地が出るので暗い
+        y = rng.randint(70, 110)
+        w.line([(x, y), (x + rng.randint(-1, 1), y + rng.randint(20, 60))], fill=104, width=rng.randint(1, 3))
+    im = shade(im, tile_blur(streak, 1.6), 0.30)
+    # 擦り傷。横に浅く
     w = Wrap(im)
-    for _ in range(26):
-        x, y = rng.randrange(SIZE), rng.randrange(SIZE)
-        ln = rng.randint(6, 30)
-        ang = rng.uniform(-0.5, 0.5)
-        w.line([(x, y), (x + ln * math.cos(ang), y + ln * math.sin(ang))],
-               fill=(255, 255, 255), width=1)
-    for _ in range(14):
-        x, y = rng.randrange(SIZE), rng.randrange(SIZE)
-        r = rng.uniform(1.5, 4.5)
-        w.ellipse([x - r, y - r, x + r, y + r], fill=(128, 122, 116))
-    im = tile_blur(im, 0.5)
-    im = shade(im, blot(size, 1123, 12, 40, 44, 12.0, -1), 0.28)
-    return aim(im, (236, 234, 232))
+    for _ in range(9):
+        x, y = rng.randrange(SIZE), rng.randrange(60, SIZE - 50)
+        ln = rng.randint(8, 34)
+        w.line([(x, y), (x + ln, y + rng.randint(-3, 3))], fill=(255, 255, 255), width=1)
+    im = im.filter(ImageFilter.GaussianBlur(0.4))
+    return aim(im, (232, 230, 227))
 
 
 def save_plain(im, name):

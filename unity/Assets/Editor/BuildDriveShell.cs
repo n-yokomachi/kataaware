@@ -63,15 +63,15 @@ namespace HalfAware.EditorTools
             glass.FaceZ(0.808f, side * 1.030f - 0.023f, side * 1.030f + 0.023f, 1.418f, 1.562f, -1);
         }
 
-        /// <summary>前照灯ひとつ。鉄の縁と、膨らんだガラス。at は灯りの面の中心</summary>
-        static void HeadLamp(Bank steel, Bank gap, Bank lens, Vector3 at)
+        /// <summary>前照灯ひとつ。鉄の縁と、膨らんだガラス。at は灯りの面の中心、way は照らす向き、radius はガラスの半径</summary>
+        static void HeadLamp(Bank steel, Bank gap, Bank lens, Vector3 at, Vector3 way, float radius)
         {
-            Sweep(steel, at, Vector3.forward, Run(steel,
-                new Vector2(-0.030f, 0.126f), new Vector2(0.014f, 0.126f), new Vector2(0.030f, 0.116f), new Vector2(0.030f, 0.104f),
-                new Vector2(0.018f, 0.098f)), 16, 0f, 360f);
-            Turned(lens, at + new Vector3(0f, 0f, 0.016f), at + new Vector3(0f, 0f, 0.044f), 16, 0.100f, 0.092f, 0.070f, 0.038f, 0f);
+            Sweep(steel, at, way, Run(steel,
+                new Vector2(-0.030f, radius + 0.026f), new Vector2(0.014f, radius + 0.026f), new Vector2(0.030f, radius + 0.016f),
+                new Vector2(0.030f, radius + 0.004f), new Vector2(0.018f, radius - 0.002f)), 16, 0f, 360f);
+            Turned(lens, at + way * 0.016f, at + way * 0.044f, 16, radius, radius * 0.92f, radius * 0.70f, radius * 0.38f, 0f);
             // 灯りの座。輪の裏の暗がり
-            gap.Box(at + new Vector3(0f, 0f, -0.010f), new Vector3(0.262f, 0.262f, 0.030f));
+            Sweep(gap, at, way, Run(gap, new Vector2(-0.004f, radius + 0.040f), new Vector2(-0.004f, radius * 0.9f)), 16, 0f, 360f);
         }
 
         /// <summary>丸い小さな灯り。鉄の座と、膨らんだ蓋。way は光の向く側</summary>
@@ -100,7 +100,7 @@ namespace HalfAware.EditorTools
         /// 番号板。淡い板に、点を並べた字を七つ。way は板の向く側。
         /// 字の並びは実在の番号の形式に合わせない
         /// </summary>
-        static void NumberPlate(Bank lens, Bank gap, Vector3 at, Vector3 way)
+        static void NumberPlate(Bank lens, Bank gap, Vector3 at, Vector3 way, string text)
         {
             const float wide = 0.460f;
             const float tall = 0.110f;
@@ -110,7 +110,7 @@ namespace HalfAware.EditorTools
             var right = Vector3.Cross(Vector3.up, -way);
             const float cell = 0.0138f;
             var x = -wide * 0.5f + 0.030f;
-            foreach (var letter in "LH 40817")
+            foreach (var letter in text)
             {
                 if (letter == ' ') { x += cell * 2.2f; continue; }
                 var rows = PlateFont(letter);
@@ -140,6 +140,7 @@ namespace HalfAware.EditorTools
                 case 'H': return new[] { 5, 5, 7, 5, 5 };
                 case '0': return new[] { 7, 5, 5, 5, 7 };
                 case '1': return new[] { 2, 6, 2, 2, 7 };
+                case '2': return new[] { 7, 1, 7, 4, 7 };
                 case '4': return new[] { 5, 5, 7, 1, 1 };
                 case '7': return new[] { 7, 1, 1, 2, 2 };
                 case '8': return new[] { 7, 5, 7, 5, 7 };

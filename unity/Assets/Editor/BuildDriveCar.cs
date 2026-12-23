@@ -1866,6 +1866,8 @@ namespace HalfAware.EditorTools
 
         /// <summary>前の翼板の外板の上の縁。ここから上はフェンダーの丸い肩が受ける。肩の下の縁（1.19）に揃える</summary>
         const float WingTop = 1.19f;
+        /// <summary>自分の車の番号板の字</summary>
+        const string PlateText = "LH 40817";
 
         /// <summary>
         /// 車の外装ぜんたい。側面・荷室・屋根・足回り・前後の顔。
@@ -2070,7 +2072,7 @@ namespace HalfAware.EditorTools
                 SmallLamp(steel, tail, new Vector3(side * 0.80f, 0.990f, TailZ), Vector3.back, 0.056f);
                 SmallLamp(steel, lens, new Vector3(side * 0.80f, 0.855f, TailZ), Vector3.back, 0.036f);
             }
-            NumberPlate(lens, gap, new Vector3(-0.46f, 0.86f, TailZ - 0.014f), Vector3.back);
+            NumberPlate(lens, gap, new Vector3(-0.46f, 0.86f, TailZ - 0.014f), Vector3.back, PlateText);
 
             // 緩衝器。塗った鉄の角材。牽引環と排気の先を添える
             Bumper(steel, gap, new Vector3(0f, 0.700f, TailZ - 0.115f), Vector3.back, 0.135f, 0.155f);
@@ -2099,15 +2101,15 @@ namespace HalfAware.EditorTools
             {
                 var side = s == 0 ? -1f : 1f;
                 var at = new Vector3(side * 0.715f, 1.085f, NoseZ);
-                HeadLamp(steel, gap, lens, at);
+                HeadLamp(steel, gap, lens, at, Vector3.forward, 0.100f);
             }
             // 小灯。前照灯の外の下。前照灯より小さい丸で、役を分ける
             for (var s = 0; s < 2; s++)
                 SmallLamp(steel, lens, new Vector3((s == 0 ? -1f : 1f) * 0.890f, 1.000f, NoseZ), Vector3.forward, 0.030f);
-            NumberPlate(lens, gap, new Vector3(0f, 0.850f, NoseZ + 0.006f), Vector3.forward);
+            NumberPlate(lens, gap, new Vector3(0f, 0.850f, NoseZ + 0.006f), Vector3.forward, PlateText);
 
             // 下の覆い。前パネル（0.95）から下を塞ぐ。無いと鼻の下が抜けて板に見える
-            body.Box(new Vector3(0f, 0.840f, 2.450f), new Vector3(1.74f, 0.230f, 0.055f));
+            body.Box(new Vector3(0f, 0.840f, 2.450f), new Vector3(BodyHalf * 2f, 0.230f, 0.055f));
             // 緩衝器。後ろと同じ角材。牽引環を二つ
             Bumper(steel, gap, new Vector3(0f, 0.700f, NoseZ + 0.085f), Vector3.forward, 0.140f, 0.160f);
             for (var s = 0; s < 2; s++)
