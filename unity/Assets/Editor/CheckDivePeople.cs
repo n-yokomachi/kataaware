@@ -931,8 +931,9 @@ namespace HalfAware.EditorTools
                     sky.Apply(null);
                     if (spoken >= 0)
                     {
-                        foreach (var h in take.GetComponentsInChildren<Handed>(true)) h.Show(spoken);
+                        // 手を出してから替わる物があるので、仕草を先に進める
                         foreach (var g in take.GetComponentsInChildren<Gesture>(true)) { g.Show(spoken, 0f, true); g.Show(spoken, 60f, true); }
+                        foreach (var h in take.GetComponentsInChildren<Handed>(true)) h.Show(spoken);
                     }
                     if (setup != null) setup(take);
                     foreach (var m in take.GetComponentsInChildren<Mover>(true))
