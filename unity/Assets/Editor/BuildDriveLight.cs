@@ -49,6 +49,8 @@ namespace HalfAware.EditorTools
         const float NeonShine = 3.6f;
         /// <summary>対向車の前照灯。濡れた路面に筋を引く</summary>
         const float OncomingShine = 34f;
+        /// <summary>同時に点ける店の光の数。ガレージ・街灯・看板・車を照らす灯りと合わせて 64 に収める</summary>
+        const int LeakMost = 16;
 
         /// <summary>
         /// 流れる灯りを足す。沿道・対向車・車・主人公が揃ってから、まとめる（<see cref="Merge"/>）前に呼ぶ
@@ -69,7 +71,7 @@ namespace HalfAware.EditorTools
             var leaking = new List<Light>();
             foreach (var l in roadsides.GetChild(0).GetComponentsInChildren<Light>(true))
                 if (l.name.StartsWith(BuildAlley.LeakName)) leaking.Add(l);
-            BuildAlley.Nearby(root, leaking, 45f, 65f, 22);
+            BuildAlley.Nearby(root, leaking, 45f, 65f, LeakMost);
             Layers(root, car);
             Shadows(root);
             Sweep(root, car);
