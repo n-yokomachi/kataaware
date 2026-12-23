@@ -19,6 +19,7 @@ namespace HalfAware.EditorTools
     ///
     /// エディタを batchmode で起動し、-executeMethod HalfAware.EditorTools.PeopleShots.Batch で呼ぶ。
     /// -shots にフォルダ、-only に撮る組の名前（カンマ区切り。前方一致）を渡す。
+    /// -against に前に撮ったフォルダを渡すと、同じ名前の絵を左に前、右に今で並べた pair_&lt;名前&gt;.png も書く。
     ///
     /// どの絵も 2 通りで撮る。game は <see cref="TitleShots.Game"/> と同じ見え方（960×540、中は 320×180、Ps1 のパスあり）、
     /// detail は同じ画角で Ps1 を素通しにして render scale 1、1920×1080。
@@ -32,6 +33,7 @@ namespace HalfAware.EditorTools
         const int Frames = 8;
 
         static string dir;
+        static string against;
         static readonly StringBuilder log = new StringBuilder();
 
         // ---- 入口 --------------------------------------------------------------
@@ -44,6 +46,7 @@ namespace HalfAware.EditorTools
             {
                 if (args[i] == "-shots") dir = args[i + 1];
                 if (args[i] == "-only") only = args[i + 1];
+                if (args[i] == "-against") against = args[i + 1];
             }
             if (string.IsNullOrEmpty(dir)) throw new ArgumentException("-shots <フォルダ> が無い");
             Run(dir, only);
@@ -183,6 +186,16 @@ namespace HalfAware.EditorTools
         static void Save(Texture2D shot, string name)
         {
             CheckDiveSky.Save(shot, Path.Combine(dir, name + ".png"));
+            var before = string.IsNullOrEmpty(against) ? null : Path.Combine(against, name + ".png");
+            if (before != null && File.Exists(before))
+            {
+                var old = new Texture2D(2, 2, TextureFormat.RGBA32, false, false);
+                old.LoadImage(File.ReadAllBytes(before));
+                var pair = FilterShots.Side(old, shot, 8);
+                CheckDiveSky.Save(pair, Path.Combine(dir, "pair_" + name + ".png"));
+                Object.DestroyImmediate(old);
+                Object.DestroyImmediate(pair);
+            }
             Object.DestroyImmediate(shot);
         }
 
