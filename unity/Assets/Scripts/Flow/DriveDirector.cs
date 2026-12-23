@@ -213,6 +213,14 @@ namespace HalfAware
         [Tooltip("窓を下ろし始めてから大きく息を吸うまで。秒")]
         [SerializeField] float inhaleAfter = 2.4f;
 
+        [Header("計器とハンドル")]
+        [Tooltip("ハンドルを切りきった時に輪が回る角。度。両手は輪を握ったまま付いて回る")]
+        [SerializeField] float wheelLock = 45f;
+        [Tooltip("自動で走る帯でハンドルが自分で動く幅。度。0で動かない")]
+        [SerializeField] float wheelDrift = 2.5f;
+        [Tooltip("自動で走る帯でハンドルが自分で動く細かさ。走った1mあたりの波の進み")]
+        [SerializeField] float wheelDriftRate = 0.045f;
+
         [Header("体")]
         [Tooltip("主人公の体。ガレージでは立って歩き、運転席に着いたら座った形になる。" +
             "座った形は腕組み、手動運転の帯だけ二つ目の形（ハンドルに手を乗せる）")]
@@ -284,6 +292,8 @@ namespace HalfAware
         readonly DriveDials dials = new DriveDials();
         /// <summary>速度計と回転計の針。車に無ければnull</summary>
         GaugeNeedle speedNeedle, revNeedle;
+        /// <summary>ハンドルとハンドルを握る両手を動かす部品。車にハンドルが無いか体が無ければnull</summary>
+        WheelHands hands;
         /// <summary>エンジンの掛かり具合。0で止まっていて1で掛かっている。回転計が読む</summary>
         float engine;
         /// <summary>仮眠の瞼が落ち始めてからの秒。瞼を動かしていない間は負の値</summary>
@@ -378,7 +388,8 @@ namespace HalfAware
         public const string RevNeedleName = "RevNeedle";
 
         /// <summary>
-        /// 車の計器の針を探す。車は運転席（seat）の親。針はエンジンが止まっている所（0）から始める
+        /// 車の計器の針とハンドルを探す。車は運転席（seat）の親。針はエンジンが止まっている所（0）から始める。
+        /// ハンドルを握る両手（<see cref="WheelHands"/>）は主人公の体へここで付ける
         /// </summary>
         void Cabin()
         {
@@ -386,6 +397,7 @@ namespace HalfAware
             if (car == null) return;
             speedNeedle = Needle(car, SpeedNeedleName);
             revNeedle = Needle(car, RevNeedleName);
+            hands = WheelHands.On(body, car.Find(WheelHands.WheelName));
             Gauges(0f, true);
         }
 
@@ -396,10 +408,11 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// 速度計と回転計の針を1フレーム進める。帯の分岐や村へ着く一連の途中でも毎フレーム呼ぶ。
+        /// 速度計と回転計の針とハンドルを1フレーム進める。帯の分岐や村へ着く一連の途中でも毎フレーム呼ぶ。
         /// snap を立てると針を遅れなしで今の値の所へ置く。
         ///
-        /// 速度計は道の速さを指す。回転計はエンジンが掛かるとアイドリングの所へ上がる。そこから速さとアクセルに連れて上がる
+        /// 速度計は道の速さを指す。回転計はエンジンが掛かるとアイドリングの所へ上がる。そこから速さとアクセルに連れて上がる。
+        /// ハンドルは手動で運転する帯では切った量の分だけ回る。自動で走る帯では道に合わせて自分で小さく動く
         /// </summary>
         void Gauges(float dt, bool snap)
         {
@@ -411,6 +424,25 @@ namespace HalfAware
             else dials.Tick(dt, speed, pace, pedal, engine);
             if (speedNeedle != null) speedNeedle.Show(dials.Speed);
             if (revNeedle != null) revNeedle.Show(dials.Rev);
+            if (hands != null) hands.Angle = Steered();
+        }
+
+        /// <summary>ハンドルを回す角。度。正が右</summary>
+        float Steered()
+        {
+            if (!aboard || !world.Rolling) return 0f;
+            if (Driven(shown)) return manual.Wheel * wheelLock;
+            return AutoWheel(world.Travelled, wheelDrift, wheelDriftRate);
+        }
+
+        /// <summary>
+        /// 自動で走る帯でハンドルが自分で動く角。度。走った距離 travelled から決める。止まっている間は動かない。
+        /// 幅 drift の内側をゆっくり行き来する
+        /// </summary>
+        public static float AutoWheel(float travelled, float drift, float rate)
+        {
+            if (drift <= 0f) return 0f;
+            return drift * Mathf.Clamp((Mathf.PerlinNoise(travelled * rate, 0.37f) - 0.5f) * 2f, -1f, 1f);
         }
 
         /// <summary>いまの記憶の霞の形</summary>

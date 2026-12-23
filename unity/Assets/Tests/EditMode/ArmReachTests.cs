@@ -168,6 +168,39 @@ namespace HalfAware.Tests
         }
 
         [Test]
+        public void UntwistFromSharesOnlyTheAddedTurn()
+        {
+            ArmReach.Rest rest;
+            var c = Chain(out rest);
+            try
+            {
+                // 元の形は手首だけが30度ひねってある
+                c[2].localRotation = Quaternion.AngleAxis(30f, Vector3.down);
+                float forearm, wrist;
+                ArmReach.Twists(c[1], c[2], rest, out forearm, out wrist);
+                ArmReach.UntwistFrom(c[1], c[2], rest, forearm, wrist, 0.5f);
+                float sameForearm, sameWrist;
+                ArmReach.Twists(c[1], c[2], rest, out sameForearm, out sameWrist);
+                Assert.AreEqual(0f, sameForearm, 0.5f, "ひねりが増えていなければ元の形のまま");
+                Assert.AreEqual(30f, sameWrist, 0.5f);
+
+                // そこから手をさらに40度ひねる
+                c[2].localRotation = Quaternion.AngleAxis(70f, Vector3.down);
+                var keep = c[2].rotation;
+                ArmReach.UntwistFrom(c[1], c[2], rest, forearm, wrist, 0.5f);
+                float nowForearm, nowWrist;
+                ArmReach.Twists(c[1], c[2], rest, out nowForearm, out nowWrist);
+                Assert.AreEqual(20f, nowForearm, 0.5f, "増えた40度の半分を前腕が持つ");
+                Assert.AreEqual(50f, nowWrist, 0.5f, "手首は元の30度に残りの半分");
+                Assert.Less(Quaternion.Angle(keep, c[2].rotation), 0.01f, "手の世界の向きは変わらない");
+            }
+            finally
+            {
+                Object.DestroyImmediate(c[0].gameObject);
+            }
+        }
+
+        [Test]
         public void UntwistWorksOnAMirroredBody()
         {
             ArmReach.Rest rest;
