@@ -1185,7 +1185,7 @@ namespace HalfAware.EditorTools
                 l.innerSpotAngle = 40f;
                 l.intensity = 7f;
                 l.shadows = LightShadows.None;
-                l.renderingLayerMask = (int)RimLayer;
+                Only(l, RimLayer);
                 rims[i] = l;
             }
             var m = new GameObject("MouthLight");
@@ -1200,7 +1200,17 @@ namespace HalfAware.EditorTools
             mouth.intensity = 0f;
             mouth.enabled = false;
             mouth.shadows = LightShadows.None;
-            mouth.renderingLayerMask = (int)RimLayer;
+            Only(mouth, RimLayer);
+        }
+
+        /// <summary>
+        /// 灯りが照らす相手を、描画の層 layer のレンダラーだけに絞る。
+        /// URP が読むのは追加の値（UniversalAdditionalLightData）の層で、Light.renderingLayerMask だけを書くと既定の層のまま全部を照らす
+        /// </summary>
+        internal static void Only(Light light, uint layer)
+        {
+            UnityEngine.Rendering.Universal.LightExtensions.GetUniversalAdditionalLightData(light).renderingLayers = layer;
+            light.renderingLayerMask = (int)layer;
         }
 
         /// <summary>女性の足音の音源。女性の根の足元の 3D の単発</summary>

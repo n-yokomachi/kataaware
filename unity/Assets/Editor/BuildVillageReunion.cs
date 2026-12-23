@@ -334,7 +334,7 @@ namespace HalfAware.EditorTools
             lamp.intensity = FaceLightIntensity;
             lamp.color = new Color(1f, 0.96f, 0.9f);
             lamp.shadows = LightShadows.None;
-            lamp.renderingLayerMask = (int)TwinLayer;
+            Only(lamp, TwinLayer);
             lamp.enabled = false;
 
             note.AppendFormat("片割れ: 歩幅 {0}、床へ {1:0.000} m、形 {2} 組", string.Join("/", System.Array.ConvertAll(strides, s => s.ToString("0.00"))), drop, poses.Length / Mathf.Max(1, bones.Length)).AppendLine();
