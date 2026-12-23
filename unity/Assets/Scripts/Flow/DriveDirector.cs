@@ -655,6 +655,7 @@ namespace HalfAware
         void Drive(float dt)
         {
             var cruise = At(shown).speed;
+            world.Cruise = cruise;
             if (!Driven(shown))
             {
                 world.Speed = cruise;
@@ -1184,6 +1185,7 @@ namespace HalfAware
             // フェードが明けたところから走り出すことになる。
             // 景色は走っているところから始まらなければならない
             world.Speed = At(which).speed;
+            world.Cruise = At(which).speed;
             world.Rough = At(which).rough;
             // 車は帯の速さで道の頭の位置を真っ直ぐ走っている所から始める。前の帯で左右へ動いた分や傾きは残さない
             manual.Reset(At(which).speed);
