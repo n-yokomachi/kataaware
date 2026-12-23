@@ -215,6 +215,10 @@ namespace HalfAware.EditorTools
             public readonly Bank Blue = new Bank { Texel = 0.5f };
             public readonly Bank Yellow = new Bank { Texel = 0.5f };
             public readonly Bank Moss = new Bank { Texel = 0.5f };
+            /// <summary>居間のソファの張り地</summary>
+            public readonly Bank Cord = new Bank { Texel = 0.5f };
+            /// <summary>居間の肘掛け椅子の張り地</summary>
+            public readonly Bank Tweed = new Bank { Texel = 0.5f };
             public readonly Bank Turf = new Bank { Texel = 0.5f };
             public readonly Bank Glass = new Bank { Texel = 0.5f };
             /// <summary>自分で光る面。玄関の上の明かり取りと、居間のカーテンの隙間</summary>
@@ -251,6 +255,10 @@ namespace HalfAware.EditorTools
             var lino = EstatePaint("KitchenLino", new Color(0.500f, 0.490f, 0.440f), 0.30f);
             var quarry = EstatePaint("KitchenQuarry", new Color(0.400f, 0.160f, 0.100f), 0.22f);
             var paper = EstatePaint("KitchenPaper", new Color(0.400f, 0.450f, 0.370f), 0.04f);
+            // 廊下の腰壁。型押しの紙に栗色を厚く塗る
+            var dado = EstatePaint("KitchenDado", new Color(0.420f, 0.270f, 0.160f), 0.10f);
+            // 居間の肘掛け椅子の張り地。色は公営住宅の青と同じで、織り柄を付ける
+            var tweed = EstatePaint("KitchenTweed", new Color(0.200f, 0.350f, 0.580f), 0.04f);
             var cupboard = EstatePaint("KitchenCupboard", new Color(0.440f, 0.520f, 0.520f), 0.12f);
             var oak = EstatePaint("KitchenOak", new Color(0.460f, 0.330f, 0.200f), 0.18f);
             var brass = EstatePaint("KitchenBrass", new Color(0.520f, 0.400f, 0.170f), 0.55f);
@@ -261,13 +269,13 @@ namespace HalfAware.EditorTools
             EstateEmit(place, "KitchenBoards", b.Boards, KitchenShared("EstateBoard"), true);
             EstateEmit(place, "KitchenWall", b.Walls, KitchenShared("EstateWallA"), true);
             EstateEmit(place, "KitchenPaper", b.Paper, paper, true);
-            EstateEmit(place, "KitchenDado", b.Dado, KitchenShared("EstateCarpetB"), true);
+            EstateEmit(place, "KitchenDado", b.Dado, dado, true);
             EstateEmit(place, "KitchenLounge", b.Lounge, KitchenShared("EstateWallB"), true);
             // 段に当たりを入れる。段鼻は段より 2 cm 出ているだけなので、上がるときに引っ掛からない
             EstateEmit(place, "KitchenTreads", b.Treads, Mat("Timber"), true);
             EstateEmit(place, "KitchenCeiling", b.Ceil, KitchenShared("EstateCeil"), false);
             EstateEmit(place, "KitchenWhite", b.White, KitchenShared("EstateFrame"), false);
-            EstateEmit(place, "KitchenCeramic", b.Ceramic, KitchenShared("EstateTile"), false);
+            EstateEmit(place, "KitchenCeramic", b.Ceramic, KitchenShared("EstateCeramic"), false);
             EstateEmit(place, "KitchenGrout", b.Grout, KitchenShared("EstatePaper"), false);
             EstateEmit(place, "KitchenFittings", b.Cupboard, cupboard, false);
             EstateEmit(place, "KitchenOak", b.Oak, oak, false);
@@ -280,6 +288,8 @@ namespace HalfAware.EditorTools
             EstateEmit(place, "KitchenBlue", b.Blue, KitchenShared("EstateBlue"), false);
             EstateEmit(place, "KitchenYellow", b.Yellow, KitchenShared("EstateYellow"), false);
             EstateEmit(place, "KitchenMoss", b.Moss, KitchenShared("EstateMoss"), false);
+            EstateEmit(place, "KitchenCord", b.Cord, KitchenShared("EstateCord"), false);
+            EstateEmit(place, "KitchenTweed", b.Tweed, tweed, false);
             EstateEmit(place, "KitchenTurf", b.Turf, KitchenShared("EstateTurf"), false);
             EstateEmit(place, "KitchenGlass", b.Glass, KitchenShared("EstateGlaze"), false);
             NoShadow(EstateEmit(place, "KitchenGlow", b.Glow, Glow("GlowMorning", new Color(0.92f, 0.95f, 1f), 1.8f), false));
@@ -866,18 +876,18 @@ namespace HalfAware.EditorTools
             // ソファ。窓の下、暖炉の方を向く。南の窪み（テレビ）に掛からない長さ
             const float sx = w + 0.40f;
             const float sz = -3.75f;
-            b.Moss.Box(new Vector3(sx + 0.05f, 0.22f, sz), new Vector3(0.70f, 0.44f, 1.40f));
-            b.Moss.Box(new Vector3(sx - 0.22f, 0.62f, sz), new Vector3(0.18f, 0.44f, 1.40f));
+            b.Cord.Box(new Vector3(sx + 0.05f, 0.22f, sz), new Vector3(0.70f, 0.44f, 1.40f));
+            b.Cord.Box(new Vector3(sx - 0.22f, 0.62f, sz), new Vector3(0.18f, 0.44f, 1.40f));
             for (var i = 0; i < 2; i++)
-                b.Moss.Box(new Vector3(sx + 0.05f, 0.52f, sz + (i == 0 ? -0.65f : 0.65f)), new Vector3(0.74f, 0.20f, 0.14f));
+                b.Cord.Box(new Vector3(sx + 0.05f, 0.52f, sz + (i == 0 ? -0.65f : 0.65f)), new Vector3(0.74f, 0.20f, 0.14f));
             b.Yellow.Box(new Vector3(sx - 0.05f, 0.58f, sz - 0.45f), new Vector3(0.14f, 0.32f, 0.34f), Quaternion.Euler(0f, 0f, -12f));
             // 肘掛け椅子。暖炉の東の脇、北西を向く
             var chair = new Vector3(0.62f, 0f, -3.75f);
             var rot = Quaternion.Euler(0f, 225f, 0f);
-            b.Blue.Box(chair + rot * new Vector3(0f, 0.24f, 0.04f), new Vector3(0.66f, 0.48f, 0.66f), rot);
-            b.Blue.Box(chair + rot * new Vector3(0f, 0.62f, -0.30f), new Vector3(0.70f, 0.80f, 0.16f), rot);
+            b.Tweed.Box(chair + rot * new Vector3(0f, 0.24f, 0.04f), new Vector3(0.66f, 0.48f, 0.66f), rot);
+            b.Tweed.Box(chair + rot * new Vector3(0f, 0.62f, -0.30f), new Vector3(0.70f, 0.80f, 0.16f), rot);
             for (var i = 0; i < 2; i++)
-                b.Blue.Box(chair + rot * new Vector3(i == 0 ? -0.30f : 0.30f, 0.34f, 0.02f), new Vector3(0.12f, 0.68f, 0.70f), rot);
+                b.Tweed.Box(chair + rot * new Vector3(i == 0 ? -0.30f : 0.30f, 0.34f, 0.02f), new Vector3(0.12f, 0.68f, 0.70f), rot);
             // 低い卓と敷物、新聞
             b.Oak.Box(new Vector3(-1.05f, 0.40f, -3.85f), new Vector3(0.80f, 0.04f, 0.50f));
             for (var i = 0; i < 4; i++)
