@@ -18,7 +18,9 @@ namespace HalfAware
     /// 手は口元の右に置き、口元の左のほくろは見える。
     ///
     /// 主人公の性別は対面まで見せない（シナリオ設計 1 節）。範囲の外は画面の縁の外に置き、縁のきわも少し暗く沈める。
-    /// 唇の色はほぼ抜く。髪は映り込みの写しだけ後ろへなでつけ、顔と髪は煙と手越しにぼんやりとしか見えない。
+    /// 写しは映り込みの灯り（<see cref="MirrorLight"/>）だけを受け、環境の光も受けない。読めるのは口元とほくろと煙草を挟む指で、
+    /// 髪の黒と目はわずかに感じられる程度、肩と胸は黒に沈む。煙草を吸うたびに、火が指と唇を照らす。
+    /// 髪は映り込みの写しだけ後ろへなでつけ、顔と髪は煙と手越しにぼんやりとしか見えない。
     ///
     /// 一人称のカメラは頭を映さない（体のレンダラーの頭の面は何も描かない素材）。映り込みのカメラが撮る間だけ、
     /// 主人公の写し（<see cref="mirror"/>。髪をなでつけた頭と、煙草を口元へ運んだ右腕を含む体）と灯り（<see cref="lamps"/>）と煙草と煙を点け、
@@ -68,6 +70,12 @@ namespace HalfAware
         /// </summary>
         public const int MirrorLayer = 30;
 
+        /// <summary>
+        /// 映り込みの写しと煙草だけに当てる灯りの組（URP の Rendering Layers の 3 番）。写しは場面の灯り（窓の夕日、部屋の灯り）を受けず、
+        /// <see cref="lamps"/> だけで見える。灯りの届く口元・ほくろ・煙草を挟む指だけが読め、髪と肩と胸は画面の黒に沈む
+        /// </summary>
+        public const uint MirrorLight = 1u << 3;
+
         [SerializeField] SceneFlow flow;
         [Tooltip("独白を持つ調べる対象（端末）")]
         [SerializeField] Interactable source;
@@ -86,7 +94,7 @@ namespace HalfAware
         [SerializeField] Renderer original;
         [Tooltip("映り込みの中の煙草と煙。映っている間だけ動かす")]
         [SerializeField] MirrorSmoking smoking;
-        [Tooltip("映り込みのカメラが撮る間だけ点ける灯り（口元を照らす灯りと、頭の後ろの壁を照らす灯り）")]
+        [Tooltip("映り込みのカメラが撮る間だけ点ける灯り（口元、煙草を挟む指、顔の輪郭、煙草の火）")]
         [SerializeField] Light[] lamps = new Light[0];
         [Tooltip("映り込みのカメラの絵の大きさ（px）。画面の幅 1 m あたり。画面に貼る大きさの 2 倍ほどで撮り、" +
             "ぼかして重ねる（肩の輪郭の段と、タンクトップの紐の粒をならす。URP の設定で MSAA は効かない）")]
@@ -149,6 +157,8 @@ namespace HalfAware
         bool shooting;
         /// <summary>撮る間に伏せた、場面の主人公の体が点いていたか</summary>
         bool originalWas;
+        /// <summary>写しが環境の光を受けないようにしたか</summary>
+        bool unlit;
 
         /// <summary>今の濃さ（0〜1）。動作確認から読む</summary>
         public float Level => level;
@@ -168,6 +178,21 @@ namespace HalfAware
         {
             foreach (var l in lamps)
                 if (l != null) l.enabled = on;
+        }
+
+        /// <summary>
+        /// 写しが環境の光を受けないようにする。環境の光は灯りの組で分けられず、受けたままだと肩と胸が黒に沈まない。
+        /// 渡した値は場面ファイルに残らないので、初めて撮る前に毎回入れる
+        /// </summary>
+        void Darken()
+        {
+            if (unlit || mirror == null) return;
+            var dark = new MaterialPropertyBlock();
+            mirror.GetPropertyBlock(dark);
+            dark.CopySHCoefficientArraysFrom(new[] { new SphericalHarmonicsL2() });
+            mirror.lightProbeUsage = LightProbeUsage.CustomProvided;
+            mirror.SetPropertyBlock(dark);
+            unlit = true;
         }
 
         void OnEnable()
@@ -299,6 +324,7 @@ namespace HalfAware
         {
             if (on && !shooting)
             {
+                Darken();
                 if (original != null) originalWas = original.enabled;
                 if (smoking != null) smoking.Pose(smoking.Clock);
             }

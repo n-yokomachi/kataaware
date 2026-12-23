@@ -41,6 +41,8 @@ namespace HalfAware
         [SerializeField] Renderer ember;
         [Tooltip("煙草の火の縁（芯と灰の縁のあいだの、暗い赤）")]
         [SerializeField] Renderer emberEdge;
+        [Tooltip("火の光。煙草を挟む指と唇を、吸うたびに照らす。点けるのは映り込みのカメラが撮る間だけ（TerminalReflection の灯り）")]
+        [SerializeField] Light emberLight;
         [Tooltip("火のにじみのマテリアル（煙の粒の絵を足し合わせで重ねる）")]
         [SerializeField] Material glow;
         [Tooltip("煙草の火の先。一筋の煙はここから立つ")]
@@ -97,6 +99,13 @@ namespace HalfAware
         static readonly Color HaloHot = new Color(1.00f, 0.45f, 0.12f, 1f);
         /// <summary>吸っている間の、火の明るさの倍</summary>
         const float DragGlow = 2.2f;
+
+        /// <summary>
+        /// 火の光の強さ。吸っていない時は指の先がわずかに染まる程度、吸っていちばん強まった時は指と唇と顎の先が浮かぶ。
+        /// 光は離れの 2 乗で弱まり、火から指まで 3〜4 cm、唇まで 6〜7 cm なので、小さい値で足りる
+        /// </summary>
+        public const float EmberLightDim = 0.0003f;
+        public const float EmberLightHot = 0.0022f;
 
         // ---- 煙草の先から立つ一筋
         /// <summary>粒を出す数。毎秒。隣の粒と重なって切れ目の無い筋に見えるだけ出す（<see cref="SmokePuffs"/> の一筋と同じ考え）</summary>
@@ -277,6 +286,7 @@ namespace HalfAware
         {
             var beat = At(t);
             var hot = (beat.glow - 1f) / (DragGlow - 1f);
+            if (emberLight != null) emberLight.intensity = Mathf.Lerp(EmberLightDim, EmberLightHot, hot);
             if (block == null) block = new MaterialPropertyBlock();
             if (ember != null)
             {

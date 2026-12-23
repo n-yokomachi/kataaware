@@ -257,6 +257,7 @@ namespace HalfAware.EditorTools
                 l.intensity = 0.35f;
                 l.color = new Color(0.95f, 0.93f, 1f);
                 l.shadows = LightShadows.None;
+                l.GetUniversalAdditionalLightData().renderingLayers = TerminalReflection.MirrorLight;
                 lamp.transform.position = from + Vector3.up * 0.25f + go.transform.right * 0.2f;
                 if (mirror != null) mirror.enabled = true;
                 if (original != null) original.enabled = false;

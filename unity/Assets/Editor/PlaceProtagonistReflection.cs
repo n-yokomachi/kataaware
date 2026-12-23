@@ -15,7 +15,7 @@ namespace HalfAware.EditorTools
         // 画面を一枚ずつ鏡にして、映り込みのカメラで部屋と主人公の写し（頭を含む）を撮り、画面に薄く重ねる（TerminalReflection）。
         // 映っている主人公は煙草を吸っている最中（MirrorSmoking。オーナー、2026-10-05）。写しの右腕だけを口元へ運び、
         // 場面の主人公の右腕は肘掛けに置いたまま（一人称の視界に腕を入れない）。煙が顔と髪の前を流れる。
-        // 主人公の性別は対面まで見せないので、目のあたりは影と煙に沈め、胸元から下は映さない（HalfAware/ScreenReflection）。
+        // 主人公の性別は対面まで見せないので、灯りは口元とほくろと煙草を挟む指だけに当て、目から上は煙と暗さに、肩と胸は黒に沈める。
         // 端末を調べたら、座った正面の視点へ移して体も座らせ、読み終えたら戻す（TerminalSeat）
 
         /// <summary>映り込みの板のマテリアル</summary>
@@ -194,6 +194,7 @@ namespace HalfAware.EditorTools
             mirror.sharedMaterials = mats;
             mirror.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             mirror.receiveShadows = false;
+            mirror.renderingLayerMask = TerminalReflection.MirrorLight;
             mirror.enabled = false;
 
             // 写しの右腕のボーンと、二つの形
@@ -256,13 +257,27 @@ namespace HalfAware.EditorTools
             // 口元の灯り: 画面の光のように前のやや上から、口元へ向けて狭く。唇の上と顎の先が明るく、頬へ向かって沈み、
             // 鼻の下は下を向くので暗い。狙いは口の真ん中から体の左へ 2.5 cm 寄せる（口の右に添えた手の甲を、灯りの芯から外す。
             // 口の真ん中を狙うと、手の甲がいちばん明るく光って顔より目立った）
-            var mouth = eye + Vector3.down * 0.075f - player.right * 0.025f;
-            var lamp = Lamp(root, "MirrorLamp", eye + (front.position - eye).normalized * 0.5f + Vector3.up * 0.05f, mouth, 13f, 2f, 1.2f, 0.9f);
-            // 頭の後ろの壁の灯り: 頭と肩の影の形を、後ろの部屋から少し浮かせる。椅子の後ろの高い所から、後ろの壁へ広く
-            var back = player.position - player.forward * 0.9f + Vector3.up * (seatEye + 0.35f);
-            // 首から下の灯り: 画面の光のように前から、首と肩と胸の上へ広く弱く。服の形（肩の線、襟）が読める明るさに
-            var fill = Lamp(root, "MirrorFillLamp", eye + (front.position - eye).normalized * 0.6f, eye + Vector3.down * 0.22f, 50f, 20f, 1.5f, 0.7f);
-            var wall = Lamp(root, "MirrorBackLamp", back, back - player.forward * 1f + Vector3.down * 0.4f, 110f, 60f, 3f, 0.6f);
+            var mouth = eye + Vector3.down * 0.075f;
+            var ahead = (front.position - eye).normalized;
+            var lamp = Lamp(root, "MirrorLamp", eye + ahead * 0.5f + Vector3.up * 0.05f, mouth - player.right * 0.025f, 13f, 2f, 1.2f, 0.9f);
+            // 指の灯り: 口元の灯りと同じ画面の光。煙草を挟む指へ狭く、口元より弱く。手首から先へは届かせない。
+            // 唇に当てた形と脇に持った形の、指の間を狙う
+            var hand = Lamp(root, "MirrorHandLamp", eye + ahead * 0.5f, mouth + player.right * 0.04f + Vector3.down * 0.045f, 13f, 3f, 1.2f, 0.5f);
+            // 顔の輪郭の灯り: 目の高さを真ん中に、髪の上から顎まで。髪の黒と目がわずかに感じられる強さにとどめ、肩には届かせない
+            var outline = Lamp(root, "MirrorFaceLamp", eye + ahead * 0.6f, eye, 26f, 6f, 1.2f, 0.07f);
+            // 火の光: 煙草の先から、指と唇へ。強さは吸う間合いに合わせて MirrorSmoking が変える
+            var fire = Ember(tip);
+            ms.FindProperty("emberLight").objectReferenceValue = fire;
+            ms.ApplyModifiedPropertiesWithoutUndo();
+            var lit = new List<Light> { lamp, hand, outline, fire };
+            // 部屋も映す形にした時だけ、頭の後ろの壁の灯りで、頭の影の形を後ろの部屋から浮かせる
+            if (!ReflectionIsolated)
+            {
+                var back = player.position - player.forward * 0.9f + Vector3.up * (seatEye + 0.35f);
+                var wall = Lamp(root, "MirrorBackLamp", back, back - player.forward * 1f + Vector3.down * 0.4f, 110f, 60f, 3f, 0.6f);
+                wall.GetUniversalAdditionalLightData().renderingLayers = 1;
+                lit.Add(wall);
+            }
 
             var reflection = root.gameObject.AddComponent<TerminalReflection>();
             var so = new SerializedObject(reflection);
@@ -289,10 +304,8 @@ namespace HalfAware.EditorTools
             so.FindProperty("extent").enumValueIndex = (int)ReflectionExtent;
             so.FindProperty("body").objectReferenceValue = her.transform;
             var lamps = so.FindProperty("lamps");
-            lamps.arraySize = 3;
-            lamps.GetArrayElementAtIndex(0).objectReferenceValue = lamp;
-            lamps.GetArrayElementAtIndex(1).objectReferenceValue = wall;
-            lamps.GetArrayElementAtIndex(2).objectReferenceValue = fill;
+            lamps.arraySize = lit.Count;
+            for (var i = 0; i < lit.Count; i++) lamps.GetArrayElementAtIndex(i).objectReferenceValue = lit[i];
             so.ApplyModifiedPropertiesWithoutUndo();
 
             // 座った正面へ移す仕掛け。座った所は、場面の頭の座った所（Player の今の置き場）
@@ -482,7 +495,25 @@ namespace HalfAware.EditorTools
             }
         }
 
-        /// <summary>映り込みのカメラが撮る間だけ点く灯り（影は落とさない）。at から look へ向けたスポット</summary>
+        /// <summary>煙草の火の光。火の先に付いて動き、映り込みの写しと煙草だけを照らす</summary>
+        static Light Ember(Transform tip)
+        {
+            var go = new GameObject("MirrorEmberLamp");
+            go.transform.SetParent(tip, false);
+            // 火の先の少し外。火の面に埋めると、煙草の紙が照らされない
+            go.transform.localPosition = new Vector3(0f, 0.004f, 0f);
+            var l = go.AddComponent<Light>();
+            l.type = LightType.Point;
+            l.range = 0.22f;
+            l.intensity = MirrorSmoking.EmberLightDim;
+            l.color = new Color(1f, 0.42f, 0.14f);
+            l.shadows = LightShadows.None;
+            l.enabled = false;
+            l.GetUniversalAdditionalLightData().renderingLayers = TerminalReflection.MirrorLight;
+            return l;
+        }
+
+        /// <summary>映り込みのカメラが撮る間だけ点く灯り（影は落とさない）。at から look へ向けたスポット。映り込みの写しと煙草だけを照らす</summary>
         static Light Lamp(Transform parent, string name, Vector3 at, Vector3 look, float angle, float inner, float range, float intensity)
         {
             var go = new GameObject(name);
@@ -497,6 +528,7 @@ namespace HalfAware.EditorTools
             l.color = new Color(0.78f, 0.82f, 0.95f);
             l.shadows = LightShadows.None;
             l.enabled = false;
+            l.GetUniversalAdditionalLightData().renderingLayers = TerminalReflection.MirrorLight;
             return l;
         }
 
