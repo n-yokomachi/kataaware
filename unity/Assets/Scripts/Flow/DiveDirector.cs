@@ -403,6 +403,7 @@ namespace HalfAware
 
             if (body != null) body.Apply(entry);
             if (caption != null) caption.text = entry.row ?? "";
+            RowShade.Under(caption);
             // コンソールの頭の行は「潜行中」と、この記憶の日時と場所
             ImplantConsole.SetPlace(ConsolePlace.Dive(entry.row, entry.place));
             Wear();

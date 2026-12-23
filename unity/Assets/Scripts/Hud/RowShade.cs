@@ -1,0 +1,94 @@
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace HalfAware
+{
+    /// <summary>
+    /// 右上の行（記憶の主の名前と時刻）の後ろに敷く薄い影。明るい空や夕焼けの前では緑の字が地に溶けて名前が読めない。
+    /// 画面の右上の角がいちばん濃く、左と下へ消える。行の字が無い間は出さず、行が薄くなれば影も薄くなる。
+    /// 行を持つ場面の演出が実行時に付ける。シーンのファイルには入れない
+    /// </summary>
+    [DefaultExecutionOrder(100)]
+    public sealed class RowShade : MonoBehaviour
+    {
+        /// <summary>いちばん濃い所の濃さ。暗い記憶では見えず、夕焼けの前でも帯に見えない</summary>
+        const float Depth = 0.55f;
+        /// <summary>行が出てから影が濃くなりきるまで。秒</summary>
+        const float RiseSeconds = 0.4f;
+        /// <summary>行の左と下へ影を伸ばす長さ。HUDの単位</summary>
+        const float Left = 150f, Below = 46f;
+        const int Wide = 64, High = 32;
+
+        static Texture2D fall;
+
+        TMP_Text row;
+        RawImage shade;
+        float shown;
+
+        /// <summary>rowの後ろに影を敷く。もう敷いてあるかrowが無ければ何もしない。エディタで撮る時も敷かない</summary>
+        public static void Under(TMP_Text row)
+        {
+            if (!Application.isPlaying || row == null || row.GetComponent<RowShade>() != null) return;
+            row.gameObject.AddComponent<RowShade>().Build(row);
+        }
+
+        /// <summary>左右の位置uと上下の位置v（どちらも0〜1。右上が1）の濃さの割合</summary>
+        public static float Fall(float u, float v)
+        {
+            return Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(u * 2f)) * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(v * 1.6f));
+        }
+
+        void Build(TMP_Text row)
+        {
+            this.row = row;
+            var go = new GameObject("RowShade", typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage));
+            go.layer = row.gameObject.layer;
+            go.transform.SetParent(row.transform.parent, false);
+            go.transform.SetSiblingIndex(row.transform.GetSiblingIndex());
+            shade = go.GetComponent<RawImage>();
+            shade.texture = Texture();
+            shade.raycastTarget = false;
+            var rect = shade.rectTransform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one;
+            rect.anchoredPosition = Vector2.zero;
+            shade.enabled = false;
+        }
+
+        void LateUpdate()
+        {
+            if (row == null || shade == null) return;
+            var on = row.enabled && !string.IsNullOrEmpty(row.text);
+            shown = on ? Mathf.MoveTowards(shown, 1f, Time.deltaTime / RiseSeconds) : 0f;
+            shade.enabled = on;
+            if (!on) return;
+            shade.color = new Color(0f, 0f, 0f, Depth * shown * row.alpha);
+            var edge = -row.rectTransform.anchoredPosition;
+            shade.rectTransform.sizeDelta = new Vector2(row.preferredWidth + edge.x + Left, row.preferredHeight + edge.y + Below);
+        }
+
+        void OnDisable()
+        {
+            if (shade != null) shade.enabled = false;
+        }
+
+        void OnDestroy()
+        {
+            if (shade != null) Destroy(shade.gameObject);
+        }
+
+        static Texture2D Texture()
+        {
+            if (fall != null) return fall;
+            fall = new Texture2D(Wide, High, TextureFormat.RGBA32, false)
+            {
+                name = "RowShade", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave
+            };
+            for (var y = 0; y < High; y++)
+                for (var x = 0; x < Wide; x++)
+                    fall.SetPixel(x, y, new Color(1f, 1f, 1f, Fall(x / (Wide - 1f), y / (High - 1f))));
+            fall.Apply(false, true);
+            return fall;
+        }
+    }
+}
