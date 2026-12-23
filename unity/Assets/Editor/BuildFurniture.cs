@@ -80,6 +80,7 @@ namespace HalfAware.EditorTools
                 if (layout != null) return layout;
                 var all = new List<Place>(Places);
                 all.AddRange(SofaWall());
+                all.AddRange(WallPlaces);
                 return layout = all.ToArray();
             }
         }
@@ -306,7 +307,7 @@ namespace HalfAware.EditorTools
                 int k;
                 if (int.TryParse(p.Name.Substring("Picture".Length), out k) && k >= 0 && k < Pictures.Length) { Frame(kit, k); return true; }
             }
-            return false;
+            return WallShape(p, kit);
         }
 
         /// <summary>
@@ -355,7 +356,7 @@ namespace HalfAware.EditorTools
                 mr.shadowCastingMode = ShadowCastingMode.On;
                 mr.receiveShadows = true;
                 t.gameObject.isStatic = false;
-                if (System.Array.IndexOf(NoBlocker, p.Name) < 0) Blocker(t, p.Name, m.Mesh);
+                if (System.Array.IndexOf(NoBlocker, p.Name) < 0 && System.Array.IndexOf(WallNames, p.Name) < 0) Blocker(t, p.Name, m.Mesh);
                 else
                 {
                     var stale = t.GetComponent<BoxCollider>();

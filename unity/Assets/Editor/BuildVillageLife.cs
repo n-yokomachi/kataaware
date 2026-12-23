@@ -274,15 +274,15 @@ namespace HalfAware.EditorTools
             var yew = new Bank { Texel = 1f };
             Prism(bark, ParasolYewAt, 0.14f, 1.0f, 6);
             // 路地の目から見て、傘（半径 1.3 m、16 m 先）より広く後ろを覆う幅（半径 1.9 m、24 m 先）
-            Prism(yew, ParasolYewAt + Vector3.up * 0.6f, 1.75f, 1.7f, 12, 1.7f);
-            Prism(yew, ParasolYewAt + Vector3.up * 2.3f, 1.7f, 1.5f, 12, 1.2f);
-            Prism(yew, ParasolYewAt + Vector3.up * 3.8f, 1.2f, 0.85f, 12, 0.4f);
+            Prism(yew, ParasolYewAt + Vector3.up * 0.6f, 1.62f, 1.7f, 12, 1.6f);
+            Prism(yew, ParasolYewAt + Vector3.up * 2.3f, 1.6f, 1.4f, 12, 1.1f);
+            Prism(yew, ParasolYewAt + Vector3.up * 3.7f, 1.1f, 0.7f, 12, 0.35f);
             Emit(parent, "ParasolYewBark", bark, Paint("VillageBark", new Color(0.38f, 0.33f, 0.26f), 0.04f), false);
             var made = Emit(parent, "ParasolYew", yew, Pictured("VillageYew", "VillageHedge.png", new Color(0.56f, 0.66f, 0.60f), 0.06f), false);
             // 葉の外皮。角柱の面と角が、刈り込んだ葉の塊に見えるように
             var leaf = WildBank();
-            Shell(leaf, ParasolYewAt + Vector3.up * 1.75f, new Vector3(2.15f, 1.75f, 2.15f), Wild.YewFringe, 90, 0.72f, 643, 0.35f);
-            Shell(leaf, ParasolYewAt + Vector3.up * 3.3f, new Vector3(1.75f, 1.75f, 1.75f), Wild.YewFringe, 70, 0.66f, 647, 0.85f);
+            Shell(leaf, ParasolYewAt + Vector3.up * 1.75f, new Vector3(2.25f, 1.85f, 2.25f), Wild.YewSpray, 64, 1.25f, 643, 0.35f);
+            Shell(leaf, ParasolYewAt + Vector3.up * 3.3f, new Vector3(1.85f, 1.85f, 1.85f), Wild.YewSpray, 52, 1.10f, 647, 0.85f);
             NoShadow(Emit(parent, "ParasolYewLeaf", leaf, MeadowMat(false), false));
             if (made != null)
             {

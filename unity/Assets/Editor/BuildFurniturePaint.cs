@@ -351,6 +351,7 @@ namespace HalfAware.EditorTools
             PaintJars(cv);
             PaintCases(cv);
             PaintCoat(cv);
+            PaintWalls(cv);
             PaintPaintings(cv, notes);
             normal = PaintNormal(cv);
             glow = SavePicture(cv.Glow, AtlasW, AtlasH, GlowTexture, TextureWrapMode.Clamp, false);

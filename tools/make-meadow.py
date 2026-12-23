@@ -5,7 +5,7 @@
 木の枝先の葉、生け垣の刈り残しの葉を一枚にまとめる。8 月のスコットランド低地の野に合わせ、
 伸びて穂の出た草・ヤナギラン・アザミ・シモツケソウ・ワラビ・ヒース・ヒナギク・ケシを入れる。
 
-128 画素を一つの升にした 8×8 升（1024×1024）。割り付けを変えたら BuildVillageWild.cs の WildCells も直す。
+128 画素を一つの升にした 8×10 升を 1024×2048 に置く（下の 6 段は空き）。割り付けを変えたら BuildVillageWild.cs の WildCells も直す。
 
     python tools/make-meadow.py
 """
@@ -102,14 +102,13 @@ def cell_grass_seed(rng):
 def cell_parsley(rng):
     b = Brush(128, 256)
     G.foliage(b, rng, 14, 114, 176, 254, 60, 10)
-    for tx, ty, x in stems(b, rng, 24, 104, 250, 226, 5, (96, 116, 58)):
+    for tx, ty, x in stems(b, rng, 18, 110, 250, 226, 8, (96, 116, 58)):
         for k in range(9):
             a = math.pi * (0.08 + 0.84 * k / 8)
-            px, py = tx - math.cos(a) * 21, ty + 14 - math.sin(a) * 13
-            b.line([(tx, ty + 22), (px, py)], (112, 128, 70), 2)
+            px, py = tx - math.cos(a) * 13, ty + 9 - math.sin(a) * 8
+            b.line([(tx, ty + 15), (px, py)], (112, 128, 70), 2)
             c = jitter(mix((236, 232, 210), (198, 184, 140), rng.random() * 0.6), rng, 8)
-            b.ell(px, py, 5.6, 4.2, c)
-            b.ell(px - 1, py - 2, 3, 2, (248, 246, 232))
+            b.ell(px, py, 3.8, 3.0, c)
     return b.done()
 
 
@@ -121,7 +120,7 @@ def cell_willowherb(rng):
             t = k / 21
             y = ty + t * 110
             w = 3 + 9 * t
-            c = mix((168, 52, 120), (228, 118, 178), rng.random())
+            c = mix((156, 62, 118), (212, 124, 172), rng.random())
             for s in (-1, 1):
                 b.ell(tx + (x - tx) * t * 0.45 + s * rng.uniform(w * 0.3, w), y + rng.uniform(-2, 2), 4.2, 3.4, jitter(c, rng, 14))
         for k in range(12):
@@ -320,7 +319,7 @@ def cell_spray(rng, dark, light, size, berries=None, n=620):
         b.line([(128, 140), (cx, cy)], (70, 56, 42), 3)
     leaves(b, rng, blob_test(rng, blobs), n, size, dark, light)
     if berries:
-        for _ in range(17):
+        for _ in range(10):
             cx, cy, rx, ry = rng.choice(blobs)
             x, y = cx + rng.uniform(-rx, rx) * 0.7, cy + rng.uniform(-ry, ry) * 0.7
             for k in range(8):
@@ -408,6 +407,29 @@ def cell_moss(rng):
     return b.done()
 
 
+def cell_panel(rng, dark, light, size, flower=None):
+    """生け垣の横の面に重ねる葉の塊。四方の縁を崩し、隣の札と重ねても継ぎ目が線にならないようにする"""
+    b = Brush(256, 128)
+
+    def inside(x, y):
+        ex, ey = min(x, 256 - x) / 34, min(y, 128 - y) / 26
+        return min(ex, ey) > rng.random() ** 1.3 * (0.7 + 0.5 * math.sin(x * 0.11 + y * 0.07))
+    pts = []
+    while len(pts) < 760:
+        x, y = rng.uniform(0, 256), rng.uniform(0, 128)
+        if inside(x, y):
+            pts.append((x, y))
+    for i, (x, y) in enumerate(pts):
+        t = i / 760
+        b.leaf(x, y, size * rng.uniform(0.75, 1.2), rng.uniform(40, 320), size * 0.36, jitter(mix(dark, light, t * rng.uniform(0.6, 1.0)), rng, 8))
+    if flower:
+        for _ in range(9):
+            x, y = rng.uniform(30, 226), rng.uniform(24, 104)
+            for k in range(5):
+                b.ell(x + rng.uniform(-4, 4), y + rng.uniform(-3, 3), 2.8, 2.5, jitter(flower, rng, 10))
+    return b.done()
+
+
 CELLS = [
     ('GrassTall', 0, 0, cell_grass_tall), ('GrassTuft', 2, 0, cell_grass_tuft), ('GrassSeed', 2, 1, cell_grass_seed),
     ('Parsley', 4, 0, cell_parsley), ('Willowherb', 5, 0, cell_willowherb), ('Thistle', 6, 0, cell_thistle), ('Meadowsweet', 7, 0, cell_meadowsweet),
@@ -422,6 +444,11 @@ CELLS = [
     ('BeechFringe', 4, 6, lambda r: cell_fringe(r, (52, 64, 28), (150, 158, 74), 14)),
     ('PrivetFringe', 6, 6, lambda r: cell_fringe(r, (40, 62, 30), (132, 160, 84), 11, (240, 236, 220))),
     ('Bramble', 0, 7, cell_bramble), ('Fern', 2, 7, cell_fern), ('Rush', 3, 7, cell_rush), ('Moss', 4, 7, cell_moss),
+    ('YewSpray', 0, 8, lambda r: cell_spray(r, (26, 44, 32), (74, 104, 62), 11, None, 900)),
+    ('YewPanel', 2, 8, lambda r: cell_panel(r, (28, 46, 34), (72, 100, 62), 10)),
+    ('ThornPanel', 4, 8, lambda r: cell_panel(r, (36, 54, 28), (104, 130, 58), 11)),
+    ('BeechPanel', 6, 8, lambda r: cell_panel(r, (50, 66, 28), (128, 140, 62), 13)),
+    ('PrivetPanel', 2, 9, lambda r: cell_panel(r, (38, 60, 30), (110, 140, 72), 10, (232, 228, 212))),
 ]
 
 
@@ -447,7 +474,7 @@ def turf():
 
 
 def main():
-    out = Image.new('RGBA', (1024, 1024), (70, 90, 44, 0))
+    out = Image.new('RGBA', (1024, 2048), (70, 90, 44, 0))
     for i, (name, x, y, paint) in enumerate(CELLS):
         out.paste(paint(random.Random(4100 + i)), (x * UNIT, y * UNIT))
     path = os.path.join(G.OUT, 'VillageMeadow.png')

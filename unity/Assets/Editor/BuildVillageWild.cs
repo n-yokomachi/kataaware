@@ -25,23 +25,26 @@ namespace HalfAware.EditorTools
             Daisies, Buttercups, Poppies, Harebells, Bracken, Nettle, Dock, Heather, Clover,
             IvySheet, OakSpray, RowanSpray, BirchSpray, YewFringe, ThornFringe, BeechFringe, PrivetFringe,
             Bramble, Fern, Rush, Moss,
+            YewSpray, YewPanel, ThornPanel, BeechPanel, PrivetPanel,
         }
 
-        /// <summary>升の (x, y, 幅, 高さ)。128 画素の 8×8 升。y は絵の上から数える</summary>
+        /// <summary>升の (x, y, 幅, 高さ)。128 画素の升を横 8・縦 16。y は絵の上から数える</summary>
         static readonly int[,] WildCells =
         {
             { 0, 0, 2, 2 }, { 2, 0, 2, 1 }, { 2, 1, 2, 1 }, { 4, 0, 1, 2 }, { 5, 0, 1, 2 }, { 6, 0, 1, 2 }, { 7, 0, 1, 2 },
             { 0, 2, 2, 1 }, { 2, 2, 2, 1 }, { 4, 2, 2, 1 }, { 6, 2, 2, 1 }, { 0, 3, 2, 1 }, { 2, 3, 1, 1 }, { 3, 3, 1, 1 }, { 4, 3, 2, 1 }, { 6, 3, 2, 1 },
             { 0, 4, 2, 2 }, { 2, 4, 2, 2 }, { 4, 4, 2, 2 }, { 6, 4, 2, 2 }, { 0, 6, 2, 1 }, { 2, 6, 2, 1 }, { 4, 6, 2, 1 }, { 6, 6, 2, 1 },
             { 0, 7, 2, 1 }, { 2, 7, 1, 1 }, { 3, 7, 1, 1 }, { 4, 7, 2, 1 },
+            { 0, 8, 2, 2 }, { 2, 8, 2, 1 }, { 4, 8, 2, 1 }, { 6, 8, 2, 1 }, { 2, 9, 2, 1 },
         };
 
         static void WildUv(Wild k, out Vector2 min, out Vector2 max)
         {
             var i = (int)k;
-            const float inset = 1.5f / 1024f;
-            min = new Vector2(WildCells[i, 0] / 8f + inset, 1f - (WildCells[i, 1] + WildCells[i, 3]) / 8f + inset);
-            max = new Vector2((WildCells[i, 0] + WildCells[i, 2]) / 8f - inset, 1f - WildCells[i, 1] / 8f - inset);
+            const float insetU = 1.5f / 1024f;
+            const float insetV = 1.5f / 2048f;
+            min = new Vector2(WildCells[i, 0] / 8f + insetU, 1f - (WildCells[i, 1] + WildCells[i, 3]) / 16f + insetV);
+            max = new Vector2((WildCells[i, 0] + WildCells[i, 2]) / 8f - insetU, 1f - WildCells[i, 1] / 16f - insetV);
         }
 
         static float WildAspect(Wild k) { return WildCells[(int)k, 2] / (float)WildCells[(int)k, 3]; }
@@ -116,6 +119,11 @@ namespace HalfAware.EditorTools
             return s == Shrub.Yew ? Wild.YewFringe : s == Shrub.Beech ? Wild.BeechFringe : s == Shrub.Privet ? Wild.PrivetFringe : Wild.ThornFringe;
         }
 
+        static Wild Panel(Wild fringe)
+        {
+            return fringe == Wild.YewFringe ? Wild.YewPanel : fringe == Wild.BeechFringe ? Wild.BeechPanel : fringe == Wild.PrivetFringe ? Wild.PrivetPanel : Wild.ThornPanel;
+        }
+
         /// <summary>
         /// 生け垣の葉の外皮。両の面に、上端を少し外へ開いた葉の札を下から重ね、頭には刈り残しの枝先を二列立てる。
         /// high は箱の頭の高さ、tidy は刈り込みの強さ（1 なら枝先を短く、0 なら伸び放題）
@@ -145,10 +153,10 @@ namespace HalfAware.EditorTools
                         var h = seed * 31 + i * 7 + r * 3 + (s > 0f ? 1 : 0);
                         var shift = dir * ((Hash(h, 1) - 0.5f) * step * 0.5f);
                         var root = at + shift + side * (s * (thick * 0.5f + 0.015f)) + Vector3.up * (y0 + r * tall - 0.04f);
-                        var up = Vector3.up * (tall * (1.12f + Hash(h, 2) * 0.22f)) + side * (s * (0.05f + 0.10f * Hash(h, 3)));
+                        var up = Vector3.up * (tall * (1.22f + Hash(h, 2) * 0.22f)) + side * (s * (0.05f + 0.10f * Hash(h, 3)));
                         // 根元の列ほど陰る
                         f.RootFixed = new Vector2(0.25f, Mathf.Lerp(0.42f, 1f, (r + 0.8f) / rows));
-                        WildCard(f, k, root, dir * (-s * half), up, Hash(h, 4) > 0.5f);
+                        WildCard(f, Panel(k), root, dir * (-s * half * 1.12f), up, Hash(h, 4) > 0.5f);
                     }
                 // 頭
                 f.CardLift = 1.6f;
@@ -208,6 +216,8 @@ namespace HalfAware.EditorTools
             foreach (var g in GravelPools) yield return new Vector4(g.x - g.z * 0.95f, g.x + g.z * 0.95f, g.y, 1.2f);
             yield return new Vector4(PhoneBoxAt.x - 0.75f, PhoneBoxAt.x + 0.75f, -1f, 1.2f);
             yield return new Vector4(PostBoxAt.x - 0.4f, PostBoxAt.x + 0.4f, -1f, 1.2f);
+            yield return new Vector4(-67.0f, -65.8f, -1f, 0.9f);
+            yield return new Vector4(-21.1f, -19.7f, 1f, 0.8f);
             yield return new Vector4(BenchAt.x - 1.1f, BenchAt.x + 1.1f, -1f, 0.75f);
             yield return new Vector4(FingerpostAt.x - 0.2f, FingerpostAt.x + 0.2f, 1f, 0.6f);
             yield return new Vector4(ParkedCarAt.x - 2.5f, ParkedCarAt.x + 2.5f, 1f, 0.7f);
@@ -319,9 +329,11 @@ namespace HalfAware.EditorTools
             }
             var flock = new[]
             {
-                new Vector4(10.5f, 8.6f, 200f, 1f), new Vector4(12.6f, 11.0f, 150f, 1f), new Vector4(15.4f, 7.6f, 95f, 0f), new Vector4(18.2f, 12.8f, 240f, 1f),
-                new Vector4(13.6f, 15.5f, 20f, 1f), new Vector4(20.5f, 9.0f, 310f, 1f), new Vector4(11.8f, 8.1f, 175f, 2f),
-                new Vector4(3.6f, -8.4f, 60f, 1f), new Vector4(6.8f, -7.0f, 340f, 0f), new Vector4(9.4f, -10.6f, 130f, 1f), new Vector4(14.5f, -8.2f, 280f, 1f), new Vector4(7.6f, -7.9f, 20f, 2f),
+                // 塀（頭まで 1.05 m）越しに体まで見える隔たりに置く
+                new Vector4(12.5f, 10.6f, 200f, 1f), new Vector4(14.6f, 13.0f, 150f, 1f), new Vector4(17.4f, 11.2f, 95f, 0f), new Vector4(20.2f, 14.8f, 240f, 1f),
+                new Vector4(15.6f, 16.5f, 20f, 1f), new Vector4(22.5f, 11.0f, 310f, 1f), new Vector4(18.3f, 11.9f, 175f, 2f),
+                new Vector4(6.6f, -12.4f, 60f, 1f), new Vector4(9.8f, -11.2f, 340f, 0f), new Vector4(12.4f, -14.6f, 130f, 1f), new Vector4(17.5f, -12.2f, 280f, 1f), new Vector4(10.6f, -12.0f, 20f, 2f),
+                new Vector4(15.0f, -16.0f, 75f, 1f), new Vector4(21.6f, -14.4f, 200f, 1f),
             };
             for (var i = 0; i < flock.Length; i++) Sheep(b, new Vector3(flock[i].x, 0f, flock[i].y), flock[i].z, (int)flock[i].w, i);
 
@@ -474,14 +486,14 @@ namespace HalfAware.EditorTools
         /// </summary>
         static void LaneTrees(Banks b)
         {
-            BroadTree(b, b.Canopy, new Vector3(-66.4f, 0f, 6.6f), 9.6f, 8.6f, Wild.OakSpray, 901);
-            BroadTree(b, b.Canopy, new Vector3(-60.6f, 0f, -7.0f), 7.2f, 5.6f, Wild.RowanSpray, 911);
+            BroadTree(b, b.Canopy, new Vector3(-65.6f, 0f, 8.0f), 9.4f, 8.2f, Wild.OakSpray, 901);
+            BroadTree(b, b.Canopy, new Vector3(-59.6f, 0f, -8.6f), 6.8f, 5.2f, Wild.RowanSpray, 911);
             BroadTree(b, b.Canopy, new Vector3(-55.0f, 0f, 9.4f), 8.4f, 5.4f, Wild.BirchSpray, 921, 0.32f);
             BroadTree(b, b.Canopy, new Vector3(-22.0f, 0f, -11.8f), 8.6f, 7.4f, Wild.OakSpray, 931);
             BroadTree(b, b.Canopy, new Vector3(-33.0f, 0f, -17.2f), 8.0f, 6.6f, Wild.OakSpray, 941);
             BroadTree(b, b.Canopy, new Vector3(-28.6f, 0f, 24.0f), 7.6f, 5.2f, Wild.BirchSpray, 951, 0.3f);
             BroadTree(b, b.Leaf, new Vector3(22.5f, 0f, -7.4f), 8.4f, 7.4f, Wild.OakSpray, 961);
-            BroadTree(b, b.Leaf, new Vector3(16.8f, 0f, 19.5f), 7.4f, 5.6f, Wild.RowanSpray, 971);
+            BroadTree(b, b.Leaf, new Vector3(16.8f, 0f, 19.5f), 7.4f, 5.6f, Wild.RowanSpray, 971, 0.2f);
             BroadTree(b, b.Leaf, new Vector3(1.0f, 0f, -14.5f), 8.2f, 7.0f, Wild.OakSpray, 981);
         }
 
@@ -566,8 +578,8 @@ namespace HalfAware.EditorTools
             for (var i = 0; i < 6; i++)
                 Blob(b.Swatch, stall + new Vector3(-0.36f + (i % 3) * 0.14f, 0.42f, -0.07f + (i / 3) * 0.13f), Vector3.one * 0.065f, Quaternion.identity, i % 2 == 0 ? SwPlastic : SwToyRed);
 
-            // 凍結防止の砂の箱。農場の門の脇の路肩
-            var grit = new Vector3(-31.6f, 0f, -3.02f);
+            // 凍結防止の砂の箱。村の入り口の塀の前
+            var grit = new Vector3(-66.4f, 0f, -3.08f);
             Tint(b.Swatch, grit + Vector3.up * 0.30f, new Vector3(0.95f, 0.60f, 0.55f), Quaternion.identity, SwYellow);
             Tint(b.Swatch, grit + new Vector3(0f, 0.66f, 0f), new Vector3(1.02f, 0.10f, 0.64f), Quaternion.Euler(7f, 0f, 0f), SwYellow);
             Tint(b.Swatch, grit + new Vector3(0f, 0.03f, 0f), new Vector3(0.99f, 0.06f, 0.59f), Quaternion.identity, SwBlack);
