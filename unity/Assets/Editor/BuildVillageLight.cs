@@ -104,7 +104,7 @@ namespace HalfAware.EditorTools
             var pso = new SerializedObject(petals);
             pso.FindProperty("centre").vector3Value = centre + Vector3.up * 1.5f;
             pso.FindProperty("yaw").floatValue = TunnelYaw;
-            pso.FindProperty("size").vector3Value = new Vector3(3f, 3.2f, 7.8f);
+            pso.FindProperty("size").vector3Value = new Vector3(2.1f, 3.2f, 5.7f);
             pso.FindProperty("hue").colorValue = hue;
             pso.FindProperty("power").floatValue = power * PetalShare;
             pso.ApplyModifiedPropertiesWithoutUndo();

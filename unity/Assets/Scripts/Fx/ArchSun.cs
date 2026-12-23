@@ -21,7 +21,7 @@ namespace HalfAware
         [Tooltip("箱の向き。度")]
         [SerializeField] float yaw;
         [Tooltip("箱の幅・高さ・長さ。m")]
-        [SerializeField] Vector3 size = new Vector3(3f, 3.2f, 7.8f);
+        [SerializeField] Vector3 size = new Vector3(2.1f, 3.2f, 5.7f);
         [Tooltip("日の色")]
         [SerializeField] Color hue = Color.white;
         [Tooltip("強さ。灯りの強さと同じ単位")]
