@@ -9,6 +9,7 @@ namespace HalfAware.EditorTools
 {
     /// <summary>
     /// 冒頭の回想を、再生せずにゲームと同じ見え方で撮る。
+    /// -afterimage を付けると、場面 1 の瞬きの間に見える景色（<see cref="Afterimage.Picture"/>）も最後のカットから撮り直す。
     /// -shots フォルダ、-cuts 1,6,7（無ければ全部）、-at 0.2,0.5,0.9（カットの長さの割合）
     /// </summary>
     public static class CheckPrologue
@@ -74,6 +75,7 @@ namespace HalfAware.EditorTools
                         sb.AppendLine(name + " " + cut + " " + clock.ToString("F2") + ": " + CheckEnding.Grab(Path.Combine(dir, name), () => d.Apply(clock)));
                     }
                 }
+                if (Array.IndexOf(Environment.GetCommandLineArgs(), "-afterimage") >= 0) sb.AppendLine(Linger(d, dir));
                 sb.AppendLine(Weight(d));
                 d.Drop();
             }
@@ -88,6 +90,28 @@ namespace HalfAware.EditorTools
                 EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             }
             return sb.ToString().TrimEnd();
+        }
+
+        /// <summary>雨の夜の路地を、手が上がる前の秒で撮って Resources の絵に替える。粗い画面の一画素が絵の一画素</summary>
+        static string Linger(PrologueDirector d, string dir)
+        {
+            var clock = PrologueBeats.From(PrologueCut.Night) + 0.8f;
+            var full = Path.Combine(dir, "afterimage.png");
+            var said = CheckEnding.Grab(full, () => d.Apply(clock));
+            var from = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            from.LoadImage(File.ReadAllBytes(full));
+            const int wide = 320, high = 180;
+            var to = new Texture2D(wide, high, TextureFormat.RGBA32, false);
+            for (var y = 0; y < high; y++)
+                for (var x = 0; x < wide; x++)
+                    to.SetPixel(x, y, from.GetPixel((int)((x + 0.5f) * from.width / wide), (int)((y + 0.5f) * from.height / high)));
+            to.Apply();
+            var path = "Assets/Resources/" + Afterimage.Picture + ".png";
+            File.WriteAllBytes(path, to.EncodeToPNG());
+            UnityEngine.Object.DestroyImmediate(from);
+            UnityEngine.Object.DestroyImmediate(to);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            return path + ": " + said;
         }
 
         /// <summary>カットごとの、ボーンで動く人の数と頂点の数</summary>
