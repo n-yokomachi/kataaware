@@ -8,7 +8,7 @@ namespace HalfAware.EditorTools
     /// エンディングの景色の帯の光。
     ///
     ///   - 雲の影（<see cref="CloudShade"/>）。海辺・荒野・麦畑・石垣の丘で、影が丘と畑を渡り、車の中の日も一緒に陰る
-    ///   - 日の方の靄（HalfAware/SunHaze）。日の低い帯で、日の円と、日の方ほど明るい空気を描く
+    ///   - 空の色の移り変わりと、日の方の靄（HalfAware/SunHaze）。地平へ近いほど霧の色へ寄せ、日の低い帯では日の円と、日の方ほど明るい空気を描く
     ///   - 車内の日の筋と埃（<see cref="SunAirKit"/>）。日が窓から客室を横切る帯に置く
     ///   - 海と湖のきらめき（HalfAware/Sea）
     /// </summary>
@@ -17,7 +17,7 @@ namespace HalfAware.EditorTools
         /// <summary>日のある帯の空気。値はリニア</summary>
         struct AirLook
         {
-            /// <summary>日の方の空に加える広い光</summary>
+            /// <summary>日の方の空に加える広い光。w は後ろの空を覆い隠す割合</summary>
             public Vector4 wide;
             /// <summary>日のまわりの狭い光</summary>
             public Vector4 core;
@@ -25,48 +25,64 @@ namespace HalfAware.EditorTools
             public Vector4 disc;
             /// <summary>日の円の半径。度</summary>
             public float size;
+            /// <summary>地平の空の色と、上への減りの速さ（w。10 で仰角 4 度に半分）</summary>
+            public Vector4 haze;
             /// <summary>車内の筋の濃さ。0 で置かない</summary>
             public float air;
         }
 
-        static bool LookOf(Scene scene, out AirLook g)
+        static AirLook LookOf(Scene scene)
         {
-            g = new AirLook();
+            var g = new AirLook();
+            // 地平の空は、丘や海が溶けていく先の霧と同じ色にする
+            foreach (var leg in Route)
+                if (leg.scene == scene)
+                {
+                    var c = leg.sky.haze.linear;
+                    g.haze = new Vector4(c.r, c.g, c.b, 9f);
+                }
             switch (scene)
             {
                 // 樹冠の隙間から差す日。空は葉に隠れるので、車内の筋だけ
                 case Scene.Forest:
-                    g.air = 0.050f;
-                    return true;
+                    g.haze = Vector4.zero;
+                    g.air = 0.030f;
+                    return g;
                 // 日は高いので円は見えない。日の下の空と水平線だけが白む
                 case Scene.Coast:
-                    g.wide = new Vector4(0.34f, 0.31f, 0.24f, 0f);
-                    return true;
+                    g.wide = new Vector4(0.42f, 0.40f, 0.33f, 0.3f);
+                    return g;
                 case Scene.Pasture:
-                    g.wide = new Vector4(0.34f, 0.22f, 0.08f, 0f);
+                    g.wide = new Vector4(0.52f, 0.37f, 0.16f, 0.45f);
                     g.core = new Vector4(0.60f, 0.42f, 0.20f, 0f);
                     g.disc = new Vector4(2.6f, 2.0f, 1.1f, 0f);
                     g.size = 1.1f;
-                    g.air = 0.045f;
-                    return true;
+                    g.air = 0.018f;
+                    return g;
                 case Scene.Beech:
-                    g.wide = new Vector4(0.52f, 0.24f, 0.07f, 0f);
+                    g.wide = new Vector4(0.60f, 0.29f, 0.09f, 0.35f);
                     g.core = new Vector4(0.90f, 0.48f, 0.18f, 0f);
                     g.disc = new Vector4(3.0f, 1.6f, 0.60f, 0f);
                     g.size = 1.4f;
-                    g.air = 0.060f;
-                    return true;
+                    g.air = 0.024f;
+                    return g;
+                // 月明かりの靄。地平の近くの空は天頂より明るく、向こう岸の丘の影はこの明るみに対して黒く立つ
+                // （霧と同じ色では、丘が空に溶けて見分けられない）。月のまわりにも淡い光
+                case Scene.Lake:
+                    g.haze = new Vector4(0.072f, 0.102f, 0.195f, 7f);
+                    g.wide = new Vector4(0.020f, 0.026f, 0.044f, 0f);
+                    g.core = new Vector4(0.110f, 0.130f, 0.180f, 0f);
+                    return g;
                 default:
-                    return false;
+                    return g;
             }
         }
 
         /// <summary>日の方の靄と車内の筋を、帯の遠景の入れ物へ入れる。帯と一緒に出し入れされる</summary>
         static void Air(Scene scene, Transform parent)
         {
-            AirLook g;
-            if (!LookOf(scene, out g)) return;
-            if (g.wide != Vector4.zero)
+            var g = LookOf(scene);
+            if (g.wide != Vector4.zero || g.haze.w > 0f)
             {
                 // 空の内側の筒。シェーダーがいちばん奥へ描くので、半径は見え方に関わらない
                 const int steps = 32;
@@ -100,6 +116,7 @@ namespace HalfAware.EditorTools
             m.SetVector("_SunHaze", g.wide);
             m.SetVector("_Core", g.core);
             m.SetVector("_Disc", g.disc);
+            m.SetVector("_Haze", g.haze);
             m.SetFloat("_Size", Mathf.Max(g.size, 0.2f));
             // 雲（2950）の後
             m.renderQueue = 2960;
@@ -125,11 +142,30 @@ namespace HalfAware.EditorTools
 
         // ---- 海と湖 ----------------------------------------------------------------------
 
+        /// <summary>
+        /// 水の面。遠景の入れ物へ動かない一枚を置く。x は岸から沖へ、z は後ろの窓の見える端の先から水平線の先まで。
+        /// 波の絵ときらめきは、シェーダーが走った距離ぶん流す
+        /// </summary>
+        static int Water(Transform parent, string name, Material mat, float shore, float y)
+        {
+            const float outer = 1500f, back = -400f, ahead = 1500f;
+            var bank = new Bank { Texel = 1f };
+            bank.Patch(new Vector3(shore, y, ahead), new Vector3(outer, y, ahead), new Vector3(outer, y, back), new Vector3(shore, y, back),
+                Vector2.up, Vector2.one, Vector2.right, Vector2.zero);
+            var go = bank.Emit(parent, name, mat, false, BuildEnding.Generated + "Far" + name + "_");
+            if (go != null) go.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            return bank.Count;
+        }
+
+        /// <summary>波の絵の一辺。横 8 m、道の向き 4 m</summary>
+        static readonly Vector2 WaveScale = new Vector2(1f / 8f, 1f / 4f);
+
         /// <summary>海辺の帯の海。昼前の青。日の方位（前の右）へ、きらめきの帯が水平線まで伸びる</summary>
         static Material SeaMat()
         {
             var m = Shaded("EndingSea", "HalfAware/Sea");
             m.SetTexture("_BaseMap", WaterTexture());
+            m.SetTextureScale("_BaseMap", WaveScale);
             m.SetVector("_Deep", new Vector4(0.005f, 0.055f, 0.130f, 0f));
             m.SetVector("_Mirror", new Vector4(0.230f, 0.448f, 0.787f, 0.55f));
             m.SetFloat("_Rough", 0.10f);
@@ -147,6 +183,7 @@ namespace HalfAware.EditorTools
         {
             var m = Shaded("EndingWater", "HalfAware/Sea");
             m.SetTexture("_BaseMap", WaterTexture());
+            m.SetTextureScale("_BaseMap", WaveScale);
             m.SetVector("_Deep", new Vector4(0.0018f, 0.0035f, 0.0080f, 0f));
             m.SetVector("_Mirror", new Vector4(0.0052f, 0.0082f, 0.0190f, 0.80f));
             m.SetFloat("_Rough", 0.030f);

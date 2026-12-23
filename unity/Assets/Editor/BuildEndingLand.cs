@@ -101,10 +101,10 @@ namespace HalfAware.EditorTools
             lift = new Color(0.50f, 0.52f, 0.60f), ground = new Color(0.30f, 0.26f, 0.20f), beam = 0f,
         };
 
-        /// <summary>6. 夕暮れの並木。低い橙の日が前の左から幹のあいだを抜けて、道に縞の影を落とす</summary>
+        /// <summary>6. 夕暮れの並木。空は高い所がくすんだ薔薇色、地平が橙。低い橙の日が前の左から幹のあいだを抜けて、道に縞の影を落とす</summary>
         public static readonly DriveSky DuskBeech = new DriveSky
         {
-            sky = new Color(0.86f, 0.62f, 0.44f), haze = new Color(0.80f, 0.56f, 0.40f), density = 0.006f, mist = true,
+            sky = new Color(0.60f, 0.43f, 0.45f), haze = new Color(0.86f, 0.59f, 0.41f), density = 0.006f, mist = true,
             sun = new Color(1.00f, 0.62f, 0.34f), power = 2.2f, aim = new Vector3(7f, 150f, 0f),
             lift = new Color(0.40f, 0.34f, 0.38f), ground = new Color(0.20f, 0.14f, 0.10f), beam = 0f,
         };
@@ -207,15 +207,12 @@ namespace HalfAware.EditorTools
             public string name;
             public readonly Paint paint = new Paint();
             public readonly Bank road = new Bank { Texel = 1f };
-            public readonly Bank water = new Bank { Texel = 1f };
             public readonly Bank wheat = new Bank { Texel = 1.25f, Rooted = true, CardLift = 1.0f };
             public readonly Bank field = new Bank { Texel = 0.15f, Rooted = false };
             /// <summary>野の花と木の札（EndingWild.png）。作り込んだ帯はこちらだけを使う</summary>
             public readonly Bank wild = new Bank { Texel = 1f, Rooted = true, CardLift = 1.4f };
             /// <summary>林の光の筋（加算）</summary>
             public readonly Bank shafts = new Bank { Texel = 1f };
-            /// <summary>海辺の帯の海</summary>
-            public readonly Bank sea = new Bank { Texel = 1f };
             /// <summary>荒野・麦畑・石垣の丘の札（EndingField.png）</summary>
             public readonly Bank farm = new Bank { Texel = 1f, Rooted = true, CardLift = 1.4f };
             /// <summary>石垣の面（村の石垣と同じ石灰岩の絵。2 m で一回り）</summary>
@@ -240,10 +237,10 @@ namespace HalfAware.EditorTools
                 var m = Materials();
                 var dir = BuildEnding.Generated + name + "_";
                 stats.cards += wheat.Count / 2 + wild.Count / 2 + farm.Count / 2;
-                stats.tris += wheat.Count + paint.Count + road.Count + water.Count + field.Count + wild.Count + shafts.Count + sea.Count
+                stats.tris += wheat.Count + paint.Count + road.Count + field.Count + wild.Count + shafts.Count
                     + farm.Count + stone.Count + heath.Count + mist.Count;
                 stats.calls += (wheat.Count > 0 ? 1 : 0) + (paint.Count > 0 ? 1 : 0) + (road.Count > 0 ? 1 : 0)
-                    + (water.Count > 0 ? 1 : 0) + (field.Count > 0 ? 1 : 0) + (wild.Count > 0 ? 1 : 0) + (shafts.Count > 0 ? 1 : 0) + (sea.Count > 0 ? 1 : 0)
+                    + (field.Count > 0 ? 1 : 0) + (wild.Count > 0 ? 1 : 0) + (shafts.Count > 0 ? 1 : 0)
                     + (farm.Count > 0 ? 1 : 0) + (stone.Count > 0 ? 1 : 0) + (heath.Count > 0 ? 1 : 0) + (mist.Count > 0 ? 1 : 0);
                 road.Emit(slice, "Road", roadMat != null ? roadMat : m.road, false, dir);
                 var mesh = paint.Bake(dir + "Land.asset");
@@ -254,11 +251,9 @@ namespace HalfAware.EditorTools
                     go.AddComponent<MeshFilter>().sharedMesh = mesh;
                     go.AddComponent<MeshRenderer>().sharedMaterial = m.swatch;
                 }
-                water.Emit(slice, "Water", m.water, false, dir);
                 field.Emit(slice, "Field", m.field, false, dir);
                 wheat.Emit(slice, "Wheat", m.wheat, false, dir);
                 wild.Emit(slice, "Wild", m.wild, false, dir);
-                sea.Emit(slice, "Sea", m.sea, false, dir);
                 farm.Emit(slice, "Farm", m.farm, false, dir);
                 stone.Emit(slice, "Stone", m.stone, false, dir);
                 heath.Emit(slice, "Heath", m.heath, false, dir);
@@ -280,7 +275,7 @@ namespace HalfAware.EditorTools
             // ここから絵の上の行（<see cref="SwatchTexture"/>）
             HeathBloom, HeathOld, HeathYoung, Burnt, Bracken, MoorGrass, Stubble, StubbleDark, Straw, StrawEnd,
             Honey, StoneSlate, Gritstone, WheatFar, Gate, Lush, HillMoor, HedgeDark,
-            HillNight2, HillNight3, LampDim, MoonDim, Dusk, NightGlow, NightGlowHigh,
+            HillNight2, HillNight3, LampDim, MoonDim,
         }
 
         /// <summary>升の色（sRGB）。Swatch と同じ並び</summary>
@@ -340,9 +335,6 @@ namespace HalfAware.EditorTools
             new Color32(46, 56, 78, 255),    // 夜のいちばん奥の丘（月明かりの靄で淡い）
             new Color32(150, 108, 62, 255),  // 水に映った窓の灯り
             new Color32(176, 186, 210, 255), // 月の光の道の淡い光
-            new Color32(255, 196, 120, 255), // 沈みかけた日
-            new Color32(78, 92, 124, 255),   // 夜の地平の明るみ（月明かりの靄。丘の影の後ろ）
-            new Color32(46, 56, 84, 255),    // 夜の地平の明るみの上
         };
 
         /// <summary>
@@ -515,12 +507,31 @@ namespace HalfAware.EditorTools
                 mist = MistMat(),
                 cloudLow = CloudMat("EndingCloudLow", new Color(1f, 1f, 1f, 0.88f), 0.16f, 0.34f),
                 cloudHigh = CloudMat("EndingCloudHigh", new Color(0.95f, 0.97f, 1f, 0.55f), 0.28f, 0.52f),
-                // 麦は場面 8 の麦（HalfAware/Wheat）をそのまま使う。場面 8 と同じ畑の絵と色
-                wheat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Drive/Wheat.mat"),
-                field = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Drive/FieldCrop.mat"),
+                wheat = Crop("EndingWheat", "Wheat"),
+                field = Crop("EndingFieldCrop", "FieldCrop"),
             };
-            if (materials.wheat == null) Debug.LogWarning("場面 8 の麦のマテリアルが無い: Assets/Materials/Drive/Wheat.mat（先に HalfAware/Build the drive）");
             return materials;
+        }
+
+        /// <summary>
+        /// 場面 8 の麦と畑の地（HalfAware/Wheat）の写し。絵と色と揺れは同じで、朝靄の溜まりと日の方の靄だけを外す
+        /// （昼過ぎの畑なので。空気の霞みは RenderSettings の霧が持つ）
+        /// </summary>
+        static Material Crop(string name, string drive)
+        {
+            var from = "Assets/Materials/Drive/" + drive + ".mat";
+            var src = AssetDatabase.LoadAssetAtPath<Material>(from);
+            if (src == null)
+            {
+                Debug.LogWarning("場面 8 の麦のマテリアルが無い: " + from + "（先に HalfAware/Build the drive）");
+                return null;
+            }
+            var m = Shaded(name, "HalfAware/Wheat");
+            m.CopyPropertiesFromMaterial(src);
+            m.SetFloat("_MistDeep", 0f);
+            m.SetVector("_SunHaze", Vector4.zero);
+            EditorUtility.SetDirty(m);
+            return m;
         }
 
         /// <summary>路面。村の路面の絵（二本の轍と真ん中の草の筋）を、道に沿って繰り返す</summary>

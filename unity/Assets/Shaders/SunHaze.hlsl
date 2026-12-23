@@ -11,4 +11,11 @@ float HaSunward(float3 look, float3 sun)
     return q * q * d;
 }
 
+// 日の方の靄。glow.rgb は加わる光、glow.w は元の空気の色を覆い隠す割合。
+// 覆わずに加えるだけだと、青い空に橙が乗って、日のまわりが桃色や藤色になる
+float3 HaSunlit(float3 air, float4 glow, float sunward)
+{
+    return air * (1.0 - glow.w * sunward) + glow.rgb * sunward;
+}
+
 #endif

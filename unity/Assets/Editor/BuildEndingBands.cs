@@ -127,13 +127,13 @@ namespace HalfAware.EditorTools
                     // 昼前の空に千切れ雲（帯 3〜5 と揃える。2026-09-28 親）
                     clouds = true;
                     // 入り江の向こうの岬。海から立つ崖の面と、上の芝と、根元の白い波。岬のいちばん高い所に錫の鉱山の機関場
-                    Ridge(p, rnd, 380f, 22f, 78f, 18f, 42f, Swatch.Rock, SeaY - 1f);
+                    Ridge(p, rnd, 380f, 22f, 78f, 18f, 42f, Swatch.Rock, SeaY - 1f, false, 8f);
                     var headDeg = 30f;
                     for (var d = 30f; d <= 60f; d += 1f)
                         if (RidgeTop(d, 22f, 78f, 18f, 42f) > RidgeTop(headDeg, 22f, 78f, 18f, 42f)) headDeg = d;
                     var head = RidgeTop(headDeg, 22f, 78f, 18f, 42f);
                     // 芝は厚めに（薄いと霞に消えて、岬が灰色の板に見えた）
-                    Ridge(p, rnd, 379f, 22f, 78f, 3f, 7f, Swatch.Turf, 0f, true);
+                    Ridge(p, rnd, 379f, 22f, 78f, 3f, 7f, Swatch.Turf, SeaY - 1f, true, 8f);
                     Surf(p, 380f, 22f, 78f);
                     EngineHouse(p, headDeg, 392f, head + 4f);
                     break;
@@ -160,6 +160,8 @@ namespace HalfAware.EditorTools
             if (lit != null) Put(parent, "Glow", lit, m.glow);
             var grove = trees.Emit(parent, "Trees", m.farm, false, dir);
             if (grove != null) grove.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            if (scene == Scene.Coast) stats.far += Water(parent, "Sea", m.sea, 6f, SeaY);
+            if (scene == Scene.Lake) stats.far += Water(parent, "Lake", m.water, Shore, LakeY);
             if (scene == Scene.Coast) stats.far += Gulls(parent) * 2;
             if (clouds)
             {
@@ -190,9 +192,10 @@ namespace HalfAware.EditorTools
 
         /// <summary>
         /// 遠い丘の稜線。原点の周りの円弧（度。+z が 0 で右回り）に、半径 radius、高さ low〜high で波打つ帯を立てる。
-        /// 足元は footY。cap なら、同じ波で上へ少しだけ立てる（崖の上の芝の縁）
+        /// 足元は footY。cap なら、同じ波で上へ少しだけ立てる（崖の上の芝の縁）。
+        /// 両端は taper 度のあいだで足元まで下ろす。下ろさないと、丘が端で縦に切れた板に見える
         /// </summary>
-        static void Ridge(Paint p, System.Random rnd, float radius, float from, float to, float low, float high, Swatch col, float footY = -20f, bool cap = false)
+        static void Ridge(Paint p, System.Random rnd, float radius, float from, float to, float low, float high, Swatch col, float footY, bool cap, float taper)
         {
             const int n = 48;
             var prev = Vector3.zero;
@@ -206,8 +209,12 @@ namespace HalfAware.EditorTools
                 var d = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
                 var t = i / (float)n;
                 var hgt = Mathf.Lerp(cap ? lastLow : low, cap ? lastHigh : high, 0.5f + 0.35f * Mathf.Sin(t * 9f + phase) + 0.15f * Mathf.Sin(t * 23f + phase * 2f));
+                // 頂の側は緩く、足元の側は急に落ちる
+                var end = 1f - Mathf.Clamp01(Mathf.Min(deg - from, to - deg) / taper);
+                var keep = 1f - end * end;
+                hgt = Mathf.Lerp(footY, hgt, keep);
                 var foot = d * radius + Vector3.up * (cap ? hgt - 0.2f : footY);
-                var top = d * radius + Vector3.up * (cap ? hgt + Mathf.Lerp(low, high, 0.5f) : hgt);
+                var top = d * radius + Vector3.up * (cap ? hgt + Mathf.Lerp(low, high, 0.5f) * keep : hgt);
                 if (i > 0) p.Quad(prevTop, top, foot, prev, col);
                 prev = foot;
                 prevTop = top;
