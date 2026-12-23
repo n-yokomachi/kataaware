@@ -237,7 +237,7 @@ namespace HalfAware.EditorTools.Rocketbox
         ///   鼻の下の面（鼻の穴のまわり）も鼻先と同じだけ下げ、上唇との間（鼻の骨の 1.8〜2.4 cm 下）で弱める
         ///   （鼻の骨の 1.2 cm 下で弱めていたので、鼻の下の面が前を向いて、鼻の穴が暗い点に見えた）
         /// - 小鼻: 鼻の骨の高さから 2 cm 下まで、真ん中へ noseNarrow の割合だけ寄せる
-        /// 動かした頂点の法線は、となりの三角から付け直す
+        /// 法線は、元の法線を面の傾きが変わった分だけ回す（<see cref="RocketboxHeadNormals"/>）
         /// </summary>
         static void ShapeNose(GameObject her, Skin skin)
         {
@@ -255,7 +255,6 @@ namespace HalfAware.EditorTools.Rocketbox
             // アセットにするときはファイルの名前と揃える（揃えないと、読み込みのたびに Unity が名前を直してファイルが変わる）
             mesh.name = persist ? skin.Person.Name + "_nose_mesh" : smr.sharedMesh.name + "_nose";
             var v = mesh.vertices;
-            var nrm = mesh.normals;
             var tris = mesh.GetTriangles(headSlot);
             var root = her.transform;
             Func<Vector3, Vector3> toRoot = q => root.InverseTransformPoint(smr.transform.TransformPoint(q));
@@ -315,29 +314,8 @@ namespace HalfAware.EditorTools.Rocketbox
                 moved.Add(kv.Key);
             }
             if (moved.Count == 0) return;
-            var acc = new Dictionary<int, Vector3>();
-            for (var t = 0; t < tris.Length; t += 3)
-            {
-                int i0 = tris[t], i1 = tris[t + 1], i2 = tris[t + 2];
-                if (!moved.Contains(i0) && !moved.Contains(i1) && !moved.Contains(i2)) continue;
-                var fn = Vector3.Cross(v[i1] - v[i0], v[i2] - v[i0]);
-                foreach (var i in new[] { i0, i1, i2 })
-                {
-                    if (!moved.Contains(i)) continue;
-                    Vector3 s;
-                    acc.TryGetValue(i, out s);
-                    acc[i] = s + fn;
-                }
-            }
-            foreach (var kv in acc)
-            {
-                var n = kv.Value.normalized;
-                // 元の法線と逆を向いたら（三角の向きが逆の面）、裏返す
-                if (Vector3.Dot(n, nrm[kv.Key]) < 0f) n = -n;
-                nrm[kv.Key] = n;
-            }
             mesh.vertices = v;
-            mesh.normals = nrm;
+            RocketboxHeadNormals.Fix(mesh, smr.sharedMesh, headSlot);
             mesh.RecalculateBounds();
             if (persist)
             {
