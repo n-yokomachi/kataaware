@@ -104,6 +104,12 @@ namespace HalfAware.EditorTools
             return tex;
         }
 
+        static bool Black(Texture2D tex)
+        {
+            foreach (var c in tex.GetPixels32()) if (c.r > 24 || c.g > 24 || c.b > 24) return false;
+            return true;
+        }
+
         static string Save(Texture2D tex, string path)
         {
             try
@@ -191,6 +197,9 @@ namespace HalfAware.EditorTools
             }
             // 場面 1 でモニターを調べた時は、まだジャケットを着ていない（着るのはモニターの後）
             foreach (var g in Object.FindObjectsByType<Garment>(FindObjectsInactive.Include, FindObjectsSortMode.None)) g.Worn = false;
+            // 窓から入る夕日を切る。橙の日が肌に当たると、(b) の片割れと同じ口元に見えないほど赤くなる
+            foreach (var l in Object.FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (l.type == LightType.Directional || l.name == "SunBounce") l.enabled = false;
             // 映り込みの中の煙草の一巡りのうち、煙草を脇に下ろして吐き終えた所（口元とほくろが手に隠れない）。煙は消す
             if (reflection.Smoking != null)
             {
@@ -215,7 +224,13 @@ namespace HalfAware.EditorTools
                 reflection.RenderNow(false);
                 reflection.RenderNow(false);
                 // 鏡に映った形にする（左右を返す）。ほくろは画面の左に来る
-                shot = Save(Read(rt, true, MirrorGain), BuildVillage.MirrorShotPath);
+                var picture = Read(rt, true, MirrorGain);
+                if (Black(picture))
+                {
+                    Object.DestroyImmediate(picture);
+                    shot = "真っ黒に写ったので保存しない。もう一度撮る";
+                }
+                else shot = Save(picture, BuildVillage.MirrorShotPath);
                 pane.camera.targetTexture = before;
             }
             finally
