@@ -571,6 +571,7 @@ namespace HalfAware
         }
 
         static double phase;
+        static readonly GardenSight[] GardenSights = GardenSight.All();
 
         static void Garden()
         {
@@ -578,14 +579,30 @@ namespace HalfAware
             {
                 if (lastPrompt != "" && Now - promptAt > 1.5) PressE("聞き返す");
                 phase = Now;
+                foreach (var s in GardenSights) s.Read = false;
                 return;
             }
             if (garden.Current != GardenMemoryDirector.Beat.Garden) return;
             var woman = Get<PersonMotion>(garden, "woman");
             if (woman == null) return;
+            // 主人公の考えは、ほかの字幕と同じく読む速さで読んでから送る。読んでいる間は見回す時計を止める
+            if (garden.Reading)
+            {
+                phase += Time.unscaledDeltaTime;
+                if (Now - subAt > 0.7 + lastSub.Length * 0.11) PressE("考えを送る");
+                return;
+            }
             var t = Now - phase;
             var eye = player.Eye.position;
             var head = woman.transform.position + Vector3.up * 1.45f;
+            // 足元・空・花の順に目を向け、案内が出たら読む
+            foreach (var s in GardenSights)
+            {
+                if (s.Read) continue;
+                LookAt(eye + s.Direction * 3f);
+                if (garden.Aimed == s.Label && Now - promptAt > 1.0) { PressE(s.Label); s.Read = true; }
+                return;
+            }
             if (t > 7 && t < 11) LookAt(eye + Quaternion.Euler(0f, 60f, 0f) * Flat(head - eye));
             else if (t >= 11 && t < 14) LookAt(eye + Quaternion.Euler(0f, 30f, 0f) * Flat(head - eye).normalized * 0.7f + Vector3.down);
             else

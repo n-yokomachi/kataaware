@@ -31,6 +31,41 @@ namespace HalfAware.Tests
             Assert.IsTrue(GardenMemory.WomanRow.EndsWith("』"));
         }
 
+        // ---- 庭を見回す間の考え ----------------------------------------------------
+
+        [Test]
+        public void TheSightsAreWithinTheReachOfTheNeckAndApartFromTheWoman()
+        {
+            // 椅子は 318 度を向き、首は左右 90 度・下 50 度まで。女性は椅子のほぼ正面
+            const float seat = 318f;
+            var woman = Quaternion.Euler(3f, 317f, 0f) * Vector3.forward;
+            foreach (var s in GardenSight.All())
+            {
+                Assert.That(Mathf.Abs(Mathf.DeltaAngle(seat, s.Yaw)), Is.LessThan(80f), s.Label);
+                Assert.That(s.Pitch, Is.LessThanOrEqualTo(50f), s.Label);
+                // 女性の板は 12 度の内で出る
+                Assert.That(Vector3.Angle(woman, s.Direction), Is.GreaterThan(s.Within + 12f), s.Label + " が女性の板と重なる");
+            }
+        }
+
+        [Test]
+        public void ASightIsPickedOnceAndThenGone()
+        {
+            var all = GardenSight.All();
+            foreach (var s in all)
+            {
+                Assert.AreSame(s, GardenSight.Pick(all, s.Direction));
+                s.Read = true;
+                Assert.IsNull(GardenSight.Pick(all, s.Direction), s.Label + " の案内が読んだ後も出る");
+            }
+        }
+
+        [Test]
+        public void TheFlowersTellThatItIsScotland()
+        {
+            StringAssert.Contains("スコットランド", string.Join("", GardenMemory.FlowersLines));
+        }
+
         // ---- 名を呼ぶ一行の崩し ----------------------------------------------------
 
         [Test]
@@ -194,6 +229,19 @@ namespace HalfAware.Tests
                 // 乗り出して戻ったら、庭を見る
                 d.Step(3f, false);
                 Assert.AreEqual(GardenMemoryDirector.Beat.Garden, d.Current);
+                // 頭の考えを送る。花を見ないままでも、保険の秒で花の考えが出る
+                Assert.IsTrue(d.Reading);
+                d.Step(0.1f, true);
+                Assert.IsFalse(d.Reading);
+                d.Step(60f, false);
+                Assert.IsTrue(d.Reading, "花の考えが自動で出る");
+                Assert.IsFalse(d.FlowersRead);
+                // 読んでいる間は、どれだけ待っても女性は気づかない
+                d.Step(120f, false);
+                Assert.Less(d.NoticeAt, 0f);
+                foreach (var _ in GardenMemory.FlowersLines) d.Step(0.1f, true);
+                Assert.IsTrue(d.FlowersRead);
+                Assert.GreaterOrEqual(d.NoticeAt, 0f);
                 // 女性が繋がっていなくても、いつかは途切れる
                 d.Step(120f, false);
                 Assert.AreEqual(GardenMemoryDirector.Beat.Cut, d.Current);

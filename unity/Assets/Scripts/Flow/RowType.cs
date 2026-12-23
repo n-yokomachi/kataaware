@@ -16,6 +16,22 @@ namespace HalfAware
             return Mathf.Clamp(Mathf.FloorToInt(length * t / seconds) + 1, 1, length);
         }
 
+        /// <summary>行の鉤括弧の中の名の字の数。鉤括弧が無ければ0</summary>
+        public static int NameLength(string row)
+        {
+            if (string.IsNullOrEmpty(row)) return 0;
+            return Mathf.Max(0, row.IndexOf(RowDrain.Close) - row.IndexOf(RowDrain.Open) - 1);
+        }
+
+        /// <summary>名の頭からshown字だけが見える行。鉤括弧と名の外の字はいつも見える。名が全部入ったらタグの無いrowそのもの</summary>
+        public static string Named(string row, int shown)
+        {
+            var length = NameLength(row);
+            if (shown >= length) return row ?? string.Empty;
+            var at = row.IndexOf(RowDrain.Open) + 1;
+            return row.Substring(0, at + shown) + RowDrain.Hide + row.Substring(at + shown, length - shown) + RowDrain.Show + row.Substring(at + length);
+        }
+
         /// <summary>行rowを頭からshown字まで出した形。残りの字は透明にする。全部出たらタグの無いrowそのもの</summary>
         public static string Upto(string row, int shown)
         {

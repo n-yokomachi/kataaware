@@ -12,6 +12,9 @@ namespace HalfAware
     /// その景色の余韻が明けると黒のまま車を止める（<see cref="Park"/>）。走行音と麦の風は
     /// 止まる音に合わせて <see cref="Settle"/> で下げる。止まる音が鳴り終わったら、ドアを閉める音（<see cref="DoorShut"/>）で場面を閉じる。
     ///
+    /// 乗り込む前のガレージでは空気の音（<see cref="Air"/>）を小さく流し続ける。足音と戸の音の合間を無音にしない。
+    /// エンジンが掛かった所から絞って（<see cref="AirOut"/>）車が出る所で止める。
+    ///
     /// 走行音は舗装と未舗装の二本を持ち、帯が変わるところで入れ替える。
     /// 入れ替えは暗転の黒のあいだに呼ばれるので、切り替わる瞬間は聞こえても見えない。
     ///
@@ -108,6 +111,10 @@ namespace HalfAware
         float settle = 1f;
         /// <summary>雨の輪を重ねているか</summary>
         bool wet;
+        /// <summary>ガレージの空気の音の音源。鳴らす時に作る</summary>
+        AudioSource air;
+        /// <summary>空気の音を絞る速さ。1秒に下げる大きさ。0なら絞っていない</summary>
+        float airRate;
 
         /// <summary>
         /// 雨の景色で走行音と雨の両方に掛ける大きさ（約 -2dB）。どちらも 1.00 のまま重ねると、曲と合わせた頂点が 1 を超えて音が割れる。
@@ -215,7 +222,12 @@ namespace HalfAware
 
         void Update()
         {
-            // 麦畑の風はこもりの寄せより先に動かす。下の寄せは寄せ終わると return する
+            // 空気の音と麦畑の風はこもりの寄せより先に動かす。下の寄せは寄せ終わると return する
+            if (airRate > 0f && air != null)
+            {
+                air.volume = Mathf.MoveTowards(air.volume, 0f, airRate * Time.deltaTime);
+                if (air.volume <= 0f) Air(false);
+            }
             if (fieldOn && field != null && field.isPlaying)
             {
                 fieldLevel = Rise(fieldLevel, wheatVolume, wheatVolume, Time.deltaTime, wheatRise);
@@ -314,6 +326,42 @@ namespace HalfAware
             motor.Play();
         }
 
+        /// <summary>
+        /// ガレージの空気の音（<see cref="GarageAir"/>）。on で鳴らし始めて off でその場で止める。
+        /// 音源はこの下に作る。走行音のこもりの蓋（AudioLowPassFilter）が掛からないように別の物にする
+        /// </summary>
+        public void Air(bool on)
+        {
+            airRate = 0f;
+            if (!on)
+            {
+                // 鳴っているかは見ない。Web では読み込みを待っている間に止めても鳴り出さないようにする
+                if (air != null) air.Stop();
+                return;
+            }
+            var tone = Resources.Load<GarageAir>(GarageAir.Path);
+            if (tone == null || tone.clip == null) return;
+            if (air == null)
+            {
+                var go = new GameObject("GarageAir");
+                go.transform.SetParent(transform, false);
+                air = go.AddComponent<AudioSource>();
+                air.playOnAwake = false;
+                air.spatialBlend = 0f;
+                air.loop = true;
+            }
+            air.clip = tone.clip;
+            air.volume = tone.volume;
+            if (!air.isPlaying) air.Play();
+        }
+
+        /// <summary>空気の音を seconds 秒で0まで絞って止める。エンジンが掛かった所で呼んで車が出る所までに消す</summary>
+        public void AirOut(float seconds)
+        {
+            if (air == null || !air.isPlaying) return;
+            airRate = air.volume / Mathf.Max(seconds, 0.001f);
+        }
+
         /// <summary>雨の輪。走行音に重ねる。降っていない景色では止める</summary>
         public void Weather(bool wet)
         {
@@ -356,6 +404,7 @@ namespace HalfAware
             if (weather != null && weather.isPlaying) weather.Stop();
             if (motor != null && motor.isPlaying) motor.Stop();
             Field(false);
+            Air(false);
         }
 
         void Shot(AudioClip clip)

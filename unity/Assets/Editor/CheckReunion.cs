@@ -27,6 +27,20 @@ namespace HalfAware.EditorTools
         /// <summary>一歩の秒。再生中の 60 こまに近く</summary>
         const float Dt = 1f / 30f;
 
+        /// <summary>batchmode から呼ぶ。-shots &lt;フォルダ&gt; へ絵と結果の文（log.txt）を書く。例外で止まった時は失敗で終わる</summary>
+        public static void Batch()
+        {
+            var args = System.Environment.GetCommandLineArgs();
+            var at = System.Array.IndexOf(args, "-shots");
+            if (at < 0 || at + 1 >= args.Length) throw new System.ArgumentException("-shots <フォルダ> が要る");
+            var dir = args[at + 1];
+            System.IO.Directory.CreateDirectory(dir);
+            var log = Shoot(dir, false);
+            Debug.Log(log);
+            System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "log.txt"), log);
+            if (log.Contains("例外: ")) throw new System.Exception("撮る途中で止まった");
+        }
+
         /// <summary>流れを回して、決めた所で撮る。dir に PNG を書く。結果の文を返す</summary>
         public static string Shoot(string dir, bool rebuild)
         {

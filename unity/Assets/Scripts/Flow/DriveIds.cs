@@ -26,6 +26,9 @@ namespace HalfAware
         /// <summary>朝靄の未舗装路のきっかけ。窓を開けると場面 9 へ</summary>
         public const string Window = "drive.window";
 
+        /// <summary>夜の高速から朝の道へ替わる所のページ。仮眠を挟んで夜が明けたことを言う。調べる対象は紐づかない</summary>
+        public const string Morning = "drive.morning";
+
         static readonly string[] triggers = { Chips, Cigar, Window };
 
         /// <summary>
@@ -47,7 +50,7 @@ namespace HalfAware
         /// <summary>独白の段か。段には調べる対象が紐づかない</summary>
         public static bool IsPage(string id)
         {
-            return id != null && id.StartsWith("drive.band");
+            return id != null && (id == Morning || id.StartsWith("drive.band"));
         }
     }
 }

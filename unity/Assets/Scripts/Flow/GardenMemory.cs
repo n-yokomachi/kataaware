@@ -70,6 +70,37 @@ namespace HalfAware
             return whole.Substring(0, shown) + new string(Blank, whole.Length - shown);
         }
 
+        // ---- 庭を見回す間の主人公の考え ------------------------------------------
+        // 原作の庭の記憶の段の文。場面 7 の「やはりスコットランド」と、場面 8 の「この匂いを覚えている」の元になる
+
+        /// <summary>身を乗り出し終えて、庭を見回し始める所で出る</summary>
+        public static readonly string[] GardenLines =
+        {
+            "そこはどこかの家の庭のようだった。\nイギリスの田舎風に色とりどりの花々や高さの違う草木が入り交じり、明るい色のレンガの小路が弧を描いて、白い小さなポーチのある裏口と、裏通りに面した鉄製の格子戸とを繋いでいる。",
+        };
+
+        /// <summary>足元を見た時</summary>
+        public const string FeetLabel = "足元";
+        public static readonly string[] FeetLines =
+        {
+            "視界の端に映った自分の足は低いヒールサンダルを履いている。\nパラソルの影に入ると肌寒い。",
+        };
+
+        /// <summary>夕焼けの空を見た時。出るのと一緒に息を吸う</summary>
+        public const string SkyLabel = "空";
+        public static readonly string[] SkyLines =
+        {
+            "西の空は赤く染まり、夕陽の暖かいオレンジ色の光は湿気をはらんだ庭の空気に溶け込んで、\nその中で花々がマーブル模様のように瑞々しく色づいている。",
+        };
+
+        /// <summary>花を見た時。**ここだけは必ず読ませる。** 場面 7 の「やはり」が受ける</summary>
+        public const string FlowersLabel = "花";
+        public static readonly string[] FlowersLines =
+        {
+            "ここがイギリスだとすれば、庭にバラやラベンダーが咲いていることから夏だろうか。\nだが倫敦<ロンドン>の夏よりかはずっと涼しいから、スコットランドのほうだろう。",
+            "思い出というには鮮明な記憶だった。\nまだ風化していない、ここ数年の記憶だろう。",
+        };
+
         /// <summary>空けた所の字（全角の空白）</summary>
         public const char Blank = '　';
     }

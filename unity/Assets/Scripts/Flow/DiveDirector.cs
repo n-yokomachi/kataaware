@@ -149,6 +149,8 @@ namespace HalfAware
         bool replay;
         /// <summary>座って始まる記憶で、歩き出して目の高さを上げ始めた記憶の時計の秒。まだなら負</summary>
         float rose = -1f;
+        /// <summary>目の高さを主人公のものから主のものへ動かし始める記憶の時計の秒。動かし終えたか動かさないなら負</summary>
+        float wearAt = -1f;
         /// <summary>
         /// 行き先まで来たと数えた会話の番号。来た後で相手の方へ寄って行き先から離れても、話せるままにする。
         /// 離れたら数え直す作りでは、階段の下を行き先にした会話で、台所の相手の目の前に立つと `話す` が出なかった
@@ -341,6 +343,7 @@ namespace HalfAware
             clock += dt;
             Drift();
             Yield(dt);
+            Wearing();
             Rise();
             Track();
             Voice();
@@ -443,6 +446,9 @@ namespace HalfAware
             Stand();
             startFoot = player.transform.position;
             rose = -1f;
+            // 借りた体に入った所。目を主人公の高さから主の高さへ動かす。暗転が明けてから始める。思い出した時は主の高さから
+            wearAt = lead ? turnDelay : -1f;
+            if (lead) player.EyeHeight = OwnHeight(entry.standHeight > 0f);
             came = -1;
             player.CanMove = true;
             Tune();
@@ -450,6 +456,39 @@ namespace HalfAware
             if (lead) Lead();
             // 戻った記憶では、人は台詞の合図をみな受けた形で動く（通りすがりの人も会話の終わりの所へ歩いてくる）
             if (replay && entry.said != null) spoken = Mathf.Max(spoken, entry.said.Length);
+        }
+
+        /// <summary>記憶の頭で、目の高さを主人公のものから主のものへ動かしきる秒</summary>
+        public const float WearSeconds = 1.1f;
+        /// <summary>主人公が椅子に座った時の目の高さ。m。場面 3 と 5 の椅子と同じ</summary>
+        public const float OwnSeatedHeight = 1.1f;
+
+        /// <summary>主人公の目の高さ。座って始まる記憶には座った高さから入る</summary>
+        public static float OwnHeight(bool seated)
+        {
+            return seated ? OwnSeatedHeight : PlayerController.StandingEyeHeight;
+        }
+
+        /// <summary>借りた体に入ってから since 秒の目の高さ。主人公の高さから主の高さへ</summary>
+        public static float WearHeight(DiveEntry entry, float since)
+        {
+            var k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(since / WearSeconds));
+            return Mathf.Lerp(OwnHeight(entry.standHeight > 0f), entry.eyeHeight, k);
+        }
+
+        /// <summary>
+        /// 記憶の頭で、目が主人公の高さから主の高さへ下がるか上がる。他人の体との差をここで見せる。
+        /// 背の近い主なら少ししか動かない。場面 6 の片割れの記憶ではまったく動かず、場面 7 の「ギャップがなかった」はその事を言う。
+        /// 座った主が歩き出したら <see cref="Rise"/> に譲る
+        /// </summary>
+        void Wearing()
+        {
+            if (wearAt < 0f || player == null) return;
+            if (rose >= 0f) { wearAt = -1f; return; }
+            var since = clock - wearAt;
+            if (since < 0f) return;
+            player.EyeHeight = WearHeight(entry, since);
+            if (since >= WearSeconds) wearAt = -1f;
         }
 
         /// <summary>座って始まる記憶で、目の高さを立った高さへ上げきる秒（設計書 3.2 節の 7）</summary>
@@ -771,7 +810,7 @@ namespace HalfAware
         ///
         /// **当たりを一度切ってから動かす。** 入れたまま置き直すと床や壁に押し出されて、
         /// 狙った立ち位置から数十センチずれる（<c>BuildAlley.Place</c>・<c>BuildDrive.Rig</c> と同じ手）。
-        /// 目の高さは <see cref="HostBody.Apply"/> が記憶の頭で一度だけ入れる
+        /// 目の高さは記憶の頭で <see cref="Wearing"/> が主の高さへ動かす
         /// </summary>
         void Stand()
         {

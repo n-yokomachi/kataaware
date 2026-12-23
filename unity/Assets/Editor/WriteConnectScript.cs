@@ -12,8 +12,7 @@ namespace HalfAware.EditorTools
     /// ただし手で YAML を書くと日本語が読めなくなるので、元はこのファイルに置いて
     /// メニューから書き出す。**台詞を直すならここを直して走らせ直す。**
     ///
-    /// ソファのメモだけは設計書に文が無い。場面 1 のメモへ今日のぶんを足した仮のもので、
-    /// 文章はオーナーが決める
+    /// ソファのメモだけは設計書に文が無い。場面 1 のメモ（docs/scenario/01-room.md）へ今日のぶんを書き足した形にする
     /// </summary>
     public static class WriteConnectScript
     {
@@ -28,38 +27,49 @@ namespace HalfAware.EditorTools
             get { return MarketSale.Chips - MarketSale.Left(MarketSale.Count); }
         }
 
+        /// <summary>今日売る前の、空のメモリチップの在庫。メモの 08/13 の行の数</summary>
+        public const int StockBefore = 38;
+
         /// <summary>ソファのメモ。書き足す前の並びと、書き足した後の並びを続けて出す</summary>
         public static string[] NoteLines
         {
             get
             {
+                // 場面 1 のメモと同じ並び。今日の行が空いた形と、書き足した形
+                const string rows =
+                    "2166/08/10  仕入  30枚  在庫  47枚\n" +
+                    "2166/08/11  売却   5枚  在庫  42枚\n" +
+                    "2166/08/13  売却   4枚  在庫  38枚\n" +
+                    "2166/08/15";
                 return new[]
                 {
                     "売り上げのメモだ。今日のぶんがまだ空いている",
-                    "2166/08/11　5枚\n" +
-                    "2166/08/13　4枚\n" +
-                    "2166/08/15　―",
+                    ListFormat.Mark + rows,
                     SoldToday + "枚。書き足しておく",
-                    "2166/08/11　5枚\n" +
-                    "2166/08/13　4枚\n" +
-                    "2166/08/15　" + SoldToday + "枚",
+                    ListFormat.Mark + rows + "  売却   " + SoldToday + "枚  在庫  " + (StockBefore - SoldToday) + "枚",
                 };
             }
         }
 
-        /// <summary>モニターに並ぶ走査条件と候補。場面 1 で見せた条件で絞られた側を見せる</summary>
+        /// <summary>モニターに並ぶ走査条件と候補。場面 1 で見せた画面と同じ書き方にする</summary>
         public static readonly string[] MonitorLines =
         {
             "モニターにクラック対象の個人情報リストが並んでいる",
-            "条件　名前を呼ばれた時刻\n" +
-            "対象　防壁なし　距離 ランダム　期間 2156年3月2日～2156年3月3日\n" +
-            "候補の簡易抽出　526,232,318",
+            ListFormat.Mark +
+            "利用者: 『 』\n" +
+            "条件: 名前を呼ばれた時刻\n" +
+            "対象: 防壁なし\n" +
+            "距離: ランダム\n" +
+            "期間: 2156/03/02 - 2156/03/03\n" +
+            "候補の簡易抽出結果: 526,232,318件",
+            ListFormat.Mark +
             "女　6　『メイ』　2156/03/02 07:14\n" +
             "女　34　『ハンナ』　2156/03/02 09:02\n" +
             "男　78　『アルベルト』　2156/03/02 15:47\n" +
             "女　19　『エミリー』　2156/03/02 18:20\n" +
             "男　52　『マーク』　2156/03/03 06:55\n" +
             "男　41　『リー』　2156/03/03 11:38",
+            "リスト化された無数の個人情報を眺めながら、私は重い溜息をついた。",
         };
 
         /// <summary>
@@ -95,8 +105,8 @@ namespace HalfAware.EditorTools
             // 玄関先のコートハンガーにジャケットを掛ける。文は持たず、掛ける音と見た目は ConnectDirector が出す。ラベルは仮置き
             entries.Add(Say(ConnectIds.Coat, "ジャケットを掛ける", new string[0]));
 
-            // 座る演出がすぐに続くので短く
-            entries.Add(Say(ConnectIds.Chair, "椅子に座る", new[] { "椅子に座る" }));
+            // 座る演出がすぐに続くので、文は持たない
+            entries.Add(Say(ConnectIds.Chair, "椅子に座る", new string[0]));
 
             entries.Add(Say(ConnectIds.Jack, "ケーブルを繋ぐ", new[]
             {

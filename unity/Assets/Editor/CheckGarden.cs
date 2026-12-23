@@ -69,6 +69,20 @@ namespace HalfAware.EditorTools
             return sb.ToString();
         }
 
+        /// <summary>batchmode から呼ぶ。-shots &lt;フォルダ&gt; へ絵と結果の文（log.txt）を書く。例外で止まった時は失敗で終わる</summary>
+        public static void Batch()
+        {
+            var args = System.Environment.GetCommandLineArgs();
+            var at = System.Array.IndexOf(args, "-shots");
+            if (at < 0 || at + 1 >= args.Length) throw new System.ArgumentException("-shots <フォルダ> が要る");
+            var dir = args[at + 1];
+            System.IO.Directory.CreateDirectory(dir);
+            var log = Shoot(dir);
+            Debug.Log(log);
+            System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "log.txt"), log);
+            if (log.Contains("例外: ")) throw new System.Exception("撮る途中で止まった");
+        }
+
         /// <summary>
         /// 流れを頭から回して、決めた所で撮る。dir に PNG を書く。結果の文を返す。
         /// 女性から目を離して庭を見回し、女性に目を戻して気づかせる道（視線で進む道）を通る
@@ -96,7 +110,9 @@ namespace HalfAware.EditorTools
                 run.Step(true);
                 run.Until(() => run.D.Garden >= 0.9f, true);
                 sb.AppendLine(run.Note("4 乗り出し") + " → " + run.Shot(dir + "/g6_04_lean.png"));
-                // 5. 庭を見る。女性に目を留めて板を出す
+                // 5. 庭を見る。頭の考えを出した所を撮ってから、女性に目を留めて板を出す
+                for (var n = 0; n < 300 && !run.D.Reading; n++) run.Step(false);
+                sb.AppendLine(run.Note("5 庭の考え") + " → " + run.Shot(dir + "/g6_05_thought.png"));
                 run.Until(() => run.D.Current == GardenMemoryDirector.Beat.Garden && run.D.Garden >= 3.5f, true);
                 run.Until(() => run.D.Showing || run.D.Garden >= 6f, true);
                 run.Hold(run.Head() , run.Pitch(), 0.2f);
@@ -114,6 +130,18 @@ namespace HalfAware.EditorTools
                 sb.AppendLine(run.Note("9 右") + " → " + run.Shot(dir + "/g6_09_right.png"));
                 run.Hold(0f, run.PitchDown, 1.0f);
                 sb.AppendLine(run.Note("10 下") + " → " + run.Shot(dir + "/g6_10_down.png"));
+                // 足元・空・花に目を向けて、案内と考えを撮る
+                foreach (var s in GardenSight.All())
+                {
+                    run.Hold(Mathf.DeltaAngle(run.Seat, s.Yaw), s.Pitch, 0.3f);
+                    var got = run.D.Aimed;
+                    sb.AppendLine(run.Note("10 見る所 " + s.Label + "・案内 " + (got ?? "無し")) + " → " + run.Shot(dir + "/g6_10_" + (int)s.Yaw + "_prompt.png"));
+                    if (got != s.Label) continue;
+                    run.Step(true);
+                    sb.AppendLine(run.Note("10 考え " + s.Label) + " → " + run.Shot(dir + "/g6_10_" + (int)s.Yaw + "_thought.png"));
+                    for (var n = 0; n < 10 && run.D.Reading; n++) run.Step(true);
+                }
+                sb.AppendLine("  花を読んだ: " + run.D.FlowersRead);
                 sb.AppendLine(string.Format("  目を離した合計 {0:0.00} 秒・気づいた {1:0.00}", run.D.Away, run.D.NoticeAt));
                 // 11. 女性に目を戻す。0.8 秒で気づく
                 run.Until(() => run.D.NoticeAt >= 0f || run.D.Garden >= 40f, true);
@@ -490,9 +518,13 @@ namespace HalfAware.EditorTools
                 for (var n = 0; n < 3000 && !done(); n++)
                 {
                     if (watch) Look(Face());
-                    Step(false);
+                    // 主人公の考えはすぐ送る。開いたまま撮る所は Step(false) で回す
+                    Step(D.Reading);
                 }
             }
+
+            /// <summary>椅子の体の向き。度</summary>
+            public float Seat { get { return player.transform.eulerAngles.y; } }
 
             /// <summary>いまの首の向き（体から、度）と上下</summary>
             public float Head() { return player.HeadYaw; }

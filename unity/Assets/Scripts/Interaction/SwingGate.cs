@@ -105,6 +105,9 @@ namespace HalfAware
         /// <summary>開けた後の文面のページ。-1 なら出していない（読み終えた・文面が無い・思い出した）、0 からが出しているページ</summary>
         int page = -2;
 
+        /// <summary>開けた後に出す文面。路地で読んでいなければ、記憶の庭を見つける文から始まる</summary>
+        readonly List<string> lines = new List<string>();
+
         /// <summary>開けた後の文面を出しているか。動作確認から読む</summary>
         public bool Reading { get { return page >= 0; } }
 
@@ -114,10 +117,15 @@ namespace HalfAware
         /// </summary>
         public void Read(bool press)
         {
-            var lines = item != null ? item.Lines : null;
             if (page == -2)
             {
-                page = lines != null && lines.Count > 0 ? 0 : -1;
+                lines.Clear();
+                // 記憶の庭を見つける文を路地で読んでいなければ、先に出す
+                var sights = FindAnyObjectByType<VillageSights>();
+                var garden = sights != null ? sights.TakeGarden() : null;
+                if (garden != null) lines.AddRange(garden);
+                if (item != null && item.Lines != null) lines.AddRange(item.Lines);
+                page = lines.Count > 0 ? 0 : -1;
                 if (page == 0) Page(lines[0]);
                 else Release();
                 return;
