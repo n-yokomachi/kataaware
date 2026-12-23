@@ -20,9 +20,9 @@ RenderSettings:
   m_FogDensity: 0.017
   m_LinearFogStart: 0
   m_LinearFogEnd: 300
-  m_AmbientSkyColor: {r: 0.075, g: 0.07, b: 0.105, a: 1}
-  m_AmbientEquatorColor: {r: 0.06, g: 0.062, b: 0.085, a: 1}
-  m_AmbientGroundColor: {r: 0.04, g: 0.042, b: 0.055, a: 1}
+  m_AmbientSkyColor: {r: 0.1, g: 0.094, b: 0.138, a: 1}
+  m_AmbientEquatorColor: {r: 0.084, g: 0.084, b: 0.112, a: 1}
+  m_AmbientGroundColor: {r: 0.058, g: 0.059, b: 0.074, a: 1}
   m_AmbientIntensity: 1
   m_AmbientMode: 1
   m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
@@ -4492,10 +4492,10 @@ Light:
   serializedVersion: 12
   m_Type: 0
   m_Color: {r: 1, g: 0.9, b: 0.76, a: 1}
-  m_Intensity: 30
+  m_Intensity: 38
   m_Range: 14
-  m_SpotAngle: 142
-  m_InnerSpotAngle: 96
+  m_SpotAngle: 146
+  m_InnerSpotAngle: 100
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
     m_Type: 0
@@ -5318,10 +5318,10 @@ Light:
   serializedVersion: 12
   m_Type: 0
   m_Color: {r: 1, g: 0.87, b: 0.68, a: 1}
-  m_Intensity: 19
+  m_Intensity: 24
   m_Range: 8.5
-  m_SpotAngle: 152
-  m_InnerSpotAngle: 110
+  m_SpotAngle: 154
+  m_InnerSpotAngle: 114
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
     m_Type: 0
@@ -7261,6 +7261,7 @@ MonoBehaviour:
   faceShift: []
   jaw: {fileID: 0}
   jawRest: {x: 0, y: 0, z: 0, w: 1}
+  blinks: 1
   shifted: []
   shifts: []
   shiftSeat: {x: 0, y: 0, z: 0}
@@ -11916,10 +11917,10 @@ Light:
   serializedVersion: 12
   m_Type: 0
   m_Color: {r: 1, g: 0.9, b: 0.76, a: 1}
-  m_Intensity: 30
+  m_Intensity: 38
   m_Range: 14
-  m_SpotAngle: 142
-  m_InnerSpotAngle: 96
+  m_SpotAngle: 146
+  m_InnerSpotAngle: 100
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
     m_Type: 0
@@ -12246,10 +12247,10 @@ Light:
   serializedVersion: 12
   m_Type: 0
   m_Color: {r: 1, g: 0.87, b: 0.68, a: 1}
-  m_Intensity: 19
+  m_Intensity: 24
   m_Range: 8.5
-  m_SpotAngle: 152
-  m_InnerSpotAngle: 110
+  m_SpotAngle: 154
+  m_InnerSpotAngle: 114
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
     m_Type: 0
@@ -16788,6 +16789,7 @@ MonoBehaviour:
   faceShift: []
   jaw: {fileID: 0}
   jawRest: {x: 0, y: 0, z: 0, w: 1}
+  blinks: 1
   shifted: []
   shifts: []
   shiftSeat: {x: 0, y: 0, z: 0}
@@ -18997,10 +18999,10 @@ Light:
   serializedVersion: 12
   m_Type: 0
   m_Color: {r: 1, g: 0.87, b: 0.68, a: 1}
-  m_Intensity: 19
+  m_Intensity: 24
   m_Range: 8.5
-  m_SpotAngle: 152
-  m_InnerSpotAngle: 110
+  m_SpotAngle: 154
+  m_InnerSpotAngle: 114
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
     m_Type: 0
@@ -20978,6 +20980,7 @@ MonoBehaviour:
   faceShift: []
   jaw: {fileID: 0}
   jawRest: {x: 0, y: 0, z: 0, w: 1}
+  blinks: 1
   shifted: []
   shifts: []
   shiftSeat: {x: 0, y: 0, z: 0}
@@ -24589,10 +24592,10 @@ Light:
   serializedVersion: 12
   m_Type: 0
   m_Color: {r: 1, g: 0.87, b: 0.68, a: 1}
-  m_Intensity: 19
+  m_Intensity: 24
   m_Range: 8.5
-  m_SpotAngle: 152
-  m_InnerSpotAngle: 110
+  m_SpotAngle: 154
+  m_InnerSpotAngle: 114
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
     m_Type: 0
@@ -31431,10 +31434,10 @@ Light:
   serializedVersion: 12
   m_Type: 0
   m_Color: {r: 1, g: 0.9, b: 0.76, a: 1}
-  m_Intensity: 30
+  m_Intensity: 38
   m_Range: 14
-  m_SpotAngle: 142
-  m_InnerSpotAngle: 96
+  m_SpotAngle: 146
+  m_InnerSpotAngle: 100
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
     m_Type: 0
@@ -32407,6 +32410,7 @@ MonoBehaviour:
   faceShift: []
   jaw: {fileID: 0}
   jawRest: {x: 0, y: 0, z: 0, w: 1}
+  blinks: 1
   shifted: []
   shifts: []
   shiftSeat: {x: 0, y: 0, z: 0}
@@ -37447,10 +37451,10 @@ Light:
   serializedVersion: 12
   m_Type: 0
   m_Color: {r: 1, g: 0.87, b: 0.68, a: 1}
-  m_Intensity: 19
+  m_Intensity: 24
   m_Range: 8.5
-  m_SpotAngle: 152
-  m_InnerSpotAngle: 110
+  m_SpotAngle: 154
+  m_InnerSpotAngle: 114
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
     m_Type: 0
@@ -47008,10 +47012,10 @@ Light:
   serializedVersion: 12
   m_Type: 0
   m_Color: {r: 0.76, g: 0.86, b: 1, a: 1}
-  m_Intensity: 19
+  m_Intensity: 24
   m_Range: 8.5
-  m_SpotAngle: 152
-  m_InnerSpotAngle: 110
+  m_SpotAngle: 154
+  m_InnerSpotAngle: 114
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
     m_Type: 0
@@ -49984,10 +49988,10 @@ Light:
   serializedVersion: 12
   m_Type: 0
   m_Color: {r: 1, g: 0.87, b: 0.68, a: 1}
-  m_Intensity: 19
+  m_Intensity: 24
   m_Range: 8.5
-  m_SpotAngle: 152
-  m_InnerSpotAngle: 110
+  m_SpotAngle: 154
+  m_InnerSpotAngle: 114
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
     m_Type: 0
@@ -50367,10 +50371,10 @@ Light:
   serializedVersion: 12
   m_Type: 0
   m_Color: {r: 0.76, g: 0.86, b: 1, a: 1}
-  m_Intensity: 19
+  m_Intensity: 24
   m_Range: 8.5
-  m_SpotAngle: 152
-  m_InnerSpotAngle: 110
+  m_SpotAngle: 154
+  m_InnerSpotAngle: 114
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
     m_Type: 0
@@ -58202,6 +58206,7 @@ MonoBehaviour:
   faceShift: []
   jaw: {fileID: 0}
   jawRest: {x: 0, y: 0, z: 0, w: 1}
+  blinks: 1
   shifted: []
   shifts: []
   shiftSeat: {x: 0, y: 0, z: 0}
@@ -59360,10 +59365,10 @@ Light:
   serializedVersion: 12
   m_Type: 0
   m_Color: {r: 1, g: 0.9, b: 0.76, a: 1}
-  m_Intensity: 30
+  m_Intensity: 38
   m_Range: 14
-  m_SpotAngle: 142
-  m_InnerSpotAngle: 96
+  m_SpotAngle: 146
+  m_InnerSpotAngle: 100
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
     m_Type: 0
@@ -64781,6 +64786,7 @@ MonoBehaviour:
   faceShift: []
   jaw: {fileID: 0}
   jawRest: {x: 0, y: 0, z: 0, w: 1}
+  blinks: 1
   shifted: []
   shifts: []
   shiftSeat: {x: 0, y: 0, z: 0}
@@ -71941,6 +71947,7 @@ MonoBehaviour:
   faceShift: []
   jaw: {fileID: 0}
   jawRest: {x: 0, y: 0, z: 0, w: 1}
+  blinks: 1
   shifted: []
   shifts: []
   shiftSeat: {x: 0, y: 0, z: 0}
@@ -74626,10 +74633,10 @@ Light:
   serializedVersion: 12
   m_Type: 0
   m_Color: {r: 1, g: 0.9, b: 0.76, a: 1}
-  m_Intensity: 30
+  m_Intensity: 38
   m_Range: 14
-  m_SpotAngle: 142
-  m_InnerSpotAngle: 96
+  m_SpotAngle: 146
+  m_InnerSpotAngle: 100
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
     m_Type: 0
@@ -79942,6 +79949,7 @@ MonoBehaviour:
   faceShift: []
   jaw: {fileID: 0}
   jawRest: {x: 0, y: 0, z: 0, w: 1}
+  blinks: 1
   shifted: []
   shifts: []
   shiftSeat: {x: 0, y: 0, z: 0}
@@ -82508,6 +82516,7 @@ MonoBehaviour:
   faceShift: []
   jaw: {fileID: 0}
   jawRest: {x: 0, y: 0, z: 0, w: 1}
+  blinks: 1
   shifted: []
   shifts: []
   shiftSeat: {x: 0, y: 0, z: 0}
@@ -90782,10 +90791,10 @@ Light:
   serializedVersion: 12
   m_Type: 0
   m_Color: {r: 1, g: 0.87, b: 0.68, a: 1}
-  m_Intensity: 19
+  m_Intensity: 24
   m_Range: 8.5
-  m_SpotAngle: 152
-  m_InnerSpotAngle: 110
+  m_SpotAngle: 154
+  m_InnerSpotAngle: 114
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
     m_Type: 0
@@ -91597,10 +91606,10 @@ Light:
   serializedVersion: 12
   m_Type: 0
   m_Color: {r: 1, g: 0.9, b: 0.76, a: 1}
-  m_Intensity: 30
+  m_Intensity: 38
   m_Range: 14
-  m_SpotAngle: 142
-  m_InnerSpotAngle: 96
+  m_SpotAngle: 146
+  m_InnerSpotAngle: 100
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
     m_Type: 0
@@ -92443,10 +92452,10 @@ Light:
   serializedVersion: 12
   m_Type: 0
   m_Color: {r: 1, g: 0.9, b: 0.76, a: 1}
-  m_Intensity: 30
+  m_Intensity: 38
   m_Range: 14
-  m_SpotAngle: 142
-  m_InnerSpotAngle: 96
+  m_SpotAngle: 146
+  m_InnerSpotAngle: 100
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
     m_Type: 0
@@ -97676,10 +97685,10 @@ Light:
   serializedVersion: 12
   m_Type: 0
   m_Color: {r: 1, g: 0.9, b: 0.76, a: 1}
-  m_Intensity: 30
+  m_Intensity: 38
   m_Range: 14
-  m_SpotAngle: 142
-  m_InnerSpotAngle: 96
+  m_SpotAngle: 146
+  m_InnerSpotAngle: 100
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
     m_Type: 0
@@ -101724,10 +101733,10 @@ Light:
   serializedVersion: 12
   m_Type: 0
   m_Color: {r: 1, g: 0.9, b: 0.76, a: 1}
-  m_Intensity: 30
+  m_Intensity: 38
   m_Range: 14
-  m_SpotAngle: 142
-  m_InnerSpotAngle: 96
+  m_SpotAngle: 146
+  m_InnerSpotAngle: 100
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
     m_Type: 0
@@ -111266,6 +111275,7 @@ MonoBehaviour:
   faceShift: []
   jaw: {fileID: 0}
   jawRest: {x: 0, y: 0, z: 0, w: 1}
+  blinks: 1
   shifted: []
   shifts: []
   shiftSeat: {x: 0, y: 0, z: 0}
@@ -114002,10 +114012,10 @@ Light:
   serializedVersion: 12
   m_Type: 0
   m_Color: {r: 0.76, g: 0.86, b: 1, a: 1}
-  m_Intensity: 19
+  m_Intensity: 24
   m_Range: 8.5
-  m_SpotAngle: 152
-  m_InnerSpotAngle: 110
+  m_SpotAngle: 154
+  m_InnerSpotAngle: 114
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
     m_Type: 0
@@ -114788,10 +114798,10 @@ Light:
   serializedVersion: 12
   m_Type: 0
   m_Color: {r: 1, g: 0.9, b: 0.76, a: 1}
-  m_Intensity: 30
+  m_Intensity: 38
   m_Range: 14
-  m_SpotAngle: 142
-  m_InnerSpotAngle: 96
+  m_SpotAngle: 146
+  m_InnerSpotAngle: 100
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
     m_Type: 0
@@ -114915,10 +114925,10 @@ Light:
   serializedVersion: 12
   m_Type: 0
   m_Color: {r: 0.76, g: 0.86, b: 1, a: 1}
-  m_Intensity: 19
+  m_Intensity: 24
   m_Range: 8.5
-  m_SpotAngle: 152
-  m_InnerSpotAngle: 110
+  m_SpotAngle: 154
+  m_InnerSpotAngle: 114
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
     m_Type: 0
@@ -116712,10 +116722,10 @@ Light:
   serializedVersion: 12
   m_Type: 0
   m_Color: {r: 1, g: 0.9, b: 0.76, a: 1}
-  m_Intensity: 30
+  m_Intensity: 38
   m_Range: 14
-  m_SpotAngle: 142
-  m_InnerSpotAngle: 96
+  m_SpotAngle: 146
+  m_InnerSpotAngle: 100
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
     m_Type: 0
@@ -119148,10 +119158,10 @@ Light:
   serializedVersion: 12
   m_Type: 0
   m_Color: {r: 1, g: 0.9, b: 0.76, a: 1}
-  m_Intensity: 30
+  m_Intensity: 38
   m_Range: 14
-  m_SpotAngle: 142
-  m_InnerSpotAngle: 96
+  m_SpotAngle: 146
+  m_InnerSpotAngle: 100
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
     m_Type: 0
@@ -119634,6 +119644,7 @@ MonoBehaviour:
   faceShift: []
   jaw: {fileID: 0}
   jawRest: {x: 0, y: 0, z: 0, w: 1}
+  blinks: 1
   shifted: []
   shifts: []
   shiftSeat: {x: 0, y: 0, z: 0}
@@ -121266,10 +121277,10 @@ Light:
   serializedVersion: 12
   m_Type: 0
   m_Color: {r: 1, g: 0.9, b: 0.76, a: 1}
-  m_Intensity: 30
+  m_Intensity: 38
   m_Range: 14
-  m_SpotAngle: 142
-  m_InnerSpotAngle: 96
+  m_SpotAngle: 146
+  m_InnerSpotAngle: 100
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
     m_Type: 0
