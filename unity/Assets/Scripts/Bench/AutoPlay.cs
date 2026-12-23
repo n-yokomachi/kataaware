@@ -21,7 +21,6 @@ namespace HalfAware
     /// 場面ごとの操作
     /// - 共通: 画面をクリックしてカーソルを掴む。字幕は読む時間を待って E で送る。二択は表示から 1.6 秒待って E
     /// - 場面 1・2・3・5・7・8: 案内の対象まで歩いて見て E。煙草は E を 1.6 秒長押しして離す
-    /// - 場面 8 の朝の道: アクセルを踏み続け、家が見えたらブレーキを踏んだままにして停める
     /// - 場面 4: 相手のそばまで歩いて「話す」。会話が終わったら次の人の板を見て潜る。決めた人数を渡ったらホイールを下へ回して「切断」を選ぶ
     /// - 場面 6: 「聞き返す」で E。女性と庭を見回し、女性の板で E
     /// - 場面 9: 近くの対象を順に調べる。閉じた門は開けて通る。最後にテーブルを調べる
@@ -146,10 +145,10 @@ namespace HalfAware
         static PlayerController player;
         static HudView hud;
         static SceneFlow flow;
+        static DriveDirector drive;
         static DiveDirector dive;
         static GardenMemoryDirector garden;
         static ReunionDirector reunion;
-        static DriveDirector drive;
         static VillageSights sights;
         static SwingGate[] gates;
         static Interactable[] things;
@@ -169,11 +168,10 @@ namespace HalfAware
             player = UnityEngine.Object.FindAnyObjectByType<PlayerController>();
             hud = UnityEngine.Object.FindAnyObjectByType<HudView>();
             flow = UnityEngine.Object.FindAnyObjectByType<SceneFlow>();
+            drive = UnityEngine.Object.FindAnyObjectByType<DriveDirector>();
             dive = UnityEngine.Object.FindAnyObjectByType<DiveDirector>();
             garden = UnityEngine.Object.FindAnyObjectByType<GardenMemoryDirector>();
             reunion = UnityEngine.Object.FindAnyObjectByType<ReunionDirector>();
-            drive = UnityEngine.Object.FindAnyObjectByType<DriveDirector>();
-            braking = false;
             sights = UnityEngine.Object.FindAnyObjectByType<VillageSights>();
             gates = UnityEngine.Object.FindObjectsByType<SwingGate>(FindObjectsSortMode.None);
             things = UnityEngine.Object.FindObjectsByType<Interactable>(FindObjectsInactive.Include, FindObjectsSortMode.None);
@@ -330,8 +328,8 @@ namespace HalfAware
                 turn = new Vector2(Mathf.Sin(t * 0.5f), Mathf.Sin(t * 0.8f) * 0.4f) * 20f;
                 return;
             }
-            // 足は字幕を読んでいる間も離さない
-            if (drive != null && drive.Driving) Pedals();
+            // 朝の道は字幕の間も運転できる。家が見えるまで走り、見えたら停める
+            if (drive != null && drive.Driving) Press(drive.VillageInSight ? Key.S : Key.W, 0.05);
             // 送れる字幕は、読む速さ（一秒に九字ほど）で読んでから送る
             if (lastSub != "" && !GardenOn)
             {
@@ -526,19 +524,6 @@ namespace HalfAware
         }
 
         // ---- 場面ごと --------------------------------------------------------
-
-        static bool braking;
-
-        /// <summary>場面 8 の朝の道。家が見えるまでアクセル、見えたら停まって次の段へ移るまでブレーキ</summary>
-        static void Pedals()
-        {
-            if (!braking && drive.VillageInSight)
-            {
-                braking = true;
-                Log("家が見えた。車を停める");
-            }
-            Press(braking ? Key.S : Key.W, 0.1);
-        }
 
         /// <summary>場面 1・2・3・5・7・8。まだ済んでいない対象を近い順に調べ、二択を出す物は最後にする</summary>
         static void Rooms()
