@@ -433,6 +433,8 @@ namespace HalfAware.EditorTools
             var m = Solid("ChipScreen", new Color(0.075f, 0.130f, 0.120f), 0.55f, 0f);
             m.SetColor("_EmissionColor", new Color(0.090f, 0.520f, 0.430f));
             m.EnableKeyword("_EMISSION");
+            // None のままだと、URP のマテリアルの見直し（取り込みのたびに走る）が _EMISSION を落とし、光らなくなる
+            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
             EditorUtility.SetDirty(m);
             return m;
         }
