@@ -4668,7 +4668,7 @@ MonoBehaviour:
   crispColumn: {fileID: 838574775}
   crispContent: {fileID: 776298004}
   shade: {fileID: 1376229576}
-  shadeAlpha: 0.5
+  shadeAlpha: 0.25
   lastCentre: 1750.8405
   margin: 26
   crispNeed: 424.37

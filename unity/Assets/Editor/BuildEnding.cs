@@ -88,7 +88,7 @@ namespace HalfAware.EditorTools
         public static readonly Vector2 CreditsColumn = new Vector2(2f / 3f, 1f);
 
         /// <summary>クレジットの暗がりの濃さの上限（α）</summary>
-        public const float CreditsShade = 0.5f;
+        public const float CreditsShade = 0.25f;
 
         [MenuItem("HalfAware/Build the ending", false, 240)]
         public static void BuildMenu()
