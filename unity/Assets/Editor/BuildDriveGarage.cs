@@ -514,14 +514,12 @@ namespace HalfAware.EditorTools
                         cz + m.face * (m.cabNose - 0.10f)),
                     new Vector3(0.090f, 0.110f, 0.040f));
 
-                // 車輪。止めねじは省く。遠目にしか見ないので、皿と窪みだけで足りる
+                // 車輪。止めねじと抜き穴は、すぐ隣の車だけに付ける
                 foreach (var z in new[] { m.axleF, m.axleR })
                 {
                     var at = new Vector3(m.bayX + side * (m.half - 0.10f), hubY, cz + m.face * z);
-                    Hoop(tyre, at, Vector3.right, m.tyre - 0.050f, 0.215f, 0.100f, 10, 0f, 360f);
-                    var out4 = at + new Vector3(side * 0.070f, 0f, 0f);
-                    Disc(steel, out4, Vector3.right * side, m.tyre * 0.62f, 8);
-                    Disc(dark, out4 + new Vector3(side * 0.004f, 0f, 0f), Vector3.right * side, m.tyre * 0.22f, 6);
+                    Tyre(tyre, at, Vector3.right * side, m.tyre, 0.215f, m.near ? 18 : 12);
+                    RoadWheel(steel, dark, at, Vector3.right * side, m.tyre, 0.215f, m.near ? 14 : 8, m.near);
                     // 抜きの奥の暗がり
                     Hoop(dark, at - new Vector3(side * 0.030f, 0f, 0f), Vector3.right,
                         arch - 0.02f, 0.130f, 0.040f, 6, -82f, 164f);
@@ -950,7 +948,7 @@ namespace HalfAware.EditorTools
             for (var i = 0; i < 4; i++)
             {
                 var at = new Vector3(5.3f, GarageFloorY + 0.10f + i * 0.20f, wall + 0.62f);
-                Hoop(tyre, at, Vector3.up, 0.305f, 0.195f, 0.115f, 10, i * 9f, 360f);
+                Tyre(tyre, at, Quaternion.Euler(0f, i * 23f, 0f) * Vector3.up, 0.362f, 0.195f, 16);
                 if (i == 3) Disc(dark, at + new Vector3(0f, 0.098f, 0f), Vector3.up, 0.245f, 8);
             }
 

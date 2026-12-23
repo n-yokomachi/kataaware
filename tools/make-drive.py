@@ -1258,41 +1258,62 @@ def oilstain():
 
 def tyre():
     """
-    車輪のゴム。踏み面も側面もこの 1 枚で賄う。
+    車輪のゴム。左半分が踏み面、右半分が側面（真ん中が肩、右の端がリムに掛かる縁）。縦が回る向き。
 
     ガレージの灯りの下で見るので、真っ黒に塗ると車輪が四つの穴になる。
     **値は sRGB で置く。** 平均の 44 は線形の 0.026 にあたり、実物のゴムの反射率
     （0.03〜0.05）に収まる。はじめ 13 で焼いたときは線形 0.004 まで落ちて、
     灯りの下でも車輪が四つの黒い穴だった。
-    `Texel` 3.0 で貼るので 1 枚が 0.33 m。山の一つが 8 cm ほどに来る
+    `Texel` 3.0 で貼るので縦は 0.33 m。山の一つが 4 cm ほどに来る
     """
     size = (SIZE, SIZE)
+    half = SIZE // 2
     base = clouds(size, 7717, 4, 1.2)
-    im = tint(size, spread(base, 1.6), (34, 34, 36), (62, 62, 66))
+    im = tint(size, spread(base, 1.6), (38, 38, 40), (58, 58, 62))
     w = Wrap(im)
-    rng = random.Random(3307)
-    # 山と溝。泥濘地用の粗い山なので、縦の溝を斜めに割る
-    for k in range(4):
-        x = k * 64
-        w.rect([x - 7, -10, x + 7, SIZE + 10], fill=(17, 17, 18))
+    d = ImageDraw.Draw(im)
+    # 踏み面。真ん中の縦の溝の左右に、斜めに切った山を互い違いに並べる
+    d.rectangle([0, 0, half - 1, SIZE], fill=(17, 17, 18))
     for j in range(0, SIZE, 32):
-        off = 16 if (j // 32) % 2 else 0
-        w.line([(0, j), (SIZE, j + 10)], fill=(20, 20, 21), width=5)
-        for k in range(4):
-            x = k * 64 + off + 20
-            w.rect([x, j + 4, x + 24, j + 22], fill=(74, 74, 78))
-    im = tile_blur(im, 0.9)
+        for side in (0, 1):
+            y = j + 16 * side
+            mid = [(half // 2 - 4, y + 3), (half // 2 - 4, y + 22), (34, y + 30), (34, y + 9)]
+            edge = [(30, y + 11), (30, y + 28), (0, y + 28), (0, y + 11)]
+            for quad in (mid, edge):
+                pts = quad if side == 0 else [(half - 1 - x, v) for x, v in quad]
+                for dy in (-SIZE, 0, SIZE):
+                    q = [(x, v + dy) for x, v in pts]
+                    d.polygon(q, fill=(66, 66, 70))
+                    d.line([q[0], q[3]], fill=(92, 91, 92), width=2)
+    # 側面。肩の山の続き、浮き出た輪が二本、メーカーの字の代わりの短い浮き彫り
+    for j in range(0, SIZE, 16):
+        w.rect([half, j + 3, half + 20, j + 11], fill=(66, 66, 70))
+    ring = Image.new('L', size, 128)
+    rd = ImageDraw.Draw(ring)
+    for x, tone, width in ((half + 25, 60, 3), (half + 29, 176, 2), (half + 78, 64, 2), (half + 81, 170, 2), (half + 112, 56, 5), (half + 118, 166, 3)):
+        rd.line([(x, 0), (x, SIZE)], fill=tone, width=width)
+    rng = random.Random(3307)
+    y = 20
+    while y < 150:
+        tall = rng.randint(6, 13)
+        rd.rectangle([half + 44, y, half + 62, y + tall], fill=172)
+        rd.rectangle([half + 49, y + 2, half + 57, y + tall - 3], fill=120)
+        y += tall + 4
+    im = shade(im, tile_blur(ring, 0.7), 0.60)
+    # 乾いた泥。溝の底と側面の下に、茶色が薄く残る
+    mud = Image.new('RGB', size, (74, 64, 52))
+    im = Image.composite(mud, im, spread(clouds(size, 9127, 4, 3.0), 2.0).point(lambda v: max(0, min(120, (v - 118) * 2))))
+    im = tile_blur(im, 0.6)
     # 使い込んだ肌。細かい傷と、縁石で削れた明るい擦れ
     w = Wrap(im)
-    for _ in range(90):
+    for _ in range(70):
         x, y = rng.randrange(SIZE), rng.randrange(SIZE)
-        ln = rng.randint(4, 16)
+        ln = rng.randint(4, 14)
         ang = rng.uniform(0, math.pi)
         w.line([(x, y), (x + ln * math.cos(ang), y + ln * math.sin(ang))],
-               fill=(92, 92, 96) if rng.random() < 0.3 else (14, 14, 15), width=1)
-    im = tile_blur(im, 0.5)
-    im = shade(im, blot(size, 8813, 10, 34, 40, 10.0, -1), 0.35)
-    return aim(im, (44, 44, 46))
+               fill=(88, 88, 90) if rng.random() < 0.3 else (18, 18, 19), width=1)
+    im = tile_blur(im, 0.4)
+    return aim(im, (46, 45, 44))
 
 
 def paint():
