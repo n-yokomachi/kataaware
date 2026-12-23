@@ -92,7 +92,7 @@
 
 ### 5.4 Web（WebGL）での読み込み
 
-- 取り込みは Compressed In Memory・Vorbis（質 0.6、Web では AAC）・**Preload Audio Data は切る**（`MusicAudioImport`）。ブラウザは曲を 48kHz の浮動小数に展開して持つので、ステレオで 1 秒 384KB（Parkside で 85MB）
+- 取り込みは Compressed In Memory・Vorbis（質 0.2、Web では AAC で約 97 kbps）・**Preload Audio Data は切る**（`MusicAudioImport`）。ブラウザは曲を 48kHz の浮動小数に展開して持つので、ステレオで 1 秒 384KB（Parkside で 85MB）
 - 場面の頭で要る曲を先に読み（場面 6・8 は場面の頭、場面 4 の後半は一つ手前の記憶で）、鳴らし終えた曲は捨てる
 - 鳴らす時に展開が済んでいなければ、済むまで待ってから鳴らし、フェードもそこから数える（`SoundLoad`。展開の途中に鳴らすと鳴り出しが後へ延び、長さも 0 と読める）。クロスフェードの時は、次の曲が読み終わるまで前の曲を消し始めない
 

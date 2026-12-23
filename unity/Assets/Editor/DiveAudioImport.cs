@@ -14,10 +14,10 @@ namespace HalfAware.EditorTools
     {
         public const string Folder = "Assets/Audio/Dive/";
 
-        const float LoopQuality = 0.5f;
+        const float LoopQuality = WebSound.LongQuality;
         const float ShortQuality = 0.8f;
 
-        public override uint GetVersion() { return 1; }
+        public override uint GetVersion() { return 2; }
 
         /// <summary>輪で鳴らす音か。環境音（Dull を含む）と耳鳴り</summary>
         public static bool Loops(string path)

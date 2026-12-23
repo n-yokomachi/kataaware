@@ -79,7 +79,7 @@ namespace HalfAware.Tests
                 Assert.AreEqual(AudioCompressionFormat.Vorbis, d.compressionFormat, path);
                 Assert.IsTrue(ai.loadInBackground, path);
                 Assert.IsFalse(ai.forceToMono, path + " はステレオのまま");
-                Assert.AreEqual(0.6f, d.quality, 1e-4f, path + " はラジオ（0.45）より高く取る");
+                Assert.AreEqual(0.2f, d.quality, 1e-4f, path + " は長い音の質（Editor の WebSound）");
                 var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
                 Assert.AreEqual(2, clip.channels, path);
             }
@@ -92,7 +92,8 @@ namespace HalfAware.Tests
             {
                 var ai = AssetImporter.GetAtPath(path) as AudioImporter;
                 Assert.IsNotNull(ai, path);
-                Assert.AreEqual(0.45f, ai.defaultSampleSettings.quality, 1e-4f, path + " はラジオの質のまま（場面の BGM の設定が掛かっていない）");
+                Assert.AreEqual(0.2f, ai.defaultSampleSettings.quality, 1e-4f, path + " は長い音の質（Editor の WebSound）");
+                Assert.AreEqual(1, AssetDatabase.LoadAssetAtPath<AudioClip>(path).channels, path + " はモノラルのまま");
             }
         }
     }

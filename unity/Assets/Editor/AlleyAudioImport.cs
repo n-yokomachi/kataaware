@@ -30,12 +30,11 @@ namespace HalfAware.EditorTools
             MusicFolder + "CopperHeart.ogg",
         };
 
-        /// <summary>曲の圧縮の質（0〜1）。帯域を絞った安いスピーカーの音なので、高くしても聞き分けられない</summary>
-        const float MusicQuality = 0.45f;
-        const float CrowdQuality = 0.5f;
+        /// <summary>曲と雑踏の輪の圧縮の質（0〜1）</summary>
+        const float Quality = WebSound.LongQuality;
 
         /// <summary>取り込みの設定を替えたら数を上げる（替えた設定で取り込み直させるため）</summary>
-        public override uint GetVersion() { return 2; }
+        public override uint GetVersion() { return 3; }
 
         /// <summary>
         /// ラジオの 4 曲か。**曲の置き場の全部ではない。** 同じ置き場に、場面ごとの BGM（<see cref="MusicAudioImport"/>）も置いてある。
@@ -66,7 +65,7 @@ namespace HalfAware.EditorTools
             var d = ai.defaultSampleSettings;
             d.loadType = music ? AudioClipLoadType.CompressedInMemory : AudioClipLoadType.DecompressOnLoad;
             d.compressionFormat = AudioCompressionFormat.Vorbis;
-            d.quality = music ? MusicQuality : CrowdQuality;
+            d.quality = Quality;
             d.sampleRateSetting = AudioSampleRateSetting.PreserveSampleRate;
             d.preloadAudioData = !music;
             ai.defaultSampleSettings = d;

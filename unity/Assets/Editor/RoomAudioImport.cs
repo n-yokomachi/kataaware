@@ -18,13 +18,13 @@ namespace HalfAware.EditorTools
         public const string BreathPath = "Assets/Audio/Breathing.wav";
 
         /// <summary>空気の音の圧縮の質（0〜1）。雑踏の輪と同じ</summary>
-        const float Quality = 0.5f;
+        const float Quality = WebSound.LongQuality;
 
         /// <summary>呼吸の圧縮の質。息の擦れ（2.5kHz より上）が主なので、煙草の息（0.7）と揃えて空気の音より上げる</summary>
         const float BreathQuality = 0.7f;
 
         /// <summary>取り込みの設定を替えたら数を上げる（替えた設定で取り込み直させるため）</summary>
-        public override uint GetVersion() { return 2; }
+        public override uint GetVersion() { return 3; }
 
         void OnPreprocessAudio()
         {
