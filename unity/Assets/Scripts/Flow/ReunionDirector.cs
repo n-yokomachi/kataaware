@@ -1085,6 +1085,7 @@ namespace HalfAware
                 ConsoleLog.Said(line);
                 // 初めて呼ばれた時は名の所だけが空いた行を出す。場面 5・7 で最後に残る鉤括弧と、場面 1 の「利用者: 『 』」と同じ、空の名
                 if (caption != null) caption.text = askAgain ? RowType.Named(Reunion.Row, 0) : Reunion.Row;
+                if (askAgain) NameCursor(0);
                 return;
             }
             if (CanClose)
@@ -1113,6 +1114,18 @@ namespace HalfAware
         }
 
         /// <summary>
+        /// 右上の行の名の、shown字まで入った所にカーソルを出す。場面1の走査条件で空いたまま点滅していた名の欄と同じ物が、ここで埋まる。
+        /// 名が全部入ったら消す
+        /// </summary>
+        void NameCursor(int shown)
+        {
+            var cursor = TextCursor.On(caption);
+            if (cursor == null) return;
+            var row = Reunion.Row;
+            cursor.After(shown < RowType.NameLength(row) ? row.IndexOf(RowDrain.Open) + shown : -1);
+        }
+
+        /// <summary>
         /// 聞き返した後の進行。身を乗り出して乗り出しきった所で片割れの口が2度目に動き、同じ間で字幕と右上の行の名を1字ずつ入れる。
         /// 口の動きと身の戻りが両方終わったら送りの印を付けてEで暗転へ進めるようにする
         /// </summary>
@@ -1128,6 +1141,7 @@ namespace HalfAware
             {
                 rowShown = n;
                 if (caption != null) caption.text = RowType.Named(row, n);
+                NameCursor(n);
                 if (hud != null) hud.SetSubtitle(Reunion.TwinSaysUpTo(n), SubtitleKind.Line, false);
                 if (n >= RowType.NameLength(row)) ConsoleLog.Said(Reunion.TwinSays);
             }

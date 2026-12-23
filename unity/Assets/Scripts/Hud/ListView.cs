@@ -30,6 +30,16 @@ namespace HalfAware
         ListLayout.Frame frame;
         /// <summary>いま並べている文。同じ文のあいだは並べ直さない</summary>
         string laid;
+        /// <summary>打ち直している間の、元の文と始めた時刻と出している字。元の文がnullなら打ち直していない</summary>
+        string editFrom, editShown;
+        float editStarted;
+        TextCursor cursor;
+
+        /// <summary>空いた名の欄。粗い画面で中のカーソルが鉤括弧に付かない広さにする</summary>
+        const string OpenBlank = "『<space=1.4em>』";
+
+        /// <summary>1行の値を打ち直している途中か（<see cref="ListEdit"/>）。この間はページを送らせない</summary>
+        public bool Editing { get { return editFrom != null; } }
 
         /// <summary>板。HUD の Canvas の子</summary>
         public RectTransform Root { get { return root; } }
@@ -83,8 +93,77 @@ namespace HalfAware
         public void Show(string text, bool advance)
         {
             if (text == null) return;
-            if (text != laid) Lay(text);
+            if (text != laid)
+            {
+                int row, keep;
+                // 開いている枠の中で1行の値だけが替わる時は、打ち直して見せる。エディタで撮る時はすぐ替える
+                if (Application.isPlaying && Visible && ListEdit.Between(laid, text, out row, out keep)) Rewrite(text, Time.time);
+                else
+                {
+                    editFrom = null;
+                    Lay(text);
+                }
+            }
+            if (Editing) Edit(Time.time - editStarted);
+            advance &= !Editing;
             if (hint.gameObject.activeSelf != advance) hint.gameObject.SetActive(advance);
+        }
+
+        void Rewrite(string text, float now)
+        {
+            editFrom = laid;
+            editShown = null;
+            editStarted = now;
+            laid = text;
+        }
+
+        /// <summary>打ち直しのt秒目の字にする。枠は元のページの大きさのまま動かさない</summary>
+        void Edit(float t)
+        {
+            var row = -1;
+            int keep;
+            if (t >= ListEdit.Seconds(editFrom, laid)) editFrom = null;
+            else ListEdit.Between(editFrom, laid, out row, out keep);
+            var now = editFrom == null ? laid : ListEdit.At(editFrom, laid, t);
+            // 打ち終えた後の最後の一回は、字が同じでもカーソルを名の欄へ戻す
+            if (now == editShown && editFrom != null) return;
+            editShown = now;
+            float least;
+            table.text = Composed(now, out least);
+            Point(row);
+        }
+
+        /// <summary>打ち直しのt秒目の形をそのまま出す。エディタで撮る時に使う</summary>
+        public void ShowEdit(string from, string to, float t)
+        {
+            Lay(from);
+            Rewrite(to, 0f);
+            Edit(t);
+            hint.gameObject.SetActive(false);
+        }
+
+        /// <summary>カーソルをrow行目の尻に置く。負なら空いた名の欄に置き、欄も無ければ消す</summary>
+        void Point(int row)
+        {
+            if (cursor == null)
+            {
+                if (row < 0 && table.text.IndexOf(OpenBlank, System.StringComparison.Ordinal) < 0) return;
+                cursor = TextCursor.On(table);
+            }
+            table.ForceMeshUpdate(true);
+            var info = table.textInfo;
+            if (row >= 0)
+            {
+                cursor.After(row < info.lineCount ? info.lineInfo[row].lastVisibleCharacterIndex : -1);
+                return;
+            }
+            for (var i = 0; i + 1 < info.characterCount; i++)
+                if (info.characterInfo[i].character == RowDrain.Open && info.characterInfo[i + 1].character == RowDrain.Close)
+                {
+                    cursor.After(i);
+                    return;
+                }
+            cursor.Hide();
         }
 
         void Lay(string text)
@@ -105,13 +184,29 @@ namespace HalfAware
         void Arrange(string text)
         {
             laid = text;
+            float least;
+            var composed = Composed(text, out least);
+            table.text = composed;
+            var size = table.GetPreferredValues(composed);
+            size.x = Mathf.Max(size.x, least);
+            var mark = hint.GetPreferredValues(HudView.Advance);
+            frame = ListLayout.Lay(size.x, size.y, mark.x);
+            root.sizeDelta = frame.size;
+            ChoiceView.Place(table.rectTransform, frame.table);
+            ChoiceView.Place(hint.rectTransform, frame.hint);
+            Point(-1);
+        }
+
+        /// <summary>textを表に組んだ字。leastは表の幅の下限（看板だけが使う）。行の間もここで決める</summary>
+        string Composed(string text, out float least)
+        {
             // ルビは列を組んでから書式に直す。先に直すと、列の幅がタグを字数に数えてしまう。
             // 列の幅は表の字で実際に測る。英字は半角 1 字 = 0.5 em より広く、数えただけでは「Female」が次の列へ食い込む
             var em = table.fontSize > 0f ? table.fontSize : ListLayout.RowFont;
             // ルビは字幕より大きく振る（ListLayout.RubyScale）。列の幅も行の間も、その大きさで取る
             var scale = ListLayout.RubyScale;
             string composed;
-            var least = 0f;
+            least = 0f;
             if (ListFormat.IsSign(text))
             {
                 // 看板は列に組まず、行ごとに真ん中へ寄せる。ルビは行の頭でも親字の真ん中に揃える
@@ -126,14 +221,7 @@ namespace HalfAware
                     scale, Ruby.LiftFor(scale));
             // ルビ（傍点）のある表は行を開ける。そのままだと下の行のルビが上の行の字にかぶる
             table.lineSpacing = Ruby.Has(text) ? Ruby.SpacingFor(scale) : 0f;
-            table.text = composed;
-            var size = table.GetPreferredValues(composed);
-            size.x = Mathf.Max(size.x, least);
-            var mark = hint.GetPreferredValues(HudView.Advance);
-            frame = ListLayout.Lay(size.x, size.y, mark.x);
-            root.sizeDelta = frame.size;
-            ChoiceView.Place(table.rectTransform, frame.table);
-            ChoiceView.Place(hint.rectTransform, frame.hint);
+            return composed.Replace(ListFormat.BlankName, OpenBlank);
         }
     }
 }

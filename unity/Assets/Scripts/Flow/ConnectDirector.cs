@@ -85,7 +85,7 @@ namespace HalfAware
 
         [Header("リストを送る間")]
         [Tooltip("list の何行目で間をおくか。0 から数える。負なら間をおかない")]
-        [SerializeField] int pauseAfterLine = 4;
+        [SerializeField] int pauseAfterLine = 5;
         [Tooltip("その間の長さ。秒")]
         [SerializeField] float pauseSeconds = 2f;
         [Tooltip("間をおく行が出てからモニターの文字の流れが止まるまでの秒。間（pauseSeconds）より短くする")]
