@@ -317,10 +317,7 @@ namespace HalfAware.EditorTools
             var an = her.GetComponent<Animator>();
             her.transform.position = chair.position;
             her.transform.rotation = chair.rotation;
-            BodyPoser.Stand(an);
-            BodyPoser.Pose(an, HostSit(chair, BuildRocketboxProtagonist.Twin == BuildRocketboxProtagonist.TwinMode.MirrorWhole));
-            LiftToes(an, HumanBodyBones.RightFoot, HumanBodyBones.RightToes, ToeLift);
-            RestHands(an, BuildRocketboxProtagonist.Twin == BuildRocketboxProtagonist.TwinMode.MirrorWhole);
+            SitHost(her, chair, note);
             // **動きを止めると骨が素の形へ戻る**（controller を外す・Animator を切ると、Unity が骨を既定の値へ書き戻す）。
             // 座った形の骨の値を持っておき、止めてから書き戻す
             var bones = her.GetComponentsInChildren<Transform>(true);
@@ -331,7 +328,7 @@ namespace HalfAware.EditorTools
             an.enabled = false;
             for (var i = 0; i < bones.Length; i++) { bones[i].localPosition = at[i]; bones[i].localRotation = turn[i]; }
             foreach (var smr in her.GetComponentsInChildren<SkinnedMeshRenderer>(true)) smr.updateWhenOffscreen = true;
-            SeatedDrape(her, note);
+            SeatedDrape(her, chair, note);
 
             var eyes = BodyPoser.Eyes(an);
             var ahead = chair.forward;
@@ -346,10 +343,70 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>
-        /// 斜め前へ伸ばした足（右）の爪先を上げる角。度。踵をテラスに置いて爪先を少し起こすと、上から見下ろす目に足の甲とサンダルが長く見える
-        /// （爪先を下げたままだと、足が目の向きと並んで縮んで見えた）
+        /// 斜めに流した両足の形。度。爪先を流す側へ向ける角、外の縁へ倒す角、爪先を上げる角。
+        /// 上から見下ろすと、真っすぐ置いた足は甲しか見えない。横へ向けて倒すと、足の横の形とサンダルの低いヒールが見える
         /// </summary>
-        const float ToeLift = 20f;
+        const float FootYaw = 40f, FootRoll = 45f, FootPitch = 6f;
+
+        /// <summary>足の一番低い所とテラスのあいだ。m</summary>
+        const float SoleGap = 0.001f;
+
+        /// <summary>主を椅子に座らせる。脚と足、手の順に置く。chair は椅子の足元。確認の道具からも呼ぶ</summary>
+        public static void SitHost(GameObject her, Transform chair, StringBuilder note)
+        {
+            var an = her.GetComponent<Animator>();
+            var mirror = BuildRocketboxProtagonist.Twin == BuildRocketboxProtagonist.TwinMode.MirrorWhole;
+            var turned = mirror ? -1f : 1f;
+            var body = SeatedBody(her);
+            var feet = new[] { HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot };
+            var stand = new Quaternion[2];
+            var lift = new float[2];
+            // 倒した足のどこが一番低くなるかは皮をベイクして測る。足首の高さを変えると脛の向きも変わるので、立ちから座らせ直して繰り返す
+            for (var pass = 0; pass < 4; pass++)
+            {
+                BodyPoser.Stand(an);
+                for (var i = 0; i < 2; i++) stand[i] = an.GetBoneTransform(feet[i]).rotation;
+                var sit = HostSit(chair, mirror);
+                sit.ankleL += Vector3.up * lift[0];
+                sit.ankleR += Vector3.up * lift[1];
+                BodyPoser.Pose(an, sit);
+                for (var i = 0; i < 2; i++)
+                    an.GetBoneTransform(feet[i]).rotation = Quaternion.AngleAxis(FootYaw * turned, Vector3.up) * Quaternion.AngleAxis(FootRoll * turned, chair.forward)
+                        * Quaternion.AngleAxis(-FootPitch, chair.right) * stand[i];
+                if (pass == 3 || body == null) break;
+                var points = Skinned(body);
+                for (var i = 0; i < 2; i++)
+                {
+                    var low = float.MaxValue;
+                    foreach (var k in Under(body, an.GetBoneTransform(feet[i]))) low = Mathf.Min(low, points[k].y);
+                    lift[i] += chair.position.y + SoleGap - low;
+                }
+            }
+            RestHands(an, mirror);
+            if (body != null) SettleHands(her, body, an, mirror, chair, note);
+        }
+
+        /// <summary>皮を今の形にベイクした頂点（世界の位置）</summary>
+        static Vector3[] Skinned(SkinnedMeshRenderer body)
+        {
+            var mesh = new Mesh();
+            body.BakeMesh(mesh, true);
+            var v = mesh.vertices;
+            Object.DestroyImmediate(mesh);
+            for (var i = 0; i < v.Length; i++) v[i] = body.transform.TransformPoint(v[i]);
+            return v;
+        }
+
+        /// <summary>一番強く付いたボーンが、top かその先のボーンである頂点の番号</summary>
+        static List<int> Under(SkinnedMeshRenderer body, Transform top)
+        {
+            var on = new HashSet<int>();
+            for (var i = 0; i < body.bones.Length; i++) if (body.bones[i] != null && body.bones[i].IsChildOf(top)) on.Add(i);
+            var w = body.sharedMesh.boneWeights;
+            var o = new List<int>();
+            for (var i = 0; i < w.Length; i++) if (on.Contains(w[i].boneIndex0)) o.Add(i);
+            return o;
+        }
 
         /// <summary>
         /// 手首を置く所（腿の付け根から膝への割合と、腿の骨の芯からの高さ m。布の載る丸の半径に手の厚みを足した値）と、指を腿の向きから下げる割合。
@@ -364,23 +421,96 @@ namespace HalfAware.EditorTools
         /// </summary>
         public static void RestHands(Animator an, bool mirror)
         {
+            foreach (var left in new[] { true, false }) RestHand(an, left, mirror, HandLift, HandDip);
+            RelaxFingers(an);
+        }
+
+        /// <summary>片方の手を腿の上に置く。lift は手首の高さ（腿の骨の芯から m）、dip は指を腿の向きから下げる割合</summary>
+        static void RestHand(Animator an, bool left, bool mirror, float lift, float dip)
+        {
             var hips = an.GetBoneTransform(HumanBodyBones.Hips).position;
+            var hip = an.GetBoneTransform(left ? HumanBodyBones.LeftUpperLeg : HumanBodyBones.RightUpperLeg).position;
+            var knee = an.GetBoneTransform(left ? HumanBodyBones.LeftLowerLeg : HumanBodyBones.RightLowerLeg).position;
+            var along = (knee - hip).normalized;
+            var wrist = Vector3.Lerp(hip, knee, HandAlong) + Vector3.up * lift;
+            var outward = hip - hips;
+            outward.y = 0f;
+            outward = outward.sqrMagnitude > 1e-6f ? outward.normalized : Vector3.zero;
+            var back = new Vector3(-along.x, 0f, -along.z).normalized;
+            var pole = hip + outward * 0.45f + back * 0.2f + Vector3.up * 0.15f;
+            var fingers = (along + Vector3.down * dip).normalized;
+            var palm = mirror ? Vector3.up : Vector3.down;
+            BodyPoser.Arm(an, left, wrist, pole, fingers, palm);
+        }
+
+        /// <summary>手の一番低い所と腿の上の布のあいだ。m</summary>
+        const float HandGap = 0.002f;
+
+        /// <summary>手首から指の先までの長さのめやす。m</summary>
+        const float HandLong = 0.15f;
+
+        /// <summary>
+        /// 置いた両手を、座った形の布の面に合わせる。布の面は脚の形で高さが変わり、決まった高さに置くと手が布へ沈むか浮く。
+        /// 手のひらと指のそれぞれで一番低い所と布のあいだを測り、手首の高さと指の傾きを直す
+        /// </summary>
+        static void SettleHands(GameObject her, SkinnedMeshRenderer body, Animator an, bool mirror, Transform chair, StringBuilder note)
+        {
+            var mesh = HostMesh(her, body, chair, null);
+            var cloth = new List<Vector3[]>();
+            var v = mesh.vertices;
+            var uv = mesh.uv;
+            var tris = mesh.GetTriangles(mesh.subMeshCount - 1);
+            // 前の半分が表の布。上の半分の UV はブラウスとウエストバンド
+            for (var t = 0; t < tris.Length / 2; t += 3)
+                if (uv[tris[t]].y < 0.5f)
+                    cloth.Add(new[] { body.transform.TransformPoint(v[tris[t]]), body.transform.TransformPoint(v[tris[t + 1]]), body.transform.TransformPoint(v[tris[t + 2]]) });
+            Object.DestroyImmediate(mesh);
             foreach (var left in new[] { true, false })
             {
-                var hip = an.GetBoneTransform(left ? HumanBodyBones.LeftUpperLeg : HumanBodyBones.RightUpperLeg).position;
-                var knee = an.GetBoneTransform(left ? HumanBodyBones.LeftLowerLeg : HumanBodyBones.RightLowerLeg).position;
-                var along = (knee - hip).normalized;
-                var wrist = Vector3.Lerp(hip, knee, HandAlong) + Vector3.up * HandLift;
-                var outward = hip - hips;
-                outward.y = 0f;
-                outward = outward.sqrMagnitude > 1e-6f ? outward.normalized : Vector3.zero;
-                var back = new Vector3(-along.x, 0f, -along.z).normalized;
-                var pole = hip + outward * 0.45f + back * 0.2f + Vector3.up * 0.15f;
-                var fingers = (along + Vector3.down * HandDip).normalized;
-                var palm = mirror ? Vector3.up : Vector3.down;
-                BodyPoser.Arm(an, left, wrist, pole, fingers, palm);
+                var hand = an.GetBoneTransform(left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
+                var all = Under(body, hand);
+                var names = body.bones;
+                var w = body.sharedMesh.boneWeights;
+                var palm = all.FindAll(i => names[w[i].boneIndex0] == hand);
+                var fingers = all.FindAll(i => names[w[i].boneIndex0] != hand);
+                float lift = HandLift, dip = HandDip, atPalm = 0f, atFingers = 0f;
+                for (var pass = 0; ; pass++)
+                {
+                    var at = Skinned(body);
+                    atPalm = Above(at, palm, cloth);
+                    atFingers = Above(at, fingers, cloth);
+                    if (pass == 6) break;
+                    var up = HandGap - atPalm;
+                    lift += up;
+                    dip += (atFingers + up - HandGap) / HandLong;
+                    RestHand(an, left, mirror, lift, dip);
+                }
+                if (note != null) note.AppendFormat("主の{0}手: 布から 手のひら {1:0.0} mm、指 {2:0.0} mm（手首の高さ {3:0.000} m、指の下げ {4:0.00}）",
+                    left ? "左" : "右", atPalm * 1000f, atFingers * 1000f, lift, dip).AppendLine();
             }
-            RelaxFingers(an);
+        }
+
+        /// <summary>頂点 ids のうち、真下の布の面に一番近い所の高さ（m。負なら布に沈んでいる）。布の無い所の頂点は見ない</summary>
+        static float Above(Vector3[] at, List<int> ids, List<Vector3[]> cloth)
+        {
+            var least = float.MaxValue;
+            foreach (var i in ids)
+            {
+                var p = at[i];
+                var high = float.MinValue;
+                foreach (var f in cloth)
+                {
+                    Vector3 a = f[0], b = f[1], c = f[2];
+                    var d = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
+                    if (Mathf.Abs(d) < 1e-9f) continue;
+                    var s = ((b.z - c.z) * (p.x - c.x) + (c.x - b.x) * (p.z - c.z)) / d;
+                    var t = ((c.z - a.z) * (p.x - c.x) + (a.x - c.x) * (p.z - c.z)) / d;
+                    if (s < 0f || t < 0f || s + t > 1f) continue;
+                    high = Mathf.Max(high, s * a.y + t * b.y + (1f - s - t) * c.y);
+                }
+                if (high > float.MinValue) least = Mathf.Min(least, p.y - high);
+            }
+            return least < float.MaxValue ? least : 0f;
         }
 
         /// <summary>指の曲げ（Stretched の筋肉の値。1 で伸び切り、負で握る）と開き（Spread。負で閉じる）。四本の指と親指。中指の開きは 0 のまま</summary>
@@ -427,19 +557,6 @@ namespace HalfAware.EditorTools
             }
         }
 
-        /// <summary>足の骨を、足首を中心に爪先が上がる向きへ degrees 度回す（足の向きに直交する水平の軸で）</summary>
-        static void LiftToes(Animator an, HumanBodyBones foot, HumanBodyBones toes, float degrees)
-        {
-            var f = an.GetBoneTransform(foot);
-            var t = an.GetBoneTransform(toes);
-            if (f == null || t == null) return;
-            var along = t.position - f.position;
-            along.y = 0f;
-            if (along.sqrMagnitude < 1e-6f) return;
-            var axis = Vector3.Cross(Vector3.up, along.normalized);
-            f.rotation = Quaternion.AngleAxis(-degrees, axis) * f.rotation;
-        }
-
         /// <summary>座った体をベイクして置くメッシュ</summary>
         const string HostSeatedPath = Generated + "HostSeated.asset";
 
@@ -449,6 +566,149 @@ namespace HalfAware.EditorTools
         /// </summary>
         const float SeatedHem = 0.3f;
 
+        /// <summary>
+        /// 主の裾の上げ方。脚を斜め前へ流すので、裾はくるぶしの少し上まで脛を覆う。<see cref="SeatedHem"/> は車の中の片割れが使う
+        /// </summary>
+        const float HostHem = 0.18f;
+
+        /// <summary>椅子の座面の上の面の高さと半径（m。<see cref="Chair"/>）</summary>
+        const float ChairSeat = 0.45f, ChairRadius = 0.21f;
+
+        /// <summary>主の座った体のメッシュ。布は椅子の座面より下へ沈めない。襟の中は肌の面でふさぐ（<see cref="CloseNeck"/>）</summary>
+        public static Mesh HostMesh(GameObject her, SkinnedMeshRenderer body, Transform chair, StringBuilder note)
+        {
+            var seat = chair.position + Vector3.up * ChairSeat;
+            var mesh = SeatedMesh(her, body, note, HostHem, new Vector4(seat.x, seat.y, seat.z, ChairRadius));
+            CloseNeck(her, body, mesh, note);
+            return mesh;
+        }
+
+        /// <summary>首のボーンの付け根から、胸元の肌を残す高さと、首の切り口をふさぐ面の縁の高さ。m。残す高さを上げると、うなじの髪の下の面まで残る</summary>
+        const float BustTop = 0.02f, LidRim = 0.005f;
+
+        /// <summary>襟の開いた向きで、ふさぐ面を余分に外へ出す長さと、襟にも肌にも当たらない時の半径。m</summary>
+        const float OpenReach = 0.01f, LidRadius = 0.06f;
+
+        /// <summary>首の切り口をふさぐ面の、真ん中の盛り上がり。m</summary>
+        const float LidRise = 0.02f;
+
+        /// <summary>主の体の、頭の肌の面の組の番号とマテリアル。一人称のために頭を隠した体では、頭の影の方が元のマテリアルを持つ</summary>
+        public static int HeadSkin(GameObject her, SkinnedMeshRenderer body, out Material skin)
+        {
+            var shade = her.transform.Find("HeadShadow");
+            var mats = (shade != null ? shade.GetComponent<SkinnedMeshRenderer>() : body).sharedMaterials;
+            for (var i = 0; i < mats.Length; i++)
+                if (mats[i] != null && mats[i].name.StartsWith("Head_")) { skin = mats[i]; return i; }
+            skin = null;
+            return -1;
+        }
+
+        /// <summary>
+        /// 首から上を除いて胸元の肌だけを残し、襟の中を肌の面でふさぐ。
+        /// 胸元の肌は頭の面の組に入っている。頭を隠すと胸元も消え、横を向いて見下ろすと、襟の中が空で椅子まで見えた
+        /// </summary>
+        static void CloseNeck(GameObject her, SkinnedMeshRenderer body, Mesh mesh, StringBuilder note)
+        {
+            Material skin;
+            var sub = HeadSkin(her, body, out skin);
+            if (sub < 0) { if (note != null) note.AppendLine("頭の肌の面の組が見つからない。襟の中をふさげない"); return; }
+            var neck = her.GetComponent<Animator>().GetBoneTransform(HumanBodyBones.Neck).position;
+            var toWorld = body.transform.localToWorldMatrix;
+            var v = new List<Vector3>(mesh.vertices);
+            var at = v.ConvertAll(p => toWorld.MultiplyPoint3x4(p));
+            var kept = new List<int>();
+            var tris = mesh.GetTriangles(sub);
+            for (var t = 0; t < tris.Length; t += 3)
+                if (Mathf.Max(at[tris[t]].y, at[tris[t + 1]].y, at[tris[t + 2]].y) < neck.y + BustTop)
+                    kept.AddRange(new[] { tris[t], tris[t + 1], tris[t + 2] });
+            if (kept.Count == 0) { mesh.SetTriangles(kept, sub); return; }
+
+            // ふさぐ面の縁は、首の付け根の高さで真ん中から外へ見て、襟か胸元の肌に当たる所
+            var walls = new List<int>(mesh.GetTriangles(mesh.subMeshCount - 1));
+            walls.AddRange(kept);
+            var level = neck.y + LidRim;
+            const int sides = 32;
+            var reach = new float[sides];
+            for (var t = 0; t < walls.Count; t += 3)
+                for (var e = 0; e < 3; e++)
+                {
+                    // この面が高さ level を横切る線分
+                    Vector3 a = at[walls[t + e]], b = at[walls[t + (e + 1) % 3]], c = at[walls[t + (e + 2) % 3]];
+                    if ((a.y - level) * (b.y - level) >= 0f || (a.y - level) * (c.y - level) >= 0f) continue;
+                    var p = Vector3.Lerp(a, b, (level - a.y) / (b.y - a.y)) - neck;
+                    var q = Vector3.Lerp(a, c, (level - a.y) / (c.y - a.y)) - neck;
+                    for (var i = 0; i < sides; i++)
+                    {
+                        var turn = 2f * Mathf.PI * i / sides;
+                        float x = Mathf.Cos(turn), z = Mathf.Sin(turn);
+                        // 真ん中からの半直線と線分の交わり
+                        float dp = x * p.z - z * p.x, dq = x * q.z - z * q.x;
+                        if (dp * dq > 0f || dp == dq) continue;
+                        var s = dp / (dp - dq);
+                        var far = Mathf.Lerp(x * p.x + z * p.z, x * q.x + z * q.z, s);
+                        if (far > 0.02f && (reach[i] == 0f || far < reach[i])) reach[i] = far;
+                    }
+                }
+            // 襟の開いた向きは、両どなりの当たった所のあいだをつなぐ
+            var open = 0;
+            var edge = (float[])reach.Clone();
+            for (var i = 0; i < sides; i++)
+            {
+                if (reach[i] > 0f) continue;
+                open++;
+                int up = 1, down = 1;
+                while (up < sides && reach[(i + up) % sides] == 0f) up++;
+                while (down < sides && reach[(i - down + sides) % sides] == 0f) down++;
+                edge[i] = up < sides ? Mathf.Lerp(reach[(i + up) % sides], reach[(i - down + sides) % sides], up / (float)(up + down)) + OpenReach : LidRadius;
+            }
+
+            // ふたの絵は胸元の肌の一点から取る
+            var like = kept[0];
+            foreach (var i in kept) if (at[i].y > at[like].y) like = i;
+            var n = new List<Vector3>(mesh.normals);
+            var uv = new List<Vector2>(mesh.uv);
+            var tan = new List<Vector4>(mesh.tangents);
+            System.Func<Vector3, Vector3, int> add = (p, face) =>
+            {
+                v.Add(body.transform.InverseTransformPoint(p));
+                n.Add(body.transform.InverseTransformDirection(face).normalized);
+                uv.Add(uv[like]);
+                if (tan.Count > 0) tan.Add(tan[like]);
+                return v.Count - 1;
+            };
+            const int rings = 3;
+            var first = add(new Vector3(neck.x, level + LidRise, neck.z), Vector3.up);
+            for (var r = 1; r <= rings; r++)
+                for (var i = 0; i < sides; i++)
+                {
+                    var turn = 2f * Mathf.PI * i / sides;
+                    var way = new Vector3(Mathf.Cos(turn), 0f, Mathf.Sin(turn));
+                    var u = r / (float)rings;
+                    add(new Vector3(neck.x, level + LidRise * (1f - u * u), neck.z) + way * (edge[i] * u), Vector3.up + way * u);
+                }
+            // 裏返した模型では面の巻きの向きも裏返る
+            var flip = body.transform.localToWorldMatrix.determinant < 0f;
+            System.Action<int, int, int> face3 = (a, b, c) => kept.AddRange(flip ? new[] { a, b, c } : new[] { a, c, b });
+            for (var i = 0; i < sides; i++)
+            {
+                var j = (i + 1) % sides;
+                face3(first, first + 1 + i, first + 1 + j);
+                for (var r = 0; r < rings - 1; r++)
+                {
+                    int a = first + 1 + r * sides + i, b = first + 1 + r * sides + j;
+                    face3(a, a + sides, b + sides);
+                    face3(a, b + sides, b);
+                }
+            }
+            mesh.SetVertices(v);
+            mesh.SetNormals(n);
+            mesh.SetUVs(0, uv);
+            if (tan.Count > 0) mesh.SetTangents(tan);
+            mesh.SetTriangles(kept, sub);
+            if (note != null) note.AppendFormat("襟の中をふさいだ: 縁の半径 {0:0.000}〜{1:0.000} m、襟の開いた向き {2}/{3}",
+                Mathf.Min(edge), Mathf.Max(edge), open, sides).AppendLine();
+        }
+
         /// <summary>裾を詰め始める高さ（立った形の床から m。膝の少し下）</summary>
         const float SeatedTier = 0.44f;
 
@@ -456,11 +716,11 @@ namespace HalfAware.EditorTools
         /// 座った体のスカートを、座った形の布に作り直してベイクし（<see cref="SeatedMesh"/>）、ボーンで動く体の代わりに置く。
         /// 主は歩かないので、座った形の体を一枚のメッシュにして置く（<see cref="HostSeatedPath"/>）。骨で動く元の体は切り、頭の影（HeadShadow）はそのまま残す
         /// </summary>
-        static void SeatedDrape(GameObject her, StringBuilder note)
+        static void SeatedDrape(GameObject her, Transform chair, StringBuilder note)
         {
             var body = SeatedBody(her);
             if (body == null) { note.AppendLine("座った体の mesh が見つからない。裾を上げられない"); return; }
-            var mesh = SeatedMesh(her, body, note);
+            var mesh = HostMesh(her, body, chair, note);
             RocketboxCompose.Save(mesh, HostSeatedPath);
             Object.DestroyImmediate(mesh);
             var saved = AssetDatabase.LoadAssetAtPath<Mesh>(HostSeatedPath);
@@ -474,6 +734,9 @@ namespace HalfAware.EditorTools
             go.AddComponent<MeshFilter>().sharedMesh = saved;
             var r = go.AddComponent<MeshRenderer>();
             var mats = body.sharedMaterials;
+            Material skin;
+            var bust = HeadSkin(her, body, out skin);
+            if (bust >= 0) mats[bust] = skin;
             // 服は座った主だけの複製にして、陰を少し持ち上げる（SeatedDressFill）
             mats[mats.Length - 1] = FilledDress(mats[mats.Length - 1], SeatedDressPath, SeatedDressFill);
             r.sharedMaterials = mats;
@@ -546,8 +809,9 @@ namespace HalfAware.EditorTools
         ///    列と段は布の絵の置き方（UV）で分かる。表と裏の布は別々に寄せる
         /// 2. 腰より前の布を、腿の上に沿わせて下ろし、膝の先では脛へ垂らし、脚の脇では回り込ませ、二本の脚のあいだでは少し沈める（<see cref="LayOnLegs"/>）
         /// 3. 動かした布の法線を、面の形から出し直す（陰の側が沈んで、布の起伏が見える）
+        /// hem は裾を詰める割合、seat は座面の上の面の真ん中（xyz、世界の位置）と半径（w）。w が 0 なら座面を見ない
         /// </summary>
-        public static Mesh SeatedMesh(GameObject her, SkinnedMeshRenderer body, StringBuilder note)
+        public static Mesh SeatedMesh(GameObject her, SkinnedMeshRenderer body, StringBuilder note, float hem = SeatedHem, Vector4 seat = default)
         {
             var mesh = new Mesh { name = "HostSeated" };
             // 体の Transform のローカル空間でベイクする（useScale）。片割れの模型は根の x を裏返してあり、scale を外してベイクすると、
@@ -590,7 +854,7 @@ namespace HalfAware.EditorTools
                     foreach (var i in col)
                     {
                         // 段の切り替えの所はそのまま、裾は切り替えから SeatedHem の所へ
-                        var want = top - (top - uv[i].y) * SeatedHem;
+                        var want = top - (top - uv[i].y) * hem;
                         var k = 0;
                         while (k < col.Count - 2 && uv[col[k + 1]].y < want) k++;
                         var a = col[k];
@@ -605,13 +869,13 @@ namespace HalfAware.EditorTools
                 v = nv;
                 n = nn;
             }
-            var laid = LayOnLegs(her, body.transform, uv, i => RocketboxGardenWear.WaistDown(frame, uv[i]), v, n, dress);
+            var laid = LayOnLegs(her, body.transform, uv, i => RocketboxGardenWear.WaistDown(frame, uv[i]), v, n, dress, seat);
             mesh.vertices = v;
             mesh.normals = n;
             HideKnees(her, body.transform, mesh, v);
             mesh.RecalculateBounds();
             if (note != null)
-                note.AppendFormat("座った体をベイクした: 膝の下の布を {0:0.00} の長さへ詰めた頂点 {1}（詰め始めは UV {2:0.000}）、脚の上へ下ろした頂点 {3}", SeatedHem, moved, vTier, laid).AppendLine();
+                note.AppendFormat("座った体をベイクした: 膝の下の布を {0:0.00} の長さへ詰めた頂点 {1}（詰め始めは UV {2:0.000}）、脚の上へ下ろした頂点 {3}", hem, moved, vTier, laid).AppendLine();
             return mesh;
         }
 
@@ -664,6 +928,9 @@ namespace HalfAware.EditorTools
         /// <summary>脚の芯から、布を出しておく隙（m）。布の載る丸の半径に足す。脚が布を突き抜けないように押し出す所まで</summary>
         const float LegClear = 0.008f;
 
+        /// <summary>座面の上の布を、座面の面から浮かせる高さと、座面の縁の外まで浮かせる幅（m）。その外では、外へ 1 m 出るごとに SeatFall m 下がる</summary>
+        const float SeatClear = 0.01f, SeatEdge = 0.03f, SeatFall = 2.5f;
+
         /// <summary>脚の脇の、回り込んだ先で布が垂れる傾き（横へ 1 m 出るごとに下がる m）</summary>
         const float SideFall = 3f;
 
@@ -679,7 +946,7 @@ namespace HalfAware.EditorTools
         /// 脚より低い所の布（脇に垂れた布や腿の下の布）は動かさない。動かした布の法線は、面の形から出し直す（上へ向け揃えると、白い板に見えた）。
         /// v と n は体のメッシュの中の位置と法線で、書き換える。tris は服の面（前半が表、後半が裏）。下ろした頂点の数を返す
         /// </summary>
-        static int LayOnLegs(GameObject her, Transform body, Vector2[] uv, System.Func<int, float> waist, Vector3[] v, Vector3[] n, int[] tris)
+        static int LayOnLegs(GameObject her, Transform body, Vector2[] uv, System.Func<int, float> waist, Vector3[] v, Vector3[] n, int[] tris, Vector4 seat)
         {
             var an = her.GetComponent<Animator>();
             System.Func<HumanBodyBones, Vector3> B = b => an.GetBoneTransform(b).position;
@@ -734,10 +1001,19 @@ namespace HalfAware.EditorTools
                 var bridge = Mathf.Lerp(a.x + a.z, b.x + b.z, t) - dip;
                 return Mathf.Max(bridge, over(a, s - a.y), over(b, b.y - s));
             };
+            // 座面の上の布は、座面より下へ沈めない。脚のあいだで布を沈めると、座面の前の縁が布から白い点になって出た
+            System.Func<Vector3, float> onSeat = w =>
+            {
+                if (seat.w <= 0f) return float.MinValue;
+                var beyond = new Vector2(w.x - seat.x, w.z - seat.z).magnitude - seat.w - SeatEdge;
+                return seat.y + SeatClear - Mathf.Max(0f, beyond) * SeatFall;
+            };
             var toWorld = body.localToWorldMatrix;
             var toLocal = body.worldToLocalMatrix;
             var weight = new float[v.Length];
             var laid = 0;
+            // 座面の上に載る布。腿の下へ回った布まで座面の上へ持ち上げると、二枚の布が重なって折れて見えた
+            var above = new bool[v.Length];
             // 動かすのは服の頂点だけ。waist は布の UV から出すので、肌の頂点に当てると脛の肌まで布として動き、足首の上で裂ける
             foreach (var i in new HashSet<int>(tris))
             {
@@ -749,7 +1025,9 @@ namespace HalfAware.EditorTools
                 // 腰の近くは少しずつ下ろす
                 var k = Mathf.Clamp01((f - hipAhead - 0.04f) / 0.08f) * Mathf.SmoothStep(0f, 1f, down / 0.10f);
                 weight[i] = k;
-                var cap = top(w);
+                // 腿の骨の芯より上にある布は、初めから座面より低くても上の布
+                above[i] = w.y > Mathf.Min(onSeat(w), Mathf.Min(legAt(legs[0], f).x, legAt(legs[1], f).x) - 0.02f);
+                var cap = above[i] ? Mathf.Max(top(w), onSeat(w)) : top(w);
                 if (w.y <= cap) continue;
                 w.y = Mathf.Lerp(w.y, cap, k);
                 v[i] = toLocal.MultiplyPoint3x4(w);
@@ -773,6 +1051,15 @@ namespace HalfAware.EditorTools
                     }
                 return toLocal.MultiplyPoint3x4(p);
             });
+
+            for (var i = 0; i < v.Length; i++)
+            {
+                if (!above[i]) continue;
+                var w = toWorld.MultiplyPoint3x4(v[i]);
+                if (w.y >= onSeat(w)) continue;
+                w.y = onSeat(w);
+                v[i] = toLocal.MultiplyPoint3x4(w);
+            }
 
             // 膝の先で垂れた布の中から脛が前へ出ないよう、脛の前の面より奥にある布を前へ出す。前へだけ動かす
             // （脚の丸の外へ四方へ押し出すと、布の面が裏返って穴が開き、脚の肌が覗いた）
@@ -909,10 +1196,9 @@ namespace HalfAware.EditorTools
 
         /// <summary>
         /// 白い鉄のビストロの椅子（座面 0.45 m、丸く肘掛けは無い）に座った形。値は椅子の足元から見た位置で、+z が体の前。
-        /// 腿は座面に乗せ、片脚を斜め前へ楽に伸ばし、もう片脚は膝を曲げて足を引き、サンダルをテラスに置く。手は腿の上。
+        /// 腿は座面に乗せ、両脚を揃えて斜め前へ流し、サンダルをテラスに置く。手は腿の上。
         /// 座った目から見ると、足首が自分の膝の線を越えて見えるのは目から 0.65 m ほどより先。膝の真下や少し前の足は、膝と裾の向こうに隠れる。
-        /// 裾は座った形で膝のすぐ下まで上げる（<see cref="SeatedDrape"/>）。場面 6 では下を 60 度まで向けられるので（演出の pitchDown）、
-        /// 下を向くと、膝の上の紺のスカートと両手、その先に脛と足首とサンダルが見える
+        /// 裾はくるぶしの少し上まで脛を覆う（<see cref="HostHem"/>）。下を向くと、膝の上の紺のスカートと両手、その先に足首とサンダルが見える
         /// mirror なら左右を入れ替える（片割れの模型は根の x を裏返してあり、左の骨が世界の右に来る）
         /// </summary>
         static BodyPoser.Sit HostSit(Transform chair, bool mirror)
@@ -929,14 +1215,12 @@ namespace HalfAware.EditorTools
                 // 背は少し前へ倒す（膝の上へ目が出て、膝の向こうの足が見える。頭は立てたまま）
                 lean = 14f,
                 headKeep = 1f,
-                // 右の脚（模型の +x。裏返した片割れでは体の左、卓の脇の空いたテラスの側）を斜め前へ楽に伸ばし、左は膝を曲げて足を膝より奥へ引く（膝から垂れた裾の中に脛が収まる。膝の前へ出すと、脛が裾の前から覗いた）。
-                // 両足とも膝の少し前（足首 0.62・0.66 m）に置くと、目から見て膝と裾の向こうに隠れ、爪先しか見えなかった。
-                // 右を真っすぐ前（0.71 m）へ伸ばしても、膝の上の裾の向こうに足の甲が細く覗くだけだった。斜めに開くと、裾の脇に脛と足首とサンダルが出る。
-                // 下を向ける限りを 50 度に浅くしたので、伸ばした足首は 0.62 m から 0.70 m へ前へ出し、膝の線の向こうに見えるようにした
-                ankleL = P(-0.10f, 0.085f, 0.32f),
-                ankleR = P(0.40f, 0.085f, 0.70f),
-                kneePoleL = P(-0.10f, 0.9f, 1.2f),
-                kneePoleR = P(0.34f, 0.9f, 1.2f),
+                // 両脚を揃えて斜めに流す（模型の +x。裏返した片割れでは体の左、卓の脇の空いたテラスの側）。足の向きと倒しは SitHost が決める。
+                // 膝より奥や真下の足は、見下ろしても膝と裾の向こうに隠れる。前へ出しすぎると膝が伸びて腿が座面より低くなり、座面が布を突き抜ける
+                ankleL = P(0.16f, 0.1f, 0.64f),
+                ankleR = P(0.36f, 0.1f, 0.605f),
+                kneePoleL = P(0f, 0.9f, 1.2f),
+                kneePoleR = P(0.2f, 0.9f, 1.2f),
                 footPoint = 0f,
                 // 手の初めの形。この後で RestHands が腿の上に置き直す
                 wristL = P(-0.14f, 0.61f, 0.13f),
