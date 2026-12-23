@@ -27,8 +27,9 @@ Material:
     m_Floats:
     - _Size: 1.1
     m_Colors:
-    - _Core: {r: 0.75, g: 0.52, b: 0.26, a: 0}
+    - _Core: {r: 0.7, g: 0.54, b: 0.28, a: 0}
     - _Disc: {r: 2.6, g: 2.1, b: 1.35, a: 0}
-    - _SunHaze: {r: 0.42, g: 0.27, b: 0.1, a: 0}
+    - _Haze: {r: 0, g: 0, b: 0, a: 0}
+    - _SunHaze: {r: 0.64, g: 0.46, b: 0.2, a: 0.5}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
