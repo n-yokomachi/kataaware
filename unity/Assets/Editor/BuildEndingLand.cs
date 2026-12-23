@@ -48,13 +48,19 @@ namespace HalfAware.EditorTools
         // ---- 時刻ごとの空と光（どれも仮置き） ----------------------------------------------
         //
         // 日の向き（aim）は光の進む向き。y が 330 なら後ろの右から差す（前を向いた目にも右の窓から見る目にも、日の当たった面が手前を向く）。
+        // 朝の森だけは前の右から差す。車内へ木漏れ日を入れるため。
         // 帯を進むほど日が回って低くなり、夕暮れで前の左から橙に差し、夜は月（前の右）と前照灯と計器の灯りだけ
 
-        /// <summary>1. 朝の森。後ろの右の 48 度から。緑を帯びた薄い霞</summary>
+        /// <summary>
+        /// 1. 朝の森。前の右の 34 度から、樹冠の隙間を抜けて差す。緑を帯びた薄い霞。
+        ///
+        /// 後ろの右の 48 度からだった頃は、日が車の屋根で止まって車内に一筋も入らなかった。
+        /// 前から差すと、葉の影と丸い日の斑が計器盤とハンドルの上を次々に流れ、葉は日に透ける
+        /// </summary>
         public static readonly DriveSky MorningForest = new DriveSky
         {
             sky = new Color(0.78f, 0.86f, 0.90f), haze = new Color(0.80f, 0.84f, 0.78f), density = 0.006f, mist = true,
-            sun = new Color(1.00f, 0.96f, 0.86f), power = 2.3f, aim = new Vector3(48f, 330f, 0f),
+            sun = new Color(1.00f, 0.96f, 0.86f), power = 2.6f, aim = new Vector3(34f, 212f, 0f),
             lift = new Color(0.55f, 0.60f, 0.64f), ground = new Color(0.26f, 0.25f, 0.18f), beam = 0f,
         };
 

@@ -42,6 +42,8 @@ Shader "HalfAware/Foliage"
         _Through ("日を背にした葉が透けて明るむ量", Range(0, 3)) = 1.1
         _Dapple ("木漏れ日の抜けの広さ。0 で抜けない", Range(0, 1.6)) = 1
         _DappleFrom ("抜けを開け始める高さ（m）", Range(0, 3)) = 0.7
+        _DappleScale ("抜けの大きさの倍率。高い樹冠ほど大きく", Range(0.5, 6)) = 1
+        [Toggle] _DappleRide ("抜けを物と一緒に動かす。道と一緒に流れる木に使う", Float) = 0
     }
 
     SubShader
@@ -67,6 +69,8 @@ Shader "HalfAware/Foliage"
             half _Through;
             half _Dapple;
             half _DappleFrom;
+            half _DappleScale;
+            half _DappleRide;
         CBUFFER_END
 
         // 全体の時刻のずらし。撮り比べの道具が Shader.SetGlobalFloat で書く
@@ -224,7 +228,8 @@ Shader "HalfAware/Foliage"
             {
                 float3 side = normalize(cross(float3(0.0, 1.0, 0.0), toLight) + float3(1e-4, 0.0, 0.0));
                 float3 up = cross(toLight, side);
-                float2 at = float2(dot(world, side), dot(world, up));
+                float3 from = world - UNITY_MATRIX_M._m03_m13_m23 * _DappleRide;
+                float2 at = float2(dot(from, side), dot(from, up)) / _DappleScale;
                 float t = _Time.y + _FloraShift;
                 float gap = min(Gaps(at, 0.21, 0.62, float2(0.022, 0.075), t),
                                 Gaps(at + 5.3, 0.63, 0.30, float2(0.09, 0.17), t));

@@ -1016,6 +1016,10 @@ namespace HalfAware.EditorTools
             m.SetFloat("_Glow", 0.22f);
             m.SetFloat("_Shade", 0.35f);
             m.SetFloat("_SkyLift", 0.25f);
+            // 木漏れ日。樹冠は 8 m より上なので抜けを大きくする。木は道と一緒に流れるので、抜けも一緒に動かす
+            m.SetFloat("_DappleFrom", 1.6f);
+            m.SetFloat("_DappleScale", 2.6f);
+            m.SetFloat("_DappleRide", 1f);
             m.SetFloat("_Sway", 0.03f);
             m.SetFloat("_SwayRate", 1.1f);
             EditorUtility.SetDirty(m);
