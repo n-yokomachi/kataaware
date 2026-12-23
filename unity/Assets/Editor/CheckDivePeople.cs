@@ -215,6 +215,8 @@ namespace HalfAware.EditorTools
             var end = mover.Until + 1f;
             mover.Play(0f);
             Physics.SyncTransforms();
+            // 瞬きは動きの確認と絵の比較に混ぜない
+            motion.Blinks = false;
             motion.Restart();
             motion.Late();
             var first = Snap(motion.Body);
@@ -448,7 +450,7 @@ namespace HalfAware.EditorTools
                     motions = takes[which].GetComponentsInChildren<HalfAware.PersonMotion>(true);
                     // 模型の根は動きがこまごとに世界の置き場へ据えるので、ローカルの置き場を覚えて戻す
                     foreach (var m in motions) if (m.Body != null) { bodyPos[m.Body] = m.Body.localPosition; bodyRot[m.Body] = m.Body.localRotation; }
-                    foreach (var m in motions) { m.Restart(); m.Late(); }
+                    foreach (var m in motions) { m.Blinks = false; m.Restart(); m.Late(); }
                 }
                 var entry = roster[which];
                 var psky = ((HalfAware.PlaceSky[])saved["skies"])[System.Array.IndexOf(HalfAware.DiveIds.Places, entry.place)];
