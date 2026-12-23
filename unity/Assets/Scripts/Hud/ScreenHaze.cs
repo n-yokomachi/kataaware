@@ -52,6 +52,22 @@ namespace HalfAware
             set { corner = Mathf.Clamp01(value); SetVerticesDirty(); }
         }
 
+        /// <summary>
+        /// parentの直下に膜を作って画面いっぱいに張る。場面に膜を入れていないHUDが実行時に使う。
+        /// 形は既定の値のままで場面4の膜と同じ形になる。強さは0で始める
+        /// </summary>
+        public static ScreenHaze Make(Transform parent)
+        {
+            var go = new GameObject("Haze", typeof(RectTransform), typeof(CanvasRenderer), typeof(ScreenHaze));
+            go.layer = parent.gameObject.layer;
+            var rect = (RectTransform)go.transform;
+            rect.SetParent(parent, false);
+            HudView.Stretch(rect, 0f);
+            var haze = go.GetComponent<ScreenHaze>();
+            haze.Amount = 0f;
+            return haze;
+        }
+
         /// <summary>膜は絵でしかないので、鍵や指を受け取らない</summary>
         protected override void OnEnable()
         {

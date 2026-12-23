@@ -14,6 +14,11 @@ namespace HalfAware
     /// 下げきってから最初の独白を流す。暗いうちと瞬きの間は天井を見た形のまま。
     /// 呼吸はジャックが手首から抜けたところで、短く薄れさせて止める（ブツッと切らない。下げた大きさから breathFadeSeconds 秒で消える）。
     ///
+    /// **冒頭で目に残っている記憶の景色**: さっきまで潜っていた記憶の景色を瞬きの開きかけの間に記憶の霞と一緒に見せる。
+    /// 明け始めてからは色の抜けた景色を薄く重ねる。重ねた景色は部屋が見えてくるのに合わせて消す（<see cref="AfterimageBeats"/>と<see cref="Afterimage"/>）。
+    /// 原作の冒頭の「さっきまで見ていた見知らぬ地の光景が徐々にその色彩を失っていき、反対に見慣れた自分の部屋の様子が鮮明に見えてくる」に当たる。
+    /// 黒のまま置く秒と瞬きの秒は変えない。思い出した時は黒と瞬きを出さないので景色も出さない。
+    ///
     /// **煙草**（オーナー、2026-09-28）: 調べたら（SceneFlow が目を煙草へ向ける）、箱から一本取る音を鳴らし、同時に SceneFlow が
     /// 原稿の 1 ページ（煙草を取った時の文、RoomScript の cigarette）を出す。箱の音が鳴り終わったらすぐ、1 ページを読んでいる途中でも、その向きのまま
     /// ジッポを開けて火を点け（点いた瞬間に煙草に火が移った音。煙もそこから）、閉じる（<see cref="Cigarette"/>・<see cref="SmokeBeats"/>。
@@ -73,6 +78,14 @@ namespace HalfAware
         [Tooltip("瞬き: 明けきるのにかける秒")]
         [SerializeField] float openSeconds = 2.6f;
 
+        [Header("冒頭で目に残っている記憶の景色（AfterimageBeats）")]
+        [Tooltip("開きかけて止まった時の景色の濃さ。0から1。0で景色を出さない")]
+        [SerializeField, Range(0f, 1f)] float afterimagePeak = AfterimageBeats.DefaultPeak;
+        [Tooltip("明け始めてから部屋に重ねる色の抜けた景色の濃さの上限。0から1。0で重ねない")]
+        [SerializeField, Range(0f, 1f)] float afterimageGhost = AfterimageBeats.DefaultGhost;
+        [Tooltip("明け始めてから景色が消えきるまでの秒。明けきるのにかける秒より長くはならない")]
+        [SerializeField] float afterimageSeconds = AfterimageBeats.DefaultGhostSeconds;
+
         [Header("煙草とカード。遊びながら詰められるよう Inspector に出してある")]
         [Tooltip("カードを出したまま止まっている秒数。読む時間（2026-09-28 にオーナーの指示で 1.95 秒の 1.5 倍に延ばした）")]
         [SerializeField] float holdSeconds = 2.925f;
@@ -125,6 +138,8 @@ namespace HalfAware
         [SerializeField] string[] afterJacketLines = new string[0];
 
         bool opening;
+        /// <summary>冒頭で目に残っている記憶の景色の層。冒頭の間だけある</summary>
+        Afterimage afterimage;
         bool smoking;
         /// <summary>吸い終えた後の煙が立ち続けているか（モニターを済ませるまで）</summary>
         bool smoldering;
@@ -153,6 +168,12 @@ namespace HalfAware
         public WakeBlink Blink
         {
             get { return new WakeBlink(darkSeconds, peekSeconds, glimpse, glimpseSeconds, shutSeconds, pauseSeconds, openSeconds); }
+        }
+
+        /// <summary>冒頭で目に残っている記憶の景色の段取り</summary>
+        public AfterimageBeats Trace
+        {
+            get { return new AfterimageBeats(Blink, afterimagePeak, afterimageGhost, afterimageSeconds); }
         }
 
         /// <summary>冒頭の黒と瞬きの途中か。動作確認から読む</summary>
@@ -206,6 +227,8 @@ namespace HalfAware
                 flow.OpeningHeld = false;
             }
             StopAllCoroutines();
+            // 冒頭の途中で止められた時はOpenのfinallyが走らない。残すと景色が画面に出たままになる
+            DropAfterimage();
             opening = false;
             smoking = false;
             smoldering = false;
@@ -243,11 +266,15 @@ namespace HalfAware
         {
             opening = true;
             var blink = Blink;
+            var trace = Trace;
             try
             {
+                // 目に残っている記憶の景色。濃さが0なら作らない。絵が無い時も作られないので黒と瞬きだけになる
+                if (trace.Peak > 0f || trace.Ghost > 0f) afterimage = Afterimage.Make(hud);
                 for (var t = 0f; !blink.Done(t); t += Time.deltaTime)
                 {
                     hud.SetFade(blink.Level(t));
+                    if (afterimage != null) afterimage.Set(trace.Alpha(t), trace.Colour(t), trace.Haze(t));
                     // 暗いうちに調べられないよう、明けきるまで止めておく
                     flow.Freeze(FreezeMargin);
                     yield return null;
@@ -256,6 +283,7 @@ namespace HalfAware
             }
             finally
             {
+                DropAfterimage();
                 opening = false;
                 flow.OpeningHeld = false;
             }
@@ -269,6 +297,13 @@ namespace HalfAware
             yield return Settle();
             if (flow.Completed) yield break;
             flow.Say(firstLines);
+        }
+
+        /// <summary>目に残っている記憶の景色の層を消す。無ければ何もしない</summary>
+        void DropAfterimage()
+        {
+            if (afterimage != null) afterimage.Drop();
+            afterimage = null;
         }
 
         /// <summary>起き上がりの後の呼吸の大きさ</summary>

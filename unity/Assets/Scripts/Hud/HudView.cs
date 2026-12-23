@@ -215,6 +215,30 @@ namespace HalfAware
         }
 
         /// <summary>
+        /// 角の白い膜を持たない場面に膜を作る（<see cref="ScreenHaze.Make"/>）。既にあれば何もしない。
+        /// 並びの先頭に入れるので字幕と案内と暗転の層は膜の上に出る
+        /// </summary>
+        public void NeedHaze()
+        {
+            if (hazeLayer != null) return;
+            hazeLayer = ScreenHaze.Make(transform);
+            hazeLayer.transform.SetAsFirstSibling();
+            hazeLayer.gameObject.SetActive(false);
+        }
+
+        /// <summary>
+        /// layerを暗転の層のすぐ上に入れる。暗転の黒に沈まない絵を重ねる時に使う。
+        /// 暗転の層がこのCanvasの直下に無ければ並びの最後に入れる
+        /// </summary>
+        public void OverFade(RectTransform layer)
+        {
+            if (layer == null) return;
+            layer.SetParent(transform, false);
+            if (fadeLayer != null && fadeLayer.transform.parent == transform)
+                layer.SetSiblingIndex(fadeLayer.transform.GetSiblingIndex() + 1);
+        }
+
+        /// <summary>
         /// 画面の実寸を拡大率で割って丸めるので、キャンバスは画面より 1 ピクセルほど
         /// 小さくなることがある。幕をぴったり張ると端に地が覗くので、少し外へはみ出させる
         /// </summary>
@@ -532,7 +556,7 @@ namespace HalfAware
         /// <summary>縦の筋の太さ。基準 1280×720 の px</summary>
         const float TearSeam = 6f;
 
-        static void Stretch(RectTransform rt, float overscan)
+        internal static void Stretch(RectTransform rt, float overscan)
         {
             rt.anchorMin = Vector2.zero;
             rt.anchorMax = Vector2.one;
