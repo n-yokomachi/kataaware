@@ -35,7 +35,7 @@ namespace HalfAware.EditorTools
 
         // 車を照らす強さ。車までの距離の二乗で弱まる。
         // 街灯は 5 m 先で車まで 7.5 m なので、計器盤に届く光がほぼ 1 になる
-        const float MotorSweep = 62f;
+        const float MotorSweep = 52f;
         const float CitySweep = 36f;
         const float NeonSweep = 17f;
         const float OncomingSweep = 48f;
@@ -75,7 +75,8 @@ namespace HalfAware.EditorTools
         {
             Along(slices, LampStep, (slice, z, k) => Sides("Lantern" + k, LampAt - LampArm, (at, side, name) =>
             {
-                var t = Lantern(slice, name, new Vector3(at, 6.78f, z), LampHue, side, MotorSweep, 22f);
+                // 両側から同じ強さで当てると、ボンネットが一様に明るむだけで影が流れない。右の列を主にする
+                var t = Lantern(slice, name, new Vector3(at, 6.78f, z), LampHue, side, side == 1 ? MotorSweep : MotorSweep * 0.35f, 22f);
                 Down(t, MotorShine, 15f, 156f, 70f);
             }));
         }
@@ -170,7 +171,12 @@ namespace HalfAware.EditorTools
                     if (r.sharedMaterial != null && System.Array.IndexOf(Unlit, r.sharedMaterial.name) >= 0) continue;
                     r.renderingLayerMask |= StreetLayer;
                 }
-            foreach (var r in car.GetComponentsInChildren<Renderer>(true)) r.renderingLayerMask |= CarLayer;
+            foreach (var r in car.GetComponentsInChildren<Renderer>(true))
+            {
+                // ワイパーは画面で 1〜3 画素の細さなので、当てると縁だけが点線に光ってちらつく。黒い影のまま振らせる
+                if (r.name.StartsWith("Wiper")) continue;
+                r.renderingLayerMask |= CarLayer;
+            }
             var player = GameObject.Find("Player");
             if (player == null) { Debug.LogWarning("Player が無い。主人公が流れる灯りを受けない"); return; }
             foreach (var r in player.GetComponentsInChildren<Renderer>(true)) r.renderingLayerMask |= CarLayer;

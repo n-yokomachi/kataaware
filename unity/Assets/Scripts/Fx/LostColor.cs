@@ -19,8 +19,11 @@ namespace HalfAware
         /// <summary>現実のロンドンで薄める量。1 で黄・緑・茶が灰になる</summary>
         public const float London = 0.7f;
 
-        /// <summary>車の場面の帯ごとの量。市街・夜の高速・朝靄の道の順に戻る</summary>
-        static readonly float[] Bands = { London, 0.45f, 0f };
+        /// <summary>
+        /// 車の場面の帯ごとの量。市街・夜の高速・朝靄の道の順に戻る。
+        /// 夜の高速は街灯の橙が車体と車内を流れる所なので、橙が読める量まで下げる（0.45 では灰に近かった）
+        /// </summary>
+        static readonly float[] Bands = { London, 0.15f, 0f };
 
         /// <summary>車の場面で色が戻る速さ。1 秒あたり。帯の境で急に変わらない</summary>
         const float PerSecond = 0.02f;
