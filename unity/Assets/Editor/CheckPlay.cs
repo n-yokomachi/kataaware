@@ -607,7 +607,7 @@ namespace HalfAware.EditorTools
             {
                 Log("!! 調べられない " + i.Id + " 角度 " + a.ToString("0.0") + " 案内 " + lastPrompt);
                 Shot("fail");
-                since = Now;
+                reach[i.Id] = Now;
                 tried.Add(i.Id);
             }
         }
@@ -661,7 +661,7 @@ namespace HalfAware.EditorTools
                 reach[key] = Now;
                 Log("!! 進まない " + key + " 案内 " + lastPrompt);
                 Shot("fail");
-                since = Now;
+                reach[key] = Now;
                 blocked.Clear();
             }
             Transform who;
