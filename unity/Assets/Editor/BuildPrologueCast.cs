@@ -19,7 +19,7 @@ namespace HalfAware.EditorTools
     public static partial class BuildPrologue
     {
         /// <summary>主人公の上着と、姉妹の上着の色</summary>
-        static readonly Color Yellow = new Color(0.93f, 0.60f, 0.11f), Blue = new Color(0.20f, 0.42f, 0.78f);
+        static readonly Color Yellow = new Color(0.93f, 0.62f, 0.12f), Blue = new Color(0.20f, 0.38f, 0.68f);
 
         const string Mother = "Female_Adult_05";
         const int Idle = 0, Walk = 1, Run = 2;
@@ -131,11 +131,37 @@ namespace HalfAware.EditorTools
                 ms[0] = Coat(sister ? "SisterCoat" : "MyCoat", ms[0], sister ? Blue : Yellow);
                 smr.sharedMaterials = ms;
             }
+            if (sister) Face(SkinPoint.BodyOf(her.transform));
             var rig = BuildAlleyCrowd.Measure(root, her, an, new[] { SkinPoint.BodyOf(her.transform) }, true);
             rig.mirrored = sister;
             her.name = sister ? "SisterFigure" : "MyFigure";
             if (!sister) PlaceProtagonist.SplitHead(her);
             return new Body { root = root.gameObject, rig = rig, skins = her.GetComponentsInChildren<SkinnedMeshRenderer>(true) };
+        }
+
+        /// <summary>頭のマテリアルのテクスチャが外れていると、頭が白く写る。外れていれば、名の同じ元の絵を張った写しに替える</summary>
+        static void Face(SkinnedMeshRenderer smr)
+        {
+            var ms = smr.sharedMaterials;
+            for (var i = 0; i < ms.Length; i++)
+            {
+                if (!PlaceProtagonist.IsHead(ms[i]) || ms[i].GetTexture("_BaseMap") != null) continue;
+                var from = AssetDatabase.GetAssetPath(ms[i]);
+                var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(Path.ChangeExtension(from, ".png"));
+                if (tex == null) throw new System.InvalidOperationException("頭のテクスチャが無い: " + from);
+                var name = "Sister" + ms[i].name;
+                var m = AssetDatabase.LoadAssetAtPath<Material>(Materials + name + ".mat");
+                if (m == null)
+                {
+                    m = new Material(ms[i]) { name = name };
+                    AssetDatabase.CreateAsset(m, Materials + name + ".mat");
+                }
+                m.CopyPropertiesFromMaterial(ms[i]);
+                m.SetTexture("_BaseMap", tex);
+                EditorUtility.SetDirty(m);
+                ms[i] = m;
+            }
+            smr.sharedMaterials = ms;
         }
 
         /// <summary>革の上着のテクスチャの濃淡だけを残して色を替える</summary>
@@ -170,6 +196,8 @@ namespace HalfAware.EditorTools
             m.CopyPropertiesFromMaterial(leather);
             m.name = name;
             m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(path));
+            // 元の上着の色を重ねると、黄色が緑へ寄る
+            m.SetColor("_BaseColor", Color.white);
             m.SetFloat("_Smoothness", 0.25f);
             EditorUtility.SetDirty(m);
             return m;
@@ -366,7 +394,7 @@ namespace HalfAware.EditorTools
         // ---- 1 呼ばれる ------------------------------------------------------------------
 
         /// <summary>伸ばし合って届かない手。主人公から見た点で、間は 20 cm。消えていくカットも同じ間のまま</summary>
-        static readonly Vector3 MyReach = new Vector3(0.16f, 1.20f, 0.62f), HerReach = new Vector3(0.25f, 1.10f, 0.80f);
+        static readonly Vector3 MyReach = new Vector3(0.15f, 1.27f, 0.62f), HerReach = new Vector3(0.24f, 1.20f, 0.82f);
 
         /// <summary>最初のカットで二人の手が一番近づく秒。消えていくカットはこの瞬間を止めた画にする</summary>
         const float Nearest = 2.6f;
@@ -402,7 +430,10 @@ namespace HalfAware.EditorTools
             Do(me, Hand(false, me.transform, MyReach + V(0f, -0.05f, -0.04f), V(0.12f, -0.05f, 1f), V(-0.75f, 0.65f, 0f), V(0.7f, -1f, 0f), 0.75f, 0.45f, length + 0.5f, 0.5f));
             var mother = Mover(c, Mother, 0.42f, 1.42f, 0f, Walk, 1.1f, 0.12f);
             mother.Script.smooth = true;
-            Do(mother, A(StagedActor.Kind.Lean, 0.5f, 0.6f, V(-4f, 3f, -28f)));
+            // 半身で歩き、顔が主人公へ向く
+            mother.Script.turnFixed = true;
+            mother.Script.yaw = -16f;
+            Do(mother, A(StagedActor.Kind.Lean, 0.5f, 0.6f, V(-4f, 3f, -36f)));
             Do(mother, Hand(true, me.transform, HerReach, V(-0.1f, -0.1f, -1f), V(-0.3f, 1f, 0f), V(-0.4f, -1f, 0.3f), 0.3f, 0.2f, 0.7f, 0.7f));
             var look = A(StagedActor.Kind.Watch, 0.3f, 0.4f, V(-0.1f, 1.45f, 0f));
             look.space = me.transform;
@@ -413,9 +444,11 @@ namespace HalfAware.EditorTools
             var cab = Park(c, "Cab", "Cab", 0x16181d, true, V(3.4f, 0f, 34f), 180f);
             Slide(c, cab, V(3.4f, 0f, 17f), 180f, 0f, 5f, true);
             c.Show(bus.gameObject, cab.gameObject);
-            c.Look(V(-0.04f, 1.55f, 0.04f), V(0.30f, 1.50f, 1.5f), 54f, V(0f, 0f, 1.1f * length));
-            c.shot.lookTo = V(0.22f, 1.18f, 1.3f + 1.1f * length);
-            c.shot.fovTo = 50f;
+            // 台詞の窓が画面の下を覆うので、伸ばし合う手は中央の高さへ入れる
+            c.Look(V(-0.04f, 1.55f, 0.08f), V(0.30f, 1.42f, 1.5f), 56f, V(0f, 0f, 1.1f * length));
+            c.shot.lookTo = V(0.24f, 1.02f, 1.5f + 1.1f * length);
+            c.shot.fovTo = 54f;
+            c.shot.easedLook = true;
             c.shot.steps = 1.75f;
             c.shot.bob = 0.018f;
             c.shot.shake = 0.35f;
@@ -441,15 +474,16 @@ namespace HalfAware.EditorTools
             {
                 var from = again ? 1.2f : -1f;
                 var rise = again ? 0.25f : 0f;
-                Do(me, Hand(true, me.transform, t + V(0.035f, 0f, 0f), V(-0.05f, -0.35f, 1f), V(1f, 0.1f, 0.05f), V(-0.3f, -1f, -0.5f), again ? 0.95f : 0.7f, again ? 0.9f : 0.7f, from, rise));
-                Do(her, Hand(false, me.transform, t + V(-0.035f, 0.01f, 0.01f), V(0.05f, -0.5f, 1f), V(-1f, 0.1f, 0.05f), V(0.3f, -1f, -0.5f), again ? 1.05f : 0.8f, again ? 0.9f : 0.7f, from, rise));
+                // 主人公の手が上から、姉妹の手が下から、斜めに交わって握り合う
+                Do(me, Hand(true, me.transform, t + V(0.055f, 0.022f, -0.05f), V(-0.75f, -0.12f, 0.70f), V(0.15f, 1f, 0.1f), V(-0.3f, -1f, -0.5f), again ? 0.95f : 0.7f, again ? 0.9f : 0.7f, from, rise));
+                Do(her, Hand(false, me.transform, t + V(-0.055f, -0.022f, -0.05f), V(0.75f, -0.05f, 0.70f), V(-0.15f, -1f, 0f), V(0.3f, -1f, -0.5f), again ? 1.05f : 0.8f, again ? 0.9f : 0.7f, from, rise));
             }
             Mover(c, "Business_Male_02", 1.6f, 2.2f, 0f, Walk, 1.15f, 0.2f);
             Mover(c, "Female_Adult_12", -1.75f, 2.5f, 0f, Walk, 1.05f, 0.6f);
             Mover(c, "Female_Adult_11", -2.3f, 6.4f, 178f, Walk, 1.2f, 0.4f);
-            c.Look(V(-0.30f, 1.50f, -0.02f), V(-0.10f, 1.20f, 1.20f), 36f, V(0f, 0f, 1.1f * length));
-            c.shot.lookTo = V(-0.36f, 0.99f, 0.50f + 1.1f * length);
-            c.shot.fovTo = 32f;
+            c.Look(V(-0.24f, 1.55f, 0.06f), V(-0.30f, 1.08f, 0.72f), 44f, V(0f, 0f, 1.1f * length));
+            c.shot.lookTo = V(-0.36f, 1.02f, 0.46f + 1.1f * length);
+            c.shot.fovTo = 36f;
             c.shot.easedLook = true;
             c.shot.steps = 1.75f;
             c.shot.bob = 0.016f;
@@ -469,7 +503,7 @@ namespace HalfAware.EditorTools
             // model, x, z, 歩きの頭, 速さ, 顔を向ける横（度）, 顔を下げる（度）
             var list = new[]
             {
-                new object[] { "Business_Male_06", -0.62f, 1.3f, 0.1f, 0.95f, 0f, 0f }, new object[] { "Female_Adult_09", 0.58f, 1.5f, 0.45f, 0.95f, 0f, 0f },
+                new object[] { "Business_Male_02", -0.62f, 1.3f, 0.1f, 0.95f, 0f, 0f }, new object[] { "Female_Adult_12", 0.58f, 1.5f, 0.45f, 0.95f, 0f, 0f },
                 new object[] { "Male_Adult_02", -1.7f, 2.6f, 0.7f, 0.95f, 25f, 0f }, new object[] { "Business_Female_03", 1.65f, 2.9f, 0.2f, 0.95f, 25f, 0f },
                 new object[] { "Male_Adult_10", 0.02f, 3.3f, 0.85f, 1.25f, 0f, 0f }, new object[] { "Female_Adult_07", -1.05f, 2.7f, 0.35f, 0.95f, -25f, 0f },
                 new object[] { "Male_Adult_16", 2.35f, 3.0f, 0.55f, 0.95f, -25f, 0f }, new object[] { "Male_Adult_01", -2.75f, 4.5f, 0.05f, 0.85f, 0f, 20f },
@@ -548,7 +582,7 @@ namespace HalfAware.EditorTools
         static PrologueShot BurnedCut(Transform root, Stage s)
         {
             var c = Begin(root, PrologueCut.Burned, V(0f, 0f, 6f), s.street, s.powerOff, s.signs, s.adOff);
-            var a = Stander(c, "Business_Male_06", 0f, 0.8f, -12f);
+            var a = Stander(c, "Business_Male_02", 0f, 0.8f, -12f);
             a.Pose(0f);
             var nape = c.root.InverseTransformPoint(a.Model.napes[0].transform.position);
             Do(a, A(StagedActor.Kind.Lean, 0f, 0.2f, V(-4f, -8f, 6f), 1f, 0.35f, 0.25f));
@@ -578,7 +612,7 @@ namespace HalfAware.EditorTools
                 Burnt(x, -1f, 0f);
             }
             // 襟と指だけを照らす。髪に当てると頭が燃えて見える
-            var burn = Lamp(c.root, "Burn", nape + V(0f, -0.06f, -0.12f), Hex(0xff6a1c), 0.5f, 0.9f);
+            var burn = Lamp(c.root, "Burn", nape + V(0f, -0.06f, -0.12f), Hex(0xff6a1c), 0.05f, 0.9f);
             var sparks = Swarm(c, "Sparks", Spark(), Bank(36, 0.006f, 0.02f, nape + V(0f, -0.02f, -0.05f), V(0.12f, 0.10f, 0.05f), V(0.05f, 0.16f, -0.12f), 0.05f, 5));
             Swarm(c, "Fume", PaleSmoke(), Bank(40, 0.012f, 0.04f, nape + V(-0.02f, 0.10f, -0.02f), V(0.03f, 0.30f, 0.03f), V(-0.04f, 0.26f, 0f), 0.02f, 9));
             c.shot.swapAt = 0.6f;
@@ -622,7 +656,7 @@ namespace HalfAware.EditorTools
         static StagedActor Lying(Cut c, string model, float x, float z, float yaw, bool faceUp)
         {
             var a = Stander(c, model, x, z, yaw, 0.2f);
-            Do(a, A(StagedActor.Kind.Fall, -2f, 0f, V(faceUp ? -90f : 86f, 0f, 0f)));
+            Do(a, A(StagedActor.Kind.Fall, -2f, 0f, V(faceUp ? -90f : 89f, 0f, 0f)));
             Do(a, A(StagedActor.Kind.Lean, -2f, 0f, V(faceUp ? 8f : -10f, 0f, 14f)));
             Do(a, A(StagedActor.Kind.Head, -2f, 0f, V(0f, 40f, 12f)));
             // 片手は頭の脇、片手は体の脇へ投げ出す。揃っていると腕立て伏せに見える
@@ -710,6 +744,7 @@ namespace HalfAware.EditorTools
             {
                 "Male_Adult_01", "Business_Female_01", "Business_Male_06", "Female_Adult_04", "Male_Adult_16", "Female_Adult_09",
                 "Delivery_Male_01", "Male_Adult_08", "Business_Male_07", "Female_Adult_07", "Male_Adult_10", "Female_Adult_11", "Business_Male_04", "Male_Adult_02", "Business_Female_03",
+                "Male_Adult_04", "Female_Adult_12", "Male_Adult_13", "Business_Female_02",
             };
             // 走り出す x, 目の横を抜ける x, 抜ける秒, 速さ。1.2・2.3・3.1・3.85 秒の人が肩に当たる
             var way = new[]
@@ -718,6 +753,7 @@ namespace HalfAware.EditorTools
                 new Vector4(0.2f, 0.45f, 2.3f, 3.7f), new Vector4(2.7f, 1.9f, 2.5f, 3.6f), new Vector4(-0.8f, -1.0f, 2.7f, 3.8f), new Vector4(0.9f, 1.05f, 2.95f, 3.4f),
                 new Vector4(-0.2f, -0.45f, 3.1f, 3.9f), new Vector4(1.9f, 1.3f, 3.35f, 3.5f), new Vector4(-2.0f, -1.3f, 3.6f, 3.7f), new Vector4(0.4f, 0.40f, 3.85f, 4.0f),
                 new Vector4(1.3f, 0.95f, 0f, 3.4f), new Vector4(-0.9f, -0.7f, 4.3f, 3.8f), new Vector4(0.6f, 0.1f, 4.75f, 3.9f),
+                new Vector4(-0.3f, -0.35f, 4.35f, 3.7f), new Vector4(1.7f, 1.2f, 4.5f, 3.6f), new Vector4(-1.7f, -1.4f, 4.9f, 3.8f), new Vector4(1.2f, 0.8f, 5.1f, 3.7f),
             };
             for (var i = 0; i < who.Length; i++)
             {
@@ -731,7 +767,7 @@ namespace HalfAware.EditorTools
                 var a = Runner(c, who[i], r, w.w, new[] { from, Vector3.Lerp(from, to, 0.5f) + V((r - 0.5f) * 0.4f, 0f, 0f), to, to + V(w.y * 0.3f, 0f, -8f) }, lean);
                 if (i == 7) Do(a, A(StagedActor.Kind.Shield, -1f, 0f, default(Vector3), 0.6f));
                 else if (i == 3) Do(a, A(StagedActor.Kind.Nape, -1f, 0f));
-                else if (i == 1 || i == 6 || i == 9 || i == 13) Back(a, 0.2f + r * 1.4f, 0.7f, cloud);
+                else if (i == 1 || i == 6 || i == 9 || i == 13 || i == 16) Back(a, 0.2f + r * 1.4f, 0.7f, cloud);
                 // 主人公や隣の人と肩が当たってよろける
                 if (i == 0 || i == 4 || i == 8) Do(a, A(StagedActor.Kind.Lean, w.z - 0.05f, 0.12f, V(w.y < 0f ? -12f : 12f, 4f, w.y < 0f ? 18f : -18f), 1f, 0.1f, 0.35f));
                 if (!trips) continue;
@@ -755,7 +791,8 @@ namespace HalfAware.EditorTools
             Burnt(pull, -9f, 1f);
             Park(c, "Bus", "Bus", 0xb81c1c, false, V(-3.9f, 0f, 17f), -28f);
             Park(c, "Car", "Car", 0x3a3d40, false, V(4.2f, 0f, 10f), 140f);
-            Swarm(c, "Cloud", Black(), Bank(460, 2.0f, 5.2f, V(0f, 8f, 30f), V(9.5f, 8.5f, 9f), V(0f, -0.2f, -3.0f), 0.5f, 11));
+            Swarm(c, "Cloud", Black(), Bank(420, 2.0f, 5.2f, V(0f, 8f, 30f), V(9.5f, 8.5f, 9f), V(0f, -0.2f, -3.0f), 0.5f, 11));
+            Swarm(c, "CloudEdge", Black(), Bank(620, 0.10f, 0.55f, V(0f, 7.5f, 26f), V(11f, 9.5f, 9f), V(0f, -0.3f, -3.4f), 0.9f, 14));
             Swarm(c, "CloudFoot", Black(), Bank(200, 1.0f, 3.2f, V(0f, 2.4f, 26f), V(7.5f, 2.8f, 6f), V(0f, 0f, -3.2f), 0.5f, 12));
             c.Look(V(0.05f, 1.42f, -2.0f), V(0f, 1.55f, 4f), 48f, V(0f, 0f, -1.6f));
             c.shot.rollFrom = -4f;
@@ -764,7 +801,7 @@ namespace HalfAware.EditorTools
             c.shot.bob = 0.02f;
             c.shot.shake = 1.5f;
             c.shot.jolts = new[] { new Vector2(1.2f, 5f), new Vector2(2.3f, 6f), new Vector2(3.1f, 8f), new Vector2(3.85f, 9f) };
-            c.shot.sky = Dusk(1.5f, 0.016f, 0.6f, Overcast);
+            c.shot.sky = Dusk(1.5f, 0.006f, 0.6f, Overcast);
             return c.Done();
         }
 
@@ -782,8 +819,6 @@ namespace HalfAware.EditorTools
             her.Script.smooth = true;
             var hold = V(-0.30f, 1.08f, 0.50f);
             Do(me, Hand(true, me.transform, hold + V(0.02f, 0f, -0.03f), V(-0.45f, 0.05f, 1f), V(0.5f, 0.8f, 0f), V(-0.5f, -1f, 0f), 0.75f, 0.5f));
-            Do(me, A(StagedActor.Kind.Lean, 0.9f, 0.3f, V(-4f, 14f, 6f)));
-            Do(me, A(StagedActor.Kind.Lean, 1.6f, 0.3f, V(-2f, 8f, 4f)));
             // 抜けた瞬間に指が開き、そのまま先へ伸ばす
             Do(me, Hand(true, me.transform, V(-0.34f, 1.18f, 0.66f), V(-0.35f, 0.10f, 1f), V(0.2f, 1f, 0f), V(-0.5f, -1f, 0f), 0.05f, 0.05f, split, 0.12f));
             Do(me, Hand(true, me.transform, V(-0.40f, 1.26f, 0.80f), V(-0.40f, 0.16f, 1f), V(0.2f, 1f, 0f), V(-0.5f, -1f, 0f), 0.05f, 0.02f, 1.35f, 0.3f));
@@ -806,15 +841,17 @@ namespace HalfAware.EditorTools
                 var a = Runner(c, who[i], Mathf.Repeat(i * 0.618f, 1f), w.z, new[] { V(w.x + 0.15f, 0f, 0.9f + w.y * w.z), V(w.x, 0f, 0.75f), V(w.x * 1.3f, 0f, -6f) }, w.w);
                 if (i == 1 || i == 4 || i == 7) Back(a, w.y - 1f, 0.5f, V(0f, 9f, 30f));
             }
-            c.Look(V(0.02f, 1.55f, 0.06f), V(-0.30f, 1.05f, 0.55f), 50f, V(0.10f, -0.03f, -0.20f));
-            c.shot.lookTo = V(-1.0f, 1.12f, 2.2f);
+            // 目は上着の襟より前へ出しておく。体が前へ傾くと襟が画を塞ぐ
+            c.Look(V(0.02f, 1.60f, 0.16f), V(-0.30f, 1.08f, 0.62f), 54f, V(0.03f, -0.02f, -0.04f));
+            c.shot.lookTo = V(-0.95f, 1.14f, 2.1f);
             c.shot.fovTo = 56f;
             c.shot.easedLook = true;
             c.shot.shake = 1.6f;
             c.shot.jolts = new[] { new Vector2(split, 9f), new Vector2(1.9f, 4f), new Vector2(2.8f, 6f) };
-            c.shot.sky = Dusk(1.3f, 0.018f, 0.5f, Overcast);
+            c.shot.sky = Dusk(1.3f, 0.007f, 0.5f, Overcast);
             Park(c, "Bus", "Bus", 0xb81c1c, false, V(-3.9f, 0f, 18f), -28f);
             Swarm(c, "Cloud", Black(), Bank(300, 2.0f, 5.0f, V(0f, 6f, 20f), V(9f, 7f, 6f), V(0f, -0.2f, -1.4f), 0.5f, 13));
+            Swarm(c, "CloudEdge", Black(), Bank(420, 0.10f, 0.5f, V(0f, 6f, 17f), V(10f, 8f, 6f), V(0f, -0.2f, -1.6f), 0.8f, 15));
             return c.Done();
         }
 
@@ -854,7 +891,7 @@ namespace HalfAware.EditorTools
             c.shot.lookTo = V(0.12f, 3.2f, 5.3f);
             c.shot.even = false;
             c.shot.shake = 0.35f;
-            c.shot.sky = Dusk(1.2f, 0.02f, 0.3f, Overcast);
+            c.shot.sky = Dusk(1.2f, 0.010f, 0.3f, Overcast);
             return c.Done();
         }
 
@@ -896,7 +933,12 @@ namespace HalfAware.EditorTools
             var me = Role(c, "Me", new[] { from, to }, 0f, new[] { P(0f, (to - from).magnitude / length) }, S(Run, 0.2f));
             me.Script.smooth = true;
             // 走る腕は画面の下の縁へ交互に出る
-            Do(me, A(StagedActor.Kind.Lean, -1f, 0f, V(0f, 8f, 0f)));
+            for (var i = 0; i < 12; i++)
+            {
+                var left = i % 2 == 0;
+                var side = left ? -1f : 1f;
+                Do(me, new StagedActor.Act { kind = StagedActor.Kind.Reach, left = left, space = me.transform, a = V(0.17f * side, 1.36f, 0.50f), b = V(-0.35f * side, 0.7f, 0.7f), c = V(side, 0.1f, 0.4f), d = V(0.5f * side, -1f, -0.2f), curl = 0.95f, grip = 0.7f, at = i * 0.323f - 0.05f, rise = 0.17f, hold = 0.02f, fall = 0.18f, amount = 1f });
+            }
             Do(me, Hand(false, me.transform, V(0.27f, 1.16f, 0.50f), V(-0.35f, 0.45f, 1f), V(0.3f, 0.6f, 1f), V(1f, -1f, 0f), 0.35f, 0.25f, 4.0f, 0.3f));
             Do(me, Hand(true, me.transform, V(-0.24f, 1.28f, 0.60f), V(0.25f, 0.6f, 1f), V(-0.2f, 0.6f, 1f), V(-1f, -1f, 0f), 0.25f, 0.2f, 4.05f, 0.3f));
             // 大通りを流れ続ける人。前を三人が横切り、二人は先へ走る
@@ -907,8 +949,8 @@ namespace HalfAware.EditorTools
             Runner(c, "Female_Adult_04", 0.75f, 3.5f, new[] { V(3.2f, 0f, 13.5f), V(14f, 0f, 13.5f) }, 16f);
             // 雲は大通りの側から来て、口を覆い、頭の上を追い越す
             Swarm(c, "Lid", Black(), Bank(200, 1.0f, 2.8f, V(9f, 8f, 13f), V(6f, 2.5f, 5f), V(-4.2f, -0.6f, -0.5f), 0.35f, 34));
-            Swarm(c, "Roof", Black(), Bank(220, 1.0f, 2.8f, V(0f, 5.8f, 26.5f), V(2.8f, 1.9f, 8f), V(0f, -0.35f, -5.6f), 0.35f, 31));
-            Swarm(c, "Walls", Black(), Bank(120, 0.5f, 1.5f, V(0f, 4.4f, 25.5f), V(2.3f, 1.3f, 4f), V(0f, -0.4f, -5.6f), 0.3f, 32));
+            Swarm(c, "Roof", Black(), Bank(220, 1.0f, 2.8f, V(0f, 5.8f, 24.5f), V(2.8f, 1.9f, 8f), V(0f, -0.35f, -6.2f), 0.35f, 31));
+            Swarm(c, "Walls", Black(), Bank(120, 0.5f, 1.5f, V(0f, 4.4f, 24.5f), V(2.3f, 1.3f, 4f), V(0f, -0.4f, -6.0f), 0.3f, 32));
             Swarm(c, "Motes", Mote(), Bank(240, 0.02f, 0.08f, V(0f, 1.7f, 20f), V(1.7f, 1.3f, 3f), V(0f, -0.05f, -5.0f), 0.2f, 33));
             var eye = from + ahead * 0.10f + V(0f, 1.55f, 0f);
             c.Look(eye, V(0.4f, 1.55f, 9.5f), 68f);
@@ -933,7 +975,7 @@ namespace HalfAware.EditorTools
             var me = Stander(c, "Me", 0f, 0f, 180f);
             var port = Port();
             var eye = V(0.05f, 1.58f, -0.10f);
-            // 差込口が目を向く手の向きを探す。差込口の付く側は模型が決めているので、向きの方を合わせる
+            // 差込口が目を向く手の向きを探す。差込口の +z は腕の中を向く
             var best = float.MinValue;
             var back = Vector3.up;
             var fingers = V(-0.62f, 0.12f, 1f).normalized;
@@ -943,7 +985,7 @@ namespace HalfAware.EditorTools
                 var way = Quaternion.AngleAxis(roll, fingers) * Vector3.up;
                 me.Script.acts = new[] { Hand(false, me.transform, place, fingers, way, V(1f, -0.7f, 0f), 0.4f, 0.3f) };
                 me.Pose(0f);
-                var see = Vector3.Dot(port.forward, (c.root.TransformPoint(eye) - port.position).normalized);
+                var see = Vector3.Dot(-port.forward, (c.root.TransformPoint(eye) - port.position).normalized);
                 if (see <= best) continue;
                 best = see;
                 back = way;
@@ -956,7 +998,7 @@ namespace HalfAware.EditorTools
             Do(me, A(StagedActor.Kind.Tremble, 0.9f, 0.1f, V(0.7f, 0f, 0f), 1f, 1.4f, 0.4f));
             // 入り始めると握りしめ、左の手で腕を掴んで止めようとする。やがて力が抜けて落ちる
             Do(me, Hand(false, me.transform, place, fingers, back, V(1f, -0.7f, 0f), 1.1f, 0.9f, 1.2f, 0.2f));
-            Do(me, new StagedActor.Act { kind = StagedActor.Kind.Reach, left = true, space = me.transform, a = grab + V(0.06f, -0.07f, -0.10f), b = V(1f, 0.25f, 0.1f), c = V(0f, -0.4f, 1f), d = V(-0.6f, -1f, 0f), curl = 0.9f, grip = 0.7f, at = 1.4f, rise = 0.25f, hold = 0.65f, fall = 0.4f, amount = 1f });
+            Do(me, new StagedActor.Act { kind = StagedActor.Kind.Reach, left = true, space = me.transform, a = grab + V(-0.03f, 0.045f, -0.12f), b = V(1f, -0.05f, 0.2f), c = V(0f, 0.8f, -0.6f), d = V(-0.6f, -1f, 0f), curl = 0.9f, grip = 0.7f, at = 1.4f, rise = 0.25f, hold = 0.65f, fall = 0.4f, amount = 1f });
             Do(me, Hand(false, me.transform, place + V(0.04f, -0.16f, -0.02f), fingers + V(0f, -0.5f, 0f), back, V(1f, -0.7f, 0f), 0.25f, 0.2f, 2.35f, 0.6f));
             Lamp(c.root, "Glint", at + V(0.15f, 0.40f, 0.25f), Hex(0xc4ccff), 0.55f, 1.6f);
             Swarm(c, "Stream", Mote(), new SwarmMesh.Spec
@@ -988,7 +1030,7 @@ namespace HalfAware.EditorTools
             var me = Stander(c, "Me", 0.18f, -1.85f, 0f);
             Do(me, A(StagedActor.Kind.Fall, -1f, 0f, V(90f, 0f, 0f)));
             // 姉妹がこちらを見た時に手を上げるが、届かずに落ちる
-            Vector3 rest = V(0.32f, 0.05f, 0.30f), ahead = V(-0.25f, 0f, 1f), up = V(0f, 1f, 0f), elbow = V(1f, 0.1f, -0.3f);
+            Vector3 rest = V(0.26f, 0.05f, 0.36f), ahead = V(-0.25f, 0f, 1f), up = V(0f, 1f, 0f), elbow = V(1f, 0.1f, -0.3f);
             Do(me, Hand(false, null, rest, ahead, up, elbow, 0.5f, 0.4f));
             Do(me, Hand(false, null, rest + V(-0.02f, 0.08f, 0.05f), ahead + V(0f, 0.25f, 0f), up, elbow, 0.1f, 0.05f, 2.3f, 0.4f));
             Do(me, Hand(false, null, rest + V(0.01f, 0f, 0.01f), ahead, up, elbow, 0.6f, 0.4f, 3.3f, 0.4f));
@@ -1009,10 +1051,10 @@ namespace HalfAware.EditorTools
             Runner(c, "Business_Female_02", 0.6f, 3.1f, new[] { V(9f, 0f, 11f), V(-6f, 0f, 11.4f), V(-12f, 0f, 11.4f) }, 16f);
             Runner(c, "Male_Adult_09", 0.8f, 3.5f, new[] { V(14f, 0f, 13.4f), V(-6f, 0f, 13.2f), V(-12f, 0f, 13.2f) });
             Swarm(c, "Motes", Mote(), Bank(110, 0.01f, 0.05f, V(0f, 0.6f, 2.2f), V(1.2f, 0.7f, 1.8f), V(0.02f, 0.05f, -0.05f), 0.08f, 51));
-            c.Look(V(0.12f, 0.24f, -0.42f), V(-0.1f, 0.75f, 8.6f), 31f, V(0f, -0.05f, 0f));
-            c.shot.fovTo = 27f;
-            c.shot.rollFrom = 32f;
-            c.shot.rollTo = 40f;
+            c.Look(V(0.06f, 0.27f, -0.12f), V(0.12f, 0.78f, 8.6f), 34f, V(0f, -0.05f, 0f));
+            c.shot.fovTo = 29f;
+            c.shot.rollFrom = -17f;
+            c.shot.rollTo = -24f;
             c.shot.even = false;
             c.shot.shake = 0.15f;
             c.shot.sky = Dusk(0.9f, 0.012f, 0.6f, 0x6e6468);

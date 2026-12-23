@@ -67,10 +67,14 @@ namespace HalfAware.EditorTools
                 {
                     if (cuts != null && Array.IndexOf(cuts, i + 1f) < 0) continue;
                     var cut = (PrologueCut)i;
+                    var fresh = true;
                     foreach (var k in at)
                     {
                         var clock = PrologueBeats.From(cut) + PrologueBeats.Length(cut) * k;
                         d.Apply(clock);
+                        // 出したばかりの人は、一度描くまで前の姿勢のまま写る
+                        if (fresh) CheckEnding.Grab(Path.Combine(dir, "warm.png"), () => d.Apply(clock));
+                        fresh = false;
                         var name = string.Format("p{0:00}_{1:000}.png", i + 1, Mathf.RoundToInt(k * 100f));
                         sb.AppendLine(name + " " + cut + " " + clock.ToString("F2") + ": " + CheckEnding.Grab(Path.Combine(dir, name), () => d.Apply(clock)));
                     }

@@ -346,6 +346,10 @@ namespace HalfAware
                     break;
                 case Kind.Fall:
                     rig.body.rotation = transform.rotation * Quaternion.Euler(act.a.x * w, act.a.y * w, act.a.z * w);
+                    // うつ伏せでは足の甲を寝かせる。立った足首のままだと、つま先が突っ張って腕立て伏せに見える
+                    if (act.a.x > 0f)
+                        foreach (var foot in new[] { Bone(HumanBodyBones.LeftFoot), Bone(HumanBodyBones.RightFoot) })
+                            if (foot != null && foot.childCount > 0) Point(foot, foot.GetChild(0), -rig.body.up + rig.body.forward * 0.15f, w * Mathf.Clamp01(act.a.x / 80f));
                     break;
                 case Kind.Tremble:
                     Tremble(act.a.x * w, t);
@@ -385,7 +389,7 @@ namespace HalfAware
             var head = Bone(HumanBodyBones.Head);
             if (head == null) return;
             var to = transform.InverseTransformDirection(at - head.position);
-            var right = Mathf.Clamp(Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, -75f, 75f);
+            var right = Mathf.Clamp(Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, -82f, 82f);
             var down = Mathf.Clamp(-Mathf.Atan2(to.y, new Vector2(to.x, to.z).magnitude) * Mathf.Rad2Deg, -40f, 45f);
             Nod(down * w, right * w, 0f);
         }
@@ -457,9 +461,9 @@ namespace HalfAware
             if (a == null || b == null || c == null) return;
             if (rig.mirrored) thigh.x = -thigh.x;
             Point(a, b, rig.body.rotation * thigh, w);
-            Point(b, c, rig.body.rotation * new Vector3(0f, -0.2f, -1f), w);
+            Point(b, c, rig.body.rotation * new Vector3(0f, -0.02f, -1f), w);
             var toe = c.childCount > 0 ? c.GetChild(0) : null;
-            if (toe != null) Point(c, toe, rig.body.rotation * new Vector3(0f, -0.75f, -0.5f), w);
+            if (toe != null) Point(c, toe, rig.body.rotation * new Vector3(0f, -0.35f, -0.95f), w);
         }
 
         static void Point(Transform bone, Transform child, Vector3 way, float w)
