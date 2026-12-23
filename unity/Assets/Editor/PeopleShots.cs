@@ -118,6 +118,9 @@ namespace HalfAware.EditorTools
             yield return Job("B9_ending", Ending);
             yield return Job("C_protagonist", ProtagonistMotion);
             yield return Job("C_dive", DiveMotion);
+            yield return Job("C_stance", Stances);
+            yield return Job("C_armchair", Armchairs);
+            yield return Job("C_settle", Settles);
             yield return Job("D_stats", Stats);
             yield return Job("E_blink_twin", () => Reunion(true));
             yield return Job("E_blink_woman", () => Garden(true));
@@ -418,6 +421,32 @@ namespace HalfAware.EditorTools
             BuildAlley.BuildMenu();
             if (!EditorSceneManager.SaveScene(scene, AlleyCopy, true)) throw new InvalidOperationException("路地裏の写しを保存できない");
             return AlleyCopy;
+        }
+
+        /// <summary>撮影に使う場面 4 の写し。リポジトリに入らないフォルダに置く</summary>
+        const string DiveCopy = "Assets/Models/generated/alley/PeopleShotsDive.unity";
+
+        /// <summary>
+        /// 場面 4 のシーン。人の立ち方は組み立てがシーンへ書くので、今のコードで組み直した写しを一度だけ作ってそれを撮る。
+        /// 組み立てはリポジトリのシーンへ保存するので、保存する前の中身へ戻す。組み直すときは写しを消す
+        /// </summary>
+        static string DiveScene()
+        {
+            if (File.Exists(DiveCopy)) return DiveCopy;
+            var kept = File.ReadAllBytes(BuildDive.ScenePath);
+            try
+            {
+                EditorSceneManager.OpenScene(BuildDive.ScenePath, OpenSceneMode.Single);
+                BuildDive.BuildMenu();
+                if (!EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), DiveCopy, true)) throw new InvalidOperationException("場面 4 の写しを保存できない");
+            }
+            finally
+            {
+                EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                File.WriteAllBytes(BuildDive.ScenePath, kept);
+                AssetDatabase.ImportAsset(BuildDive.ScenePath);
+            }
+            return DiveCopy;
         }
 
         static GameObject DivePerson(RocketboxMemory m)
@@ -848,7 +877,7 @@ namespace HalfAware.EditorTools
 
         static void Dive()
         {
-            EditorSceneManager.OpenScene(BuildDive.ScenePath, OpenSceneMode.Single);
+            EditorSceneManager.OpenScene(DiveScene(), OpenSceneMode.Single);
             var roster = AssetDatabase.LoadAssetAtPath<DiveRoster>(BuildDive.RosterPath);
             var takes = GameObject.Find("Dive").transform.Find("Takes");
             var n = 0;
@@ -1278,12 +1307,124 @@ namespace HalfAware.EditorTools
 
         static GameObject DiveMember(string id)
         {
-            return TakeFrom(BuildDive.ScenePath, () =>
+            return TakeFrom(DiveScene(), () =>
             {
                 foreach (var m in Object.FindObjectsByType<PersonMotion>(FindObjectsInactive.Include, FindObjectsSortMode.InstanceID))
                     if (!m.Seated && CheckDivePeople.PersonId(m.transform) == id) return m.gameObject;
                 return null;
             });
+        }
+
+        /// <summary>居間の肘掛け椅子に座る二人を、記憶の中で前・斜め・横から撮る（記憶 9 のエレナと、記憶 16 で座り終えたジョルジョ）</summary>
+        static void Armchairs()
+        {
+            foreach (var pair in new[] { new KeyValuePair<int, string>(8, "Wife"), new KeyValuePair<int, string>(15, "Husband") })
+            {
+                EditorSceneManager.OpenScene(DiveScene(), OpenSceneMode.Single);
+                var roster = AssetDatabase.LoadAssetAtPath<DiveRoster>(BuildDive.RosterPath);
+                var take = GameObject.Find("Dive").transform.Find("Takes").Find(pair.Key.ToString());
+                using (new CheckDiveSky.Stage(roster[pair.Key].place, pair.Key))
+                {
+                    var who = take.Find(pair.Value);
+                    foreach (var mover in take.GetComponentsInChildren<Mover>(true)) mover.Play(mover.Until + 1f);
+                    foreach (var motion in take.GetComponentsInChildren<PersonMotion>(true)) AsPlayed(motion);
+                    var it = who.GetComponent<PersonMotion>();
+                    if (it.CanShift)
+                    {
+                        it.Shift(1f);
+                        AsPlayed(it);
+                    }
+                    Fresh(take);
+                    var ahead = it.Body.forward;
+                    var mid = it.Body.position + ahead * 0.25f;
+                    mid.y = who.position.y + 0.65f;
+                    var row = new List<Texture2D>();
+                    foreach (var yaw in new[] { 0f, 50f, 90f, -50f })
+                    {
+                        var eye = mid + Round(ahead, yaw) * 1.35f + Vector3.up * 0.35f;
+                        row.Add(Crop(Look(eye, Toward(eye, mid), true), 960));
+                    }
+                    Save(Join(row), "C_armchair_" + pair.Key + "_detail");
+                }
+            }
+        }
+
+        /// <summary>
+        /// 歩いて来た人が止まって立ち方へ戻るまで、立ち方から歩き出すまで。再生と同じ刻みで進め、12 分の 1 秒ごとの 1 こまを並べる。
+        /// 上の段が歩き出し、下の段が止まる所
+        /// </summary>
+        static void Settles()
+        {
+            foreach (var m in RocketboxMemory.All)
+            {
+                if (m.Stance == 0) continue;
+                var id = m.Id;
+                var who = TakeFrom(DiveScene(), () =>
+                {
+                    foreach (var one in Object.FindObjectsByType<PersonMotion>(FindObjectsInactive.Include, FindObjectsSortMode.InstanceID))
+                        if (one.Stance && CheckDivePeople.PersonId(one.transform) == id) return one.gameObject;
+                    return null;
+                });
+                var motion = who.GetComponent<PersonMotion>();
+                using (var rig = new FaceStudy.Rig(FaceStudy.Lighting.Soft))
+                {
+                    var p = Stand(who, rig);
+                    motion.Restart();
+                    motion.Late();
+                    var rows = new List<Texture2D>[] { new List<Texture2D>(), new List<Texture2D>() };
+                    var speed = motion.Natural;
+                    // 1 秒立つ、2 秒歩く、1 秒立つ
+                    for (var i = 0; i < 48; i++)
+                    {
+                        if (i >= 12 && i < 36) who.transform.position += who.transform.forward * speed * PersonMotion.Tick;
+                        TickOnce(motion, PersonMotion.Tick);
+                        var r = i >= 11 && i < 19 ? 0 : i >= 35 && i < 43 ? 1 : -1;
+                        if (r < 0) continue;
+                        var at = new Vector3(motion.Body.position.x, p.mid.y, motion.Body.position.z);
+                        rig.Place(at + Round(who.transform.forward, -40f) * 1.6f, at);
+                        rows[r].Add(Crop(Frame(rig.Camera, false), 300));
+                    }
+                    Save(Join(rows[0], rows[1]), "C_settle_" + id + "_game");
+                }
+            }
+        }
+
+        /// <summary>
+        /// 一人ずつの立ち方。場面 4 に置いた形（持ち物も持たせたまま）で、全身を前・左前・左・後ろから撮る。
+        /// 立つ人がいなければ座る人を撮る
+        /// </summary>
+        static void Stances()
+        {
+            var n = 0;
+            foreach (var m in RocketboxMemory.All)
+            {
+                n++;
+                var id = m.Id;
+                var who = TakeFrom(DiveScene(), () =>
+                {
+                    PersonMotion best = null;
+                    foreach (var one in Object.FindObjectsByType<PersonMotion>(FindObjectsInactive.Include, FindObjectsSortMode.InstanceID))
+                    {
+                        if (CheckDivePeople.PersonId(one.transform) != id) continue;
+                        if (best == null || (one.Stance && !best.Stance) || (!one.Seated && best.Seated)) best = one;
+                    }
+                    return best != null ? best.gameObject : null;
+                });
+                using (var rig = new FaceStudy.Rig(FaceStudy.Lighting.Soft))
+                {
+                    var p = Stand(who, rig);
+                    foreach (var detail in new[] { false, true })
+                    {
+                        var row = new List<Texture2D>();
+                        foreach (var yaw in new[] { 0f, -40f, -90f, 180f })
+                        {
+                            rig.Place(p.mid + Round(who.transform.forward, yaw) * 1.6f, p.mid);
+                            row.Add(Crop(Frame(rig.Camera, detail), detail ? 660 : 330));
+                        }
+                        Save(Join(row), string.Format("C_stance{0:00}_{1}", n, id) + (detail ? "_detail" : "_game"));
+                    }
+                }
+            }
         }
 
         /// <summary>場面 4 の代表。子ども・大人・年寄りの、立ち 4 コマと歩き 4 コマ</summary>
@@ -1311,12 +1452,14 @@ namespace HalfAware.EditorTools
         // ---- E. 瞬き ----------------------------------------------------------------
 
         /// <summary>人の動きだけをこまの頭まで進める。演出の時計は止めておく</summary>
-        static void TickOnce(PersonMotion motion)
+        static void TickOnce(PersonMotion motion) { TickOnce(motion, Dt); }
+
+        static void TickOnce(PersonMotion motion, float dt)
         {
             var from = motion.Ticks;
             for (var i = 0; i < 30 && motion.Ticks == from; i++)
             {
-                motion.Step(Dt);
+                motion.Step(dt);
                 motion.Late();
             }
         }
