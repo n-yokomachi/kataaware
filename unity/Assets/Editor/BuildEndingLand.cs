@@ -42,13 +42,15 @@ namespace HalfAware.EditorTools
             public float rough;
             /// <summary>環の区切りの枚数。前は <c>slices × 20 - 70</c> m まで敷く</summary>
             public int slices;
+            /// <summary>雲の影の絵 1 枚ぶんの大きさ。m。0 なら影を落とさない</summary>
+            public float cloud;
             public DriveSky sky;
         }
 
         // ---- 時刻ごとの空と光（どれも仮置き） ----------------------------------------------
         //
         // 日の向き（aim）は光の進む向き。y が 330 なら後ろの右から差す（前を向いた目にも右の窓から見る目にも、日の当たった面が手前を向く）。
-        // 朝の森だけは前の右から差す。車内へ木漏れ日を入れるため。
+        // 朝の森と海辺は前の右から差す。森は車内へ木漏れ日を入れるため、海辺は照り返しを右の窓に入れるため。
         // 帯を進むほど日が回って低くなり、夕暮れで前の左から橙に差し、夜は月（前の右）と前照灯と計器の灯りだけ
 
         /// <summary>
@@ -64,11 +66,14 @@ namespace HalfAware.EditorTools
             lift = new Color(0.55f, 0.60f, 0.64f), ground = new Color(0.26f, 0.25f, 0.18f), beam = 0f,
         };
 
-        /// <summary>2. 昼前の海辺。日が高く、空が青い。霞は薄く、水平線で空に溶ける</summary>
+        /// <summary>
+        /// 2. 昼前の海辺。日が高く、空が青い。霞は薄く、水平線で空に溶ける。
+        /// 日は前の右 62 度。既定の向きでも右の窓の中に、海のきらめきの帯が入る
+        /// </summary>
         public static readonly DriveSky LateMorningCoast = new DriveSky
         {
             sky = new Color(0.52f, 0.70f, 0.90f), haze = new Color(0.78f, 0.85f, 0.90f), density = 0.0028f, mist = true,
-            sun = new Color(1.00f, 0.97f, 0.90f), power = 2.4f, aim = new Vector3(56f, 320f, 0f),
+            sun = new Color(1.00f, 0.97f, 0.90f), power = 2.4f, aim = new Vector3(42f, 242f, 0f),
             lift = new Color(0.58f, 0.66f, 0.76f), ground = new Color(0.30f, 0.30f, 0.26f), beam = 0f,
         };
 
@@ -100,7 +105,7 @@ namespace HalfAware.EditorTools
         public static readonly DriveSky DuskBeech = new DriveSky
         {
             sky = new Color(0.86f, 0.62f, 0.44f), haze = new Color(0.80f, 0.56f, 0.40f), density = 0.006f, mist = true,
-            sun = new Color(1.00f, 0.62f, 0.34f), power = 2.2f, aim = new Vector3(8f, 150f, 0f),
+            sun = new Color(1.00f, 0.62f, 0.34f), power = 2.2f, aim = new Vector3(7f, 150f, 0f),
             lift = new Color(0.40f, 0.34f, 0.38f), ground = new Color(0.20f, 0.14f, 0.10f), beam = 0f,
         };
 
@@ -110,7 +115,7 @@ namespace HalfAware.EditorTools
         public static readonly DriveSky NightLake = new DriveSky
         {
             sky = new Color(0.050f, 0.070f, 0.130f), haze = new Color(0.060f, 0.080f, 0.140f), density = 0.0025f, mist = true,
-            // 月の明かりは月の円（遠景。前の右 22 度・11 度の高さ）から差す。湖の艶の照り返しが月の光の道と重なる
+            // 月の明かりは月の円（遠景。前の右 22 度・11 度の高さ）から差す。湖のきらめき（HalfAware/Sea）がこの向きへ伸びて、光の道になる
             sun = new Color(0.62f, 0.70f, 0.95f), power = 0.40f, aim = new Vector3(11f, 202f, 0f),
             lift = new Color(0.16f, 0.19f, 0.28f), ground = new Color(0.05f, 0.06f, 0.08f), beam = 0.22f,
         };
@@ -124,10 +129,10 @@ namespace HalfAware.EditorTools
         public static readonly Leg[] Route =
         {
             new Leg { name = "村の近くの森（朝）", scene = Scene.Forest, from = 0f, speed = 9f, rough = 2.5f, slices = 9, sky = MorningForest },
-            new Leg { name = "海辺の崖の道（昼前）", scene = Scene.Coast, from = 36.0f, speed = 11f, rough = 2.0f, slices = 12, sky = LateMorningCoast },
-            new Leg { name = "ヒースの荒野（昼）", scene = Scene.Moor, from = 76.95f, speed = 11f, rough = 2.5f, slices = 12, sky = NoonMoor },
-            new Leg { name = "麦畑の丘の一本道（昼過ぎ）", scene = Scene.Wheat, from = 104.45f, speed = 11f, rough = 3.0f, slices = 12, sky = AfternoonWheat },
-            new Leg { name = "石垣と羊の丘（夕方前）", scene = Scene.Pasture, from = 128.85f, speed = 10f, rough = 2.5f, slices = 12, sky = LateAfternoonPasture },
+            new Leg { name = "海辺の崖の道（昼前）", scene = Scene.Coast, from = 36.0f, speed = 11f, rough = 2.0f, slices = 12, cloud = 260f, sky = LateMorningCoast },
+            new Leg { name = "ヒースの荒野（昼）", scene = Scene.Moor, from = 76.95f, speed = 11f, rough = 2.5f, slices = 12, cloud = 300f, sky = NoonMoor },
+            new Leg { name = "麦畑の丘の一本道（昼過ぎ）", scene = Scene.Wheat, from = 104.45f, speed = 11f, rough = 3.0f, slices = 12, cloud = 260f, sky = AfternoonWheat },
+            new Leg { name = "石垣と羊の丘（夕方前）", scene = Scene.Pasture, from = 128.85f, speed = 10f, rough = 2.5f, slices = 12, cloud = 200f, sky = LateAfternoonPasture },
             new Leg { name = "ブナの並木（夕暮れ）", scene = Scene.Beech, from = 159.45f, speed = 10f, rough = 1.0f, slices = 9, sky = DuskBeech },
             new Leg { name = "湖沿いの道（夜）", scene = Scene.Lake, from = 183.6f, speed = 9f, rough = 1.0f, slices = 12, sky = NightLake },
         };
@@ -548,15 +553,6 @@ namespace HalfAware.EditorTools
             m.SetColor("_BaseColor", Color.white);
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.08f);
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
-            EditorUtility.SetDirty(m);
-            return m;
-        }
-
-        /// <summary>水（海と湖）。色と、細かい波の明暗の絵（<see cref="WaterTexture"/>）。艶で日の照り返しを拾う</summary>
-        static Material WaterMat()
-        {
-            var m = Lit("EndingWater", new Color(0.10f, 0.30f, 0.38f), 0.80f);
-            m.SetTexture("_BaseMap", WaterTexture());
             EditorUtility.SetDirty(m);
             return m;
         }

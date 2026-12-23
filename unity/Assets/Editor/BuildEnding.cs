@@ -622,6 +622,7 @@ namespace HalfAware.EditorTools
             // 組み上がった場面の見え方: 明けて走っている所（黒は掛けない）
             var beats = new EndingBeats();
             d.Apply(beats.openFade + 0.5f);
+            BuildEndingLand.Clouded(sun, world).Shine();
             var c = cover != null ? cover.GetComponent<Image>() : null;
             if (c != null) { c.color = Color.black; c.enabled = true; }
         }

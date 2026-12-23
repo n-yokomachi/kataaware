@@ -107,6 +107,7 @@ Shader "HalfAware/Foliage"
             #pragma multi_compile_fog
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile_fragment _ _LIGHT_COOKIES
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
@@ -148,6 +149,10 @@ Shader "HalfAware/Foliage"
                 half3 n = normalize(i.normalWS);
                 float4 shadowCoord = TransformWorldToShadowCoord(i.positionWS);
                 Light sun = GetMainLight(shadowCoord);
+            #if defined(_LIGHT_COOKIES)
+                // 雲の影（CloudShade）
+                sun.color *= SampleMainLightCookie(i.positionWS);
+            #endif
                 half ndl = dot(n, sun.direction);
                 half wrapped = saturate((ndl + _Wrap) / (1.0 + _Wrap));
                 half lit = sun.shadowAttenuation * sun.distanceAttenuation;

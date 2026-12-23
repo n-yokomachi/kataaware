@@ -57,6 +57,12 @@ Shader "HalfAware/SunHaze"
                 Varyings o;
                 o.positionWS = TransformObjectToWorld(v.positionOS.xyz);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
+                // いちばん奥に描く。カメラの奥行き（エンディングは 400 m）で切られず、遠い稜線の後ろにも回る
+            #if UNITY_REVERSED_Z
+                o.positionCS.z = o.positionCS.w * 1e-6;
+            #else
+                o.positionCS.z = o.positionCS.w * (1.0 - 1e-6);
+            #endif
                 return o;
             }
 

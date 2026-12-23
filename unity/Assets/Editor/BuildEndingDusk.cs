@@ -220,9 +220,9 @@ namespace HalfAware.EditorTools
         // ---- 遠景 --------------------------------------------------------------------------
 
         /// <summary>
-        /// 帯 6 の遠景。夕日を受けた畑の斜面と、前の左の低い所の沈みかけた日の円（幹のあいだから覗く）
+        /// 帯 6 の遠景。夕日を受けた畑の斜面。沈みかけた日の円は、日の方の靄（<see cref="Air"/>）が前の左の低い所に描く
         /// </summary>
-        static void DuskBackdrop(Paint p, Paint glow, Bank trees, System.Random rnd)
+        static void DuskBackdrop(Paint p, Bank trees, System.Random rnd)
         {
             var az = Fields(-100f, 100f, 9f, 0.6f, rnd);
             var us = Fields(0f, 1f, 0.18f, 0.02f, rnd);
@@ -245,8 +245,6 @@ namespace HalfAware.EditorTools
                 for (var q = 0; q < 3; q++)
                     Plant(trees, (q & 1) == 0 ? F.Oak : F.Beech, at + new Vector3((float)rnd.NextDouble() * 12f - 6f, -1f, (float)rnd.NextDouble() * 12f - 6f), 2.4f, (float)rnd.NextDouble() * 180f, Vector3.zero);
             }
-            // 沈みかけた日。日の差す向き（DuskBeech の aim の逆）の、少し下
-            Disc(glow, -30f, 6.5f, 300f, 7f, Swatch.Dusk);
         }
 
         /// <summary>半径 radius の円弧（方位 from〜to）に、高さ y0〜y1 の帯を立てる。原点を向く</summary>
@@ -261,22 +259,6 @@ namespace HalfAware.EditorTools
                 var d1 = new Vector3(Mathf.Sin(a1), 0f, Mathf.Cos(a1)) * radius;
                 var mid = (d0 + d1) * 0.5f;
                 Face4(glow, d0 + Vector3.up * y0, d1 + Vector3.up * y0, d1 + Vector3.up * y1, d0 + Vector3.up * y1, -mid, col);
-            }
-        }
-
-        /// <summary>方位 deg・高さ elev（度）・隔たり dist の、原点を向く円（半径 radius）</summary>
-        static void Disc(Paint glow, float deg, float elev, float dist, float radius, Swatch col)
-        {
-            var dir = Quaternion.Euler(-elev, deg, 0f) * Vector3.forward;
-            var centre = dir * dist;
-            var right = Vector3.Cross(Vector3.up, dir).normalized;
-            var up = Vector3.Cross(dir, right).normalized;
-            const int n = 20;
-            for (var i = 0; i < n; i++)
-            {
-                var a0 = 2f * Mathf.PI * i / n;
-                var a1 = 2f * Mathf.PI * (i + 1) / n;
-                glow.Tri(centre, centre + (right * Mathf.Cos(a1) + up * Mathf.Sin(a1)) * radius, centre + (right * Mathf.Cos(a0) + up * Mathf.Sin(a0)) * radius, col);
             }
         }
 
@@ -313,7 +295,7 @@ namespace HalfAware.EditorTools
                     Face4(glow, p0 - side, p0 + side, p1 + side, p1 - side, Vector3.up, Swatch.LampDim);
                 }
             }
-            Moon(glow, rnd);
+            Moon(glow);
             Stars(glow, rnd);
         }
     }

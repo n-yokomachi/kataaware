@@ -131,6 +131,7 @@ Shader "HalfAware/Wheat"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_fog
+            #pragma multi_compile_fragment _ _LIGHT_COOKIES
             // 家と木と車の影を畑に落とす。影の縁はぼかさない（読むのは 1 回）
             #pragma multi_compile_fragment _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
 
@@ -207,6 +208,10 @@ Shader "HalfAware/Wheat"
                 clip(tex.a + Filling(i.far, i.uv.y) - _Cutoff);
                 half3 n = normalize(i.normalWS);
                 Light sun = GetMainLight();
+            #if defined(_LIGHT_COOKIES)
+                // 雲の影（CloudShade）
+                sun.color *= SampleMainLightCookie(i.positionWS);
+            #endif
                 half ndl = dot(n, sun.direction);
                 half wrapped = saturate((ndl + _Wrap) / (1.0 + _Wrap));
                 // 絵の rgb は明暗だけ。平均が 0.5 になるよう描いてあるので、2 倍して色に掛ける。

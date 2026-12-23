@@ -683,15 +683,6 @@ namespace HalfAware.EditorTools
             return m;
         }
 
-        /// <summary>海辺の帯の海。昼前の青。細かい波の明暗の絵を貼り、艶で日を拾う</summary>
-        static Material SeaMat()
-        {
-            var m = Lit("EndingSea", new Color(0.05f, 0.26f, 0.44f), 0.86f);
-            m.SetTexture("_BaseMap", WaterTexture());
-            EditorUtility.SetDirty(m);
-            return m;
-        }
-
         /// <summary>make-ending.py の描いた絵の取り込み。cutout ならアトラス（α で抜く・ミップで被覆を保つ）、でなければ光の筋（切り詰め）</summary>
         static Texture2D Atlas(string path, bool cutout)
         {
