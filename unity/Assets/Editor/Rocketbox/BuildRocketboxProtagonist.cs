@@ -906,8 +906,17 @@ namespace HalfAware.EditorTools.Rocketbox
             return t;
         }
 
-        /// <summary>URP の Lit。環境の映り込みは切る（場面の空の色が髪や目に乗るため）</summary>
-        public static Material Lit(string name, Texture tex, float smooth, bool clip)
+        /// <summary>
+        /// 近くで見る人物のマテリアル（<see cref="PersonMaterial"/>）。clip は髪の房とまつ毛で、影を落とさない（casts で変えられる）。
+        /// 滑らかさは値だけ残る（人物のシェーダーは目の玉のほかに照り返しを持たない）
+        /// </summary>
+        public static Material Lit(string name, Texture tex, float smooth, bool clip, bool casts = false)
+        {
+            return PersonMaterial.Put(PlainLit(name, tex, smooth, clip), casts || !clip);
+        }
+
+        /// <summary>URP の Lit。路地裏の群衆に使う。環境の映り込みは切る（場面の空の色が髪や目に乗るため）</summary>
+        public static Material PlainLit(string name, Texture tex, float smooth, bool clip)
         {
             var m = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = name };
             m.SetTexture("_BaseMap", tex);
@@ -939,12 +948,12 @@ namespace HalfAware.EditorTools.Rocketbox
         }
 
         /// <summary>
-        /// 頭のマテリアル。Specular の流儀で、照り返しの強さと滑らかさを絵（spec）で持つ。
-        /// 髪の所は照り返しを 0 にする（長い髪の面が横の強い光で灰色のフードのように光るため）。肌は 0.04、目の玉は滑らか
+        /// 頭のマテリアル。照り返しの強さと滑らかさをテクスチャ（spec）で持つ。
+        /// 人物のシェーダーはこのうち滑らかさだけを読み、滑らかな所（目の玉）に艶を出す
         /// </summary>
         public static Material LitHead(string name, Texture tex, Texture spec, bool clip = false)
         {
-            var m = Lit(name, tex, 1f, false);
+            var m = PlainLit(name, tex, 1f, false);
             m.SetFloat("_WorkflowMode", 0f);
             m.EnableKeyword("_SPECULAR_SETUP");
             m.SetTexture("_SpecGlossMap", spec);
@@ -961,7 +970,7 @@ namespace HalfAware.EditorTools.Rocketbox
                 m.SetOverrideTag("RenderType", "TransparentCutout");
                 m.renderQueue = (int)RenderQueue.AlphaTest;
             }
-            return m;
+            return PersonMaterial.Put(m, true);
         }
 
         static void WritePainted(Color[] px, int n, string path, bool alpha, int maxSize)
@@ -990,6 +999,7 @@ namespace HalfAware.EditorTools.Rocketbox
 
         static void SaveMaterial(Material m, string path)
         {
+            PersonMaterial.TuneFor(m, path);
             var old = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (old != null)
             {
@@ -999,6 +1009,7 @@ namespace HalfAware.EditorTools.Rocketbox
                 // 描き直すたびに差分が出ないよう、列はシェーダーの既定（-1）のままにし、URP が新しいマテリアルで切る MotionVectors のパスも切る
                 old.renderQueue = m.rawRenderQueue;
                 old.SetShaderPassEnabled("MotionVectors", false);
+                PersonMaterial.CopyShadow(m, old);
                 old.SetOverrideTag("RenderType", m.GetTag("RenderType", false));
                 EditorUtility.SetDirty(old);
                 Object.DestroyImmediate(m);
