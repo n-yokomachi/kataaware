@@ -29,7 +29,7 @@ namespace HalfAware
     ///
     /// **会話は人を選んで進める。** 一行目（名を呼ぶ声）だけは記憶に入った瞬間に出る（下の「記憶の頭は流す」）。
     /// 二行目からは、次の会話の相手に目を留めて `話す` の案内で始め、
-    /// 一行ずつ E で送る。板はその人との会話が済んでから出す。決まりは
+    /// 一行ずつ E で送る（もう読んだ行は送らなくても流れる、<see cref="Say"/>）。板はその人との会話が済んでから出す。決まりは
     /// <see cref="DiveEntry.Exchanges"/> から <see cref="DiveEntry.MayDive"/> までが持っている。
     ///
     /// **E が効くのは三つだけ。** 次の会話の相手への `話す`、話しているあいだの送り、
@@ -115,6 +115,14 @@ namespace HalfAware
         [SerializeField] float reach = 1.6f;
         [Tooltip("行き先と主の足元の高さの差がこれを超えたら、横が近くても着いていない。m。階の違う真上と真下を分ける")]
         [SerializeField] float reachHigh = 1.2f;
+        [Tooltip("別の記憶でもう読んだ行はEで送らせずに流す。出しておく秒は1字あたりのこの秒に字数を掛けて決め、下限と上限の間に収める")]
+        [SerializeField] float skimPerLetter = 0.075f;
+        [SerializeField] float skimLeast = 1.2f;
+        [SerializeField] float skimMost = 3f;
+        [Tooltip("目を移す行（鳩の群れを見上げる行）を流す時、目が向き終えてから見ている秒。流す秒はこれより短くしない")]
+        [SerializeField] float skimLook = 1.2f;
+        [Tooltip("行が流れて替わった後、Eを受けない秒。流れる行を急いで押したEが、替わったばかりのまだ読んでいない行まで送らないようにする")]
+        [SerializeField] float skimGuard = 0.3f;
 
         [Header("振り向き")]
         [Tooltip("記憶の頭で声の主がこの角度より外にいれば、体の向きをこの角度の所まで近づけてから始める。度。声の主が画面の外に残る大きさにする")]
@@ -218,6 +226,10 @@ namespace HalfAware
         float turnAt;
         /// <summary>次に流す記憶の頭で、目を回すのを待つ秒。場面の頭の一度だけ</summary>
         float turnDelay;
+        /// <summary>これまでに帯へ出した行。別の記憶でもう読んだ行を流すのに使う</summary>
+        readonly DiveHeard heard = new DiveHeard();
+        /// <summary>いまの行を次へ送る時を決める時計。もう読んだ行は秒で流す</summary>
+        readonly DiveSkim skim = new DiveSkim();
 
         /// <summary>いま潜っている人。一覧での番号。動作確認から読む</summary>
         public int Current { get { return chain != null ? chain.Current : -1; } }
@@ -360,7 +372,7 @@ namespace HalfAware
                 if (press) Answer();
                 return;
             }
-            if (Talking) { Converse(press); return; }
+            if (Talking) { Converse(skim.Tick(dt, press, skimGuard)); return; }
             Call();
             Watch(dt);
             Choose(press);
@@ -435,6 +447,7 @@ namespace HalfAware
             done = replay ? talks.Length : 0;
             if (DiveEntry.AllDone(talks, done)) finished.Add(i);
             line = -1;
+            skim.Clear();
             hushed = false;
             pending = false;
             leading = false;
@@ -640,6 +653,8 @@ namespace HalfAware
         ///
         /// **一行目を薄い帯（<see cref="HudView.SetPassing"/>）で出さない。** 薄い帯は、声の主をプレイヤーが探して振り向くあいだ
         /// 勝手に消える行として作った。ここでは目を声の主へ向けてあるので、ふつうの会話と同じく E で送らせる。
+        /// **別の記憶でもう読んだ行でも、ここではEで送る。** 目が声の主へ向き終える前に行が消えないようにし、
+        /// 見回しと歩きが戻る時をプレイヤーが決める。読んだ事にはするので（<see cref="Read"/>）、この先の会話で同じ行は流れる。
         /// 記憶 0 の母で入れた形を、「メイの時と同じように、記憶に潜った時最初に話しかけてきた人に視線を合わせるようにして」
         /// （オーナー、2026-09-27）で全部の記憶へ広げた
         /// </summary>
@@ -651,6 +666,7 @@ namespace HalfAware
             leading = true;
             hushed = true;
             spoken = 1;
+            Read(0);
             ConsoleLog.Said(entry.said[0].line);
             if (hud != null) hud.SetSubtitle(entry.said[0].line, SubtitleKind.Line, true);
             Settle(who);
@@ -958,6 +974,7 @@ namespace HalfAware
             if (calling == null) { Hush(); return; }
             if (spoken > 0) return;
             spoken = 1;
+            Read(0);
             ConsoleLog.Said(calling);
             if (hud != null) hud.SetPassing(calling);
         }
@@ -986,14 +1003,45 @@ namespace HalfAware
             Say();
         }
 
-        /// <summary>いまの行を帯に出す。場面 1・2・3・8 と同じ帯で、E で送るまで出しておく</summary>
+        /// <summary>
+        /// いまの行を帯に出す。場面1・2・3・8と同じ帯で、Eで送るまで出しておく。
+        ///
+        /// **もう読んだ行は、送らせずに流す。** 同じ場所と同じ時刻を別の人から見る記憶は同じ行を持つ
+        /// （十六人を渡ると202行のうち74行が重なる）。同じ会話をEで送り直させない。
+        /// 記憶の頭の名を呼ぶ声だけは、もう読んだ行でもEで送る（<see cref="Lead"/>）。
+        /// もう読んだ行は薄い帯（<see cref="HudView.SetPassing"/>）に出して <see cref="Skim"/> 秒で次へ進める（<see cref="DiveSkim"/>）。Eを押せばすぐ進む。
+        /// 人の動きの合図（<see cref="spoken"/>）と目を移す先は、流す行でも同じに出す
+        /// </summary>
         void Say()
         {
             var at = talks[done].lines[line];
+            var said = entry.said[at];
             spoken = Mathf.Max(spoken, at + 1);
-            ConsoleLog.Said(entry.said[at].line);
-            if (hud != null) hud.SetSubtitle(entry.said[at].line, SubtitleKind.Line, true);
-            Glance(entry.said[at].look);
+            var again = Read(at);
+            ConsoleLog.Said(said.line);
+            if (hud != null)
+            {
+                if (again) hud.SetPassing(said.line);
+                else hud.SetSubtitle(said.line, SubtitleKind.Line, true);
+            }
+            var turn = Glance(said.look);
+            skim.Show(again ? Skim(said, turn) : 0f);
+        }
+
+        /// <summary>
+        /// もう読んだ行 said を流す時に出しておく秒。
+        /// 目を移す行は、目が向き終える秒 turn の後に <see cref="skimLook"/> 秒は見ていられるようにする
+        /// </summary>
+        float Skim(Said said, float turn)
+        {
+            var seconds = DiveHeard.Seconds(said.line, skimPerLetter, skimLeast, skimMost);
+            return turn > 0f ? Mathf.Max(seconds, turn + skimLook) : seconds;
+        }
+
+        /// <summary>at 行目を読んだことにする。この行をもう読んでいたなら true</summary>
+        bool Read(int at)
+        {
+            return !heard.Add(entry.said[at].line);
         }
 
         /// <summary>
@@ -1001,18 +1049,19 @@ namespace HalfAware
         ///
         /// **「見て！　鳩がいっせいに飛んだ」では群れを見上げて追う**（記憶 2・3）。話している間は相手の顔に目が留まるので、
         /// 鳩が空へ散る所を見られなかった（2026-09-27）。この行が出たら目を 1 秒かけて群れの真ん中へ上げ、飛ぶのに付いて追い、
-        /// 次の行で相手の顔へ戻す。群れはこの行で飛び立つ（鳩の Mover の合図）
+        /// 次の行で相手の顔へ戻す。群れはこの行で飛び立つ（鳩の Mover の合図）。
+        /// 目を移した時は、向き終えるまでの秒を返す。移さなければ0
         /// </summary>
-        void Glance(string what)
+        float Glance(string what)
         {
             var group = string.IsNullOrEmpty(what) || take == null ? null : take.transform.Find(what);
             if (group == null)
             {
-                if (glanced == null) return;
+                if (glanced == null) return 0f;
                 glanced = null;
                 var who = Partner(done);
                 if (who != null) Attend(who, PlayerController.FaceSeconds);
-                return;
+                return 0f;
             }
             glanced = group;
             flock = group.GetComponentsInChildren<Pigeon>(true);
@@ -1023,7 +1072,7 @@ namespace HalfAware
                 flockPoint = go.transform;
             }
             Track();
-            Attend(flockPoint, PlayerController.FaceSeconds);
+            return Attend(flockPoint, PlayerController.FaceSeconds);
         }
 
         /// <summary>
@@ -1066,6 +1115,7 @@ namespace HalfAware
             line++;
             if (line < talks[done].lines.Length) { Say(); return; }
             line = -1;
+            skim.Clear();
             done++;
             if (DiveEntry.AllDone(talks, done) && chain != null) finished.Add(chain.Current);
             glanced = null;
@@ -1660,6 +1710,8 @@ namespace HalfAware
             public string[] names = new string[0];
             /// <summary>会話を全部終えた記憶（<see cref="finished"/>）。一覧の番号</summary>
             public int[] finished = new int[0];
+            /// <summary>これまでに帯へ出した行の文（<see cref="DiveHeard.Lines"/>）</summary>
+            public string[] heard = new string[0];
         }
 
         /// <summary>movers の並びの名前。記憶の下の道筋（<see cref="Names"/>）</summary>
@@ -1780,6 +1832,8 @@ namespace HalfAware
                 into.finished = new int[finished.Count];
                 finished.CopyTo(into.finished);
             }
+            // 読んだ行は増えるだけなので、数が同じなら中身も同じ
+            if (into.heard == null || into.heard.Length != heard.Count) into.heard = heard.Lines();
         }
 
         /// <summary>
@@ -1823,6 +1877,7 @@ namespace HalfAware
             chain = Retrace(roster.Count, cutAfter, m.path, path);
             finished.Clear();
             if (m.finished != null) foreach (var f in m.finished) finished.Add(f);
+            heard.Restore(m.heard);
             Shut();
             turnDelay = 0f;
             Play(chain.Current, false);

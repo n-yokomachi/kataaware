@@ -468,6 +468,25 @@ namespace HalfAware.Tests
             Assert.AreEqual(DiveDirector.Retrace(16, 8, back.path, null).Hops, chain.Hops);
         }
 
+        [Test]
+        public void TheDiveKeepsTheLinesRead()
+        {
+            var read = new DiveHeard();
+            read.Add("ハンナ「メイ！　忘れもの！　上がっておいで！」");
+            read.Add("カルラ「ルーカス！　戻りなさい」");
+            var memo = new DiveDirector.Memo { path = new[] { 0, 9 }, heard = read.Lines() };
+            var scene = new SceneMemo { parts = new[] { new MemoPart(DiveDirector.MemoryKey, JsonUtility.ToJson(memo)) } };
+            var back = JsonUtility.FromJson<DiveDirector.Memo>(ThroughTheStore(scene, 4, "Dive").Part(DiveDirector.MemoryKey));
+            var again = new DiveHeard();
+            again.Restore(back.heard);
+            Assert.AreEqual(2, again.Count);
+            Assert.IsTrue(again.Has("カルラ「ルーカス！　戻りなさい」"));
+
+            // 読んだ行を持たない頃のセーブは、空で戻る
+            var old = JsonUtility.FromJson<DiveDirector.Memo>("{\"path\":[0,9],\"clock\":3.0,\"spoken\":1,\"talked\":0}");
+            Assert.AreEqual(0, old.heard.Length);
+        }
+
         // ---- 場面 5（小休止） --------------------------------------------------
 
         [Test]

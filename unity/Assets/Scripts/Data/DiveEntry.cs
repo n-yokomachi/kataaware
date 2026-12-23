@@ -24,7 +24,7 @@ namespace HalfAware
     ///
     /// **会話は人を選んで進める。** 場所の点へ入ると出る作りは、いつ何が出るのか
     /// 読めないと差し戻された（設計書 2・7 節）。二行目からは、相手に目を留めて E で始め、
-    /// 一行ずつ E で送る。どの行を誰と交わすかを partner が持つ
+    /// 一行ずつ E で送る（もう読んだ行は送らなくても流れる、<see cref="DiveHeard"/>）。どの行を誰と交わすかを partner が持つ
     /// </summary>
     [Serializable]
     public struct Said
