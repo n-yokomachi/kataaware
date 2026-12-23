@@ -26,8 +26,13 @@ namespace HalfAware.EditorTools
         /// 映り込みのいちばん濃いときの明るさ（画面の色に重ねる明るさの倍率）。ガラスの反射らしく薄く
         /// </summary>
         const float ReflectionStrength = 0.35f;
-        /// <summary>映り込みの色の残し方（0 で灰色、1 で元の色）。肌の色、髪の黒、タンクトップの灰が分かる程度</summary>
-        const float ReflectionSaturation = 0.5f;
+        /// <summary>映り込みの色の残し方（0 で灰色、1 で元の色）。肌の色と煙草の火の色が分かる程度</summary>
+        const float ReflectionSaturation = 0.7f;
+        /// <summary>
+        /// 映り込みの明るい所を寝かせる強さ。写しに当たるのは映り込みの灯りだけで白く飛ぶ所が無いので弱くし、
+        /// 灯りの当たる口元と指を、手前の煙より明るく見せる
+        /// </summary>
+        const float ReflectionCompress = 0.8f;
         /// <summary>
         /// 写す範囲。鼻から胸の上まで（Mouth）か、髪から胸の上まで（Face）。二案を撮り比べて Face にした
         /// （オーナー「煙草の煙で顔や髪が良く見えない」。髪と目も枠に入れ、手と煙越しにぼんやり見せる）
@@ -264,7 +269,7 @@ namespace HalfAware.EditorTools
             // 唇に当てた形と脇に持った形の、指の間を狙う
             var hand = Lamp(root, "MirrorHandLamp", eye + ahead * 0.5f, mouth + player.right * 0.04f + Vector3.down * 0.045f, 13f, 3f, 1.2f, 0.5f);
             // 顔の輪郭の灯り: 目の高さを真ん中に、髪の上から顎まで。髪の黒と目がわずかに感じられる強さにとどめ、肩には届かせない
-            var outline = Lamp(root, "MirrorFaceLamp", eye + ahead * 0.6f, eye, 26f, 6f, 1.2f, 0.07f);
+            var outline = Lamp(root, "MirrorFaceLamp", eye + ahead * 0.6f, eye, 26f, 6f, 1.2f, 0.12f);
             // 火の光: 煙草の先から、指と唇へ。強さは吸う間合いに合わせて MirrorSmoking が変える
             var fire = Ember(tip);
             ms.FindProperty("emberLight").objectReferenceValue = fire;
@@ -504,7 +509,7 @@ namespace HalfAware.EditorTools
             go.transform.localPosition = new Vector3(0f, 0.004f, 0f);
             var l = go.AddComponent<Light>();
             l.type = LightType.Point;
-            l.range = 0.22f;
+            l.range = MirrorSmoking.EmberLightRange;
             l.intensity = MirrorSmoking.EmberLightDim;
             l.color = new Color(1f, 0.42f, 0.14f);
             l.shadows = LightShadows.None;
@@ -544,7 +549,7 @@ namespace HalfAware.EditorTools
             }
             m.shader = shader;
             m.SetFloat("_Strength", ReflectionStrength);
-            m.SetFloat("_Compress", 1.5f);
+            m.SetFloat("_Compress", ReflectionCompress);
             m.SetFloat("_Saturation", ReflectionSaturation);
             m.SetVector("_Edge", new Vector4(0.06f, 0.05f, 0f, 0f));
             m.SetVector("_Focus", new Vector4(0.5f, 0.65f, 0.7f, 0.8f));

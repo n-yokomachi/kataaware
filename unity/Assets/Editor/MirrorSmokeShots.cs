@@ -15,7 +15,7 @@ namespace HalfAware.EditorTools
     ///
     /// 自室（Room.unity）を開き、端末を調べた時の形（座った正面へ向き直した所。座った形のまま、ジャケットはまだ着ていない）にして、
     /// 写す範囲（鼻から胸の上・髪から胸の上）ごとに、映り込みが出てから <see cref="Times"/> 秒の四つの時刻で、
-    /// 座ってモニターを見る一人称の目からゲームの解像度で撮る（960×540。中は 320×180、標準のフィルター）。
+    /// 画面へ寄り切った一人称の目からゲームの解像度で撮る（960×540。中は 320×180、標準のフィルター）。
     /// 映り込みのカメラが撮る絵そのもの（板へ重ねる前）、腕が一人称の視界に入っていないことを見る広い一枚
     /// （モニターの全体と机の手前）、手と煙草の寄り（形を読むための、撮る間だけの灯りを足した絵）も撮る。
     ///
@@ -76,6 +76,8 @@ namespace HalfAware.EditorTools
                 foreach (TerminalReflection.Extent extent in Enum.GetValues(typeof(TerminalReflection.Extent)))
                 {
                     reflection.Range = extent;
+                    reflection.LeanTo(1f);
+                    var close = Quaternion.Euler(reflection.PitchTo(eye), look.eulerAngles.y, 0f);
                     var tag = extent.ToString().ToLowerInvariant();
                     // 部屋の一筋も同じ秒だけ流す（範囲ごとに、流れている形から始め直す）
                     var roomAt = 0f;
@@ -92,16 +94,17 @@ namespace HalfAware.EditorTools
                         reflection.Aim(eye, 1f);
                         reflection.RenderNow(true);
                         var name = string.Format("{0}_{1:0.0}s", tag, s).Replace('.', '_');
-                        if (!quick) sb.AppendLine(Eye(main, eye, look, Path.Combine(dir, name + "_eye.png")));
+                        if (!quick) sb.AppendLine(Eye(main, eye, close, TerminalReflection.CloseView, Path.Combine(dir, name + "_eye.png")));
                         sb.AppendLine(Target(reflection, Path.Combine(dir, name + "_mirror.png")));
                     }
                 }
-                // 広い一枚（腕と煙が一人称の視界に入っていないこと）。映り込みは出ている所（場面に保存してある写す範囲で）
+                // 広い一枚（腕と煙が一人称の視界に入っていないこと）。映り込みは出ている所で、画面へ寄る前（場面に保存してある写す範囲で）
                 reflection.Range = saved;
+                reflection.LeanTo(0f);
                 smoking.Rehearse(MirrorSmoking.StartAt + Times[1]);
                 reflection.Aim(eye, 1f);
                 reflection.RenderNow(true);
-                if (!quick) sb.AppendLine(Eye(main, eye, Quaternion.AngleAxis(WideDown, main.transform.right) * look, Path.Combine(dir, "wide_eye.png")));
+                if (!quick) sb.AppendLine(Eye(main, eye, Quaternion.AngleAxis(WideDown, main.transform.right) * look, main.fieldOfView, Path.Combine(dir, "wide_eye.png")));
                 // 手と煙草の寄り（形を読むための絵）
                 sb.AppendLine(Close(reflection, Path.Combine(dir, "close_front.png"), 0f, false));
                 sb.AppendLine(Close(reflection, Path.Combine(dir, "close_quarter.png"), 40f, false));
@@ -175,7 +178,7 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>一人称の目（目のカメラを写したもの）から、ゲームの解像度で撮る</summary>
-        static string Eye(Camera main, Vector3 at, Quaternion turn, string path)
+        static string Eye(Camera main, Vector3 at, Quaternion turn, float view, string path)
         {
             var go = new GameObject("MirrorSmokeEye") { hideFlags = HideFlags.HideAndDontSave };
             Texture2D shot = null;
@@ -185,6 +188,7 @@ namespace HalfAware.EditorTools
                 cam.enabled = false;
                 cam.CopyFrom(main);
                 cam.enabled = false;
+                cam.fieldOfView = view;
                 cam.GetUniversalAdditionalCameraData().renderPostProcessing = true;
                 go.transform.SetPositionAndRotation(at, turn);
                 shot = TitleShots.Steady(cam);

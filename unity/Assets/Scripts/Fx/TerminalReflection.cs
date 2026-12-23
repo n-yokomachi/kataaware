@@ -28,6 +28,11 @@ namespace HalfAware
     /// 上げた腕と煙は一人称の視界には入らない。映り込みの板は、ほかの映り込みのカメラに撮られないよう、その間は伏せる。
     /// 映り込みのカメラは <see cref="MirrorLayer"/> の物（写し・煙草・煙）だけを撮り、人の周りは画面の黒のまま（組み立ての設定。部屋も撮る形に戻せる）。
     ///
+    /// **映っている間、目は画面へ寄る。** 座った所から見る画面は小さく、口元のほくろが 1 画素に満たない。
+    /// 映り込みが出るのに合わせて視野を <see cref="CloseView"/> まで狭め、正面の画面を字幕の上いっぱいに見せる（<see cref="Lean"/>）。
+    /// 鏡へ顔を寄せた時と同じに、映る範囲も顔へ狭める（<see cref="CloseSpan"/>）。消える時に元の視野へ戻す。
+    /// 視線の向きは <see cref="TerminalSeat"/> が <see cref="PitchTo"/> へ向ける
+    ///
     /// 端末を調べた独白の 2 ページ目（「こうして画面の反射で自分の顔が見られるからだ。」。原稿 docs/scenario/01-room.md の注記）から、独白を読み終えるまでだけ浮かべる。
     /// ほかの時は映り込みのカメラを止め、画面は黒のまま
     /// </summary>
@@ -83,6 +88,8 @@ namespace HalfAware
         [SerializeField] int fromLine = FromPage;
         [Tooltip("浮かべるのと消すのにかける秒数")]
         [SerializeField] float fadeSeconds = 0.8f;
+        [Tooltip("画面へ寄るのにかける秒数と、戻るのにかける秒数")]
+        [SerializeField] Vector2 leanSeconds = new Vector2(2.6f, 1.2f);
         [Tooltip("映り込みを出す画面")]
         [SerializeField] Pane[] panes = new Pane[0];
         [Tooltip("主人公の体。向きの基準")]
@@ -122,16 +129,27 @@ namespace HalfAware
             return e == Extent.Face ? new Vector2(-0.14f, 0.21f) : new Vector2(0.035f, 0.23f);
         }
 
+        /// <summary>
+        /// 画面へ寄り切った時の、上の縁と下の縁に来る所の目からの下がり（m。上は負）。額の生え際から、顎の下に添えた手まで
+        /// </summary>
+        public static readonly Vector2 CloseSpan = new Vector2(-0.10f, 0.165f);
+
+        /// <summary>画面へ寄り切った時の、目のカメラの縦の視野（度）。正面の画面が、画面の縦の 7 割を占める</summary>
+        public const float CloseView = 34f;
+
+        /// <summary>寄り切った時に、正面の画面の真ん中を画面の真ん中からどれだけ上に見せるか（縦の割合）。下は字幕の帯が占める</summary>
+        const float CloseRise = 0.13f;
+
         /// <summary>範囲 e の、上の縁と下の縁から沈める幅（ScreenReflection の _Edge。uv）。Face は髪の上の縁を広めに沈める</summary>
         public static Vector4 Edge(Extent e)
         {
             return e == Extent.Face ? new Vector4(0.10f, 0.06f, 0f, 0f) : new Vector4(0.06f, 0.05f, 0f, 0f);
         }
 
-        /// <summary>範囲 e の、主役にする所（ScreenReflection の _Focus。真ん中の uv と半径）。Mouth は顎と首、Face は口元から目のあたり</summary>
+        /// <summary>範囲 e の、主役にする所（ScreenReflection の _Focus。真ん中の uv と半径）。Mouth は顎と首、Face は口元</summary>
         public static Vector4 Focus(Extent e)
         {
-            return e == Extent.Face ? new Vector4(0.5f, 0.55f, 0.75f, 0.85f) : new Vector4(0.5f, 0.65f, 0.7f, 0.8f);
+            return e == Extent.Face ? new Vector4(0.5f, 0.4f, 0.75f, 0.85f) : new Vector4(0.5f, 0.65f, 0.7f, 0.8f);
         }
 
         /// <summary>写す範囲。撮り比べるときに切り替える</summary>
@@ -151,6 +169,11 @@ namespace HalfAware
         static readonly int FocusId = Shader.PropertyToID("_Focus");
         MaterialPropertyBlock block;
         float level;
+        /// <summary>画面へ寄っている度合い（0〜1）。時間に比例する値</summary>
+        float lean;
+        /// <summary>寄る前の視野（度）と、寄っている目のカメラ。寄っていない時は null</summary>
+        float view;
+        Camera lens;
         /// <summary>煙草と煙を動かしているか（映っている間）</summary>
         bool smoked;
         /// <summary>撮る支度の中か</summary>
@@ -162,6 +185,29 @@ namespace HalfAware
 
         /// <summary>今の濃さ（0〜1）。動作確認から読む</summary>
         public float Level => level;
+
+        /// <summary>画面へ寄っている度合い（0〜1）。両端をなだらかにした値</summary>
+        public float Lean => Mathf.SmoothStep(0f, 1f, lean);
+
+        /// <summary>寄っている度合いを決める。エディタで撮るとき、<see cref="Aim"/> の前に呼ぶ</summary>
+        public void LeanTo(float amount)
+        {
+            lean = Mathf.Clamp01(amount);
+        }
+
+        /// <summary>目 eye から、寄り切った時の見下ろし（度。負で見上げる）。正面の画面が字幕の上に収まる向き</summary>
+        public float PitchTo(Vector3 eye)
+        {
+            return panes.Length > 0 && panes[0] != null && panes[0].screen != null ? PitchTo(eye, panes[0].screen.position) : 0f;
+        }
+
+        /// <summary>目 eye から、画面の真ん中 screen を画面の中ほどより上に見る見下ろし（度）</summary>
+        public static float PitchTo(Vector3 eye, Vector3 screen)
+        {
+            var to = (screen - eye).normalized;
+            var rise = Mathf.Atan(2f * CloseRise * Mathf.Tan(CloseView * 0.5f * Mathf.Deg2Rad));
+            return (rise - Mathf.Asin(Mathf.Clamp(to.y, -1f, 1f))) * Mathf.Rad2Deg;
+        }
 
         /// <summary>映り込みを出す画面（動作確認から読む）</summary>
         public IReadOnlyList<Pane> Panes => panes;
@@ -206,6 +252,8 @@ namespace HalfAware
             RenderPipelineManager.beginCameraRendering -= Begin;
             RenderPipelineManager.endCameraRendering -= End;
             Show(false);
+            lean = 0f;
+            Look();
         }
 
         void OnDestroy()
@@ -221,9 +269,28 @@ namespace HalfAware
             level = Mathf.MoveTowards(level, want, fadeSeconds > 0f ? Time.deltaTime / fadeSeconds : 1f);
             Show(level > 0f);
             Smoke(level > 0f);
+            var seconds = want > 0f ? leanSeconds.x : leanSeconds.y;
+            lean = Mathf.MoveTowards(lean, want, seconds > 0f ? Time.deltaTime / seconds : 1f);
+            Look();
             if (level <= 0f) return;
             var eye = flow.Player != null && flow.Player.Eye != null ? flow.Player.Eye.position : Camera.main.transform.position;
             Aim(eye, level);
+        }
+
+        /// <summary>寄っている度合いのとおりに、目のカメラの視野を狭める。戻りきったら元の値にして手を離す</summary>
+        void Look()
+        {
+            if (lens == null)
+            {
+                if (lean <= 0f) return;
+                var eye = flow != null && flow.Player != null ? flow.Player.Eye : null;
+                lens = eye != null ? eye.GetComponentInChildren<Camera>() : null;
+                if (lens == null) lens = Camera.main;
+                if (lens == null) return;
+                view = lens.fieldOfView;
+            }
+            lens.fieldOfView = Mathf.Lerp(view, CloseView, Lean);
+            if (lean <= 0f) lens = null;
         }
 
         /// <summary>映っている間だけ煙草と煙を動かす。出始めで始め（煙はもう漂っている形から）、消えきったら止める</summary>
@@ -255,7 +322,7 @@ namespace HalfAware
         {
             if (block == null) block = new MaterialPropertyBlock();
             var facing = body != null ? Quaternion.Euler(0f, body.eulerAngles.y, 0f) : Quaternion.identity;
-            var span = Span(extent);
+            var span = Vector2.Lerp(Span(extent), CloseSpan, Lean);
             foreach (var p in panes)
             {
                 if (p == null || p.screen == null || p.face == null || p.camera == null) continue;

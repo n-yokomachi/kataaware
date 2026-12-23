@@ -29,11 +29,11 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Compress: 1.5
+    - _Compress: 0.8
     - _EyeShade: 0.92
     - _FocusFloor: 0.65
     - _Lift: 0.3
-    - _Saturation: 0.5
+    - _Saturation: 0.7
     - _Strength: 0.35
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}

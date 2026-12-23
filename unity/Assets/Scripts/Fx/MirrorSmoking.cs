@@ -106,6 +106,8 @@ namespace HalfAware
         /// </summary>
         public const float EmberLightDim = 0.0003f;
         public const float EmberLightHot = 0.0022f;
+        /// <summary>火の光の届く範囲（m）。唇までは届き、手首から先の腕には届かない</summary>
+        public const float EmberLightRange = 0.14f;
 
         // ---- 煙草の先から立つ一筋
         /// <summary>粒を出す数。毎秒。隣の粒と重なって切れ目の無い筋に見えるだけ出す（<see cref="SmokePuffs"/> の一筋と同じ考え）</summary>

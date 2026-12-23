@@ -27,7 +27,7 @@ namespace HalfAware
         [SerializeField] SceneFlow flow;
         [Tooltip("座った形（確かめの撮影が使う。遊ぶ間は形を変えない）")]
         [SerializeField] SeatedPose pose;
-        [Tooltip("モニターの映り込み。消えきってから戻す")]
+        [Tooltip("モニターの映り込み。消えきって、寄った視野が戻りきってから見回しを返す")]
         [SerializeField] TerminalReflection reflection;
         [Tooltip("端末の調べる対象の id")]
         [SerializeField] string terminalId = "terminal";
@@ -108,7 +108,7 @@ namespace HalfAware
         {
             Wake();
             if (visit == null || !visit.Busy || flow == null || flow.Player == null) return;
-            visit.Tick(Time.deltaTime, flow.Talking, flow.Choosing, reflection != null && reflection.Level > 0f);
+            visit.Tick(Time.deltaTime, flow.Talking, flow.Choosing, reflection != null && (reflection.Level > 0f || reflection.Lean > 0f));
             if (visit.Frozen(flow.Talking, flow.Choosing)) flow.Freeze(ConnectDirector.FreezeMargin);
             // 戻す段は置き直さない（その向きのまま）
             if (visit.Now == SeatVisit.Phase.Going || visit.Now == SeatVisit.Phase.Reading) Place();
@@ -126,7 +126,10 @@ namespace HalfAware
             flow.Player.CanMove = false;
         }
 
-        /// <summary>向き直した度合いのとおりに、視線を置く。座ったままなので、体と目の高さと椅子は動かさない</summary>
+        /// <summary>
+        /// 向き直した度合いのとおりに、視線を置く。座ったままなので、体と目の高さと椅子は動かさない。
+        /// 映り込みが出ている間は、寄っていく正面の画面（<see cref="TerminalReflection.Lean"/>）へ見下ろす
+        /// </summary>
         void Place()
         {
             var player = flow.Player;
@@ -134,7 +137,9 @@ namespace HalfAware
             player.CanMove = false;
             player.CanLook = false;
             player.Yaw = Mathf.LerpAngle(fromYaw, seatYaw, k);
-            player.Pitch = Mathf.Lerp(fromPitch, seatPitch, k);
+            var pitch = Mathf.Lerp(fromPitch, seatPitch, k);
+            if (reflection != null && player.Eye != null) pitch = Mathf.Lerp(pitch, reflection.PitchTo(player.Eye.position), reflection.Lean);
+            player.Pitch = pitch;
         }
 
         /// <summary>
