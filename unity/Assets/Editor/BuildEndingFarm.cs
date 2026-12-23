@@ -335,6 +335,7 @@ namespace HalfAware.EditorTools
             if (s.index == 7) MoorCross(s, new Vector3(-6.8f, VergeY, 11f));
             if (s.index == 4) GrouseButts(s);
             Dale(s);
+            MoorMarks(s);
         }
 
         /// <summary>
@@ -712,6 +713,7 @@ namespace HalfAware.EditorTools
                 var y = WoldHeight(s, 1, d, s.Offset + 10f);
                 Gable(s.paint, new Vector3(d, y, 10f), 12f, 6.5f, 4.4f, 8f, 4f, Swatch.Honey, Swatch.StoneSlate);
             }
+            WoldMarks(s);
         }
 
         /// <summary>
@@ -925,6 +927,7 @@ namespace HalfAware.EditorTools
             switch (scene)
             {
                 case Scene.Moor:
+                    MoorFells(p, rnd);
                     // 尾根の向こうに尾根が重なる紫の荒野。升の幅は 3.125 度で、前の側（±100 度）に 64、後ろの両脇に 13 ずつ
                     const float step = 3.125f;
                     const int wing = 13;

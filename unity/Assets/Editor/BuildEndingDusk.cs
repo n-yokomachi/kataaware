@@ -180,6 +180,7 @@ namespace HalfAware.EditorTools
                     Swatch.RockDark, Swatch.RockDark, s.rnd, 0.4f);
             }
             if (s.index == 5) Jetty(s, 9f);
+            LakeMarks(s);
             // 湖の上の薄い靄。岸と平行な、水の上の低い帯（加算）
             for (var i = 0; i < 4; i++)
             {
@@ -270,6 +271,7 @@ namespace HalfAware.EditorTools
                     Face4(glow, p0 - side, p0 + side, p1 + side, p1 - side, Vector3.up, Swatch.LampDim);
                 }
             }
+            LakeShoreLights(p, glow, rnd);
             Moon(glow);
             Stars(glow, rnd);
             // 左の林の奥の丘。無いと、幹の間に地平の空の明るみが点々と覗く
