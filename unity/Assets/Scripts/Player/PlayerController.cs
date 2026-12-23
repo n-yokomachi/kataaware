@@ -197,6 +197,12 @@ namespace HalfAware
         public int ChoiceStep { get; private set; }
 
         /// <summary>
+        /// このフレームの歩く入力。x が左右で y が前後。-1から1。カーソルを掴んでいる間だけ読み、コンソールを開いている間と札を指している間は0。
+        /// 歩けない場面（<see cref="CanMove"/> が false）でも読むので、場面8の朝の道の運転がこれを使う
+        /// </summary>
+        public Vector2 MoveInput { get; private set; }
+
+        /// <summary>
         /// 座っている間、左右に振れる角度。度。片側の値。0 以下なら体ごと回れる。
         /// 立ち上がるときは ReleaseHead を呼んで、首の向きを体へ渡す
         /// </summary>
@@ -461,6 +467,7 @@ namespace HalfAware
             InteractPressed = false;
             LogStep = 0;
             ChoiceStep = 0;
+            MoveInput = Vector2.zero;
             PointerPressed = false;
             PointerReleased = false;
             // コンソールを開いている間は、歩く・見回す・調べる・送るを全部止める。
@@ -486,6 +493,7 @@ namespace HalfAware
                 InteractPressed = interact.WasPressedThisFrame();
                 if (InteractPressed) InteractHeld = true;
                 var stick = move.ReadValue<Vector2>();
+                MoveInput = stick;
                 ChoiceStep = SideStep(stick);
                 // 目を向けている間と、調べている間は、マウスで見回さない
                 if (CanLook && !LookHeld && !facing)
