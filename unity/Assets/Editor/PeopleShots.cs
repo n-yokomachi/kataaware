@@ -1339,7 +1339,7 @@ namespace HalfAware.EditorTools
                     var mid = it.Body.position + ahead * 0.25f;
                     mid.y = who.position.y + 0.65f;
                     var row = new List<Texture2D>();
-                    foreach (var yaw in new[] { 0f, 50f, 90f, -50f })
+                    foreach (var yaw in pair.Key == 8 ? new[] { 0f, -40f, -65f, -90f } : new[] { 0f, 50f, 90f, -50f })
                     {
                         var eye = mid + Round(ahead, yaw) * 1.35f + Vector3.up * 0.35f;
                         row.Add(Crop(Look(eye, Toward(eye, mid), true), 960));
