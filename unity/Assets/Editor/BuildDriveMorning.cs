@@ -18,9 +18,10 @@ namespace HalfAware.EditorTools
     {
         /// <summary>
         /// 日の方の靄が光る色。リニア。空の筒と、麦と畑の地の霧が同じ値を使う。
-        /// 塗り潰しの靄（リニアで 0.55 ほど）に加えて、日の方だけが白の手前まで上がる
+        /// w は後ろの空気の色を覆い隠す割合で、日の真ん前では靄の色の半分がこの光に替わる。
+        /// 覆わずに加えるだけだったときは、青い空に橙が乗って、日のまわりが藤色になった
         /// </summary>
-        static readonly Vector4 MorningGlow = new Vector4(0.42f, 0.27f, 0.10f, 0f);
+        static readonly Vector4 MorningGlow = new Vector4(0.64f, 0.46f, 0.20f, 0.5f);
 
         /// <summary>空の筒の半径。m。いちばん遠い畑の端（150 m）と一本木より外、カメラの奥（1000 m）より内</summary>
         const float HazeRadius = 420f;
@@ -42,10 +43,11 @@ namespace HalfAware.EditorTools
             var go = bank.Emit(band, "SunHaze", SunHazeMat(), false, Generated);
             if (go != null) go.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
 
-            // 客室。前は風防、後ろは荷室の手前まで。低い日が右の窓から左の内張りまで横切る
+            // 客室。前は風防、後ろは荷室の手前まで。低い日が右の窓から左の内張りまで横切る。
+            // 目が筋の中にあるので、濃いと窓の外までひと続きに灰色に霞み、家の影を抜けるたびに画面全体が明滅する
             SunAirKit.Place(band, "CabinAir", new Vector3(0f, 1.32f, -0.15f), Quaternion.identity, new Vector3(1.70f, 1.05f, 1.75f), new SunAirKit.Look
             {
-                tint = Color.white, density = 0.045f, forward = 0.45f, edge = 0.12f, motes = 90, gain = 0.7f, dot = 0.0011f,
+                tint = Color.white, density = 0.016f, forward = 0.45f, edge = 0.12f, motes = 90, gain = 0.7f, dot = 0.0011f,
             });
         }
 
@@ -53,7 +55,7 @@ namespace HalfAware.EditorTools
         {
             var m = Fresh("SunHaze", "HalfAware/SunHaze");
             m.SetVector("_SunHaze", MorningGlow);
-            m.SetVector("_Core", new Vector4(0.75f, 0.52f, 0.26f, 0f));
+            m.SetVector("_Core", new Vector4(0.70f, 0.54f, 0.28f, 0f));
             m.SetVector("_Disc", new Vector4(2.6f, 2.1f, 1.35f, 0f));
             m.SetFloat("_Size", 1.1f);
             // 雲（2950）の後。雲も靄の光の中にある
@@ -97,7 +99,7 @@ namespace HalfAware.EditorTools
             var tex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Ending/EndingMist.png");
             if (tex == null) Debug.LogWarning("靄の絵が無い: Assets/Textures/Ending/EndingMist.png");
             m.SetTexture("_BaseMap", tex);
-            m.SetColor("_BaseColor", new Color(0.150f, 0.128f, 0.092f, 1f));
+            m.SetColor("_BaseColor", new Color(0.125f, 0.104f, 0.068f, 1f));
             EditorUtility.SetDirty(m);
             return m;
         }
