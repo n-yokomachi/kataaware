@@ -67,8 +67,8 @@ namespace HalfAware
             return 0f;
         }
 
-        /// <summary>seconds 秒かける動きの、t 秒目の進み。両端をなだらかに</summary>
-        static float Ease(float t, float seconds)
+        /// <summary>seconds 秒かける動きの、t 秒目の進み。両端をなだらかに。仮眠の瞼（<see cref="NapBlink"/>）も同じ進みを使う</summary>
+        internal static float Ease(float t, float seconds)
         {
             return seconds > 0f ? Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / seconds)) : 1f;
         }
