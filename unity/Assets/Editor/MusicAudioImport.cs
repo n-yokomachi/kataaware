@@ -14,8 +14,7 @@ namespace HalfAware.EditorTools
     ///   読み込みの途中は長さが 0 と読めるので、MusicBed は長さを使わず、展開が済んでから鳴らす（<see cref="SoundLoad"/>）
     /// - 読み込みは裏で（Load In Background）。鳴らしたい時に読みが済んでいなければ、MusicBed が済むまで待ってからフェードを始める
     /// - 元のファイルはステレオ 44.1 kHz。場の外で鳴る曲なので畳まず、音の速さも元のまま（−22 LUFS に揃えてある大きさを崩さない）
-    /// - 圧縮は Vorbis（Web では形だけ AAC に替わる）。質は走行の輪と同じ所。ラジオの曲（0.45）は帯域を絞った安いスピーカーの音だが、
-    ///   こちらは素の曲なので高めに取る
+    /// - 圧縮は Vorbis（Web では形だけ AAC に替わる）。質はほかの長い音と同じ（<see cref="WebSound.LongQuality"/>）
     /// </summary>
     public sealed class MusicAudioImport : AssetPostprocessor
     {
@@ -34,10 +33,10 @@ namespace HalfAware.EditorTools
         };
 
         /// <summary>圧縮の質（0〜1）</summary>
-        public const float Quality = 0.6f;
+        public const float Quality = WebSound.LongQuality;
 
         /// <summary>取り込みの設定を替えたら数を上げる（替えた設定で取り込み直させるため）</summary>
-        public override uint GetVersion() { return 1; }
+        public override uint GetVersion() { return 2; }
 
         public static bool IsTrack(string path)
         {

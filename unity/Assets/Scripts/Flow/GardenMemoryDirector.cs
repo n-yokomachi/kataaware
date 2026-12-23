@@ -406,6 +406,7 @@ namespace HalfAware
             SetDuck(1f);
             Seat();
             if (caption != null) caption.text = GardenMemory.Row;
+            RowShade.Under(caption);
             if (hud != null) { hud.SetHaze(haze); hud.SetPrompt(null); hud.SetSubtitle(null); }
             if (panel != null) { panel.Hide(); panel.Prefer(-1f); }
             if (woman != null)

@@ -129,6 +129,7 @@ namespace HalfAware
             clock = 0f;
             gone = 0;
             label.text = drain.Text(0);
+            RowShade.Under(label);
             label.enabled = !ImplantConsole.IsOpen;
         }
 

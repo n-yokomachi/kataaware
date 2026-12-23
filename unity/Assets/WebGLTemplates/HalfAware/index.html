@@ -17,6 +17,7 @@
         （JS_FileSystem_Sync は非推奨で、点けないとセーブのたびに warn が出る）
       - 読み込みの間は暗い地に細いバーだけを出す。Unity のロゴは出さない
       - shaders.bin があれば、ダウンロードの間にシェーダーを用意しておく（shaders.js）。場面の最初に画面が止まる時間を減らす
+      - 輪で鳴らす音の継ぎ目の無音を飛ばす（loops.js）
     -->
     <style>
       html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
@@ -36,6 +37,7 @@
     <div id="loading"><div id="loading-fill"></div></div>
     <div id="banner"></div>
     <script src="shaders.js"></script>
+    <script src="loops.js"></script>
     <script>
       var canvas = document.querySelector("#unity-canvas");
       var loading = document.querySelector("#loading");

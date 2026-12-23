@@ -22,11 +22,11 @@ namespace HalfAware.EditorTools
         /// <summary>記憶が明ける所の、主の深い吸う息（単発）。場面 1 の呼吸（Breathing.wav）から切り出した</summary>
         public const string InhalePath = "Assets/Audio/GardenInhale.wav";
 
-        const float LoopQuality = 0.5f;
+        const float LoopQuality = WebSound.LongQuality;
         const float ShotQuality = 0.8f;
 
         /// <summary>取り込みの設定を替えたら数を上げる</summary>
-        public override uint GetVersion() { return 2; }
+        public override uint GetVersion() { return 3; }
 
         static bool Is(string path, string target)
         {
