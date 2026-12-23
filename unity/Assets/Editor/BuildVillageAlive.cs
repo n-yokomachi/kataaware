@@ -12,6 +12,7 @@ namespace HalfAware.EditorTools
     /// <item><description>路地の鳩。場面 4 の鳩と同じ形と動き（<see cref="Pigeon"/>）</description></item>
     /// <item><description>道の上を回るツバメ</description></item>
     /// <item><description>郵便ポストの石の柱に座る猫、門の近くで草を食む羊、池の鴨</description></item>
+    /// <item><description>遠くの村の人と犬（<see cref="Folk"/>）</description></item>
     /// </list>
     /// 朝の入れ物（Hours/Morning/Alive）に置くので、夕方の庭の記憶では点かない
     /// </summary>
@@ -97,6 +98,7 @@ namespace HalfAware.EditorTools
                 so.FindProperty("phase").floatValue = i * 1.9f;
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
+            Folk(parent, note);
             note.AppendFormat("村の生き物 {0} 個", parent.childCount).AppendLine();
         }
 
