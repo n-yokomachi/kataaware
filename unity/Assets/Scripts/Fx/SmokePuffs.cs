@@ -49,13 +49,13 @@ namespace HalfAware
         /// <summary>流れが揺らぐ速さ。一巡りがおおよそこの逆数の秒</summary>
         const float WispWanderRate = 0.05f;
         /// <summary>出る所の粒の大きさ。m。昇るほど WispSpread 倍まで太る</summary>
-        const float WispSize = 0.026f;
+        const float WispSize = 0.020f;
         /// <summary>昇りきった所の太り方。出る所の大きさに対する倍。流れながら広がって薄れる</summary>
-        const float WispSpread = 6f;
+        const float WispSpread = 5.5f;
         /// <summary>横の揺れの強さ。昇るほど強くなる</summary>
-        const float WispSway = 0.11f;
-        /// <summary>粒の濃さ（不透明さ）</summary>
-        const float WispAlpha = 0.26f;
+        const float WispSway = 0.17f;
+        /// <summary>粒の濃さ（不透明さ）。これに <see cref="Pulse"/> を掛ける</summary>
+        const float WispAlpha = 0.21f;
         /// <summary>指先の骨から、煙草の火の所までの高さ。m</summary>
         const float WispLift = 0.02f;
 
@@ -172,7 +172,17 @@ namespace HalfAware
             if (puffs != null) puffs.Stop(true, ParticleSystemStopBehavior.StopEmitting);
             Breeze(Time.time);
             // 思い出した時は寿命ひと回りぶん進めて、流れている形から。吸い終えた時は出る所から少しずつ
-            if (settled) w.Simulate(w.main.startLifetime.constantMax, true, true);
+            // 濃淡を付けるため、少しずつ時刻を進めて出す
+            if (settled)
+            {
+                const float step = 0.1f;
+                var life = w.main.startLifetime.constantMax;
+                for (var t = 0f; t < life; t += step)
+                {
+                    Shade(Time.time - life + t);
+                    w.Simulate(step, true, t <= 0f);
+                }
+            }
             w.Play();
             afterOn = true;
         }
@@ -191,12 +201,32 @@ namespace HalfAware
         }
 
         /// <summary>
+        /// 時刻 t に出る煙の濃さの倍率。およそ 0.2〜1.25。火の燃え方は一定ではないので、濃い所と切れかけの所が交互に昇っていく。
+        /// 同じ濃さで出し続けると、太さも濃さも揃った紐に見える
+        /// </summary>
+        public static float Pulse(float t)
+        {
+            var slow = Mathf.PerlinNoise(t * 0.55f + 17.2f, t * 0.21f + 3.7f);
+            var quick = Mathf.PerlinNoise(t * 1.70f + 41.6f, t * 0.63f + 9.1f);
+            return Mathf.Lerp(0.2f, 1.25f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.28f, 0.68f, slow * 0.65f + quick * 0.35f)));
+        }
+
+        /// <summary>これから出る粒の濃さを、時刻 t の燃え方に合わせる</summary>
+        void Shade(float t)
+        {
+            var a = WispAlpha * Pulse(t);
+            var main = wisp.main;
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.90f, 0.89f, 0.87f, a), new Color(0.84f, 0.83f, 0.81f, a * 0.9f));
+        }
+
+        /// <summary>
         /// 一筋を時刻 t の空気の流れに乗せる。流れは出ている粒のすべてに効く（空気が動けば、昇った煙もまとめて流れる）。
         /// 遊ぶ間は毎こま、エディタで撮るときは撮る前に呼ぶ
         /// </summary>
         public void Breeze(float t)
         {
             if (wisp == null) return;
+            Shade(t);
             var d = Draft(t);
             var along = Quaternion.AngleAxis(d.x, Vector3.up) * Body(new Vector3(-WispDraft.x, 0f, WispDraft.y), false) * d.y;
             var velocity = wisp.velocityOverLifetime;
@@ -220,8 +250,6 @@ namespace HalfAware
             main.startLifetime = new ParticleSystem.MinMaxCurve(WispLife * 0.97f, WispLife * 1.03f);
             // 大きさは昇りきった所の大きさで持ち、昇るほど太る曲線（出る所で 1/WispSpread）を掛ける
             main.startSize = new ParticleSystem.MinMaxCurve(WispSize * WispSpread * 0.94f, WispSize * WispSpread * 1.06f);
-            main.startColor = new ParticleSystem.MinMaxGradient(
-                new Color(0.90f, 0.89f, 0.87f, WispAlpha), new Color(0.84f, 0.83f, 0.81f, WispAlpha * 0.9f));
             main.maxParticles = 600;
 
             var emission = ps.emission;
@@ -245,10 +273,13 @@ namespace HalfAware
             var noise = ps.noise;
             noise.enabled = true;
             noise.strength = new ParticleSystem.MinMaxCurve(WispSway, AnimationCurve.EaseInOut(0f, 0.05f, 1f, 1f));
-            noise.frequency = 0.9f;
+            noise.frequency = 1.1f;
             noise.scrollSpeed = 0.35f;
             noise.damping = true;
-            noise.octaveCount = 1;
+            // 二つ目の細かい揺れで、昇った先が渦を巻いてほどける
+            noise.octaveCount = 2;
+            noise.octaveMultiplier = 0.55f;
+            noise.octaveScale = 2.3f;
             noise.quality = ParticleSystemNoiseQuality.Medium;
 
             // 流れながら広がる
@@ -257,7 +288,7 @@ namespace HalfAware
             size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 1f / Mathf.Max(1f, WispSpread), 1f, 1f));
 
             // 出てすぐ濃くなり、流れて広がるにつれ薄れて消える
-            AlphaOverLife(ps, 0.08f, 0.6f, 0.55f);
+            AlphaOverLife(ps, 0.06f, 0.5f, 0.5f);
             wisp = ps;
             Breeze(Time.time);
             return ps;

@@ -36,9 +36,13 @@ namespace HalfAware.EditorTools
             if (glass == null) { Debug.LogWarning("ルームミラーの鏡面が無い"); return; }
             var so = new SerializedObject(glass.GetComponent<RearGlass>());
             var row = so.FindProperty("bands");
-            row.arraySize = 2;
+            row.arraySize = Bands;
+            for (var i = 0; i < Bands; i++) Rear(row.GetArrayElementAtIndex(i), Color.black, 36f, 3.4f, 5.2f, 0f);
             Rear(row.GetArrayElementAtIndex(0), CityLampHue.linear * 1.6f, CityLampStep, CityLampAt - CityLampReach, 4.6f, 0.45f);
             Rear(row.GetArrayElementAtIndex(1), LampHue.linear * 2.2f, LampStep, LampAt - LampArm, 5.2f, 0.60f);
+            // 市街は店の看板。最後の帯は、道の両脇が朝日を受けた麦
+            row.GetArrayElementAtIndex(0).FindPropertyRelative("signs").floatValue = 0.9f;
+            row.GetArrayElementAtIndex(Bands - 1).FindPropertyRelative("ground").colorValue = new Color(0.72f, 0.56f, 0.28f, 1f);
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
@@ -49,6 +53,8 @@ namespace HalfAware.EditorTools
             at.FindPropertyRelative("side").floatValue = side;
             at.FindPropertyRelative("high").floatValue = high;
             at.FindPropertyRelative("wet").floatValue = wet;
+            at.FindPropertyRelative("signs").floatValue = 0f;
+            at.FindPropertyRelative("ground").colorValue = Color.clear;
         }
 
         /// <summary>名前のマテリアルを引く。無ければ作る。シェーダーは組み直すたびに結び直す</summary>

@@ -130,6 +130,7 @@ namespace HalfAware.EditorTools
             m.shader = src.shader;
             m.CopyPropertiesFromMaterial(src);
             if (m.HasProperty("_MistDeep")) m.SetFloat("_MistDeep", 0f);
+            if (m.HasProperty("_SunHaze")) m.SetVector("_SunHaze", Vector4.zero);
             EditorUtility.SetDirty(m);
             return m;
         }

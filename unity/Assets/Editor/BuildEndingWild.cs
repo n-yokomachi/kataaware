@@ -341,7 +341,7 @@ namespace HalfAware.EditorTools
             Beeches(s, -1, false, 0.6f);
             CanopyWall(s, -1);
             DeepWood(s, -1);
-            // 右（海）。草の縁と崖の上の芝、柵、ヒースとハリエニシダ、崖、海
+            // 右（海）。草の縁と崖の上の芝、柵、ヒースとハリエニシダ、崖。海の面は遠景の入れ物に置く（Water）
             Strip(s, 1, RoadHalf - 0.05f, 3.0f, VergeY, Swatch.Grass);
             const int steps = 8;
             var dz = TileLength / steps;
@@ -356,8 +356,6 @@ namespace HalfAware.EditorTools
             }
             Fence(s, FenceX);
             Heathland(s);
-            s.sea.Patch(new Vector3(6f, SeaY, TileLength), new Vector3(1500f, SeaY, TileLength), new Vector3(1500f, SeaY, 0f), new Vector3(6f, SeaY, 0f),
-                new Vector2(6f / 8f, 5f), new Vector2(1500f / 8f, 5f), new Vector2(1500f / 8f, 0f), new Vector2(6f / 8f, 0f));
             Stacks(s);
             Whitecaps(s);
         }
@@ -679,15 +677,6 @@ namespace HalfAware.EditorTools
             m.SetColor("_BaseColor", new Color(0.16f, 0.15f, 0.12f, 1f));
             m.SetTextureScale("_BaseMap", Vector2.one);
             m.SetTextureOffset("_BaseMap", Vector2.zero);
-            EditorUtility.SetDirty(m);
-            return m;
-        }
-
-        /// <summary>海辺の帯の海。昼前の青。細かい波の明暗の絵を貼り、艶で日を拾う</summary>
-        static Material SeaMat()
-        {
-            var m = Lit("EndingSea", new Color(0.05f, 0.26f, 0.44f), 0.86f);
-            m.SetTexture("_BaseMap", WaterTexture());
             EditorUtility.SetDirty(m);
             return m;
         }

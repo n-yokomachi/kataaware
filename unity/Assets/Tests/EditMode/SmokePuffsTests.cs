@@ -104,5 +104,21 @@ namespace HalfAware.Tests
             Assert.AreEqual(0.5f, SmokePuffs.Size(0f), 1e-4f, "消える前は半分の太さ");
             Assert.AreEqual(0.75f, SmokePuffs.Size(0.5f), 1e-4f);
         }
+
+        [Test]
+        public void TheWispThickensAndThinsAsItBurns()
+        {
+            var least = float.MaxValue;
+            var most = 0f;
+            for (var t = 0f; t < 60f; t += 0.1f)
+            {
+                var p = SmokePuffs.Pulse(t);
+                Assert.That(p, Is.InRange(0.19f, 1.26f));
+                least = Mathf.Min(least, p);
+                most = Mathf.Max(most, p);
+            }
+            Assert.That(least, Is.LessThan(0.4f), "切れかけの所が無い");
+            Assert.That(most, Is.GreaterThan(1f), "濃い所が無い");
+        }
     }
 }

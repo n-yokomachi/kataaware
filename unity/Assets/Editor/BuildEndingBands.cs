@@ -127,13 +127,13 @@ namespace HalfAware.EditorTools
                     // 昼前の空に千切れ雲（帯 3〜5 と揃える。2026-09-28 親）
                     clouds = true;
                     // 入り江の向こうの岬。海から立つ崖の面と、上の芝と、根元の白い波。岬のいちばん高い所に錫の鉱山の機関場
-                    Ridge(p, rnd, 380f, 22f, 78f, 18f, 42f, Swatch.Rock, SeaY - 1f);
+                    Ridge(p, rnd, 380f, 22f, 78f, 18f, 42f, Swatch.Rock, SeaY - 1f, false, 8f);
                     var headDeg = 30f;
                     for (var d = 30f; d <= 60f; d += 1f)
                         if (RidgeTop(d, 22f, 78f, 18f, 42f) > RidgeTop(headDeg, 22f, 78f, 18f, 42f)) headDeg = d;
                     var head = RidgeTop(headDeg, 22f, 78f, 18f, 42f);
                     // 芝は厚めに（薄いと霞に消えて、岬が灰色の板に見えた）
-                    Ridge(p, rnd, 379f, 22f, 78f, 3f, 7f, Swatch.Turf, 0f, true);
+                    Ridge(p, rnd, 379f, 22f, 78f, 3f, 7f, Swatch.Turf, SeaY - 1f, true, 8f);
                     Surf(p, 380f, 22f, 78f);
                     EngineHouse(p, headDeg, 392f, head + 4f);
                     break;
@@ -145,7 +145,7 @@ namespace HalfAware.EditorTools
                     clouds = true;
                     break;
                 case Scene.Beech:
-                    DuskBackdrop(p, glow, trees, rnd);
+                    DuskBackdrop(p, trees, rnd);
                     break;
                 case Scene.Lake:
                     LakeBackdrop(p, glow, rnd);
@@ -160,12 +160,15 @@ namespace HalfAware.EditorTools
             if (lit != null) Put(parent, "Glow", lit, m.glow);
             var grove = trees.Emit(parent, "Trees", m.farm, false, dir);
             if (grove != null) grove.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            if (scene == Scene.Coast) stats.far += Water(parent, "Sea", m.sea, 6f, SeaY);
+            if (scene == Scene.Lake) stats.far += Water(parent, "Lake", m.water, Shore, LakeY);
             if (scene == Scene.Coast) stats.far += Gulls(parent) * 2;
             if (clouds)
             {
                 Clouds(parent);
                 stats.far += 4;
             }
+            Air(scene, parent);
             // 遠景の子はどれも一つのレンダラー
             stats.farCalls = parent.childCount;
         }
@@ -189,9 +192,10 @@ namespace HalfAware.EditorTools
 
         /// <summary>
         /// 遠い丘の稜線。原点の周りの円弧（度。+z が 0 で右回り）に、半径 radius、高さ low〜high で波打つ帯を立てる。
-        /// 足元は footY。cap なら、同じ波で上へ少しだけ立てる（崖の上の芝の縁）
+        /// 足元は footY。cap なら、同じ波で上へ少しだけ立てる（崖の上の芝の縁）。
+        /// 両端は taper 度のあいだで足元まで下ろす。下ろさないと、丘が端で縦に切れた板に見える
         /// </summary>
-        static void Ridge(Paint p, System.Random rnd, float radius, float from, float to, float low, float high, Swatch col, float footY = -20f, bool cap = false)
+        static void Ridge(Paint p, System.Random rnd, float radius, float from, float to, float low, float high, Swatch col, float footY, bool cap, float taper)
         {
             const int n = 48;
             var prev = Vector3.zero;
@@ -205,8 +209,12 @@ namespace HalfAware.EditorTools
                 var d = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
                 var t = i / (float)n;
                 var hgt = Mathf.Lerp(cap ? lastLow : low, cap ? lastHigh : high, 0.5f + 0.35f * Mathf.Sin(t * 9f + phase) + 0.15f * Mathf.Sin(t * 23f + phase * 2f));
+                // 頂の側は緩く、足元の側は急に落ちる
+                var end = 1f - Mathf.Clamp01(Mathf.Min(deg - from, to - deg) / taper);
+                var keep = 1f - end * end;
+                hgt = Mathf.Lerp(footY, hgt, keep);
                 var foot = d * radius + Vector3.up * (cap ? hgt - 0.2f : footY);
-                var top = d * radius + Vector3.up * (cap ? hgt + Mathf.Lerp(low, high, 0.5f) : hgt);
+                var top = d * radius + Vector3.up * (cap ? hgt + Mathf.Lerp(low, high, 0.5f) * keep : hgt);
                 if (i > 0) p.Quad(prevTop, top, foot, prev, col);
                 prev = foot;
                 prevTop = top;
@@ -239,9 +247,10 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>月。前の右の低い所に、平らな円（原点を向く）</summary>
-        static void Moon(Paint glow, System.Random rnd)
+        static void Moon(Paint glow)
         {
-            // 風防の右寄りに見える所（前の右 22 度、11 度の高さ）。38 度では右の柱の陰に入った。光の道は湖の上（岸は道から 5.2 m）
+            // 風防の右寄りに見える所（前の右 22 度、11 度の高さ）。38 度では右の柱の陰に入った。
+            // 湖に伸びる光の道は、水の面のシェーダー（HalfAware/Sea）が月の明かりの向きから描く
             const float azimuth = 22f, elevation = 11f, dist = 200f, radius = 3.4f;
             var dir = Quaternion.Euler(-elevation, azimuth, 0f) * Vector3.forward;
             var centre = dir * dist;
@@ -253,32 +262,6 @@ namespace HalfAware.EditorTools
                 var a0 = 2f * Mathf.PI * i / n;
                 var a1 = 2f * Mathf.PI * (i + 1) / n;
                 glow.Tri(centre, centre + (right * Mathf.Cos(a1) + up * Mathf.Sin(a1)) * radius, centre + (right * Mathf.Cos(a0) + up * Mathf.Sin(a0)) * radius, Swatch.Moon);
-            }
-            // 湖に伸びる光の道。月の方位の線に沿って、切れ切れの光の板を並べる（遠いほど幅が広い）。
-            // 低い目から見ると水の面は寝ているので、板を奥行きに長く取らないと画素に届かない（奥行き 0.1 m では見えなかった）
-            var flat = new Vector3(dir.x, 0f, dir.z).normalized;
-            var side = Vector3.Cross(Vector3.up, flat).normalized;
-            for (var d = 16f; d < 190f; d *= 1.12f)
-            {
-                var n2 = 1 + (int)(d / 70f);
-                for (var k = 0; k < n2; k++)
-                {
-                    var at = flat * (d + (float)rnd.NextDouble() * d * 0.05f) + side * ((float)rnd.NextDouble() - 0.5f) * d * 0.04f;
-                    at.y = LakeY + 0.04f;
-                    var half = (0.4f + d * 0.025f) * (0.6f + (float)rnd.NextDouble() * 0.8f);
-                    var deep = d * 0.035f;
-                    // 上を向く巻き
-                    glow.Quad(at - side * half + flat * deep, at + side * half + flat * deep, at + side * half - flat * deep, at - side * half - flat * deep, Swatch.Moon);
-                }
-                // 光の道の脇のきらめき（淡い粒）。道の幅より広く散らして、光の道の縁をぼかす
-                for (var k = 0; k < 2 + (int)(d / 40f); k++)
-                {
-                    var at = flat * (d + (float)rnd.NextDouble() * d * 0.1f) + side * ((float)rnd.NextDouble() - 0.5f) * d * 0.16f;
-                    at.y = LakeY + 0.035f;
-                    var half = (0.15f + d * 0.01f) * (0.5f + (float)rnd.NextDouble());
-                    var deep = d * 0.02f;
-                    glow.Quad(at - side * half + flat * deep, at + side * half + flat * deep, at + side * half - flat * deep, at - side * half - flat * deep, Swatch.MoonDim);
-                }
             }
         }
 

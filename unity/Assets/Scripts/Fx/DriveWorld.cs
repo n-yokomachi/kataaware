@@ -82,6 +82,9 @@ namespace HalfAware
         /// <summary>今出している対向車。道より速い環に乗せる</summary>
         Transform rushing;
 
+        /// <summary>走った距離を水の面（HalfAware/Sea）へ渡す名前。きらめきの升目を道と一緒に流すため</summary>
+        static readonly int Road = Shader.PropertyToID("_HaRoad");
+
         readonly RoadShake bump = new RoadShake();
 
         /// <summary>止まったままの震えの位相。時間で進める。走っているあいだは触らない</summary>
@@ -128,6 +131,7 @@ namespace HalfAware
         /// <summary>今の走行距離で、道と沿道と対向車を並べ直す</summary>
         public void Place()
         {
+            Shader.SetGlobalFloat(Road, Travelled);
             for (var i = 0; i < tiles.Length; i++) Slide(tiles[i], i, tiles.Length, Travelled);
             // 沿道は出ている帯のぶんだけ。道と同じ環に乗せるので、道との継ぎ目がずれない
             if (dressed != null)

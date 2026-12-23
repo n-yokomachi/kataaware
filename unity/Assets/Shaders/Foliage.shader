@@ -107,6 +107,7 @@ Shader "HalfAware/Foliage"
             #pragma multi_compile_fog
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile_fragment _ _LIGHT_COOKIES
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
@@ -148,6 +149,10 @@ Shader "HalfAware/Foliage"
                 half3 n = normalize(i.normalWS);
                 float4 shadowCoord = TransformWorldToShadowCoord(i.positionWS);
                 Light sun = GetMainLight(shadowCoord);
+            #if defined(_LIGHT_COOKIES)
+                // 雲の影（CloudShade）
+                sun.color *= SampleMainLightCookie(i.positionWS);
+            #endif
                 half ndl = dot(n, sun.direction);
                 half wrapped = saturate((ndl + _Wrap) / (1.0 + _Wrap));
                 half lit = sun.shadowAttenuation * sun.distanceAttenuation;
@@ -263,10 +268,14 @@ Shader "HalfAware/Foliage"
                 float4 cs = TransformWorldToHClip(ApplyShadowBias(world, normal, toLight));
                 o.high = world.y;
                 o.hole = HoleAt(world, toLight);
+            // 平行光だけ、影の箱の手前へ出た物を手前の面へ寄せる。
+            // スポット光と点光は w で割る前の奥行きなので、寄せると影の深さが壊れて光が当たらなくなる
+            #if !_CASTING_PUNCTUAL_LIGHT_SHADOW
             #if UNITY_REVERSED_Z
                 cs.z = min(cs.z, UNITY_NEAR_CLIP_VALUE);
             #else
                 cs.z = max(cs.z, UNITY_NEAR_CLIP_VALUE);
+            #endif
             #endif
                 o.positionCS = cs;
                 o.uv = TRANSFORM_TEX(v.uv, _BaseMap);

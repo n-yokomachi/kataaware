@@ -16,8 +16,8 @@ namespace HalfAware.EditorTools
     /// </summary>
     public static partial class BuildVillage
     {
-        /// <summary>アーチの中の木漏れ日を受ける物の Rendering Layer</summary>
-        const uint DappleLayer = 1u << 9;
+        /// <summary>アーチの中の木漏れ日を受ける物の Rendering Layer。TagManager に名前のある 0〜7 番だけが使える（ほかの番号は URP が 0 に落とし、何も照らさなくなる）</summary>
+        const uint DappleLayer = 1u << 3;
 
         [MenuItem("HalfAware/Light the garden arch", false, 293)]
         public static void LightArchMenu()

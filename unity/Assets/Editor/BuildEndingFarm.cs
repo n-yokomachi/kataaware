@@ -829,6 +829,25 @@ namespace HalfAware.EditorTools
             }
         }
 
+        /// <summary>遠景の斜面の、前の側の端の方位</summary>
+        const float FrontEdge = 100f;
+        /// <summary>遠景の斜面をどこまで後ろへ続けるか。運転席から右の窓を向くと、方位 127 度まで見える</summary>
+        const float RearEdge = 140f;
+
+        /// <summary>
+        /// 畑の継ぎはぎの斜面を、前の側（±<see cref="FrontEdge"/>）と、その後ろの両脇（±<see cref="RearEdge"/> まで）に張る。
+        /// 前の側だけだと、右の窓の後ろ寄りで丘が縦に切れ、その先に空が見える
+        /// </summary>
+        static void FieldHills(Paint p, float[] az, float[] us, float wide, float line,
+            System.Func<float, float, float, float> height, System.Func<int, int, Swatch> col)
+        {
+            Hillside(p, az, us, 395f, height, col);
+            var rnd = new System.Random(1999);
+            // 番号は偶数だけずらす（奇数は境の筋）
+            Hillside(p, Fields(FrontEdge, RearEdge, wide, line, rnd), us, 395f, height, (i, j) => col(i + 200, j));
+            Hillside(p, Fields(-RearEdge, -FrontEdge, wide, line, rnd), us, 395f, height, (i, j) => col(i + 400, j));
+        }
+
         /// <summary>
         /// 畑の継ぎはぎの境。from〜to を、幅 wide の畑と、幅 line の境の筋を交互に割る（揺らしを入れて、升目に見せない）。
         /// 境の筋は奇数の番号になる
@@ -870,7 +889,7 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>
-        /// 帯 3〜5 の遠景。環の地面の端から同じ高さで始まる斜面を奥の丘へ持ち上げ、畑の継ぎはぎや荒野の濃淡と雲の影を塗る。
+        /// 帯 3〜5 の遠景。環の地面の端から同じ高さで始まる斜面を奥の丘へ持ち上げ、畑の継ぎはぎや荒野の濃淡を塗る。雲の影は <see cref="CloudShade"/> が流す。
         /// 帯 5 は右の谷の底に石の村と教会の塔。どれも空に千切れ雲の層を二枚
         /// </summary>
         static void FarmBackdrop(Scene scene, Paint p, Bank trees, System.Random rnd)
@@ -879,8 +898,10 @@ namespace HalfAware.EditorTools
             switch (scene)
             {
                 case Scene.Moor:
-                    // 尾根の向こうに尾根が重なる。紫の荒野に、雲の影の暗い帯
-                    Hillside(p, -100f, 100f, 395f, 64, 5, (a, u, e) =>
+                    // 尾根の向こうに尾根が重なる紫の荒野。升の幅は 3.125 度で、前の側（±100 度）に 64、後ろの両脇に 13 ずつ
+                    const float step = 3.125f;
+                    const int wing = 13;
+                    Hillside(p, -FrontEdge - wing * step, FrontEdge + wing * step, 395f, 64 + wing * 2, 5, (a, u, e) =>
                     {
                         var side = a < 0f ? -1 : 1;
                         var d = Mathf.Min(170f, e * Mathf.Abs(Mathf.Sin(a * Mathf.Deg2Rad)));
@@ -891,22 +912,21 @@ namespace HalfAware.EditorTools
                         return floor + rise * (0.8f + 0.2f * Mathf.Sin(a * 0.11f + phase)) + 3f * Mathf.Sin(a * 0.31f + u * 3f);
                     }, (i, j) =>
                     {
-                        var a = Mathf.Lerp(-100f, 100f, (i + 0.5f) / 64f);
-                        var shadow = Mathf.Sin(a * 0.09f + phase * 2f + j * 0.7f) > 0.55f;
+                        i -= wing;
+                        var a = -FrontEdge + (i + 0.5f) * step;
                         if (a > 22f && j < 2) return Hash01(i, j, 3) < 0.5f ? Swatch.Lush : Swatch.Pasture;
                         if (a > 22f && j == 2) return Swatch.Bracken;
-                        var h = Hash01(i / 2, j, 9);
-                        var col = h < 0.5f ? Swatch.HeathBloom : h < 0.75f ? Swatch.Heath : h < 0.9f ? Swatch.HeathOld : Swatch.HeathYoung;
-                        if (j >= 4) col = Swatch.HillMoor;
-                        return shadow ? (col == Swatch.HeathBloom || col == Swatch.Heath ? Swatch.HeathDark : Swatch.HeathOld) : col;
+                        if (j >= 4) return Swatch.HillMoor;
+                        var h = Hash01(i >> 1, j, 9);
+                        return h < 0.5f ? Swatch.HeathBloom : h < 0.75f ? Swatch.Heath : h < 0.9f ? Swatch.HeathOld : Swatch.HeathYoung;
                     });
                     break;
                 case Scene.Wheat:
                 {
                     // 丘の畑の継ぎはぎ。畑のあいだに生け垣の暗い筋を挟む。ところどころに木立
-                    var az = Fields(-100f, 100f, 9f, 0.6f, rnd);
+                    var az = Fields(-FrontEdge, FrontEdge, 9f, 0.6f, rnd);
                     var us = Fields(0f, 1f, 0.17f, 0.018f, rnd);
-                    Hillside(p, az, us, 395f, (a, u, e) =>
+                    FieldHills(p, az, us, 9f, 0.6f, (a, u, e) =>
                     {
                         var d = Mathf.Min(170f, e * Mathf.Abs(Mathf.Sin(a * Mathf.Deg2Rad)));
                         var edge = a < 0f ? 13f * (1f - Mathf.Exp(-Mathf.Pow(Mathf.Max(0f, d - 5f) / 55f, 2f))) : 9f * (1f - Mathf.Exp(-Mathf.Pow(Mathf.Max(0f, d - 4f) / 55f, 2f)));
@@ -932,9 +952,9 @@ namespace HalfAware.EditorTools
                 {
                     // 左は丘の頂へ、右は谷の肩から底へ下りて向こうの丘へ。畑の境に遠い石垣の淡い筋。
                     // 村は前の右 6 度の向こうの丘の裾（地面がほぼ道の高さ）。谷の底に置くと、道の脇の石垣と谷の肩に隠れて見えなかった
-                    var az = Fields(-100f, 100f, 10f, 0.5f, rnd);
+                    var az = Fields(-FrontEdge, FrontEdge, 10f, 0.5f, rnd);
                     var us = Fields(0f, 1f, 0.16f, 0.015f, rnd);
-                    Hillside(p, az, us, 395f, PastureFar, (i, j) =>
+                    FieldHills(p, az, us, 10f, 0.5f, PastureFar, (i, j) =>
                     {
                         if ((i & 1) == 1 || (j & 1) == 1) return Swatch.Stone;
                         var f = Hash01(i / 2, j / 2, 23);

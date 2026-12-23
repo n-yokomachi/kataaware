@@ -100,7 +100,7 @@ Shader "HalfAware/Wheat"
         _MistColor ("靄の色", Color) = (0.82, 0.80, 0.75, 1)
         _MistDeep ("靄の溜まりの濃さ。1/m", Float) = 0.0105
         _MistTop ("靄が消える高さ。m", Float) = 3.4
-        // 日の方の靄は日の色に光る。リニアの値で、霧と靄の色へ加える。空の側（SunHaze.shader）と同じ値を渡す。
+        // 日の方の靄は日の色に光る。リニアの値で、w は霧と靄の色を覆い隠す割合。空の側（SunHaze.shader）と同じ値を渡す。
         // 0 なら、どちらを向いても同じ色の靄になる
         _SunHaze ("日の方の靄の光。リニア", Vector) = (0, 0, 0, 0)
         // 日の方を向いたときに、穂が裏から透けて光る量。薄い穂ほど逆光でいちばん明るい
@@ -131,6 +131,7 @@ Shader "HalfAware/Wheat"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_fog
+            #pragma multi_compile_fragment _ _LIGHT_COOKIES
             // 家と木と車の影を畑に落とす。影の縁はぼかさない（読むのは 1 回）
             #pragma multi_compile_fragment _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
 
@@ -207,6 +208,10 @@ Shader "HalfAware/Wheat"
                 clip(tex.a + Filling(i.far, i.uv.y) - _Cutoff);
                 half3 n = normalize(i.normalWS);
                 Light sun = GetMainLight();
+            #if defined(_LIGHT_COOKIES)
+                // 雲の影（CloudShade）
+                sun.color *= SampleMainLightCookie(i.positionWS);
+            #endif
                 half ndl = dot(n, sun.direction);
                 half wrapped = saturate((ndl + _Wrap) / (1.0 + _Wrap));
                 // 絵の rgb は明暗だけ。平均が 0.5 になるよう描いてあるので、2 倍して色に掛ける。
@@ -231,12 +236,11 @@ Shader "HalfAware/Wheat"
                 // 風が渡ったところは穂の向きが変わって明暗が動く。
                 // 揺れない地（_Rooted 0）にもこれは掛ける。遠い畑に風を出しているのはこちら
                 col *= 1.0 + _ShadeDeep * i.gust;
-                half3 haze = _SunHaze.rgb * i.sunward;
-                col = MixFogColor(col, unity_FogColor.rgb + haze, i.fogCoord);
+                col = MixFogColor(col, HaSunlit(unity_FogColor.rgb, _SunHaze, i.sunward), i.fogCoord);
                 // 距離の霧の上へ、地面に溜まったぶんを重ねる。
                 // 色は霧と同じにしてあるので（DriveSky.haze）、二つの掛かり方が
                 // 一つの空気として見える。離すと畑の途中に色の変わる線が出る
-                col = lerp(col, _MistColor.rgb + haze, i.mist);
+                col = lerp(col, HaSunlit(_MistColor.rgb, _SunHaze, i.sunward), i.mist);
                 return half4(col, 1.0);
             }
             ENDHLSL
