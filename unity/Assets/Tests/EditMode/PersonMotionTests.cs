@@ -98,6 +98,16 @@ namespace HalfAware.Tests
             Assert.That(PersonMotion.GazeAt(new Vector2(0f, -PersonMotion.GazeUpRelease - 1f), rest), Is.EqualTo(rest));
         }
 
+        // 子どもは、そばの大人の顔を見上げられるだけ上限を広げて渡せる
+        [Test]
+        public void AChildMayLookFurtherUp()
+        {
+            var rest = Vector2.zero;
+            Assert.That(PersonMotion.GazeAt(new Vector2(0f, -38f), rest), Is.EqualTo(rest));
+            Assert.That(PersonMotion.GazeAt(new Vector2(0f, -38f), rest, 40f, 60f).y, Is.EqualTo(-38f));
+            Assert.That(PersonMotion.GazeAt(new Vector2(0f, -50f), rest, 40f, 60f).y, Is.EqualTo(-40f));
+        }
+
         // ---- 瞬き ------------------------------------------------------------------------
 
         // 閉じる → 半分 → 開く。三こま目からは開いたまま

@@ -387,7 +387,7 @@ namespace HalfAware.EditorTools
                     SlopedHedge(tall, foot - dir * 0.05f, foot + dir * 0.5f, 1.05f, LowHedgeHigh + 0.10f, LowHedgeThick * 0.98f, 91);
                 }
             }
-            // 高い垣は朝（今。場面 9・10）だけ、同じ所の低い垣は夕方（三年前の記憶。場面 6）だけ点ける（時刻の入れ物 Hours の朝と夕方の子に置く。VillageHour が片方だけを点ける）。
+            // 高い垣は朝（今。場面 9・10）だけ、同じ所の低い垣は夕方（六年前の記憶。場面 6）だけ点ける（時刻の入れ物 Hours の朝と夕方の子に置く。VillageHour が片方だけを点ける）。
             // 座った目のすぐ左に高い垣が立つと、場面 6 の夕方の庭の左の三分の一が垣で塞がった
             var hours = parent.parent != null ? parent.parent.Find("Hours") : null;
             var morning = hours != null ? hours.Find("Morning") : null;

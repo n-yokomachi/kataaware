@@ -38,9 +38,8 @@ namespace HalfAware
         [SerializeField] Transform[] roadsides = new Transform[0];
         [Tooltip("対向車。帯ごとの入れ物。中身は沿道と同じく区切りに割る")]
         [SerializeField] Transform[] oncoming = new Transform[0];
-        [Tooltip("対向車が流れる速さ。道の何倍か。1 だと並んで走っているように見える。" +
-            "走った距離に掛けるので、対向車の速さはこちらの速さに連れて変わる。" +
-            "対向車を出すのが速さの変わらない帯 1 だけのうちは構わないが、ほかの帯にも出すなら見直す")]
+        [Tooltip("対向車が流れる速さ。帯の速さで走っている時に道の何倍の速さで流れるか。1 だと並んで走っているように見える。" +
+            "対向車が自分で進む速さは帯の速さ（Cruise）から決まる。こちらが速さを落としても対向車は同じ速さで来続ける")]
         [SerializeField] float oncomingRate = 2.2f;
 
         [Header("揺れ")]
@@ -59,6 +58,12 @@ namespace HalfAware
         /// <summary>走る速さ。m/s。0 で止まる</summary>
         public float Speed { get; set; }
 
+        /// <summary>
+        /// 帯の速さ。m/s。対向車が自分で進む速さの元になる（<see cref="Gain"/>）。
+        /// 0以下なら <see cref="Speed"/> と同じと読む。その時の対向車は走った距離だけで流れる
+        /// </summary>
+        public float Cruise { get; set; }
+
         /// <summary>路面の粗さ。1 が舗装、未舗装はもっと大きい。車体の揺れ幅に掛かる</summary>
         public float Rough { get; set; }
 
@@ -73,7 +78,7 @@ namespace HalfAware
         /// </summary>
         public float Idling { get; set; }
 
-        /// <summary>車が帯の頭の位置から右へ動いた量。m。道と沿道と対向車をこの分だけ左へ動かす</summary>
+        /// <summary>車が舗装の左車線の位置から右へ動いた量。m。道と沿道と対向車をこの分だけ左へ動かす</summary>
         public float Lateral { get; set; }
 
         /// <summary>車が道に対して右へ向いた角。度。道と沿道と対向車を車の位置を軸にこの分だけ左へ回す</summary>
@@ -116,6 +121,9 @@ namespace HalfAware
         /// <summary>止まったままの震えの位相。時間で進める。走っているあいだは触らない</summary>
         float idlePhase;
 
+        /// <summary>対向車の環を流す距離に追加する分。m。帯の速さより遅く走った間に対向車が自分で進んだ距離</summary>
+        float lead;
+
         void Awake()
         {
             if (player == null) Debug.LogError("DriveWorld: player が未接続。揺れを渡せない", this);
@@ -126,6 +134,7 @@ namespace HalfAware
             if (Rolling)
             {
                 Travelled += Speed * Time.deltaTime;
+                lead += Gain(oncomingRate, Cruise, Speed, Time.deltaTime);
                 Place();
             }
             // **位相を時間で進める。** RoadShake は走った距離を位相に使うが、
@@ -166,9 +175,19 @@ namespace HalfAware
             if (rushing != null)
             {
                 var m = rushing.childCount;
-                for (var i = 0; i < m; i++) Slide(rushing.GetChild(i), i, m, Travelled * oncomingRate);
+                for (var i = 0; i < m; i++) Slide(rushing.GetChild(i), i, m, Travelled * oncomingRate + lead);
             }
             Veer();
+        }
+
+        /// <summary>
+        /// 対向車の環を流す距離に追加する分が dt 秒で増える量。m。
+        /// 対向車は帯の速さ cruise の (rate - 1) 倍で自分から来る。こちらが speed で走ると走った距離に rate を掛けた分との差がこれになる。
+        /// 帯の速さで走っている間は0になる。止まっている間も対向車は流れ続ける。cruise が0以下なら0
+        /// </summary>
+        public static float Gain(float rate, float cruise, float speed, float dt)
+        {
+            return cruise > 0f ? (rate - 1f) * (cruise - speed) * dt : 0f;
         }
 
         /// <summary>
@@ -248,6 +267,7 @@ namespace HalfAware
         public void Rewind()
         {
             Travelled = 0f;
+            lead = 0f;
             Place();
         }
     }

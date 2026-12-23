@@ -242,7 +242,26 @@ namespace HalfAware
             float forearm, wrist;
             Twists(lower, hand, rest, out forearm, out wrist);
             var total = Mathf.DeltaAngle(0f, forearm + wrist);
-            var move = total * share - forearm;
+            Shift(lower, hand, total * share - forearm);
+        }
+
+        /// <summary>
+        /// 形を作り替えた腕でひねりが増えた分だけを前腕のボーンと手に分ける（手の世界の向きと位置は変えない）。
+        /// forearmBefore と wristBefore は作り替える前の <see cref="Twists"/> の値。増えた分の share の割合を前腕のボーンへ移す。元の形のひねりの分け方は変えない。
+        /// 作り替える前の形へ戻した時は腕も元の形のままになる
+        /// </summary>
+        public static void UntwistFrom(Transform lower, Transform hand, Rest rest, float forearmBefore, float wristBefore, float share)
+        {
+            if (!rest.valid || lower == null || hand == null || share <= 0f) return;
+            float forearm, wrist;
+            Twists(lower, hand, rest, out forearm, out wrist);
+            var added = Mathf.DeltaAngle(forearmBefore + wristBefore, forearm + wrist);
+            Shift(lower, hand, Mathf.DeltaAngle(forearm, forearmBefore + added * share));
+        }
+
+        /// <summary>前腕のボーンを自分の軸まわりに move 度回して手を同じだけ逆へ回す。手の世界の向きと位置は変わらない</summary>
+        static void Shift(Transform lower, Transform hand, float move)
+        {
             if (Mathf.Abs(move) < 1e-3f) return;
             // 親から見た向きで回す。世界の向きで回すと、根の x を裏返した模型（片割れ）では回る向きが逆になり、
             // 移すはずのひねりが増えて手首が点まで絞られる

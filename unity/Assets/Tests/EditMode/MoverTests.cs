@@ -26,6 +26,32 @@ namespace HalfAware.Tests
             return mover;
         }
 
+        // 駆ける人の進み。端だけで速さを上げ下げし、途中は同じ速さ。始まりと終わりは変わらない
+        [Test]
+        public void ABriskLegKeepsOneSpeedBetweenItsEnds()
+        {
+            Assert.That(Mover.Brisk(0f, 0.1f), Is.EqualTo(0f).Within(1e-5f));
+            Assert.That(Mover.Brisk(1f, 0.1f), Is.EqualTo(1f).Within(1e-5f));
+            Assert.That(Mover.Brisk(0.5f, 0.1f), Is.EqualTo(0.5f).Within(1e-5f));
+            var step = Mover.Brisk(0.2f, 0.1f) - Mover.Brisk(0.15f, 0.1f);
+            for (var k = 0.15f; k < 0.84f; k += 0.05f)
+                Assert.That(Mover.Brisk(k + 0.05f, 0.1f) - Mover.Brisk(k, 0.1f), Is.EqualTo(step).Within(1e-4f));
+        }
+
+        // 途中の点を通る線。端は点の上に来て、角は内側へ丸まる
+        [Test]
+        public void ALineThroughPointsRoundsItsCorners()
+        {
+            var by = new[] { new Vector3(0f, 0f, 2f) };
+            var end = new Vector3(2f, 0f, 2f);
+            Assert.That(Vector3.Distance(Mover.Along(Vector3.zero, by, end, 0f), Vector3.zero), Is.LessThan(1e-4f));
+            Assert.That(Vector3.Distance(Mover.Along(Vector3.zero, by, end, 1f), end), Is.LessThan(1e-4f));
+            Assert.That(Vector3.Distance(Mover.Along(Vector3.zero, by, end, 0.25f), new Vector3(0f, 0f, 1f)), Is.LessThan(1e-3f));
+            var corner = Mover.Along(Vector3.zero, by, end, 0.5f);
+            Assert.That(corner.x, Is.GreaterThan(0.02f).And.LessThan(Mover.CornerReach));
+            Assert.That(corner.z, Is.LessThan(1.98f).And.GreaterThan(2f - Mover.CornerReach));
+        }
+
         // その場で振り向く人（記憶 12 の先輩）。動き出す秒の前は置いた向き、後は振り向いた向き。
         // 背を向けたまま会話の相手をしていた、と差し戻された
         [Test]

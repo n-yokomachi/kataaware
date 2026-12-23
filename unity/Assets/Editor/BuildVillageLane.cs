@@ -60,8 +60,11 @@ namespace HalfAware.EditorTools
         static readonly Vector3 BenchAt = new Vector3(-23.2f, 0f, -2.85f);
         /// <summary>道標。未舗装路が舗装に入る所の北の路肩</summary>
         static readonly Vector3 FingerpostAt = new Vector3(VillageWest + 1.2f, 0f, 2.85f);
-        /// <summary>路肩に停めた車。家 A の前の北の路肩に、東を向けて</summary>
-        static readonly Vector3 ParkedCarAt = new Vector3(-37.8f, 0f, 1.95f);
+        /// <summary>
+        /// 路肩に停めた車。家 A の西の境の手前の北の路肩に、東を向けて。
+        /// 家 A の前（x -38）に停めると、家並みの窓を見る目の左下を屋根が塞いだ
+        /// </summary>
+        static readonly Vector3 ParkedCarAt = new Vector3(-50.8f, 0f, 1.95f);
         /// <summary>
         /// 場面 8 の車の止まった姿。**道の脇に寄せて停める**（設計書 7 節）。東を向け、左（北）の車輪を路肩の芝に乗せ、
         /// 路地の南の 3 m を空ける。車の着く所の農場の門の口（x -73.6 から東）は塞がない
@@ -147,7 +150,8 @@ namespace HalfAware.EditorTools
                 FrontWindows = new[] { new Vector4(-31.9f, 1.0f, 0.9f, 1.95f) },
                 RearWindows = new[] { new Vector4(-33.2f, 1.0f, 0.95f, 1.9f) },
                 EastWindows = new[] { new Vector4(11.0f, 0.7f, 1.0f, 1.9f) },
-                DoorX = -34.0f, DoorColour = SwOxblood, Hood = Hood.Porch, WindowBoxes = true,
+                // 正面の窓は外へ開くので（OpenWindow）、台に花箱を置かない
+                DoorX = -34.0f, DoorColour = SwOxblood, Hood = Hood.Porch, WindowBoxes = false,
             };
         }
 

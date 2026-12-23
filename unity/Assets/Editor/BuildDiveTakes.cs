@@ -379,6 +379,41 @@ namespace HalfAware.EditorTools
             return Mathf.Repeat(Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, 360f);
         }
 
+        /// <summary>
+        /// 駆ける人の道筋。一本目と二本目の途中で通る所を渡す（無い方は null）。すぐに同じ速さになって、着く手前まで走る。
+        /// **Move と Then の後に呼ぶ**
+        /// </summary>
+        static void Run(Transform who, Vector3[] first, Vector3[] second)
+        {
+            var mover = who != null ? who.GetComponent<Mover>() : null;
+            if (mover == null) return;
+            var so = new SerializedObject(mover);
+            so.FindProperty("brisk").boolValue = true;
+            Points(so.FindProperty("through"), first);
+            Points(so.FindProperty("nextThrough"), second);
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        static void Points(SerializedProperty row, Vector3[] at)
+        {
+            row.arraySize = at != null ? at.Length : 0;
+            for (var i = 0; i < row.arraySize; i++) row.GetArrayElementAtIndex(i).vector3Value = at[i];
+        }
+
+        /// <summary>
+        /// そばの大人と話す子どもが、首と頭で見上げる上限と、それより上なら見るのをやめる度
+        /// （<see cref="PersonMotion.GazeUp"/> と <see cref="PersonMotion.GazeUpRelease"/> の代わり）
+        /// </summary>
+        static void LookUp(Transform who, float most, float release)
+        {
+            var motion = who != null ? who.GetComponent<PersonMotion>() : null;
+            if (motion == null) return;
+            var so = new SerializedObject(motion);
+            so.FindProperty("gazeUp").floatValue = most;
+            so.FindProperty("gazeUpRelease").floatValue = release;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
         /// <summary>記憶 12 の先輩が、一行目が出てから振り向くまでの秒。背中を一度見せてから回る</summary>
         const float SeniorTurnsAfter = 0.8f;
 
@@ -496,18 +531,35 @@ namespace HalfAware.EditorTools
         /// </summary>
         static HostKey[] Hanna(Transform take)
         {
-            // **娘は階段の口からデッキを東へ駆けて、ハンナの西の脇で止まる。**
-            // 上がり切る一本（西の一本）は南へ上がってデッキへ出るので、段の途中から
-            // A の戸の前まで一直線に結ぶと、二本のあいだの中壁を抜ける。
-            // 出てくるのは踊り場の上（階段の口）からにして、中壁の端から 0.4 m 南を通す。
-            // 始まりの一枚にも娘が入る（下の鍵打ちの先頭の向き）
-            var stood = new Vector3(4.30f, EstateTop, EstateWalk - 0.05f);
-            var kid = Cast(take, "Daughter", stood, 80f, 0);
-            // 娘が駆けてくるのは、老人とのやりとりの終わり際。
-            // 四行目（ハンナ「今日は十時からなんです」）が出たら数え始める。6 m を 3.5 秒で。
-            // 次の老人の「おや。誰か上がってくるぞ」で、階段の口から駆けてくる娘が見える
-            Move(kid, new Vector3(StairWestMid, EstateTop, WalkFront - 0.35f), stood, 0f, 3.5f, true, true, 4);
-            // 体操着の袋は、ハンナ「体操着ならママが持ってる…」の次のメイ「よかったー」（九行目）で娘の手に現れる
+            // **娘は階段を駆け上がってきて、デッキを東へ走り、ハンナの西の脇で止まる。**
+            // 上がり切る一本（西の一本）は南へ上がってデッキへ出る。段の途中から A の戸の前まで一直線に結ぶと
+            // 二本のあいだの中壁を抜けるので、階段の口（中壁の端から 0.5 m 南）で折れる。
+            // 段の上で待つあいだは中壁に隠れて、ハンナの目からは見えない
+            var stood = new Vector3(3.95f, EstateTop, EstateWalk - 0.15f);
+            var toMother = Toward(stood, new Vector3(5.05f, EstateTop, EstateWalk - 0.40f));
+            var kid = Cast(take, "Daughter", stood, toMother, 0);
+            // 五行目（ジョルジョ「おや。誰か上がってくるぞ」）で駆け上がる。目が老人から階段の口へ向き直るのに
+            // 2 秒ほど掛かるので、目が着く頃に口へ出てくる秒まで待つ
+            var below = new Vector3(StairWestMid, EstateTop - 1.6f * (Floor * 0.5f / Flight), WalkFront + 1.6f);
+            Move(kid, below, stood, 1.0f, 2.7f, true, true, 5);
+            // 十四行目（メイ「いってきます！」）を言ったら、壁の側へ回り込みながら駆け出して階段の口へ戻る。
+            // デッキの手すりの側は、次の行で上がってくるカルラが歩く
+            var back = new[]
+            {
+                new Vector3(4.02f, EstateTop, EstateWalk - 0.40f),
+                new Vector3(3.70f, EstateTop, EstateWalk - 0.50f),
+                new Vector3(1.50f, EstateTop, EstateWalk - 0.35f),
+                new Vector3(-0.85f, EstateTop, EstateWalk - 0.35f),
+            };
+            // 階段の口の脇で、母の方へ向き直りながら止まって残る。上がってくるカルラの道は空ける。
+            // 下りて見えなくなると、この人へ潜れなくなる
+            Then(kid, new Vector3(-0.62f, EstateTop, EstateWalk - 0.05f), 0.35f, 2.5f, 14);
+            Face(kid, 90f, toMother, 94f);
+            // 速さはすぐに上げきって、着く手前まで同じ速さで走る
+            Run(kid, new[] { new Vector3(StairWestMid, EstateTop, WalkFront - 0.50f) }, back);
+            // 六歳の背で、すぐそばの母の顔を見上げる
+            LookUp(kid, 40f, 60f);
+            // 体操着の袋は、ハンナ「体操着ならママが持ってる…」の次のメイ「よかったー」（十行目）で娘の手に現れる
             GymBag(kid, 10);
             // 老人は B の戸口の前で、西のハンナの方を向く。新聞を取りに出たところ
             var neighbour = Cast(take, "Neighbour",
@@ -524,7 +576,7 @@ namespace HalfAware.EditorTools
             var shopper = Cast(take, "Shopper", shopStop, 90f, 0);
             Aside(shopper);
             ShopBags(shopper);
-            Move(shopper, shopFrom, shopHead, 0.8f, 4.5f, false, true, 16);
+            Move(shopper, shopFrom, shopHead, 0.8f, 4.5f, false, true, 15);
             Then(shopper, shopStop, 5.3f, 4.5f);
             Face(shopper, 180f, 90f, 90f);
             // ハンナは出しなに鍵を掛けたところ。自分の戸は閉まっている。老人の戸は開いている
@@ -532,11 +584,10 @@ namespace HalfAware.EditorTools
             Ajar(take, "AjarB", DoorB);
             return new[]
             {
-                // **始まりは娘の方を向く。** 鍵を掛けた戸を向いて始めていたが、
-                // 目の前が自分の戸の板だけになって、誰の記憶に入ったのか読めなかった。
-                // 階段の口に立つ娘へ向けておけば、最初の一枚で母娘だと分かる。
+                // **始まりはデッキの先の階段の口を向く。** 鍵を掛けた戸を向くと、目の前が自分の戸の板だけになる。
+                // 娘はまだ下にいて、五行目で駆け上がってくる。
                 // 老人の声は背の側（東）から来るので、探して振り向くだけの間を字幕の側で持たせている
-                K(0f,  5.05f, EstateTop, EstateWalk - 0.40f, 280f,   4f, 1.55f),  // 階段の口の娘を見ている
+                K(0f,  5.05f, EstateTop, EstateWalk - 0.40f, 280f,   4f, 1.55f),  // デッキの先の階段の口
                 K(3f,  5.05f, EstateTop, EstateWalk - 0.40f,  93f,   2f, 1.55f),  // 隣の戸口からの声
                 K(6f,  5.30f, EstateTop, EstateWalk - 0.35f,  92f,   4f, 1.55f),  // 老人が会釈する
                 K(10f, 5.25f, EstateTop, EstateWalk - 0.30f, 275f,   6f, 1.55f),  // 娘がデッキを駆けてくる
