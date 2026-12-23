@@ -93,6 +93,40 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>
+        /// 頂点を共有する格子の面。丸みや膨らみのある物（<see cref="Cushion"/>）に使う。
+        ///
+        /// Quad と Patch は面ごとに頂点を持つので、法線が面ごとに割れて角が立つ。
+        /// こちらは隣の面と頂点を分け合うので、法線の計算（RecalculateNormals）で面がつながって見える。
+        /// points は横に wide 個ずつ、横を +X、行の進む向きを +Z に取った時に上が表になる
+        /// </summary>
+        public void Sheet(Vector3[] points, Vector2[] uv, int wide)
+        {
+            var i = verts.Count;
+            for (var k = 0; k < points.Length; k++)
+            {
+                verts.Add(points[k]);
+                uvs.Add(uv[k]);
+                Root(points[k]);
+            }
+            var rows = points.Length / wide;
+            for (var r = 0; r + 1 < rows; r++)
+                for (var c = 0; c + 1 < wide; c++)
+                {
+                    var d = r * wide + c;
+                    var a = d + wide;
+                    Corner(i, points, a, a + 1, d + 1);
+                    Corner(i, points, a, d + 1, d);
+                }
+        }
+
+        /// <summary>面積の無いポリゴンは張らない。丸めた隅で頂点が重なる所に出る</summary>
+        void Corner(int i, Vector3[] p, int a, int b, int c)
+        {
+            if (Vector3.Cross(p[b] - p[a], p[c] - p[a]).sqrMagnitude < 1e-14f) return;
+            tris.Add(i + a); tris.Add(i + b); tris.Add(i + c);
+        }
+
+        /// <summary>
         /// 立てた札 1 枚。α で形を抜く絵を貼って、麦のように透けて見える株にする。
         ///
         /// **箱では麦にならない。** 絵をどれだけ描き込んでも輪郭は箱のままで、

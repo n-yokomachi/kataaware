@@ -197,7 +197,7 @@ namespace HalfAware.EditorTools
             // ドアの内張り。上端 1.30 を計器盤の天板と揃える。腰の線が左右と前で一本に通ると箱に見える
             for (var s = 0; s < 2; s++) DoorCard(trim, inside.Pad, seat, steel, gap, s == 0 ? -1f : 1f, leaf);
             Pillars(inside.Cloth);
-            PassengerSeat(seat, steel);
+            PassengerSeat(seat, trim, steel, gap);
             // 天井。目線との間を 0.33 取る。乗用車だったときの 0.31 より広い
             inside.Cloth.Box(new Vector3(0f, 1.91f, 0.10f), new Vector3(1.72f, 0.06f, 1.60f));
             glass.Box(new Vector3(0f, 1.83f, 0.74f), new Vector3(0.28f, 0.08f, 0.02f));
@@ -912,8 +912,10 @@ namespace HalfAware.EditorTools
             inside.Wood.Box(new Vector3(-0.01f, 1.130f, DashFace - 0.022f), new Vector3(0.320f, 0.260f, 0.044f));
             gap.Box(new Vector3(-0.01f, 1.196f, DashFace - 0.040f), new Vector3(0.250f, 0.075f, 0.020f));
             for (var i = 0; i < 2; i++)
-                steel.Box(new Vector3(-0.01f + (i == 0 ? -0.105f : 0.105f), 1.100f, DashFace - 0.056f),
-                    new Vector3(0.050f, 0.050f, 0.030f));
+            {
+                var knob = new Vector3(-0.01f + (i == 0 ? -0.105f : 0.105f), 1.100f, DashFace - 0.040f);
+                Turned(steel, knob, knob + Vector3.back * 0.032f, 10, 0.029f, 0.024f, 0.023f, 0.021f, 0f);
+            }
             for (var k = 0; k < 3; k++)
                 steel.Box(new Vector3(-0.09f + k * 0.080f, 1.030f, DashFace - 0.052f),
                     new Vector3(0.056f, 0.036f, 0.022f));
@@ -1026,11 +1028,21 @@ namespace HalfAware.EditorTools
         {
             if (Leaf.Mine(side)) { trim = leaf.Trim; pad = leaf.Pad; seat = leaf.Seat; steel = leaf.Steel; gap = leaf.Gap; }
             trim.Box(new Vector3(side * 0.86f, 1.02f, 0.10f), new Vector3(0.08f, 0.56f, 1.30f));
-            pad.Box(new Vector3(side * 0.858f, 1.325f, 0.115f), new Vector3(0.094f, 0.050f, 1.37f));
+            // 窓の下の縁。肘の載る所なので、角を丸めた柔らかい樹脂にする
+            new Cushion
+            {
+                At = new Vector3(side * 0.858f, 1.325f, 0.115f), Size = new Vector3(0.094f, 0.050f, 1.37f),
+                Round = 0.018f, Corner = 0.018f, Crown = 0.002f, Plain = pad.Texel
+            }.Into(pad);
             // 内張りの継ぎ目。上下二枚に割る
             gap.Box(new Vector3(side * 0.816f, 1.055f, 0.10f), new Vector3(0.020f, 0.014f, 1.28f));
             // 継ぎ目の上に、座席と同じ畝の革を一段だけ張り込む。引き手（内の面 0.779）より奥に収める
-            seat.Box(new Vector3(side * 0.817f, 1.130f, 0.04f), new Vector3(0.018f, 0.125f, 1.08f));
+            new Cushion
+            {
+                At = new Vector3(side * 0.817f, 1.130f, 0.04f), Size = new Vector3(1.08f, 0.024f, 0.125f),
+                Turn = Quaternion.LookRotation(Vector3.up, new Vector3(-side, 0f, 0f)),
+                Round = 0.012f, Corner = 0.012f, Crown = 0.002f, Pleats = 10, Sink = 0.005f, Back = false
+            }.Into(seat);
             // 引き手。腰の線のすぐ下に前後へ渡す
             steel.Box(new Vector3(side * 0.797f, 1.190f, 0.28f), new Vector3(0.036f, 0.038f, 0.200f));
             for (var i = 0; i < 2; i++)
@@ -1071,29 +1083,6 @@ namespace HalfAware.EditorTools
             }
         }
 
-        /// <summary>
-        /// 助手席。座面・土手・背もたれ・枕・枠。
-        ///
-        /// **背もたれは座面の後ろに立てる。** これまで前（z 0.22）に立っていて、
-        /// 座席が後ろを向いていた。脇を向いたときに真っ先に目に入るのがこの席なので、
-        /// 向きが逆だと車内ぜんたいが読めなくなる
-        /// </summary>
-        static void PassengerSeat(Bank seat, Bank steel)
-        {
-            const float x = -0.42f;
-            seat.Box(new Vector3(x, 0.985f, 0.06f), new Vector3(0.54f, 0.13f, 0.50f));
-            for (var i = 0; i < 2; i++)
-                seat.Box(new Vector3(x + (i == 0 ? -0.235f : 0.235f), 1.025f, 0.06f),
-                    new Vector3(0.07f, 0.11f, 0.46f));
-            seat.Box(new Vector3(x, 1.300f, -0.240f), new Vector3(0.50f, 0.58f, 0.13f));
-            seat.Box(new Vector3(x, 1.675f, -0.265f), new Vector3(0.24f, 0.15f, 0.11f));
-            for (var i = 0; i < 2; i++)
-                steel.Box(new Vector3(x + (i == 0 ? -0.07f : 0.07f), 1.605f, -0.258f),
-                    new Vector3(0.018f, 0.060f, 0.018f));
-            // 床の滑り台に載った枠
-            steel.Box(new Vector3(x, 0.905f, 0.06f), new Vector3(0.46f, 0.055f, 0.44f));
-        }
-
         // ---- 車内の後ろ半分と荷室 --------------------------------------------
 
         /// <summary>荷室の床板の上面。台枠の暗がりの天板（0.6225）の上に載る</summary>
@@ -1108,7 +1097,7 @@ namespace HalfAware.EditorTools
         /// 剥き出しで、床さえ張っていない。下を向けば車輪のあいだの地面が見えていた。
         /// 原作の主人公は荷を積んで倫敦からエディンバラ近郊へ走るので、後ろが空では困る。
         ///
-        /// **運転席の背もたれは、主人公の背のすぐ後ろに立てる**（<see cref="DriverBack"/>）。
+        /// **運転席の背もたれは、主人公の背のすぐ後ろに立てる**（<see cref="DriverSeat"/>）。
         /// もとは作っていなかった。体を座らせる前は、振り返ると根ごと回って目が <see cref="EyeLead"/> のぶん
         /// z -0.22 へ下がり、z -0.24 に立つ背もたれが目の 2 cm 前で画面を塞いだため。
         /// 今は座ると根を正面に据えて首だけで振り向く（DriveDirector の seatedYawLimit）ので、目は z +0.22 から動かない。
@@ -1123,7 +1112,7 @@ namespace HalfAware.EditorTools
         {
             FloorPan(inside, seat, steel, gap);
             for (var s = 0; s < 2; s++) HoldSide(trim, inside, seat, steel, body, s == 0 ? -1f : 1f);
-            Load(trim, inside, steel);
+            Load(trim, inside, steel, gap);
             Lining(trim, inside.Cloth, steel, lens);
             TailInside(trim, inside, steel, gap);
         }
@@ -1148,38 +1137,17 @@ namespace HalfAware.EditorTools
             // 客室と荷室の境の継ぎ目
             gap.Box(new Vector3(0f, HoldFloorY + 0.004f, -0.62f), new Vector3(1.80f, 0.010f, 0.030f));
 
-            // 変速機の覆い。天板は座面より少し低い
-            inside.Mat.Box(new Vector3(0f, 0.805f, 0.20f), new Vector3(0.34f, 0.26f, 1.50f));
-            steel.Box(new Vector3(0f, 0.940f, 0.20f), new Vector3(0.30f, 0.022f, 1.46f));
-            // 把手の根の蛇腹
-            gap.Box(new Vector3(0.02f, 0.952f, 0.16f), new Vector3(0.18f, 0.030f, 0.22f));
-            // 変速の把手。倒れる向きに少しひねって立てる
-            steel.Box(new Vector3(0.02f, 1.075f, 0.170f), new Vector3(0.034f, 0.280f, 0.034f),
-                Quaternion.Euler(-7f, 0f, -5f));
-            inside.Pad.Box(new Vector3(0.005f, 1.215f, 0.152f), new Vector3(0.080f, 0.080f, 0.080f));
-            // 副変速の把手。四輪駆動の車にはこれが二本目として付いている
-            steel.Box(new Vector3(-0.10f, 1.035f, 0.095f), new Vector3(0.030f, 0.200f, 0.030f),
-                Quaternion.Euler(-5f, 0f, 7f));
-            inside.Pad.Box(new Vector3(-0.118f, 1.140f, 0.088f), new Vector3(0.064f, 0.064f, 0.064f));
-            // 手制動。覆いの上を後ろへ寝かせる
-            steel.Box(new Vector3(0.055f, 1.010f, -0.10f), new Vector3(0.030f, 0.036f, 0.340f),
-                Quaternion.Euler(22f, 0f, 0f));
-            inside.Pad.Box(new Vector3(0.055f, 1.078f, -0.238f), new Vector3(0.048f, 0.048f, 0.110f),
-                Quaternion.Euler(22f, 0f, 0f));
-
-            // 運転席の座面。
-            // 主人公の体を目（SeatAt）に合わせて座らせるので、座面は助手席より低く、
-            // 床にじかに据える（<see cref="DriverSeatTop"/>）。下の枠は床に埋まるので作らない。
-            // 下の面は床より 1 cm 沈めて、床と同じ面に重ねない
-            var cushion = DriverSeatTop - (HoldFloorY - 0.01f);
-            seat.Box(new Vector3(SeatAt.x, DriverSeatTop - cushion * 0.5f, 0.06f), new Vector3(0.54f, cushion, 0.50f));
-            for (var i = 0; i < 2; i++)
-                seat.Box(new Vector3(SeatAt.x + (i == 0 ? -0.235f : 0.235f), DriverSeatTop - 0.025f, 0.06f),
-                    new Vector3(0.07f, 0.11f, 0.46f));
-            DriverBack(seat, steel);
+            // 変速機の覆い。ゴムの敷物が肩を丸めてひと続きに被さる。天板は座面より少し低い
+            new Cushion
+            {
+                At = new Vector3(0f, 0.805f, 0.20f), Size = new Vector3(0.34f, 0.26f, 1.50f),
+                Round = 0.055f, Corner = 0.02f, Crown = 0f, Plain = inside.Mat.Texel, Back = false
+            }.Into(inside.Mat);
+            Levers(inside, steel, gap);
+            DriverSeat(seat, steel);
         }
 
-        /// <summary>助手席の座面の上面。運転席の背もたれと枕は、助手席の作りをここから <see cref="DriverSeatTop"/> まで下げて立てる</summary>
+        /// <summary>助手席の座面の上面。チップの束とログの写しがこの高さに載る</summary>
         const float PassengerSeatTop = 1.05f;
 
         /// <summary>
@@ -1187,28 +1155,6 @@ namespace HalfAware.EditorTools
         /// その 2 cm 後ろに立てる。背は腕を組んで前へ倒しているので、上へ行くほど背もたれから離れる
         /// </summary>
         const float DriverBackFront = -0.12f;
-
-        /// <summary>
-        /// 運転席の背もたれと枕。助手席（<see cref="PassengerSeat"/>）と同じ寸法・同じ形を、座面を下げたぶん（0.265）だけ下げて、
-        /// 前の面を主人公の背の後ろ（<see cref="DriverBackFront"/>）に合わせる。
-        ///
-        /// 枕の上の縁は 1.485 で、目（1.55。乗り込む間は 1.55〜1.70）より下にある。
-        /// 目は乗り込む間も枕の上を通らない（座った目は枕の 0.37 m 前）が、通っても手前の切り（0.1 m）に掛からない
-        /// </summary>
-        static void DriverBack(Bank seat, Bank steel)
-        {
-            var x = SeatAt.x;
-            var drop = PassengerSeatTop - DriverSeatTop;
-            const float thick = 0.13f;
-            var back = DriverBackFront - thick * 0.5f;
-            seat.Box(new Vector3(x, 1.300f - drop, back), new Vector3(0.50f, 0.58f, thick));
-            // 枕は背もたれより少し後ろ（助手席と同じ 2.5 cm）
-            var head = back - 0.025f;
-            seat.Box(new Vector3(x, 1.675f - drop, head), new Vector3(0.24f, 0.15f, 0.11f));
-            for (var i = 0; i < 2; i++)
-                steel.Box(new Vector3(x + (i == 0 ? -0.07f : 0.07f), 1.605f - drop, head + 0.007f),
-                    new Vector3(0.018f, 0.060f, 0.018f));
-        }
 
         /// <summary>
         /// 荷室の側面。タイヤハウスの張り出し・腰の内張り・窓の内枠・後部座席。
@@ -1244,33 +1190,7 @@ namespace HalfAware.EditorTools
             inside.Cloth.Box(new Vector3(side * 0.9025f, 1.590f, -0.745f), new Vector3(0.075f, 0.420f, 0.090f));
             inside.Cloth.Box(new Vector3(side * 0.9025f, 1.590f, -2.035f), new Vector3(0.075f, 0.420f, 0.090f));
 
-            if (side > 0f)
-            {
-                // 運転席側。タイヤハウスの上に載る横向きの座席
-                seat.Box(new Vector3(0.665f, 1.035f, AxleRearZ), new Vector3(0.380f, 0.115f, 0.980f));
-                seat.Box(new Vector3(0.800f, 1.270f, AxleRearZ), new Vector3(0.110f, 0.360f, 0.960f));
-                // 前の縁の枠と、床へ下ろした脚。座面が宙に浮かない
-                steel.Box(new Vector3(0.490f, 0.985f, AxleRearZ), new Vector3(0.045f, 0.045f, 1.000f));
-                for (var i = 0; i < 2; i++)
-                    steel.Box(new Vector3(0.490f, 0.820f, AxleRearZ + (i == 0 ? -0.400f : 0.400f)),
-                        new Vector3(0.036f, 0.290f, 0.036f));
-            }
-            else
-            {
-                // 助手席側。畳んで側面へ立ててある。背と座面の二枚が前後に重なる
-                seat.Box(new Vector3(-0.800f, 1.330f, AxleRearZ), new Vector3(0.110f, 0.460f, 0.980f));
-                seat.Box(new Vector3(-0.715f, 1.310f, AxleRearZ), new Vector3(0.095f, 0.420f, 0.940f),
-                    Quaternion.Euler(0f, 0f, -4f));
-                // 蝶番の側の枠。タイヤハウスの天板（0.977）の上に載る
-                steel.Box(new Vector3(-0.760f, 1.000f, AxleRearZ), new Vector3(0.080f, 0.050f, 0.980f));
-                // 吊り紐。畳んだ席の上を跨いで、前へ垂らす
-                for (var i = 0; i < 2; i++)
-                {
-                    var z = AxleRearZ + (i == 0 ? -0.360f : 0.360f);
-                    inside.Pad.Box(new Vector3(-0.790f, 1.575f, z), new Vector3(0.190f, 0.028f, 0.050f));
-                    inside.Pad.Box(new Vector3(-0.655f, 1.455f, z), new Vector3(0.024f, 0.260f, 0.050f));
-                }
-            }
+            Bench(seat, inside, steel, body, side);
         }
 
         /// <summary>
@@ -1281,7 +1201,7 @@ namespace HalfAware.EditorTools
         /// **一つだけ塗った鉄の物を混ぜる。** 暗い荷室で角がいちばん先に光るので、
         /// 荷が積んであること自体がそこで読める
         /// </summary>
-        static void Load(Bank trim, Inside inside, Bank steel)
+        static void Load(Bank trim, Inside inside, Bank steel, Bank gap)
         {
             var floor = HoldFloorY;
             // 奥は扉の内張りの面（-2.11）まで。手前は客室との境（-0.62）まで。
@@ -1295,25 +1215,7 @@ namespace HalfAware.EditorTools
             inside.Crate.Box(new Vector3(-0.36f, floor + 0.545f, -1.900f), new Vector3(0.460f, 0.210f, 0.380f),
                 Quaternion.Euler(0f, 9f, 0f));
 
-            // 布を掛けた荷。中の塊の上へ、一回り大きい布を被せる
-            inside.Canvas.Box(new Vector3(0.10f, floor + 0.190f, -1.30f), new Vector3(0.560f, 0.380f, 0.600f));
-            inside.Canvas.Box(new Vector3(0.10f, floor + 0.205f, -1.30f), new Vector3(0.600f, 0.400f, 0.640f),
-                Quaternion.Euler(0f, 3f, 0f));
-            // 布の皺。垂れたところが二本
-            foreach (var at in new[] { -0.22f, 0.20f })
-                inside.Canvas.Box(new Vector3(0.10f + at, floor + 0.190f, -1.30f), new Vector3(0.070f, 0.400f, 0.660f),
-                    Quaternion.Euler(0f, 0f, 3f));
-
-            // 荷締めの帯。荷の上を跨いで、床まで下ろす
-            inside.Pad.Box(new Vector3(0.10f, floor + 0.415f, -1.30f), new Vector3(0.640f, 0.022f, 0.090f));
-            for (var i = 0; i < 2; i++)
-            {
-                var x = 0.10f + (i == 0 ? -0.315f : 0.315f);
-                inside.Pad.Box(new Vector3(x, floor + 0.210f, -1.30f), new Vector3(0.022f, 0.430f, 0.090f));
-                steel.Box(new Vector3(x, floor + 0.030f, -1.30f), new Vector3(0.090f, 0.040f, 0.040f));
-            }
-            // 締め金。帯の上の一点だけ鉄
-            steel.Box(new Vector3(0.24f, floor + 0.428f, -1.30f), new Vector3(0.100f, 0.055f, 0.100f));
+            Tarp(inside, steel, new Vector3(0.10f, floor, -1.30f));
 
             // 床の留め具。前は客室との境のそば、後ろは扉の手前
             foreach (var ring in new[] { new Vector2(0.545f, -0.68f), new Vector2(0.780f, -2.05f) })
@@ -1324,12 +1226,7 @@ namespace HalfAware.EditorTools
                     steel.Box(new Vector3(x, floor + 0.038f, ring.y), new Vector3(0.035f, 0.060f, 0.035f));
                 }
 
-            // 鞄。畳んだ席の下の床へ、タイヤハウスへ押し付けて寝かせる
-            trim.Box(new Vector3(-0.34f, floor + 0.095f, -0.80f), new Vector3(0.520f, 0.190f, 0.340f),
-                Quaternion.Euler(0f, -8f, 0f));
-            for (var i = 0; i < 2; i++)
-                steel.Box(new Vector3(-0.34f + (i == 0 ? -0.150f : 0.150f), floor + 0.128f, -0.655f),
-                    new Vector3(0.070f, 0.055f, 0.040f), Quaternion.Euler(0f, -8f, 0f));
+            Holdall(trim, inside, steel, gap, new Vector3(-0.34f, floor, -0.80f));
 
             // 油の缶。木箱の右。**塗った鉄はこの荷室でいちばん明るい素材で、
             // 暗い帯ではここの角が最初に光る。** 荷が積んであること自体がそこで読める
@@ -1338,7 +1235,7 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>
-        /// 天井と、そこに付く物。骨・手すり・消えたままの室内灯・助手席の背の裏の物入れ。
+        /// 天井と、そこに付く物。骨・手すり・消えたままの室内灯。
         ///
         /// 荷室の天井は内から蓋を一枚しただけで、上を向くと継ぎ目の無い板だった。
         /// 骨を三本渡せば、そこが天井だと読めるようになる
@@ -1362,12 +1259,6 @@ namespace HalfAware.EditorTools
             // 淡い面が天井に一つあると、暗い荷室の奥行きがそこで測れる
             cloth.Box(new Vector3(-0.56f, 1.862f, -1.30f), new Vector3(0.200f, 0.045f, 0.150f));
             lens.Box(new Vector3(-0.56f, 1.834f, -1.30f), new Vector3(0.150f, 0.022f, 0.105f));
-
-            // 助手席の背もたれの裏の物入れ。振り返ると背の裏側が正面に来る
-            trim.Box(new Vector3(-0.42f, 1.225f, -0.322f), new Vector3(0.420f, 0.320f, 0.036f));
-            for (var i = 0; i < 2; i++)
-                steel.Box(new Vector3(-0.42f + (i == 0 ? -0.190f : 0.190f), 1.300f, -0.318f),
-                    new Vector3(0.028f, 0.520f, 0.024f));
         }
 
         /// <summary>
@@ -2385,6 +2276,14 @@ namespace HalfAware.EditorTools
                 part.centre = back * (each.centre - WheelAt);
                 part.rotation = back * each.rotation;
                 if (part.torus) Torus(rim, part);
+                else if (part.disc)
+                {
+                    var deep = part.rotation * new Vector3(0f, 0f, part.size.z * 0.5f);
+                    var r = part.size.x * 0.5f;
+                    // 芯は縁の立った皿、警笛の押しは真ん中の膨らんだ蓋
+                    if (part.rim) Turned(horn, part.centre + deep, part.centre - deep, 14, r, r * 0.96f, r * 0.80f, r * 0.45f, 0f);
+                    else Turned(hub, part.centre + deep, part.centre - deep, 14, r * 0.78f, r * 0.96f, r, r * 0.93f, 0f);
+                }
                 else (part.rim ? horn : hub).Box(part.centre, part.size, part.rotation);
             }
             rim.Emit(turn, "SteeringRim", Mat("CarRim"), false, Generated);
@@ -2425,11 +2324,13 @@ namespace HalfAware.EditorTools
 
         /// <summary>
         /// ハンドルの形一つ。rim は黒い樹脂（輪と警笛の押し）、でなければ塗った鉄（芯と輻と柱）。値は車から見た位置・大きさ・向き。
-        /// torus なら輪（ring は輪の芯の半径、tube は管の半径、rotation は輪の面の向き）、でなければ箱（size）
+        /// torus なら輪（ring は輪の芯の半径、tube は管の半径、rotation は輪の面の向き）、disc なら円い板、でなければ箱（size）
         /// </summary>
         public struct WheelPart
         {
             public bool rim, torus;
+            /// <summary>輪の面に沿った円い板（芯と警笛の押し）。隙間は外を囲む箱で測る</summary>
+            public bool disc;
             /// <summary>輪と一緒に回らない物（柱）</summary>
             public bool still;
             public Vector3 centre, size;
@@ -2447,11 +2348,11 @@ namespace HalfAware.EditorTools
             var tilt = Quaternion.Euler(lean, 0f, 0f);
             var ring = outer * 0.5f - thick * 0.5f;
             parts.Add(new WheelPart { rim = true, torus = true, centre = centre, rotation = tilt, ring = ring, tube = thick * 0.5f });
-            parts.Add(new WheelPart { rim = false, centre = centre, size = new Vector3(0.11f, 0.11f, 0.045f), rotation = tilt });
+            parts.Add(new WheelPart { rim = false, disc = true, centre = centre, size = new Vector3(0.11f, 0.11f, 0.045f), rotation = tilt });
             // 警笛の押し。芯の面から運転席の側へ出す。
             // ここだけ輪と同じ黒い樹脂にする。芯まで鉄で塗ると、昼の帯で
             // 白い塊が手前に立っているようにしか見えない
-            parts.Add(new WheelPart { rim = true, centre = centre + tilt * new Vector3(0f, 0f, -0.028f), size = new Vector3(0.075f, 0.075f, 0.016f), rotation = tilt });
+            parts.Add(new WheelPart { rim = true, disc = true, centre = centre + tilt * new Vector3(0f, 0f, -0.028f), size = new Vector3(0.075f, 0.075f, 0.016f), rotation = tilt });
             // 輪だけだと宙に浮いた環にしか見えない
             foreach (var clock in WheelSpokes)
             {

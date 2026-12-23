@@ -408,33 +408,39 @@ def steel():
 
 def seat():
     """
-    縦に畝を縫った革の座席。畝は 32 画素（10 cm）おき。座面では前後、背もたれでは上下に走る。
+    座席の革。左半分が畝 4 本ぶん（32 画素 = 10 cm おき）、右半分が土手と側面と枕に貼る無地。
 
-    縫い目は細い窪みと、畝の丸みの陰影で出す。前は太い黒の破線を 28 cm おきに引いていて、
-    座席よりも布の袋の縫い代に見えた
+    畝の丸みは実際の形（Cushion.cs）が持つので、ここでは縫い目の底の暗がりと糸と、頂きの擦れだけを描く。
+    右半分は左の端（右の土手の縫い目）と右の端（左の土手の縫い目）に、縫い代を押さえた糸が一本ずつ走る
     """
     size = (SIZE, SIZE)
-    im = leather(4409, (128, 108, 90), (154, 132, 112), 0.12, 6)
-    roll = Image.new('L', size)
+    half = SIZE // 2
+    im = leather(4409, (104, 76, 52), (150, 114, 82), 0.12, 14)
+    roll = Image.new('L', size, 128)
     px = roll.load()
     for x in range(SIZE):
-        # 畝の中ほどが高く、縫い目へ落ちる。明るい側を少し片寄せて、上からの光に見せる
-        t = (x % 32) / 32.0
-        v = math.sin(math.pi * t) ** 0.55
-        tone = 40 + 104 * v + 14 * math.cos(math.pi * t)
+        # 縫い目までの距離。左半分は 32 画素おき、右半分は両端だけ
+        d = min(x % 32, 32 - x % 32) if x <= half else min(x - half, SIZE - x)
+        tone = 128 - 74 * math.exp(-(d / 2.6) ** 2) - 20 * math.exp(-(d / 7.0) ** 2)
+        if x < half:
+            tone += 22 * math.sin(math.pi * (x % 32) / 32.0) ** 2
         for y in range(SIZE):
             px[x, y] = int(max(0, min(255, tone)))
-    im = shade(im, tile_blur(roll, 1.4), 0.46)
+    im = shade(im, roll, 0.62)
     w = Wrap(im)
-    # 糸。縫い目の底に、間を空けて明るい点
-    for x in range(0, SIZE, 32):
-        for y in range(0, SIZE, 6):
-            w.line([(x, y), (x, y + 2)], fill=(134, 108, 84), width=1)
+    # 糸。畝の底と、縫い代を押さえた所（縫い目の 8 画素 = 2.6 cm 外）
+    for x in range(0, half + 1, 32):
+        for y in range(0, SIZE, 8):
+            w.line([(x, y), (x, y + 3)], fill=(158, 126, 92), width=1)
+    for x in (half + 8, SIZE - 8):
+        for y in range(0, SIZE, 8):
+            w.line([(x + 1, y), (x + 1, y + 4)], fill=(74, 54, 38), width=1)
+            w.line([(x, y), (x, y + 4)], fill=(166, 134, 98), width=1)
     im = tile_blur(im, 0.45)
     # 腰と腿の当たる所の照りと、染み
-    im = shade(im, blot(size, 1733, 5, 60, 50, 22.0, +1), 0.30)
+    im = shade(im, blot(size, 1733, 5, 60, 50, 22.0, +1), 0.34)
     im = shade(im, blot(size, 1907, 5, 26, 56, 12.0, -1), 0.30)
-    return aim(im, (130, 110, 92))
+    return aim(im, (124, 94, 67))
 
 
 def crate():

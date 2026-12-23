@@ -194,15 +194,15 @@ namespace HalfAware.EditorTools
 
         /// <summary>
         /// 助手席と、そこに置いてあった物の範囲（車の座標）。この中の頂点だけを下ろす。
-        /// - 座面と土手と枠: 座面の真ん中（x -0.42）の左右 0.29、高さ 1.09 まで。変速の把手の頭（x -0.15 から、高さ 1.108 から）には届かない
-        /// - 背もたれと枕と枕の脚: 座面の後ろ（z -0.16 より後ろ）
+        /// - 座面と土手と枠: 座面の真ん中（x -0.42）の左右 0.29、高さ 1.09 まで。変速の把手の頭（x -0.144 から、高さ 1.115 から）には届かない
+        /// - 背もたれと枕と枕の脚と背の裏の物入れ: 座面の後ろ（z -0.12 より後ろ）。背は 5 度倒してあり、枕の裏は z -0.38 まで下がる
         /// - チップの束（-0.42, 1.08, -0.02）とログの写し（-0.42, 1.05, 0.14）: その周りの球
         /// </summary>
         static bool InPassenger(Vector3 p)
         {
             if (p.x < -0.73f || p.x > -0.145f) return false;
             if (p.y > 0.85f && p.y < 1.09f && p.z > -0.20f && p.z < 0.32f) return true;
-            if (p.y > 0.85f && p.y < 1.77f && p.z > -0.36f && p.z <= -0.16f) return true;
+            if (p.y > 0.85f && p.y < 1.77f && p.z > -0.40f && p.z <= -0.12f) return true;
             if ((p - new Vector3(-0.42f, 1.08f, -0.02f)).sqrMagnitude < 0.10f * 0.10f) return true;
             if ((p - new Vector3(-0.42f, 1.05f, 0.14f)).sqrMagnitude < 0.11f * 0.11f) return true;
             return false;
@@ -227,6 +227,8 @@ namespace HalfAware.EditorTools
                 if (mf.sharedMesh == null || !mf.gameObject.activeSelf) continue;
                 // 開くドアは助手席の反対の側なので触らない
                 if (mf.transform.parent != car) continue;
+                // 変速機の覆い（ゴムの敷物）は左の肩が座面の下へ 2 cm 入り込んでいる。座席ではないので下ろさない
+                if (mf.name == "CarMat") continue;
                 var src = mf.sharedMesh;
                 var v = src.vertices;
                 var count = 0;
