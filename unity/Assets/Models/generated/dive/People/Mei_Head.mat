@@ -118,7 +118,6 @@ Material:
     - _GlossMapScale: 0
     - _Glossiness: 0
     - _GlossyReflections: 0
-    - _LidDensity: 3.23139
     - _Metallic: 0
     - _OcclusionStrength: 1
     - _Parallax: 0.005
@@ -143,6 +142,7 @@ Material:
     - _LidColor: {r: 0.74194103, g: 0.52400964, b: 0.40807772, a: 1}
     - _LidL: {r: 0.56973314, g: 0.7244965, b: 0.02915427, a: 0.012680739}
     - _LidR: {r: 0.43022916, g: 0.7244965, b: 0.02915427, a: 0.012680739}
+    - _LidShut: {r: 0, g: 0, b: 0, a: 0}
     - _RimColor: {r: 1, g: 1, b: 1, a: 1}
     - _ShadeColor: {r: 0.2, g: 0.22, b: 0.27, a: 1}
     - _SkinShadeColor: {r: 0.23, g: 0.18, b: 0.165, a: 1}

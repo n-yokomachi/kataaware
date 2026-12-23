@@ -8,9 +8,10 @@ namespace HalfAware.EditorTools.Rocketbox
     /// 閉じた瞼の肌の色を、頭のマテリアルに書く。
     /// Rocketbox の上瞼は、折り目のすぐ下の幅 1 画素ほどの帯が、閉じたときに瞼の全体へ引き伸ばされる。
     /// その帯は開いた目では折り目の影として見えるので、テクスチャを肌の色に塗ると開いた目の影が消える。
-    /// テクスチャは変えず、面が引き伸ばされた所だけを <c>HalfAware/Person</c> が肌の色へ替える（_LidColor ほか）。
-    /// 帯の折り目と縁の位置と、開いた目の密度は、小さなテクスチャ（_LidMap）に焼く。
-    /// 引き伸ばしは、1mm 四方に入るテクスチャの画素の数（密度）を、同じ所の開いた目の密度と比べて測る
+    /// テクスチャは変えず、その帯だけを、瞼が下がったときに <c>HalfAware/Person</c> が肌の色へ替える（_LidColor ほか）。
+    /// 下がり方は <see cref="PersonMotion"/> が毎こま渡す（_LidShut）。
+    /// 帯の折り目と縁の位置は、小さなテクスチャ（_LidMap）に焼く。
+    /// 帯は、1mm 四方に入るテクスチャの画素の数（密度）が、閉じると大きく下がる面として探す
     /// </summary>
     public static class RocketboxLids
     {
@@ -19,10 +20,12 @@ namespace HalfAware.EditorTools.Rocketbox
         /// <summary>まつ毛の影や瞼の傾きで、ゲームの絵の明るさが頬の 0.80〜0.95 から外れる人に掛ける値。マテリアルの名前ごと</summary>
         static readonly Dictionary<string, float> Tones = new Dictionary<string, float>
         {
-            { "Priya_Head", 1.08f }, { "Linda_Head", 1.1f }, { "Mark_Head", 1.14f }, { "Male_Adult_14_Buyer_Head", 1.14f },
+            { "Linda_Head", 1.1f }, { "Mark_Head", 1.14f }, { "Male_Adult_14_Buyer_Head", 1.14f },
             { "Hanna_Head", 0.88f }, { "Lee_Head", 0.92f }, { "Mei_Head", 0.96f }, { "Giorgio_Head", 0.97f }, { "Female_Adult_15_Buyer_Head", 0.95f },
         };
-        /// <summary>密度を数えるときの、テクスチャの一辺の画素の数。シェーダーの LidPixels と同じ</summary>
+        /// <summary>化粧のある瞼の明るさ。頬に掛ける</summary>
+        const float MakeupShade = 0.62f;
+        /// <summary>密度を数えるときの、テクスチャの一辺の画素の数</summary>
         const float Side = 512f;
         /// <summary>主人公の _LidMap のファイルの名前</summary>
         public const string HeadMap = "Head_lid.png";
@@ -33,11 +36,12 @@ namespace HalfAware.EditorTools.Rocketbox
         /// <summary>目の奥の頂点（目玉の後ろ）を外す奥行き。m</summary>
         const float Behind = 0.013f;
 
-        /// <summary>両目の瞼の範囲（UV の真ん中と半径）と、密度の上限</summary>
+        /// <summary>両目の瞼の範囲（UV の真ん中と半径）</summary>
         public sealed class Lids
         {
             public Vector4 L, R;
-            public float Most;
+            /// <summary>帯の中の UV。帯の元の色を平均するのに使う</summary>
+            public readonly List<Vector2> Band = new List<Vector2>();
             /// <summary>_LidMap の画素。左半分が左の瞼、右半分が右の瞼</summary>
             public Vector3[] Map = new Vector3[MapW * 2 * MapH];
         }
@@ -52,7 +56,6 @@ namespace HalfAware.EditorTools.Rocketbox
             o.L = One(smr, root, verts, slot, " L", band, o, 0);
             o.R = One(smr, root, verts, slot, " R", band, o, MapW);
             if (band.Count == 0) return null;
-            foreach (var p in o.Map) o.Most = Mathf.Max(o.Most, p.y);
             return o;
         }
 
@@ -106,8 +109,7 @@ namespace HalfAware.EditorTools.Rocketbox
         }
 
         /// <summary>
-        /// 帯を範囲の中の絵に描く。列ごとに、x に折り目、z に縁の位置（範囲の下の端 0、上の端 1）、y に開いた目の密度を入れる。
-        /// 境目の画素が欠けないよう、密度は帯の上へ端まで、下へ 1 画素広げる
+        /// 帯を範囲の中の絵に描く。列ごとに、x に折り目、z に縁の位置（範囲の下の端 0、上の端 1）を入れる
         /// </summary>
         static void Draw(List<Face> faces, Vector4 e, Lids into, int from)
         {
@@ -116,7 +118,6 @@ namespace HalfAware.EditorTools.Rocketbox
             for (var x = 0; x < MapW; x++)
             {
                 edge[x] = new Vector2(-1f, 2f);
-                var dense = new float[MapH];
                 for (var k = 0; k < MapH * Fine; k++)
                 {
                     var at = (k + 0.5f) / (MapH * Fine);
@@ -127,16 +128,9 @@ namespace HalfAware.EditorTools.Rocketbox
                         var d = u.x * v.y - u.y * v.x;
                         float b = (q.x * v.y - q.y * v.x) / d, c = (u.x * q.y - u.y * q.x) / d;
                         if (b < -1e-3f || c < -1e-3f || b + c > 1.001f) continue;
-                        dense[k / Fine] = Mathf.Max(dense[k / Fine], f.Open);
+                        into.Band.Add(p);
                         edge[x] = new Vector2(Mathf.Max(edge[x].x, at), Mathf.Min(edge[x].y, at));
                     }
-                }
-                for (var y = 0; y < MapH; y++)
-                {
-                    var g = dense[y];
-                    if (g <= 0f && y + 1 < MapH) g = dense[y + 1];
-                    if (g <= 0f && y > 0) g = into.Map[(y - 1) * MapW * 2 + from + x].y;
-                    into.Map[y * MapW * 2 + from + x].y = g;
                 }
             }
             // 帯の無い端の列は、隣の列の位置を使う
@@ -170,7 +164,7 @@ namespace HalfAware.EditorTools.Rocketbox
             var px = new Color32[lids.Map.Length];
             for (var i = 0; i < px.Length; i++)
             {
-                px[i] = new Color(lids.Map[i].x, lids.Map[i].y / lids.Most, lids.Map[i].z);
+                px[i] = new Color(lids.Map[i].x, 0f, lids.Map[i].z);
             }
             if (path == null)
             {
@@ -201,8 +195,34 @@ namespace HalfAware.EditorTools.Rocketbox
             return Mathf.Abs(u.x * v.y - u.y * v.x) / Mathf.Max(1e-6f, Vector3.Cross(b - a, c - a).magnitude * 1e6f);
         }
 
-        /// <summary>マテリアルへ書く。px は頭のテクスチャ（一辺 n）、scale は場面での体の縮尺、map は _LidMap を書くパス（null なら書かない）</summary>
-        public static void Put(Material m, Lids lids, Color[] px, int n, float scale, string map)
+        /// <summary>
+        /// 瞼に化粧があるか。帯の色が頬と 15 度以上違う色相か、頬の 8 割 5 分に満たない彩度なら化粧とみなす。
+        /// 化粧の無い人の帯は、頬と同じ色の影になっている
+        /// </summary>
+        public static bool MadeUp(Color band, Color skin)
+        {
+            return HueGap(band, skin) >= 15f || Saturation(band) < 0.85f * Saturation(skin);
+        }
+
+        static float HueGap(Color a, Color b)
+        {
+            float h, g, s, v;
+            Color.RGBToHSV(a, out h, out s, out v);
+            Color.RGBToHSV(b, out g, out s, out v);
+            return Mathf.Abs(Mathf.DeltaAngle(h * 360f, g * 360f));
+        }
+
+        static float Saturation(Color c)
+        {
+            float h, s, v;
+            Color.RGBToHSV(c, out h, out s, out v);
+            return s;
+        }
+
+        static float Luma(Color c) { return 0.299f * c.r + 0.587f * c.g + 0.114f * c.b; }
+
+        /// <summary>マテリアルへ書く。px は頭のテクスチャ（一辺 n）、map は _LidMap を書くパス（null なら書かない）</summary>
+        public static void Put(Material m, Lids lids, Color[] px, int n, string map)
         {
             if (lids == null || m.shader.name != PersonMaterial.ShaderName) return;
             var skin = Color.clear;
@@ -224,6 +244,19 @@ namespace HalfAware.EditorTools.Rocketbox
                 if (cnt > 0 && (skin.a == 0f || sum.r / cnt - sum.b / cnt > skin.r - skin.b)) { skin = sum / cnt; skin.a = 1f; }
             }
             if (skin.a == 0f) return;
+            var band = Color.clear;
+            foreach (var p in lids.Band)
+                band += px[Mathf.Clamp(Mathf.FloorToInt(p.y * n), 0, n - 1) * n + Mathf.Clamp(Mathf.FloorToInt(p.x * n), 0, n - 1)];
+            band /= lids.Band.Count;
+            var made = MadeUp(band, skin);
+            Debug.Log(string.Format("瞼 {0}: 帯 {1}、頬 {2}、色相の差 {3:0.0}°、彩度の比 {4:0.00}、明るさの比 {5:0.00}{6}", m.name,
+                ColorUtility.ToHtmlStringRGB(band), ColorUtility.ToHtmlStringRGB(skin), HueGap(band, skin), Saturation(band) / Saturation(skin),
+                Luma(band) / Luma(skin), made ? "、化粧" : ""));
+            if (made)
+            {
+                // 化粧の色を残す。暗い筋も平均に入るので、明るさだけは頬との比で決める
+                skin = band * (MakeupShade * Luma(skin) / Luma(band)) / Shade;
+            }
             float tone;
             skin *= Tones.TryGetValue(m.name, out tone) ? Shade * tone : Shade;
             skin.a = 1f;
@@ -231,7 +264,6 @@ namespace HalfAware.EditorTools.Rocketbox
             m.SetTexture("_LidMap", Map(lids, map));
             m.SetVector("_LidL", lids.L);
             m.SetVector("_LidR", lids.R);
-            m.SetFloat("_LidDensity", lids.Most / (scale * scale));
         }
     }
 }

@@ -764,7 +764,7 @@ namespace HalfAware.EditorTools.Rocketbox
 
         static Material Lid(Material head, Maps maps, Color[] px, int n, string map)
         {
-            RocketboxLids.Put(head, maps.Lids, px, n, 1f, map);
+            RocketboxLids.Put(head, maps.Lids, px, n, map);
             return head;
         }
 

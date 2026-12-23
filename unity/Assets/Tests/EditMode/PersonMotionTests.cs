@@ -358,6 +358,54 @@ namespace HalfAware.Tests
             }
         }
 
+        // 瞼の下がり方が頭のマテリアルへ渡り、開いた目では何も残らない。瞼の無い側は 0 のまま
+        [Test]
+        public void TheHeadIsToldHowFarTheLidsAreDown()
+        {
+            GameObject go;
+            Transform top, bottom;
+            var motion = Blinker(out go, out top, out bottom);
+            var skin = new GameObject("Head").AddComponent<SkinnedMeshRenderer>();
+            skin.transform.SetParent(go.transform, false);
+            var body = new Material(Shader.Find("HalfAware/Person"));
+            var head = new Material(Shader.Find("HalfAware/Person"));
+            head.SetColor("_LidColor", Color.white);
+            skin.sharedMaterials = new[] { body, head };
+            var block = new MaterialPropertyBlock();
+            System.Func<int, Vector4> told = i => { skin.GetPropertyBlock(block, i); return block.GetVector("_LidShut"); };
+            try
+            {
+                motion.Restart();
+                motion.Late();
+                Assert.IsFalse(skin.HasPropertyBlock());
+                motion.Blink();
+                OneTick(motion);
+                Assert.That(told(1).x, Is.EqualTo(1f).Within(1e-4f));
+                Assert.That(told(1).y, Is.EqualTo(0f));
+                Assert.AreEqual(Vector4.zero, told(0), "瞼の色の無いマテリアルへ渡した");
+                OneTick(motion);
+                Assert.That(told(1).x, Is.EqualTo(0.45f).Within(1e-4f));
+                OneTick(motion);
+                Assert.IsFalse(skin.HasPropertyBlock(), "開いた目にブロックが残った");
+                // ほかの演出が書いた色は消さない
+                block.Clear();
+                block.SetColor("_BaseColor", Color.red);
+                skin.SetPropertyBlock(block, 1);
+                motion.Blink();
+                OneTick(motion);
+                motion.Close();
+                Assert.AreEqual(Vector4.zero, told(1));
+                Assert.AreEqual(Color.red, block.GetColor("_BaseColor"));
+            }
+            finally
+            {
+                motion.Close();
+                Object.DestroyImmediate(go);
+                Object.DestroyImmediate(body);
+                Object.DestroyImmediate(head);
+            }
+        }
+
         // 表情が上瞼を下げていても、閉じ切る所は同じ。上瞼が下瞼を通り越さない
         [Test]
         public void ALoweredLidShutsAtTheSamePlace()

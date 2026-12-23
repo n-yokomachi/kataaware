@@ -1131,7 +1131,7 @@ namespace HalfAware.EditorTools
             var bodyGlowTex = pb > 0 ? WriteGlow(bodyGlow, n, Folder + key + "_Body_Glow.asset") : null;
             var bodyMat = Save(Mat(key + "_Body", bodyTex, bodyGlowTex, 0.12f, buyer), Folder + key + "_Body.mat");
             var headMade = Mat(key + "_Head", headTex, headGlowTex, 0.22f, buyer);
-            if (buyer) RocketboxLids.Put(headMade, per.lids, head, n, a.place.scale, Folder + key + "_Lid.png");
+            if (buyer) RocketboxLids.Put(headMade, per.lids, head, n, Folder + key + "_Lid.png");
             var headMat = Save(headMade, Folder + key + "_Head.mat");
             Material hair = null;
             if (who.HasOpacity)

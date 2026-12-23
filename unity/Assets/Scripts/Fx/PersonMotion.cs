@@ -245,6 +245,15 @@ namespace HalfAware
         Vector3[] lidShut = new Vector3[0];
         /// <summary>その瞼を表情（<see cref="faced"/>）も動かすか</summary>
         bool[] lidFaced = new bool[0];
+        /// <summary>瞼の色を替えるマテリアル（<c>HalfAware/Person</c> の _LidColor）を持つレンダラーと、その番号</summary>
+        Renderer[] lidSkins = new Renderer[0];
+        int[] lidSlots = new int[0];
+        /// <summary>今マテリアルへ渡している瞼の下がり方（x が左、y が右。0 で開いた目）</summary>
+        Vector2 lidShown;
+        static MaterialPropertyBlock lidPaint;
+        static readonly int LidColorId = Shader.PropertyToID("_LidColor");
+        static readonly int LidShutId = Shader.PropertyToID("_LidShut");
+        static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         /// <summary>瞬きの乱数の今の値</summary>
         uint blinkState;
         /// <summary>瞬きの時計。こま。<see cref="ticks"/> は <see cref="Refresh"/> でも増えるので分けて数える</summary>
@@ -908,6 +917,58 @@ namespace HalfAware
                 var open = lidFaced[i] ? lids[i].localPosition : lidRest[i];
                 lids[i].localPosition = Vector3.Lerp(open, lidRest[i] + lidShut[i], blinkWeight);
             }
+            ShowLids(new Vector2(Lowered(0), Lowered(1)));
+        }
+
+        /// <summary>上瞼（0 が左、1 が右）の下がり方。瞬きだけでなく、表情が下げた分も入る。素の位置より上なら 0</summary>
+        float Lowered(int i)
+        {
+            if (i >= lids.Length || lids[i] == null) return 0f;
+            var way = lidShut[i];
+            return way.sqrMagnitude < 1e-10f ? 0f : Mathf.Clamp01(Vector3.Dot(lids[i].localPosition - lidRest[i], way) / way.sqrMagnitude);
+        }
+
+        /// <summary>
+        /// 瞼の下がり方を頭のマテリアルへ渡す。変わったときだけ書く。
+        /// 開いた目ではブロックを外して、SRP Batcher の外に出たままにしない（ほかの演出が色を書いていれば残す）
+        /// </summary>
+        void ShowLids(Vector2 shut)
+        {
+            if (shut.x < 1e-3f) shut.x = 0f;
+            if (shut.y < 1e-3f) shut.y = 0f;
+            if (shut == lidShown) return;
+            lidShown = shut;
+            if (lidPaint == null) lidPaint = new MaterialPropertyBlock();
+            for (var i = 0; i < lidSkins.Length; i++)
+            {
+                if (lidSkins[i] == null) continue;
+                lidSkins[i].GetPropertyBlock(lidPaint, lidSlots[i]);
+                // マテリアルごとのブロックはレンダラー全体のブロックを隠すので、中身を引き継ぐ
+                if (lidPaint.isEmpty) lidSkins[i].GetPropertyBlock(lidPaint);
+                lidPaint.SetVector(LidShutId, shut);
+                var alone = shut == Vector2.zero && !lidPaint.HasColor(BaseColorId);
+                lidSkins[i].SetPropertyBlock(alone ? null : lidPaint, lidSlots[i]);
+            }
+        }
+
+        /// <summary>瞼の色を替えるマテリアルを探す</summary>
+        void FindLidSkins()
+        {
+            var skins = new System.Collections.Generic.List<Renderer>();
+            var slots = new System.Collections.Generic.List<int>();
+            foreach (var r in GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                var ms = r.sharedMaterials;
+                for (var i = 0; i < ms.Length; i++)
+                {
+                    if (ms[i] == null || !ms[i].HasProperty(LidColorId) || ms[i].GetColor(LidColorId).a <= 0f) continue;
+                    skins.Add(r);
+                    slots.Add(i);
+                }
+            }
+            lidSkins = skins.ToArray();
+            lidSlots = slots.ToArray();
+            lidShown = Vector2.zero;
         }
 
         // ---- 瞬き -----------------------------------------------------------------
@@ -935,6 +996,7 @@ namespace HalfAware
             if (found[0] == null && found[1] == null) return;
 
             lids = found;
+            FindLidSkins();
             lidRest = new Vector3[found.Length];
             lidShut = new Vector3[found.Length];
             lidFaced = new bool[found.Length];
@@ -975,6 +1037,7 @@ namespace HalfAware
             turnTicks = 0;
             turning = false;
             if (shut) Features();
+            ShowLids(Vector2.zero);
             lids = new Transform[0];
         }
 
