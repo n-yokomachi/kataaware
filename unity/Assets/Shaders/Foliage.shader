@@ -268,10 +268,14 @@ Shader "HalfAware/Foliage"
                 float4 cs = TransformWorldToHClip(ApplyShadowBias(world, normal, toLight));
                 o.high = world.y;
                 o.hole = HoleAt(world, toLight);
+            // 平行光だけ、影の箱の手前へ出た物を手前の面へ寄せる。
+            // スポット光と点光は w で割る前の奥行きなので、寄せると影の深さが壊れて光が当たらなくなる
+            #if !_CASTING_PUNCTUAL_LIGHT_SHADOW
             #if UNITY_REVERSED_Z
                 cs.z = min(cs.z, UNITY_NEAR_CLIP_VALUE);
             #else
                 cs.z = max(cs.z, UNITY_NEAR_CLIP_VALUE);
+            #endif
             #endif
                 o.positionCS = cs;
                 o.uv = TRANSFORM_TEX(v.uv, _BaseMap);
