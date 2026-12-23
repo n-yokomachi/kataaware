@@ -18,6 +18,15 @@ namespace HalfAware
     /// セーブと設定は手元の辞書へ差し替えるので、PlayerPrefs のセーブには触れない。
     /// エディタと計測用の書き出し（HALFAWARE_BENCH）だけに入る。公開する書き出しには入らない。
     ///
+    /// 場面ごとの操作
+    /// - 共通: 画面をクリックしてカーソルを掴む。字幕は読む時間を待って E で送る。二択は表示から 1.6 秒待って E
+    /// - 場面 1・2・3・5・7・8: 案内の対象まで歩いて見て E。煙草は E を 1.6 秒長押しして離す
+    /// - 場面 4: 相手のそばまで歩いて「話す」。会話が終わったら次の人の板を見て潜る。決めた人数を渡ったらホイールを下へ回して「切断」を選ぶ
+    /// - 場面 6: 「聞き返す」で E。女性と庭を見回し、女性の板で E
+    /// - 場面 9: 近くの対象を順に調べる。閉じた門は開けて通る。最後にテーブルを調べる
+    /// - 場面 10: 片割れを見ながら W で歩み寄る。案内が出たら E
+    /// - エンディング: 見回すだけで進む
+    ///
     /// ブラウザでは URL の <c>?play=Title</c> で動く（<c>tools/web-bench/play.mjs</c>）。引数:
     /// <c>play=Alley</c> 始める場面（<see cref="SceneMenu"/> の一覧の名。Title なら頭から）／<c>stop=Connect</c> この場面へ入ったら終わる／<c>cut=7</c> この人数を渡ったら切断する
     /// </summary>
@@ -585,6 +594,8 @@ namespace HalfAware
             }
         }
 
+        static string diveKey;
+
         static void Dive()
         {
             if (dive.Leading || dive.Talking) return;
@@ -594,8 +605,10 @@ namespace HalfAware
             var entry = Get<DiveEntry>(dive, "entry");
             var key = "dive" + dive.Current + "." + dive.Done;
             double since;
-            if (!reach.TryGetValue(key, out since))
+            // 同じ記憶へ戻った時も、時間は入った時から数え直す
+            if (key != diveKey || !reach.TryGetValue(key, out since))
             {
+                diveKey = key;
                 reach[key] = since = Now;
                 way = null;
                 Log("記憶 " + dive.Current + " 会話 " + dive.Done + "/" + (talks != null ? talks.Length : 0));
@@ -659,7 +672,7 @@ namespace HalfAware
             var body = who.GetComponent<Mover>();
             var from = Flat(who.position - lastWho).magnitude;
             lastWho = who.position;
-            if (body != null && from > 0.001f && from < 1f) { LookAt(Chest(who)); return; }
+            if (body != null && from > 0.001f && from < 1f) { LookAt(Chest(who)); stuckAt = Now; return; }
             if (!ready && Flat(who.position - player.transform.position).magnitude < 0.75f) { LookAt(Chest(who)); Press(Key.S, 0.05); return; }
             seek = goal == who.position ? who : null;
             var there = ready || WalkTo(goal, near);
