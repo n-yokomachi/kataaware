@@ -20,6 +20,13 @@ namespace HalfAware.Tests
             }
         }
 
+        [TestCase(0.19f, 1f)]
+        [TestCase(0.8f, 0f)]
+        public void 顔が画面いっぱいまで寄ると影が消える(float share, float left)
+        {
+            Assert.AreEqual(left, ContactShade.Near(share), 1e-4f);
+        }
+
         [TestCase("Title")]
         [TestCase("Drive")]
         public void タイトルと夜の車では影の計算を飛ばす(string scene)
