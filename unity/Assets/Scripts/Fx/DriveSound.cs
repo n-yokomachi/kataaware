@@ -15,6 +15,9 @@ namespace HalfAware
     /// 乗り込む前のガレージでは空気の音（<see cref="Air"/>）を小さく流し続ける。足音と戸の音の合間を無音にしない。
     /// エンジンが掛かった所から絞って（<see cref="AirOut"/>）車が出る所で止める。
     ///
+    /// 手動で運転する帯では、走行音の大きさと高さを速さに付けて動かす（<see cref="Pace"/>）。速さが落ちるとエンジンだけの音が出てくる。
+    /// 自分で停めた時は、止まる音のうちハンドブレーキを引く所から先だけを鳴らす（<see cref="Handbrake"/>）。
+    ///
     /// 走行音は舗装と未舗装の二本を持ち、帯が変わるところで入れ替える。
     /// 入れ替えは暗転の黒のあいだに呼ばれるので、切り替わる瞬間は聞こえても見えない。
     ///
@@ -115,6 +118,26 @@ namespace HalfAware
         AudioSource air;
         /// <summary>空気の音を絞る速さ。1秒に下げる大きさ。0なら絞っていない</summary>
         float airRate;
+        /// <summary>走行音に掛ける、速さから決まる大きさ。手動で運転する帯のほかは1</summary>
+        float pace = 1f;
+        /// <summary>ハンドブレーキを引く所から鳴らす音源。鳴らす時に作る</summary>
+        AudioSource brake;
+        /// <summary>エンジンだけの音を絞る速さ。1秒に下げる大きさ。0なら絞っていない</summary>
+        float motorRate;
+
+        /// <summary>ガレージの空気の音の <see cref="SoundCue"/> の名前</summary>
+        public const string AirCue = "GarageAir";
+        /// <summary>朝の道で窓を開けた時に吸う息の <see cref="SoundCue"/> の名前。場面6の頭の息と同じ素材</summary>
+        public const string InhaleCue = "DriveInhale";
+
+        /// <summary>
+        /// 止まる音（<see cref="park"/>）のうち、ハンドブレーキを引く所の少し前。秒。素材の頭から数える。
+        /// 車が止まるまでの部分はここより前にあり、自分で停めた時は鳴らさない。引く音は6.95秒から
+        /// </summary>
+        public const float HandbrakeFrom = 6.6f;
+
+        /// <summary>ハンドブレーキを引いた所でエンジンだけの音を絞りきるまで。秒。止まる音に入っているエンジンの音へ渡す</summary>
+        const float MotorOut = 0.7f;
 
         /// <summary>
         /// 雨の景色で走行音と雨の両方に掛ける大きさ（約 -2dB）。どちらも 1.00 のまま重ねると、曲と合わせた頂点が 1 を超えて音が割れる。
@@ -123,6 +146,9 @@ namespace HalfAware
         const float WetTrim = 0.8f;
 
         float Trim { get { return wet ? WetTrim : 1f; } }
+
+        /// <summary>走行の輪の今の大きさ</summary>
+        float RoadVolume { get { return roadLevel * settle * Trim * pace; } }
 
         // 単発の長さ。Web では鳴らした直後（読み込みから展開が済むまで）に長さが 0 になるので、
         // 鳴らす前に読んだ値を持っておく（SoundLoad.Seconds）。エディタとスタンドアロンでは使わない
@@ -136,6 +162,9 @@ namespace HalfAware
 
         /// <summary>車を止める音の長さ。秒。鳴り終わってからドアを閉める</summary>
         public float ParkSeconds { get { return SoundLoad.Seconds(park, ref parkSeconds); } }
+
+        /// <summary>ハンドブレーキを引く所から鳴らした時の長さ。秒</summary>
+        public float HandbrakeSeconds { get { return Mathf.Max(0f, ParkSeconds - HandbrakeFrom); } }
 
         /// <summary>窓を下ろす音の長さ。秒。下ろし終えてから独白を出すのに使う</summary>
         public float WindowSeconds { get { return SoundLoad.Seconds(windowDown, ref windowSeconds); } }
@@ -217,17 +246,17 @@ namespace HalfAware
             SoundLoad.Seconds(park, ref parkSeconds);
             SoundLoad.Seconds(windowDown, ref windowSeconds);
             SoundLoad.Seconds(exhale, ref exhaleSeconds);
-            SoundLoad.Warm(doorOpen, doorShut, ignition, windowDown, park, exhale);
+            // エンジンだけの音は、手動で運転する帯で速さが落ちた所から鳴らす
+            SoundLoad.Warm(doorOpen, doorShut, ignition, windowDown, park, exhale, idle);
+            var inhale = SoundCue.Load(InhaleCue);
+            if (inhale != null) SoundLoad.Warm(inhale.clip);
         }
 
         void Update()
         {
             // 空気の音と麦畑の風はこもりの寄せより先に動かす。下の寄せは寄せ終わると return する
-            if (airRate > 0f && air != null)
-            {
-                air.volume = Mathf.MoveTowards(air.volume, 0f, airRate * Time.deltaTime);
-                if (air.volume <= 0f) Air(false);
-            }
+            if (Drained(air, airRate)) Air(false);
+            if (Drained(motor, motorRate)) Idle(false);
             if (fieldOn && field != null && field.isPlaying)
             {
                 fieldLevel = Rise(fieldLevel, wheatVolume, wheatVolume, Time.deltaTime, wheatRise);
@@ -242,6 +271,14 @@ namespace HalfAware
             cut = Mathf.Exp(Mathf.MoveTowards(from, to, rate * Time.deltaTime));
             if (Mathf.Abs(cut - want) / Mathf.Max(1f, want) < 0.01f) cut = want;
             Apply(cut);
+        }
+
+        /// <summary>音源の大きさを1秒に rate ずつ0へ下げる。絞っている途中で0まで下がったら true。rate が0なら絞っていないので何もしない</summary>
+        static bool Drained(AudioSource source, float rate)
+        {
+            if (rate <= 0f || source == null) return false;
+            source.volume = Mathf.MoveTowards(source.volume, 0f, rate * Time.deltaTime);
+            return source.volume <= 0f;
         }
 
         void Apply(float hz)
@@ -270,13 +307,68 @@ namespace HalfAware
         }
 
         /// <summary>
+        /// 自分で車を停めた後の音。止まる音のうちハンドブレーキを引く所（<see cref="HandbrakeFrom"/>）から先だけを鳴らす。
+        /// 引く音の後はエンジンの音が小さくなって消える。エンジンだけの音の輪はここから絞って、素材に入っているエンジンの音へ渡す。
+        /// 単発の音源は途中から鳴らせないので、専用の音源で鳴らす
+        /// </summary>
+        public void Handbrake()
+        {
+            if (motor != null && motor.isPlaying) motorRate = Mathf.Max(motor.volume, 0.01f) / MotorOut;
+            if (park == null) return;
+            if (brake == null) brake = Voice("Handbrake");
+            brake.clip = park;
+            brake.volume = parkVolume;
+            brake.time = Mathf.Min(HandbrakeFrom, Mathf.Max(0f, ParkSeconds - 0.1f));
+            brake.Play();
+        }
+
+        /// <summary>
+        /// 手動で運転する帯の走行音を速さに付ける。k は帯の速さに対する今の速さの割合で、0で止まっている。
+        /// 走行の輪は遅いほど小さく低くし、止まると消える。代わりにエンジンだけの音を出して、止まっている間も車内を無音にしない。
+        /// ほかの帯は1を渡して元の大きさと高さへ戻す
+        /// </summary>
+        public void Pace(float k)
+        {
+            pace = PaceVolume(k);
+            if (road != null)
+            {
+                road.volume = RoadVolume;
+                road.pitch = PacePitch(k);
+            }
+            if (motor == null) return;
+            var share = IdleShare(k);
+            if (share <= 0f) { Idle(false); return; }
+            Idle(true);
+            motor.volume = idleVolume * share;
+        }
+
+        /// <summary>走行の輪の大きさ。止まると0、帯の速さの7割から上は1</summary>
+        public static float PaceVolume(float k)
+        {
+            return Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(k / 0.7f));
+        }
+
+        /// <summary>走行の輪の高さ。止まる手前で0.8、帯の速さで1、それより速いと1.08まで上がる</summary>
+        public static float PacePitch(float k)
+        {
+            if (k <= 1f) return Mathf.Lerp(0.8f, 1f, Mathf.Clamp01(k));
+            return Mathf.Lerp(1f, 1.08f, Mathf.Clamp01((k - 1f) / 0.3f));
+        }
+
+        /// <summary>エンジンだけの音の大きさの割合。止まると1、帯の速さの半分から上は0</summary>
+        public static float IdleShare(float k)
+        {
+            return 1f - Mathf.Clamp01(k / 0.5f);
+        }
+
+        /// <summary>
         /// 走行音・雨・麦の風に掛ける大きさ。1 で元のまま、0 で消える。
         /// 車が止まるにつれて下げる。**止めはしない。** 0 のまま輪は回り続け、場面が閉じるときに <see cref="Hush"/> が止める
         /// </summary>
         public void Settle(float level)
         {
             settle = Mathf.Clamp01(level);
-            if (road != null) road.volume = roadLevel * settle * Trim;
+            if (road != null) road.volume = RoadVolume;
             if (weather != null) weather.volume = rainVolume * settle * Trim;
             if (field != null) field.volume = fieldLevel * settle;
         }
@@ -306,12 +398,23 @@ namespace HalfAware
         public float ExhaleSeconds { get { return SoundLoad.Seconds(exhale, ref exhaleSeconds); } }
 
         /// <summary>
+        /// 大きく吸う息（<see cref="InhaleCue"/>）。朝の道で窓を開けた所で鳴らす。場面6の記憶の頭の息と同じ素材なので、庭の匂いに気づく息として繋がる
+        /// </summary>
+        public void Inhale()
+        {
+            var cue = SoundCue.Load(InhaleCue);
+            if (oneShot == null || cue == null || cue.clip == null) return;
+            oneShot.PlayOneShot(cue.clip, cue.volume);
+        }
+
+        /// <summary>
         /// エンジンだけ掛かっている音。イグニッションのあと、走り出すまでの間を埋める。
         /// **これが無いと音が切れる。** 鍵を回し終えたところで静かになり、
         /// 「音声止めた？」と差し戻された
         /// </summary>
         public void Idle(bool running)
         {
+            motorRate = 0f;
             if (motor == null) return;
             if (!running)
             {
@@ -325,9 +428,6 @@ namespace HalfAware
             motor.loop = true;
             motor.Play();
         }
-
-        /// <summary>ガレージの空気の音の <see cref="SoundCue"/> の名前</summary>
-        public const string AirCue = "GarageAir";
 
         /// <summary>
         /// ガレージの空気の音（<see cref="AirCue"/>）。on で鳴らし始めて off でその場で止める。
@@ -346,16 +446,23 @@ namespace HalfAware
             if (tone == null || tone.clip == null) return;
             if (air == null)
             {
-                var go = new GameObject("GarageAir");
-                go.transform.SetParent(transform, false);
-                air = go.AddComponent<AudioSource>();
-                air.playOnAwake = false;
-                air.spatialBlend = 0f;
+                air = Voice("GarageAir");
                 air.loop = true;
             }
             air.clip = tone.clip;
             air.volume = tone.volume;
             if (!air.isPlaying) air.Play();
+        }
+
+        /// <summary>この下に2Dの音源を作る。シーンのファイルに無い音を鳴らす時に使う</summary>
+        AudioSource Voice(string name)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(transform, false);
+            var voice = go.AddComponent<AudioSource>();
+            voice.playOnAwake = false;
+            voice.spatialBlend = 0f;
+            return voice;
         }
 
         /// <summary>空気の音を seconds 秒で0まで絞って止める。エンジンが掛かった所で呼んで車が出る所までに消す</summary>
@@ -369,7 +476,7 @@ namespace HalfAware
         public void Weather(bool wet)
         {
             this.wet = wet;
-            if (road != null) road.volume = roadLevel * settle * Trim;
+            if (road != null) road.volume = RoadVolume;
             if (weather == null) return;
             if (!wet)
             {
@@ -391,7 +498,7 @@ namespace HalfAware
             var want = rough ? gravel : paved;
             if (want == null) return;
             roadLevel = rough ? gravelVolume : pavedVolume;
-            road.volume = roadLevel * settle * Trim;
+            road.volume = RoadVolume;
             // **同じ音なら触らない。** 帯が変わっても舗装のままなら、
             // 鳴らし直すと輪の頭へ戻って継ぎ目が聞こえる
             if (road.clip == want && road.isPlaying) return;
@@ -405,7 +512,8 @@ namespace HalfAware
         {
             if (road != null && road.isPlaying) road.Stop();
             if (weather != null && weather.isPlaying) weather.Stop();
-            if (motor != null && motor.isPlaying) motor.Stop();
+            Idle(false);
+            if (brake != null) brake.Stop();
             Field(false);
             Air(false);
         }

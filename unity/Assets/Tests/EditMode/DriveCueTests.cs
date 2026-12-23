@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace HalfAware.Tests
 {
-    /// <summary>場面8がシーンのファイルに入れずに Resources から読む音。ガレージの空気の音</summary>
+    /// <summary>場面8がシーンのファイルに入れずに Resources から読む音。ガレージの空気の音と、窓を開けた時に吸う息</summary>
     public class DriveCueTests
     {
         [Test]
@@ -15,6 +15,16 @@ namespace HalfAware.Tests
             Assert.AreEqual("RoomTone", tone.clip.name);
             Assert.Greater(tone.volume, 0f);
             Assert.Less(tone.volume, RoomTone.DefaultVolume, "自室の空気の音より小さい");
+        }
+
+        [Test]
+        public void TheInhaleIsTheBreathOfTheGardenMemory()
+        {
+            var cue = SoundCue.Load(DriveSound.InhaleCue);
+            Assert.IsNotNull(cue, "Resources/DriveInhale.asset が無い");
+            Assert.IsNotNull(cue.clip, "素材が繋がっていない");
+            Assert.AreEqual("GardenInhale", cue.clip.name, "場面6の記憶の頭の息と同じ素材");
+            Assert.Greater(cue.volume, 0f);
         }
 
         [Test]
