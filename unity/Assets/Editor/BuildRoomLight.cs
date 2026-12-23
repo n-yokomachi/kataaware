@@ -110,6 +110,8 @@ namespace HalfAware.EditorTools
                     EditorUtility.SetDirty(t.gameObject);
                 }
             notes.Add(dusk ? "日 " + sun.eulerAngles.ToString("F0") : "日は消す");
+            // 部屋の対角は 9 m ほど。窓の外の景色は影を受けない
+            ShadowReachKit.Give(view.gameObject, 16f, 1);
 
             // ---- 光の筋と埃 ----
             var air = view.Find(AirName);

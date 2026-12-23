@@ -252,6 +252,8 @@ namespace HalfAware.EditorTools
 
             var sweep = root.GetComponent<LampSweep>();
             if (sweep == null) sweep = root.gameObject.AddComponent<LampSweep>();
+            // 朝の帯は場面の値のまま。月明かりの帯は DriveSky が車のまわりだけに縮める
+            ShadowReachKit.Give(root.gameObject, 50f, 4);
             var at = new SerializedObject(sweep);
             var row = at.FindProperty("beams");
             row.arraySize = beams.Length;

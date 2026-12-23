@@ -27,6 +27,7 @@ namespace HalfAware.EditorTools
             var dive = GameObject.Find("Dive");
             var places = dive != null ? dive.transform.Find("Places") : null;
             if (places == null) { Debug.LogError("Dive.unity を開いてから"); return; }
+            ShadowReachKit.Give(dive, 50f, 4);
             DiveAir(places);
             var train = places.Find(DiveIds.Train);
             if (train != null) TrainPass(train);
@@ -34,6 +35,18 @@ namespace HalfAware.EditorTools
             EditorSceneManager.MarkSceneDirty(dive.scene);
             EditorSceneManager.SaveScene(dive.scene);
             AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>
+        /// 日の影を描く距離。m。台所と教室は、部屋の対角と窓のすぐ外の木と塀まで入れば足りる。
+        /// 0 は場面の値（50 m・四段）
+        /// </summary>
+        static float ReachOf(string id)
+        {
+            if (id == DiveIds.Kitchen) return 18f;
+            if (id == DiveIds.Classroom) return 24f;
+            if (id == DiveIds.Train) return 10f;
+            return 0f;
         }
 
         // ---- 日の筋と埃 ------------------------------------------------------------
@@ -138,6 +151,8 @@ namespace HalfAware.EditorTools
             if (director == null) { Debug.LogWarning("DiveDirector が無い"); return; }
             var so = new SerializedObject(director);
             var skies = so.FindProperty("skies");
+            for (var i = 0; i < skies.arraySize && i < DiveIds.Places.Length; i++)
+                skies.GetArrayElementAtIndex(i).FindPropertyRelative("reach").floatValue = ReachOf(DiveIds.Places[i]);
             for (var i = 0; i < skies.arraySize && i < DiveIds.Places.Length; i++)
             {
                 var id = DiveIds.Places[i];
