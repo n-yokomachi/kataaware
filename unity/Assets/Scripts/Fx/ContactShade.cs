@@ -67,7 +67,7 @@ namespace HalfAware
                 case "Connect":
                 case "Rest":
                 case "Notice":
-                    return 0.7f;
+                    return 0.5f;
                 case "Ending":
                     return 0.6f;
                 case "Village":

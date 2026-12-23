@@ -23,7 +23,10 @@ namespace HalfAware
     /// 切ってあると <see cref="MaterialPropertyBlock"/> から色を渡しても効かない。
     ///
     /// **面は 1 枚ではなく机に並んだ 5 枚をまとめて持つ。** 5 枚でひとつの作業机なので、
-    /// 点くときは 5 枚とも点く。1 枚だけ灯すと、残りの 4 枚が壊れているように見える
+    /// 点くときは 5 枚とも点く。1 枚だけ灯すと、残りの 4 枚が壊れているように見える。
+    ///
+    /// **点いた画面は机と手と椅子を照らす**（spill）。画面の色を塗るだけでは周りが暗いままで、画面だけが浮いて見える。
+    /// 灯りは明るさを画面に合わせ、文字が流れる間だけごくわずかに揺れる。流れが止まれば揺れも止まる
     /// </summary>
     public sealed class TerminalScreen : MonoBehaviour
     {
@@ -58,6 +61,15 @@ namespace HalfAware
         [SerializeField] float scrollSpeed = 0.06f;
         [Tooltip("灯った状態で始める。場面 5 は挿さったまま戻ってくるので、起動の瞬きから見せない")]
         [SerializeField] bool startLit;
+        [Tooltip("画面から机と人へ届く光。画面が消えている間は灯りごと消す")]
+        [SerializeField] Light spill;
+        [Tooltip("灯りきった時の spill の強さ")]
+        [SerializeField] float spillPower = 0.6f;
+
+        /// <summary>文字が流れる間の spill の揺れの幅。強さに対する割合</summary>
+        const float SpillWaver = 0.07f;
+        /// <summary>帯が 1 枚ぶん流れる間に spill が揺れる細かさ</summary>
+        const float SpillGrain = 23f;
 
         static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         static readonly int Emission = Shader.PropertyToID("_EmissionColor");
@@ -131,6 +143,17 @@ namespace HalfAware
             var lit = level > 0.001f;
             Ground(lit ? Color.Lerp(off, back, level) : off, lit ? Color.Lerp(offGlow, back, level) : offGlow);
             Windows(level, lit);
+            Spill(level, lit);
+        }
+
+        /// <summary>画面から届く光。揺れは流れた長さから引くので、流れが止まると止まる</summary>
+        void Spill(float level, bool lit)
+        {
+            if (spill == null) return;
+            if (spill.enabled != lit) spill.enabled = lit;
+            if (!lit) return;
+            var waver = (Mathf.PerlinNoise(offset * SpillGrain, 0.37f) - 0.5f) * 2f * SpillWaver;
+            spill.intensity = spillPower * level * (1f + waver);
         }
 
         /// <summary>画面の地。帯を貼っていないので、色を渡すだけで一様に染まる。shine は光り（emission）の色</summary>
