@@ -322,6 +322,42 @@ namespace HalfAware.Tests
             }
         }
 
+        // 表情が上瞼を下げていても、閉じ切る所は同じ。上瞼が下瞼を通り越さない
+        [Test]
+        public void ALoweredLidShutsAtTheSamePlace()
+        {
+            GameObject go;
+            Transform top, bottom;
+            var motion = Blinker(out go, out top, out bottom);
+            var so = new SerializedObject(motion);
+            so.FindProperty("faced").arraySize = 1;
+            so.FindProperty("faced").GetArrayElementAtIndex(0).objectReferenceValue = top;
+            so.FindProperty("faceRest").arraySize = 1;
+            so.FindProperty("faceRest").GetArrayElementAtIndex(0).vector3Value = top.localPosition;
+            so.FindProperty("faceShift").arraySize = 1;
+            so.FindProperty("faceShift").GetArrayElementAtIndex(0).vector3Value = new Vector3(0f, -0.006f, 0f);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            try
+            {
+                motion.Restart();
+                motion.Late();
+                motion.Mood(0, 1f);
+                OneTick(motion);
+                Assert.That(top.localPosition.y, Is.EqualTo(0.094f).Within(1e-5f));
+                motion.Blink();
+                OneTick(motion);
+                Assert.That(top.localPosition.y, Is.EqualTo(0.1f - 0.02f * PersonMotion.LidTopShare).Within(1e-5f));
+                OneTick(motion);
+                OneTick(motion);
+                Assert.That(top.localPosition.y, Is.EqualTo(0.094f).Within(1e-5f));
+            }
+            finally
+            {
+                motion.Close();
+                Object.DestroyImmediate(go);
+            }
+        }
+
         // 瞬きの途中で伏せても、瞼は閉じたまま残らない
         [Test]
         public void ClosingMidBlinkLeavesTheEyesOpen()

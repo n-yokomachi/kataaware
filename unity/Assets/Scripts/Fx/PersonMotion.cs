@@ -96,7 +96,7 @@ namespace HalfAware
         /// 瞬きで閉じる幅。撮った絵で合わせる値。上瞼と下瞼のボーンの間に対する比で、上瞼は下へ、下瞼は上へ寄せる。
         /// 皮のウェイトは 1 に届かないので、二つの和が 1 に近くても瞼の縁はほぼ合うだけになる
         /// </summary>
-        public const float LidTopShare = 0.85f, LidBottomShare = 0.12f;
+        public const float LidTopShare = 0.92f, LidBottomShare = 0.12f;
         /// <summary>下瞼のボーンが無い側で、上瞼を下げる幅。m（瞼の親のローカル。モデルの縮尺が掛かる）</summary>
         public const float LidFallback = 0.012f;
         /// <summary>次の瞬きまでの秒の幅</summary>
@@ -873,7 +873,7 @@ namespace HalfAware
             if (jaw != null) jaw.localRotation = jawRest * Quaternion.Euler(0f, 0f, jawOpen);
         }
 
-        /// <summary>表情のボーンと瞼を置く。瞼は素の位置（表情が動かす人は、表情を掛けた位置）から、瞬きの効きの分だけ閉じる</summary>
+        /// <summary>表情のボーンと瞼を置く。瞼は素の位置（表情が動かす人は、表情を掛けた位置）から閉じ切る位置へ、瞬きの効きの分だけ寄せる</summary>
         void Features()
         {
             var n = faced.Length;
@@ -894,9 +894,10 @@ namespace HalfAware
             for (var i = 0; i < lids.Length; i++)
             {
                 if (lids[i] == null) continue;
-                // 表情が動かす瞼は、すぐ上で絶対の値を書いたところ。そこから閉じるので、何度重ねても同じ形になる
+                // 表情が動かす瞼は、すぐ上で絶対の値を書いたところ。何度重ねても同じ形になる。
+                // 閉じ切る所は素の位置から決める。表情で下がった分に重ねると、上瞼が下瞼を通り越す
                 var open = lidFaced[i] ? lids[i].localPosition : lidRest[i];
-                lids[i].localPosition = open + lidShut[i] * blinkWeight;
+                lids[i].localPosition = Vector3.Lerp(open, lidRest[i] + lidShut[i], blinkWeight);
             }
         }
 
