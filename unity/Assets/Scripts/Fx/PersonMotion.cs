@@ -650,6 +650,7 @@ namespace HalfAware
         /// </summary>
         public void Restart()
         {
+            Home();
             look = Vector2.zero;
             letGo = 0f;
             laden = new float[ladenBy.Length];
@@ -674,6 +675,7 @@ namespace HalfAware
 
         public void Close()
         {
+            Home();
             if (graph.IsValid()) graph.Destroy();
             inputs = new AnimationClipPlayable[0];
             DropLids();
@@ -687,8 +689,12 @@ namespace HalfAware
             var step = now - last;
             step.y = 0f;
             last = now;
-            moved += step;
-            travelled += step.magnitude;
+            // 一度きりの動きの間は、根を運ぶのはその動きだけ
+            if (!Acting)
+            {
+                moved += step;
+                travelled += step.magnitude;
+            }
 
             clock += dt;
             var n = TicksIn(clock);
@@ -719,7 +725,7 @@ namespace HalfAware
         /// <summary>根の今の置き場を、模型を据える所として掴む</summary>
         void Hold()
         {
-            last = transform.position;
+            last = shownRoot = transform.position;
             heldAt = transform.TransformPoint(SeatNow);
             heldYaw = transform.eulerAngles.y;
         }
@@ -727,6 +733,8 @@ namespace HalfAware
         /// <summary>こま数ぶん進める。span はそのこま数の秒</summary>
         void Advance(float span, int n)
         {
+            if (act != null && actOver) Finish();
+            blend += n;
             var speed = seated ? 0f : travelled / span;
             var natural = Natural;
             gait = walk == null || seated ? Gait.Stand : Choose(speed, natural, gait, run != null);
@@ -759,12 +767,17 @@ namespace HalfAware
             turnTicks = n;
             TickBlink(n);
             // 歩き出したら、据えた形をこまごとに少しずつ解く
-            if (stance) letGo = Mathf.MoveTowards(letGo, gait == Gait.Stand ? 0f : 1f, span / (gait == Gait.Stand ? LetGoSeconds : StanceOffSeconds));
+            if (stance) letGo = Mathf.MoveTowards(letGo, Upright ? 0f : 1f, span / (Upright ? LetGoSeconds : StanceOffSeconds));
             else if (LetGo()) letGo = Mathf.Min(1f, letGo + span / LetGoSeconds);
             Burden(span);
             travelled = 0f;
             moved = Vector3.zero;
+            if (act != null) Perform(n);
+            shownRoot = transform.position;
         }
+
+        /// <summary>立っていて、一度きりの動きも流していない</summary>
+        bool Upright { get { return gait == Gait.Stand && act == null; } }
 
         /// <summary>手の物が見えているかに合わせて、腕を寄せる効きを span 秒ぶん進める</summary>
         void Burden(float span)
@@ -783,7 +796,7 @@ namespace HalfAware
         /// </summary>
         void Laden()
         {
-            if (gait == Gait.Stand) return;
+            if (Upright) return;
             for (var i = 0; i < laden.Length && i * 3 + 2 < ladenArms.Length; i++)
             {
                 var keep = Mathf.Lerp(LadenKeep, LadenKeepRun, running) * laden[i] * (letsGo ? letGo : 1f);
@@ -812,6 +825,7 @@ namespace HalfAware
             graph = PlayableGraph.Create(name + ".Motion");
             graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
             var output = AnimationPlayableOutput.Create(graph, "Motion", animator);
+            acting = default(AnimationClipPlayable);
             var clips = new[] { idle, walk, run };
             mixer = AnimationMixerPlayable.Create(graph, clips.Length);
             inputs = new AnimationClipPlayable[clips.Length];
@@ -833,9 +847,15 @@ namespace HalfAware
             var wRun = run != null ? running : 0f;
             var wWalk = gait == Gait.Stand ? 0f : reach * (1f - wRun);
             var wIdle = 1f - wRun - wWalk;
+            if (act != null) wIdle = wWalk = wRun = 0f;
             Set(0, idle, wIdle, idle != null ? Mathf.Repeat(idleTime, idle.length) : 0f);
             Set(1, walk, wWalk, walk != null ? phase * walk.length : 0f);
             Set(2, run, wRun, run != null ? Mathf.Repeat(phase + RunLead, 1f) * run.length : 0f);
+            if (acting.IsValid())
+            {
+                mixer.SetInputWeight(3, act != null ? 1f : 0f);
+                if (act != null) acting.SetTime(actTime);
+            }
             graph.Evaluate(0f);
             Settle();
             ticks++;
@@ -891,6 +911,7 @@ namespace HalfAware
             // 首と頭は持ち物より先に回す（イヤホンは頭に付いてくる）
             Gaze();
             Face();
+            Melt();
             for (var i = 0; i < carried.Length && i < carriers.Length && i < carryAt.Length && i < carryTurn.Length; i++)
             {
                 if (carried[i] == null || carriers[i] == null) continue;
@@ -929,6 +950,317 @@ namespace HalfAware
             }
         }
 
+        // ---- 一度きりの動き ---------------------------------------------------------
+
+        /// <summary>
+        /// 動きの中の体の道すじ。こまごとの、腰の水平の場所（模型の根のローカルを、体の大きさ humanScale で割った値）、
+        /// 腰と肩の向き（度）、始めからの道のり（0〜1）。同じ動きは誰が流しても同じなので、一度読んだら取っておく
+        /// </summary>
+        sealed class Path
+        {
+            public Vector3[] at;
+            public float[] yaw, far;
+
+            public float Read(float time, out Vector3 where, out float turn)
+            {
+                var x = Mathf.Clamp(time / Tick, 0f, at.Length - 1);
+                var i = Mathf.Min((int)x, at.Length - 2);
+                where = Vector3.Lerp(at[i], at[i + 1], x - i);
+                turn = Mathf.Lerp(yaw[i], yaw[i + 1], x - i);
+                return Mathf.Lerp(far[i], far[i + 1], x - i);
+            }
+        }
+
+        static readonly System.Collections.Generic.Dictionary<AnimationClip, Path> Paths = new System.Collections.Generic.Dictionary<AnimationClip, Path>();
+
+        /// <summary>着く所を渡した時に、動きの進みを伸び縮みさせてよい割合と、向きを回してよい度。外れるとエディタで知らせる</summary>
+        const float LandLeast = 0.8f, LandMost = 1.25f, LandTurn = 20f;
+
+        /// <summary>今流している動き。null なら立ち・歩き・走り</summary>
+        AnimationClip act;
+        AnimationClipPlayable acting;
+        Path path;
+        float actTime, actSpeed;
+        bool actHold, actOver;
+        int actOut;
+        /// <summary>流し始めた時の、根の場所と向き、根から見えている腰までの水平のずれ、模型の根の向き</summary>
+        Vector3 actFrom, actHips;
+        float actYaw, actBody;
+        /// <summary>着く所を合わせるためのずらしと回し。道のりに比例して掛ける</summary>
+        Vector3 landShift;
+        float landTurn;
+        /// <summary>流す前の根の置き場。流し直す時に戻す</summary>
+        bool strayed;
+        Vector3 homeAt;
+        Quaternion homeTurn;
+
+        /// <summary>動きが置くボーン。瞼・顎・目は表情が置くので入れない</summary>
+        Transform[] bones;
+        Vector3[] fromAt;
+        Quaternion[] fromTurn;
+        Vector3 fromHips, fromRoot;
+        /// <summary>見えている姿勢を置いた時の根の場所</summary>
+        Vector3 shownRoot;
+        Quaternion fromHipsTurn;
+        int blend, blendFor;
+
+        /// <summary>一度きりの動きを流している。<see cref="Mover"/> はこのあいだ根を動かさない。終わりの姿勢で止まっている間も true</summary>
+        public bool Acting { get { return act != null && !actOver; } }
+
+        /// <summary>
+        /// 動き clip を一度だけ流す。今見えている姿勢から blendIn こまで移り、終わったら blendOut こまで立ち・歩き・走りへ戻る。
+        /// hold なら終わりの姿勢のまま <see cref="Release"/> を待つ。speed は速さの倍率。
+        ///
+        /// **模型は流し始めの場所に据えたまま、根の Transform だけを腰の真下へ運ぶ。** 着いた足は動きのとおりに止まり、
+        /// 接地の影・視線・後に続く <see cref="Mover"/> は本当の場所を見る。
+        ///
+        /// landAt と landYaw（どちらもワールド）を渡すと、終わりがそこへ来るよう、進みと回りを道のりに比例してずらす。
+        /// ずらした分だけ着いた足も動くので、動きの元の進みに近い所を渡す
+        /// </summary>
+        public void Act(AnimationClip clip, int blendIn = 2, int blendOut = 3, bool hold = false, float speed = 1f, Vector3? landAt = null, float? landYaw = null)
+        {
+            if (clip == null || !graph.IsValid() || body == null) return;
+            if (fresh) Late();
+            if (!strayed)
+            {
+                strayed = true;
+                homeAt = transform.localPosition;
+                homeTurn = transform.localRotation;
+            }
+            FindBones();
+            Capture(blendIn);
+            Load(clip);
+            path = PathOf(clip);
+            act = clip;
+            actTime = 0f;
+            actSpeed = speed;
+            actHold = hold;
+            actOver = false;
+            actOut = blendOut;
+
+            Vector3 at;
+            float turn;
+            path.Read(0f, out at, out turn);
+            actFrom = transform.position;
+            actYaw = heldYaw;
+            actBody = actYaw - turn * Side;
+            actHips = bones.Length > 0 ? fromHips - shownRoot : Vector3.zero;
+            actHips.y = 0f;
+            landShift = Vector3.zero;
+            landTurn = 0f;
+            if (landAt.HasValue || landYaw.HasValue) Land(landAt, landYaw);
+            travelled = 0f;
+            moved = Vector3.zero;
+            last = transform.position;
+        }
+
+        /// <summary>流している動きを終えて、blendOut こまで立ち・歩き・走りへ戻す。次のこまから移り始める</summary>
+        public void Release(int blendOut = 3)
+        {
+            if (!Acting) return;
+            actOver = true;
+            actOut = blendOut;
+        }
+
+        /// <summary>裏返した体（根の縮尺の x が負）では、回る向きが逆になる</summary>
+        float Side { get { return body.lossyScale.x < 0f ? -1f : 1f; } }
+
+        /// <summary>動きの中の場所を、ワールドの長さへ直す。向きは模型の根のまま</summary>
+        Vector3 Sized(Vector3 at) { return Vector3.Scale(at, body.lossyScale) * (animator != null ? animator.humanScale : 1f); }
+
+        void Land(Vector3? landAt, float? landYaw)
+        {
+            Vector3 a, b;
+            float p, q;
+            path.Read(0f, out a, out p);
+            path.Read(act.length, out b, out q);
+            var go = Quaternion.Euler(0f, actBody, 0f) * Sized(b - a);
+            if (landAt.HasValue)
+            {
+                landShift = landAt.Value - actFrom - go;
+                landShift.y = 0f;
+            }
+            if (landYaw.HasValue) landTurn = Mathf.DeltaAngle(actYaw + (q - p) * Side, landYaw.Value);
+#if UNITY_EDITOR
+            var far = go.magnitude;
+            var ratio = far > 0.05f ? (go + landShift).magnitude / far : 1f;
+            if (ratio < LandLeast || ratio > LandMost || Mathf.Abs(landTurn) > LandTurn)
+                Debug.LogWarning(string.Format("{0}: {1} の着く所が動きから離れている。進み {2:0.00} 倍、向き {3:0} 度", name, act.name, ratio, landTurn), this);
+#endif
+        }
+
+        /// <summary>流している動きを n こま進めて、根と模型の置き場を決める</summary>
+        void Perform(int n)
+        {
+            actTime = Mathf.Min(actTime + n * Tick * actSpeed, act.length);
+            Vector3 start, at;
+            float yaw0, yaw;
+            path.Read(0f, out start, out yaw0);
+            var k = path.Read(actTime, out at, out yaw);
+            var root = actFrom + Quaternion.Euler(0f, actBody, 0f) * Sized(at - start) + landShift * k;
+            root.y = transform.position.y;
+            transform.position = root;
+            transform.rotation = Quaternion.Euler(0f, actYaw + (yaw - yaw0) * Side + landTurn * k, 0f);
+            last = root;
+
+            heldYaw = actBody + landTurn * k;
+            var level = transform.TransformPoint(SeatNow).y;
+            heldAt = root + actHips - Quaternion.Euler(0f, heldYaw, 0f) * Sized(at);
+            heldAt.y = level;
+            if (actTime >= act.length - 1e-4f && !actHold) actOver = true;
+        }
+
+        /// <summary>終わった動きを外す。終わりが歩きか走りの途中なら、足の前後に合う周期から続ける</summary>
+        void Finish()
+        {
+            Capture(actOut);
+            Vector3 a, b;
+            float turn;
+            var back = Mathf.Max(0f, actTime - 2f * Tick);
+            path.Read(back, out a, out turn);
+            path.Read(actTime, out b, out turn);
+            var speed = actTime > back ? Sized(b - a).magnitude / (actTime - back) * actSpeed : 0f;
+            var natural = Natural;
+            if (walk != null && !seated && speed > natural * 0.4f)
+            {
+                gait = Choose(speed, natural, Gait.Walk, run != null);
+                running = gait == Gait.Run ? 1f : 0f;
+                phase = PhaseNow();
+            }
+            heldYaw = transform.eulerAngles.y;
+            act = null;
+            path = null;
+        }
+
+        /// <summary>左足が最も前にある周期</summary>
+        const float LeftAhead = 0.03f;
+
+        /// <summary>今の両足の前後と高さに合う、歩きの周期。浮いている足は前へ出る途中とみなす</summary>
+        float PhaseNow()
+        {
+            if (animator == null || !animator.isHuman) return phase;
+            Transform l = animator.GetBoneTransform(HumanBodyBones.LeftFoot), r = animator.GetBoneTransform(HumanBodyBones.RightFoot);
+            var gap = l.position - r.position;
+            var ahead = Vector3.Dot(gap, transform.forward) / Mathf.Max(0.1f, StrideAt(strides, 1f) * 0.5f);
+            var angle = Mathf.Acos(Mathf.Clamp(ahead, -1f, 1f)) / (2f * Mathf.PI);
+            return Mathf.Repeat(LeftAhead + (gap.y > 0f ? -angle : angle), 1f);
+        }
+
+        void FindBones()
+        {
+            if (bones != null) return;
+            var found = new System.Collections.Generic.List<Transform>();
+            if (animator != null && animator.isHuman)
+                for (var i = HumanBodyBones.Hips; i < HumanBodyBones.LastBone; i++)
+                {
+                    if (i == HumanBodyBones.LeftEye || i == HumanBodyBones.RightEye || i == HumanBodyBones.Jaw) continue;
+                    var t = animator.GetBoneTransform(i);
+                    if (t != null) found.Add(t);
+                }
+            bones = found.ToArray();
+            fromAt = new Vector3[bones.Length];
+            fromTurn = new Quaternion[bones.Length];
+        }
+
+        /// <summary>今見えている姿勢を取っておき、次のこまから over こまで新しい姿勢へ移す</summary>
+        void Capture(int over)
+        {
+            for (var i = 0; i < bones.Length; i++)
+            {
+                fromAt[i] = bones[i].localPosition;
+                fromTurn[i] = bones[i].localRotation;
+            }
+            if (bones.Length > 0)
+            {
+                fromHips = bones[0].position;
+                fromHipsTurn = bones[0].rotation;
+            }
+            fromRoot = shownRoot;
+            blend = 0;
+            blendFor = Mathf.Max(0, over);
+        }
+
+        /// <summary>取っておいた姿勢から、置いたばかりの姿勢へ寄せる。腰はワールドで寄せるので、模型の根が替わっても跳ばない。取っておいた腰も根と一緒に進める</summary>
+        void Melt()
+        {
+            if (blend <= 0 || blend > blendFor) return;
+            var w = blend / (blendFor + 1f);
+            for (var i = 1; i < bones.Length; i++)
+            {
+                bones[i].localPosition = Vector3.Lerp(fromAt[i], bones[i].localPosition, w);
+                bones[i].localRotation = Quaternion.Slerp(fromTurn[i], bones[i].localRotation, w);
+            }
+            if (bones.Length > 0)
+                bones[0].SetPositionAndRotation(Vector3.Lerp(fromHips + shownRoot - fromRoot, bones[0].position, w), Quaternion.Slerp(fromHipsTurn, bones[0].rotation, w));
+        }
+
+        /// <summary>動きを混ぜ機の四本目へ繋ぐ</summary>
+        void Load(AnimationClip clip)
+        {
+            if (mixer.GetInputCount() < 4) mixer.SetInputCount(4);
+            if (acting.IsValid())
+            {
+                graph.Disconnect(mixer, 3);
+                acting.Destroy();
+            }
+            acting = AnimationClipPlayable.Create(graph, clip);
+            acting.SetApplyFootIK(false);
+            graph.Connect(acting, 0, mixer, 3);
+            mixer.SetInputWeight(3, 0f);
+        }
+
+        /// <summary>動きだけを流して道すじを読む。読んだ後は、取っておいた姿勢へ戻す</summary>
+        Path PathOf(AnimationClip clip)
+        {
+            Path made;
+            if (Paths.TryGetValue(clip, out made)) return made;
+            var n = Mathf.Max(2, Mathf.CeilToInt(clip.length / Tick - 1e-3f) + 1);
+            made = new Path { at = new Vector3[n], yaw = new float[n], far = new float[n] };
+            if (bones.Length > 0)
+            {
+                Transform hipL = animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg), hipR = animator.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+                Transform armL = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm), armR = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+                for (var i = 0; i < 3; i++) mixer.SetInputWeight(i, 0f);
+                mixer.SetInputWeight(3, 1f);
+                for (var i = 0; i < n; i++)
+                {
+                    acting.SetTime(Mathf.Min(i * Tick, clip.length));
+                    graph.Evaluate(0f);
+                    var at = body.InverseTransformPoint(bones[0].position) / animator.humanScale;
+                    at.y = 0f;
+                    // 左右の腰と肩を結ぶ線から見る。うつ伏せや仰向けに倒れても向きが決まる
+                    var right = body.InverseTransformVector(hipR.position - hipL.position + armR.position - armL.position);
+                    var yaw = Mathf.Atan2(-right.z, right.x) * Mathf.Rad2Deg;
+                    made.at[i] = at;
+                    made.yaw[i] = i == 0 ? yaw : made.yaw[i - 1] + Mathf.DeltaAngle(made.yaw[i - 1], yaw);
+                    made.far[i] = i == 0 ? 0f : made.far[i - 1] + Vector3.Distance(at, made.at[i - 1]);
+                }
+                mixer.SetInputWeight(3, 0f);
+                for (var i = 0; i < bones.Length; i++)
+                {
+                    bones[i].localPosition = fromAt[i];
+                    bones[i].localRotation = fromTurn[i];
+                }
+            }
+            // その場の動きは、道のりの代わりに時間で配る
+            var whole = made.far[n - 1];
+            for (var i = 0; i < n; i++) made.far[i] = whole > 0.1f ? made.far[i] / whole : i / (n - 1f);
+            Paths[clip] = made;
+            return made;
+        }
+
+        /// <summary>一度きりの動きで運んだ根を、流す前の置き場へ戻す</summary>
+        void Home()
+        {
+            act = null;
+            path = null;
+            blendFor = 0;
+            if (!strayed) return;
+            strayed = false;
+            transform.localPosition = homeAt;
+            transform.localRotation = homeTurn;
+        }
+
         /// <summary>
         /// もう歩き出していれば、据えた形を解き終えた所まで一度に進める（letsGo）。
         /// 思い出して記憶の途中から始める時に、手すりから身を起こす動きをやり直させない
@@ -960,6 +1292,8 @@ namespace HalfAware
             var eye = head.position + body.up * (EyeAbove * body.lossyScale.y);
             var rest = AnglesOf(head.rotation * headAim);
             var want = GazeAt(AnglesOf(gaze.position - eye), rest, gazeUp, gazeUpRelease) - rest;
+            // 一度きりの動きは首と頭も動かす。向けた分は戻しておく
+            if (act != null) want = Vector2.zero;
             want.x = Mathf.DeltaAngle(0f, want.x);
             var before = look;
             look = Vector2.MoveTowards(look, want, budget);
