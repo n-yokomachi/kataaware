@@ -16,6 +16,16 @@
 // （同じ株の根と先は同じ位置なので揃い、隣の株とはずれる）。ゆっくりした揺れに、速く小さな揺れを重ねる。
 // 計算は頂点だけで、絵の読み足しは無い。影と深さの pass も同じだけずらす。
 // 時刻は _Time.y に、全体の値 _FloraShift を足す。エディタで時刻を変えて撮り比べるのに使う
+//
+// **木漏れ日。** 葉の札は二重三重に重ねてあるので、影の絵ではどの札の隙間も別の札が塞ぎ、
+// アーチの中の道は一様な陰になっていた。本物の葉の重なりは、日の向きに抜けた細い隙間がいくつも残り、
+// 地面に丸い日の斑が落ちる。影を落とす pass だけ、日の向きに沿った丸い抜けを開ける（Dapple）。
+// 抜けの位置は日に垂直な面の座標で決めるので、重なった札のどれも同じ所が抜け、日がまっすぐ通る。
+// 抜けは葉の揺れに合わせてゆっくり動き、開いたり閉じたりする。灯りも絵も増えない。
+// 根元の低い草花まで抜けると足元の影が消えるので、地面から _DappleFrom より上の葉だけに開ける
+//
+// **日に透ける葉。** 日を背にした葉は、目の側から見ると明るく透けて色が濃くなる。日の方を向いて
+// 見るほど強く足す（_Through）
 Shader "HalfAware/Foliage"
 {
     Properties
@@ -29,6 +39,11 @@ Shader "HalfAware/Foliage"
         _Sway ("揺れの幅。背 1 m の株の先が振れる距離（m）", Range(0, 0.3)) = 0.07
         _SwayRate ("ゆっくりした揺れの速さ（ラジアン/秒）", Range(0, 6)) = 1.3
         _SkyLift ("日陰の葉に透ける空の明るみ。環境光をこれだけ足す", Range(0, 1)) = 0
+        _Through ("日を背にした葉が透けて明るむ量", Range(0, 3)) = 1.1
+        _Dapple ("木漏れ日の抜けの広さ。0 で抜けない", Range(0, 1.6)) = 1
+        _DappleFrom ("抜けを開け始める高さ（m）", Range(0, 3)) = 0.7
+        _DappleScale ("抜けの大きさの倍率。高い樹冠ほど大きく", Range(0.5, 6)) = 1
+        [Toggle] _DappleRide ("抜けを物と一緒に動かす。道と一緒に流れる木に使う", Float) = 0
     }
 
     SubShader
@@ -51,6 +66,11 @@ Shader "HalfAware/Foliage"
             half _Sway;
             half _SwayRate;
             half _SkyLift;
+            half _Through;
+            half _Dapple;
+            half _DappleFrom;
+            half _DappleScale;
+            half _DappleRide;
         CBUFFER_END
 
         // 全体の時刻のずらし。撮り比べの道具が Shader.SetGlobalFloat で書く
@@ -87,6 +107,7 @@ Shader "HalfAware/Foliage"
             #pragma multi_compile_fog
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile_fragment _ _LIGHT_COOKIES
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
@@ -128,6 +149,10 @@ Shader "HalfAware/Foliage"
                 half3 n = normalize(i.normalWS);
                 float4 shadowCoord = TransformWorldToShadowCoord(i.positionWS);
                 Light sun = GetMainLight(shadowCoord);
+            #if defined(_LIGHT_COOKIES)
+                // 雲の影（CloudShade）
+                sun.color *= SampleMainLightCookie(i.positionWS);
+            #endif
                 half ndl = dot(n, sun.direction);
                 half wrapped = saturate((ndl + _Wrap) / (1.0 + _Wrap));
                 half lit = sun.shadowAttenuation * sun.distanceAttenuation;
@@ -135,6 +160,10 @@ Shader "HalfAware/Foliage"
                 // 根元ほど暗い。株の中へ光が届かない
                 half deep = lerp(1.0 - _Shade, 1.0, saturate(i.high));
                 half3 col = albedo * deep * (SampleSH(n) * (1.0 + _SkyLift) + sun.color * lit * (wrapped + _Glow * (1.0 - wrapped)));
+                // 日を背にして透ける分。葉を抜けた光は色が濃くなるので、色を重ねて掛ける
+                half against = saturate(dot(normalize(i.positionWS - GetCameraPositionWS()), sun.direction));
+                against *= against;
+                col += albedo * albedo * sun.color * (lit * _Through * deep * against * against);
                 col = MixFog(col, i.fogCoord);
                 return half4(col, 1.0);
             }
@@ -172,7 +201,59 @@ Shader "HalfAware/Foliage"
             {
                 float4 positionCS : SV_POSITION;
                 float2 uv : TEXCOORD0;
+                float high : TEXCOORD1;
+                float3 hole : TEXCOORD2;
             };
+
+            float3 Chance(float2 cell)
+            {
+                float3 p = float3(dot(cell, float2(127.1, 311.7)), dot(cell, float2(269.5, 183.3)), dot(cell, float2(419.2, 371.9)));
+                return frac(sin(p) * 43758.5453);
+            }
+
+            // 升目に一つずつ置いた丸い抜けの、中なら負。many は抜けのある升の割合、radius は半径（m）の下と上
+            float Gaps(float2 at, float cell, float many, float2 radius, float t)
+            {
+                float2 g = at / cell;
+                float2 id = floor(g);
+                float3 h = Chance(id);
+                if (h.z > many) return 1.0;
+                float r = lerp(radius.x, radius.y, h.x * h.x);
+                // 隣の升へはみ出すと円が切れるので、動ける幅は升の余りまで
+                float room = max(cell * 0.5 - r, 0.0);
+                float phase = h.y * 6.283;
+                float2 sway = float2(sin(t * 0.9 + phase), sin(t * 0.7 + phase * 1.7)) * 0.012;
+                float2 centre = (id + 0.5) * cell + clamp((h.xy - 0.5) * 2.0 * room + sway, -room, room);
+                float open = 0.86 + 0.14 * sin(t * 1.3 + phase * 2.3);
+                return length(at - centre) - r * open;
+            }
+
+            // 抜けの位置を決める座標（xy を z で割る）。同じ光の線の上ではどの高さでも同じ値になる。
+            // 日は、日に垂直な面の座標。頭の上の灯り（アーチの上の ArchDapple）は、線を地面まで延ばした所の座標
+            float3 HoleAt(float3 world, float3 toLight)
+            {
+            #if _CASTING_PUNCTUAL_LIGHT_SHADOW
+                float fall = max(_LightPosition.y - world.y, 0.01);
+                return float3(_LightPosition.xz * fall + (world.xz - _LightPosition.xz) * _LightPosition.y, fall);
+            #else
+                float3 side = normalize(cross(float3(0.0, 1.0, 0.0), toLight) + float3(1e-4, 0.0, 0.0));
+                float3 up = cross(toLight, side);
+                float3 from = world - UNITY_MATRIX_M._m03_m13_m23 * _DappleRide;
+                return float3(dot(from, side), dot(from, up), 1.0);
+            #endif
+            }
+
+            // 木漏れ日の抜け
+            void Dapple(float3 hole, float world)
+            {
+                float2 at = hole.xy / hole.z / _DappleScale;
+                float t = _Time.y + _FloraShift;
+                float gap = min(Gaps(at, 0.21, 0.62, float2(0.022, 0.075), t),
+                                Gaps(at + 5.3, 0.63, 0.30, float2(0.09, 0.17), t));
+                float high = smoothstep(_DappleFrom, _DappleFrom + 0.5, world);
+                // _Dapple を 1 より下げると円が縮み、0 で消える
+                clip(gap + (1.0 - _Dapple * high) * 0.18);
+            }
 
             ShadowOut ShadowVert(ShadowIn v)
             {
@@ -185,10 +266,16 @@ Shader "HalfAware/Foliage"
                 float3 toLight = _LightDirection;
             #endif
                 float4 cs = TransformWorldToHClip(ApplyShadowBias(world, normal, toLight));
+                o.high = world.y;
+                o.hole = HoleAt(world, toLight);
+            // 平行光だけ、影の箱の手前へ出た物を手前の面へ寄せる。
+            // スポット光と点光は w で割る前の奥行きなので、寄せると影の深さが壊れて光が当たらなくなる
+            #if !_CASTING_PUNCTUAL_LIGHT_SHADOW
             #if UNITY_REVERSED_Z
                 cs.z = min(cs.z, UNITY_NEAR_CLIP_VALUE);
             #else
                 cs.z = max(cs.z, UNITY_NEAR_CLIP_VALUE);
+            #endif
             #endif
                 o.positionCS = cs;
                 o.uv = TRANSFORM_TEX(v.uv, _BaseMap);
@@ -198,6 +285,7 @@ Shader "HalfAware/Foliage"
             half4 ShadowFrag(ShadowOut i) : SV_Target
             {
                 clip(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).a - _Cutoff);
+                Dapple(i.hole, i.high);
                 return 0;
             }
             ENDHLSL

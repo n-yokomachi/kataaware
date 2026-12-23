@@ -23,12 +23,11 @@ namespace HalfAware.EditorTools
         /// <summary>車の版。明けてからドロップの手前まで</summary>
         public const string CarPath = Folder + "HalfAwareCar.ogg";
 
-        /// <summary>圧縮の質（0〜1）。素の版は場面ごとの BGM と同じ所、車の版はヤードのラジオの曲と同じ所</summary>
-        public const float OpenQuality = 0.6f;
-        public const float CarQuality = 0.45f;
+        /// <summary>圧縮の質（0〜1）。場面ごとの BGM と同じ</summary>
+        public const float Quality = WebSound.LongQuality;
 
         /// <summary>取り込みの設定を替えたら数を上げる</summary>
-        public override uint GetVersion() { return 1; }
+        public override uint GetVersion() { return 2; }
 
         public static bool IsSong(string path)
         {
@@ -46,7 +45,7 @@ namespace HalfAware.EditorTools
             var d = ai.defaultSampleSettings;
             d.loadType = AudioClipLoadType.CompressedInMemory;
             d.compressionFormat = AudioCompressionFormat.Vorbis;
-            d.quality = string.Equals(assetPath, CarPath, StringComparison.OrdinalIgnoreCase) ? CarQuality : OpenQuality;
+            d.quality = Quality;
             d.sampleRateSetting = AudioSampleRateSetting.PreserveSampleRate;
             d.preloadAudioData = false;
             ai.defaultSampleSettings = d;

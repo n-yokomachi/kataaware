@@ -42,27 +42,38 @@ namespace HalfAware.EditorTools
             public float rough;
             /// <summary>環の区切りの枚数。前は <c>slices × 20 - 70</c> m まで敷く</summary>
             public int slices;
+            /// <summary>雲の影の絵 1 枚ぶんの大きさ。m。0 なら影を落とさない</summary>
+            public float cloud;
             public DriveSky sky;
         }
 
         // ---- 時刻ごとの空と光（どれも仮置き） ----------------------------------------------
         //
         // 日の向き（aim）は光の進む向き。y が 330 なら後ろの右から差す（前を向いた目にも右の窓から見る目にも、日の当たった面が手前を向く）。
+        // 朝の森と海辺は前の右から差す。森は車内へ木漏れ日を入れるため、海辺は照り返しを右の窓に入れるため。
         // 帯を進むほど日が回って低くなり、夕暮れで前の左から橙に差し、夜は月（前の右）と前照灯と計器の灯りだけ
 
-        /// <summary>1. 朝の森。後ろの右の 48 度から。緑を帯びた薄い霞</summary>
+        /// <summary>
+        /// 1. 朝の森。前の右の 34 度から、樹冠の隙間を抜けて差す。緑を帯びた薄い霞。
+        ///
+        /// 後ろの右の 48 度からだった頃は、日が車の屋根で止まって車内に一筋も入らなかった。
+        /// 前から差すと、葉の影と丸い日の斑が計器盤とハンドルの上を次々に流れ、葉は日に透ける
+        /// </summary>
         public static readonly DriveSky MorningForest = new DriveSky
         {
             sky = new Color(0.78f, 0.86f, 0.90f), haze = new Color(0.80f, 0.84f, 0.78f), density = 0.006f, mist = true,
-            sun = new Color(1.00f, 0.96f, 0.86f), power = 2.3f, aim = new Vector3(48f, 330f, 0f),
+            sun = new Color(1.00f, 0.96f, 0.86f), power = 2.6f, aim = new Vector3(34f, 212f, 0f),
             lift = new Color(0.55f, 0.60f, 0.64f), ground = new Color(0.26f, 0.25f, 0.18f), beam = 0f,
         };
 
-        /// <summary>2. 昼前の海辺。日が高く、空が青い。霞は薄く、水平線で空に溶ける</summary>
+        /// <summary>
+        /// 2. 昼前の海辺。日が高く、空が青い。霞は薄く、水平線で空に溶ける。
+        /// 日は前の右 62 度。既定の向きでも右の窓の中に、海のきらめきの帯が入る
+        /// </summary>
         public static readonly DriveSky LateMorningCoast = new DriveSky
         {
             sky = new Color(0.52f, 0.70f, 0.90f), haze = new Color(0.78f, 0.85f, 0.90f), density = 0.0028f, mist = true,
-            sun = new Color(1.00f, 0.97f, 0.90f), power = 2.4f, aim = new Vector3(56f, 320f, 0f),
+            sun = new Color(1.00f, 0.97f, 0.90f), power = 2.4f, aim = new Vector3(42f, 242f, 0f),
             lift = new Color(0.58f, 0.66f, 0.76f), ground = new Color(0.30f, 0.30f, 0.26f), beam = 0f,
         };
 
@@ -90,11 +101,11 @@ namespace HalfAware.EditorTools
             lift = new Color(0.50f, 0.52f, 0.60f), ground = new Color(0.30f, 0.26f, 0.20f), beam = 0f,
         };
 
-        /// <summary>6. 夕暮れの並木。低い橙の日が前の左から幹のあいだを抜けて、道に縞の影を落とす</summary>
+        /// <summary>6. 夕暮れの並木。空は高い所がくすんだ薔薇色、地平が橙。低い橙の日が前の左から幹のあいだを抜けて、道に縞の影を落とす</summary>
         public static readonly DriveSky DuskBeech = new DriveSky
         {
-            sky = new Color(0.86f, 0.62f, 0.44f), haze = new Color(0.80f, 0.56f, 0.40f), density = 0.006f, mist = true,
-            sun = new Color(1.00f, 0.62f, 0.34f), power = 2.2f, aim = new Vector3(8f, 150f, 0f),
+            sky = new Color(0.60f, 0.43f, 0.45f), haze = new Color(0.86f, 0.59f, 0.41f), density = 0.006f, mist = true,
+            sun = new Color(1.00f, 0.62f, 0.34f), power = 2.2f, aim = new Vector3(7f, 150f, 0f),
             lift = new Color(0.40f, 0.34f, 0.38f), ground = new Color(0.20f, 0.14f, 0.10f), beam = 0f,
         };
 
@@ -104,7 +115,7 @@ namespace HalfAware.EditorTools
         public static readonly DriveSky NightLake = new DriveSky
         {
             sky = new Color(0.050f, 0.070f, 0.130f), haze = new Color(0.060f, 0.080f, 0.140f), density = 0.0025f, mist = true,
-            // 月の明かりは月の円（遠景。前の右 22 度・11 度の高さ）から差す。湖の艶の照り返しが月の光の道と重なる
+            // 月の明かりは月の円（遠景。前の右 22 度・11 度の高さ）から差す。湖のきらめき（HalfAware/Sea）がこの向きへ伸びて、光の道になる
             sun = new Color(0.62f, 0.70f, 0.95f), power = 0.40f, aim = new Vector3(11f, 202f, 0f),
             lift = new Color(0.16f, 0.19f, 0.28f), ground = new Color(0.05f, 0.06f, 0.08f), beam = 0.22f,
         };
@@ -118,10 +129,10 @@ namespace HalfAware.EditorTools
         public static readonly Leg[] Route =
         {
             new Leg { name = "村の近くの森（朝）", scene = Scene.Forest, from = 0f, speed = 9f, rough = 2.5f, slices = 9, sky = MorningForest },
-            new Leg { name = "海辺の崖の道（昼前）", scene = Scene.Coast, from = 36.0f, speed = 11f, rough = 2.0f, slices = 12, sky = LateMorningCoast },
-            new Leg { name = "ヒースの荒野（昼）", scene = Scene.Moor, from = 76.95f, speed = 11f, rough = 2.5f, slices = 12, sky = NoonMoor },
-            new Leg { name = "麦畑の丘の一本道（昼過ぎ）", scene = Scene.Wheat, from = 104.45f, speed = 11f, rough = 3.0f, slices = 12, sky = AfternoonWheat },
-            new Leg { name = "石垣と羊の丘（夕方前）", scene = Scene.Pasture, from = 128.85f, speed = 10f, rough = 2.5f, slices = 12, sky = LateAfternoonPasture },
+            new Leg { name = "海辺の崖の道（昼前）", scene = Scene.Coast, from = 36.0f, speed = 11f, rough = 2.0f, slices = 12, cloud = 260f, sky = LateMorningCoast },
+            new Leg { name = "ヒースの荒野（昼）", scene = Scene.Moor, from = 76.95f, speed = 11f, rough = 2.5f, slices = 12, cloud = 300f, sky = NoonMoor },
+            new Leg { name = "麦畑の丘の一本道（昼過ぎ）", scene = Scene.Wheat, from = 104.45f, speed = 11f, rough = 3.0f, slices = 12, cloud = 260f, sky = AfternoonWheat },
+            new Leg { name = "石垣と羊の丘（夕方前）", scene = Scene.Pasture, from = 128.85f, speed = 10f, rough = 2.5f, slices = 12, cloud = 200f, sky = LateAfternoonPasture },
             new Leg { name = "ブナの並木（夕暮れ）", scene = Scene.Beech, from = 159.45f, speed = 10f, rough = 1.0f, slices = 9, sky = DuskBeech },
             new Leg { name = "湖沿いの道（夜）", scene = Scene.Lake, from = 183.6f, speed = 9f, rough = 1.0f, slices = 12, sky = NightLake },
         };
@@ -196,15 +207,12 @@ namespace HalfAware.EditorTools
             public string name;
             public readonly Paint paint = new Paint();
             public readonly Bank road = new Bank { Texel = 1f };
-            public readonly Bank water = new Bank { Texel = 1f };
             public readonly Bank wheat = new Bank { Texel = 1.25f, Rooted = true, CardLift = 1.0f };
             public readonly Bank field = new Bank { Texel = 0.15f, Rooted = false };
             /// <summary>野の花と木の札（EndingWild.png）。作り込んだ帯はこちらだけを使う</summary>
             public readonly Bank wild = new Bank { Texel = 1f, Rooted = true, CardLift = 1.4f };
             /// <summary>林の光の筋（加算）</summary>
             public readonly Bank shafts = new Bank { Texel = 1f };
-            /// <summary>海辺の帯の海</summary>
-            public readonly Bank sea = new Bank { Texel = 1f };
             /// <summary>荒野・麦畑・石垣の丘の札（EndingField.png）</summary>
             public readonly Bank farm = new Bank { Texel = 1f, Rooted = true, CardLift = 1.4f };
             /// <summary>石垣の面（村の石垣と同じ石灰岩の絵。2 m で一回り）</summary>
@@ -229,10 +237,10 @@ namespace HalfAware.EditorTools
                 var m = Materials();
                 var dir = BuildEnding.Generated + name + "_";
                 stats.cards += wheat.Count / 2 + wild.Count / 2 + farm.Count / 2;
-                stats.tris += wheat.Count + paint.Count + road.Count + water.Count + field.Count + wild.Count + shafts.Count + sea.Count
+                stats.tris += wheat.Count + paint.Count + road.Count + field.Count + wild.Count + shafts.Count
                     + farm.Count + stone.Count + heath.Count + mist.Count;
                 stats.calls += (wheat.Count > 0 ? 1 : 0) + (paint.Count > 0 ? 1 : 0) + (road.Count > 0 ? 1 : 0)
-                    + (water.Count > 0 ? 1 : 0) + (field.Count > 0 ? 1 : 0) + (wild.Count > 0 ? 1 : 0) + (shafts.Count > 0 ? 1 : 0) + (sea.Count > 0 ? 1 : 0)
+                    + (field.Count > 0 ? 1 : 0) + (wild.Count > 0 ? 1 : 0) + (shafts.Count > 0 ? 1 : 0)
                     + (farm.Count > 0 ? 1 : 0) + (stone.Count > 0 ? 1 : 0) + (heath.Count > 0 ? 1 : 0) + (mist.Count > 0 ? 1 : 0);
                 road.Emit(slice, "Road", roadMat != null ? roadMat : m.road, false, dir);
                 var mesh = paint.Bake(dir + "Land.asset");
@@ -243,11 +251,9 @@ namespace HalfAware.EditorTools
                     go.AddComponent<MeshFilter>().sharedMesh = mesh;
                     go.AddComponent<MeshRenderer>().sharedMaterial = m.swatch;
                 }
-                water.Emit(slice, "Water", m.water, false, dir);
                 field.Emit(slice, "Field", m.field, false, dir);
                 wheat.Emit(slice, "Wheat", m.wheat, false, dir);
                 wild.Emit(slice, "Wild", m.wild, false, dir);
-                sea.Emit(slice, "Sea", m.sea, false, dir);
                 farm.Emit(slice, "Farm", m.farm, false, dir);
                 stone.Emit(slice, "Stone", m.stone, false, dir);
                 heath.Emit(slice, "Heath", m.heath, false, dir);
@@ -269,7 +275,7 @@ namespace HalfAware.EditorTools
             // ここから絵の上の行（<see cref="SwatchTexture"/>）
             HeathBloom, HeathOld, HeathYoung, Burnt, Bracken, MoorGrass, Stubble, StubbleDark, Straw, StrawEnd,
             Honey, StoneSlate, Gritstone, WheatFar, Gate, Lush, HillMoor, HedgeDark,
-            HillNight2, HillNight3, LampDim, MoonDim, Dusk, NightGlow, NightGlowHigh,
+            HillNight2, HillNight3, LampDim, MoonDim,
         }
 
         /// <summary>升の色（sRGB）。Swatch と同じ並び</summary>
@@ -329,9 +335,6 @@ namespace HalfAware.EditorTools
             new Color32(46, 56, 78, 255),    // 夜のいちばん奥の丘（月明かりの靄で淡い）
             new Color32(150, 108, 62, 255),  // 水に映った窓の灯り
             new Color32(176, 186, 210, 255), // 月の光の道の淡い光
-            new Color32(255, 196, 120, 255), // 沈みかけた日
-            new Color32(78, 92, 124, 255),   // 夜の地平の明るみ（月明かりの靄。丘の影の後ろ）
-            new Color32(46, 56, 84, 255),    // 夜の地平の明るみの上
         };
 
         /// <summary>
@@ -504,12 +507,31 @@ namespace HalfAware.EditorTools
                 mist = MistMat(),
                 cloudLow = CloudMat("EndingCloudLow", new Color(1f, 1f, 1f, 0.88f), 0.16f, 0.34f),
                 cloudHigh = CloudMat("EndingCloudHigh", new Color(0.95f, 0.97f, 1f, 0.55f), 0.28f, 0.52f),
-                // 麦は場面 8 の麦（HalfAware/Wheat）をそのまま使う。場面 8 と同じ畑の絵と色
-                wheat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Drive/Wheat.mat"),
-                field = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Drive/FieldCrop.mat"),
+                wheat = Crop("EndingWheat", "Wheat"),
+                field = Crop("EndingFieldCrop", "FieldCrop"),
             };
-            if (materials.wheat == null) Debug.LogWarning("場面 8 の麦のマテリアルが無い: Assets/Materials/Drive/Wheat.mat（先に HalfAware/Build the drive）");
             return materials;
+        }
+
+        /// <summary>
+        /// 場面 8 の麦と畑の地（HalfAware/Wheat）の写し。絵と色と揺れは同じで、朝靄の溜まりと日の方の靄だけを外す
+        /// （昼過ぎの畑なので。空気の霞みは RenderSettings の霧が持つ）
+        /// </summary>
+        static Material Crop(string name, string drive)
+        {
+            var from = "Assets/Materials/Drive/" + drive + ".mat";
+            var src = AssetDatabase.LoadAssetAtPath<Material>(from);
+            if (src == null)
+            {
+                Debug.LogWarning("場面 8 の麦のマテリアルが無い: " + from + "（先に HalfAware/Build the drive）");
+                return null;
+            }
+            var m = Shaded(name, "HalfAware/Wheat");
+            m.CopyPropertiesFromMaterial(src);
+            m.SetFloat("_MistDeep", 0f);
+            m.SetVector("_SunHaze", Vector4.zero);
+            EditorUtility.SetDirty(m);
+            return m;
         }
 
         /// <summary>路面。村の路面の絵（二本の轍と真ん中の草の筋）を、道に沿って繰り返す</summary>
@@ -542,15 +564,6 @@ namespace HalfAware.EditorTools
             m.SetColor("_BaseColor", Color.white);
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.08f);
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
-            EditorUtility.SetDirty(m);
-            return m;
-        }
-
-        /// <summary>水（海と湖）。色と、細かい波の明暗の絵（<see cref="WaterTexture"/>）。艶で日の照り返しを拾う</summary>
-        static Material WaterMat()
-        {
-            var m = Lit("EndingWater", new Color(0.10f, 0.30f, 0.38f), 0.80f);
-            m.SetTexture("_BaseMap", WaterTexture());
             EditorUtility.SetDirty(m);
             return m;
         }

@@ -27,6 +27,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _Bead: 0.42
+    - _Catch: 0.6
     - _Creep: 0.52
     - _Fall: 1
     - _Fan: 0.3

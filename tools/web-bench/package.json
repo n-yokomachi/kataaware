@@ -1,0 +1,8 @@
+{
+  "name": "half-aware-web-bench",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "playwright-core": "^1.50.0"
+  }
+}

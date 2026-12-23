@@ -13,7 +13,7 @@ namespace HalfAware.EditorTools
     /// 絵が寸法に合わせて伸びてしまい、壁が書き割りに見える。
     /// 当たり判定は見た目と分け、見えない箱で通りの輪郭だけ囲う
     /// </summary>
-    public static class BuildAlley
+    public static partial class BuildAlley
     {
         public const string Materials = "Assets/Materials/Alley/";
         public const string Generated = "Assets/Models/generated/alley/";
@@ -66,7 +66,7 @@ namespace HalfAware.EditorTools
 
             var root = Root("Alley");
             // 前の作りで残っている束を落とす
-            Prune(root, new[] { "Shell", "Fixtures", "Lamps", "Puddles", "Neon", "Market", "Boards", "Litter", "Crowd", "Backdrop", "Sky", "Bounds", "Roofs", "Items" });
+            Prune(root, new[] { "Shell", "Fixtures", "Lamps", "Puddles", "Neon", "Market", "Boards", "Litter", "Crowd", "Backdrop", "Sky", "Bounds", "Roofs", "Items", "Wet" });
             Shell(Child(root, "Shell"));
             Fixtures(Child(root, "Fixtures"));
             Lamps(Child(root, "Lamps"));
@@ -81,8 +81,6 @@ namespace HalfAware.EditorTools
             Bounds(Child(root, "Bounds"));
             Roofs(Child(root, "Roofs"));
             NightSky();
-            Mirrors(Child(root, "Mirrors"));
-            BakeMirrors(root);
             Rain();
             Noise();
             Radio(root);
@@ -91,8 +89,14 @@ namespace HalfAware.EditorTools
             var temp = GameObject.Find("TempGround");
             if (temp != null) Object.DestroyImmediate(temp);
             Place(root);
+            // 濡れた路面の映り込み。光る物を一つずつ拾うので、箱をまとめる前に組む
+            BuildAlleyWet.Build(root, Child(root, "Wet"), PoolRims);
             // 小さな箱をマテリアルごとにまとめる。見直しはまとめた後の形で行う
             Merge(root);
+            // 街灯を下へ向け、影を持たせる。映り込みは灯りが決まってから撮る
+            Debug.Log(Lighting(root));
+            Mirrors(Child(root, "Mirrors"));
+            BakeMirrors(root);
             // 組み終えたら必ず見直す。目で気づくまで放っておかない
             CheckAlley.Run(root);
             Selection.activeGameObject = root.gameObject;
@@ -758,6 +762,7 @@ namespace HalfAware.EditorTools
         static void Puddles(Transform parent)
         {
             Clear(parent);
+            PoolRims.Clear();
             // 水は下の地面を透かして見せる。単色の板を置くと、暗い場では黒い穴になる。
             // 濡れた縁 → 水面 の 2 枚を重ねて、乾いた地面へなだらかに繋ぐ
             var roadDamp = new Bank { Texel = 0.22f };
@@ -818,13 +823,28 @@ namespace HalfAware.EditorTools
                 Pool(stoneDamp, stoneWet, 0.024f, x, LaneZ, w, d, rng);
             }
 
-            // 濡れた縁は地面より少し暗いだけ。水面はさらに暗く、艶を上げる。
-            // 暗くしすぎると黒い穴に見えるので、下の地面が透けて見える明るさに留める
+            // 濡れた縁は地面より少し暗いだけ。水面は艶を上げる。
             // 暗さで見せない。濡れているのは艶と映り込みで伝える
             roadDamp.Emit(parent, "DampRoad", WetMat("DampRoad", "AlleyAsphalt", 0.94f, 0.30f), false, Generated);
             stoneDamp.Emit(parent, "DampStone", WetMat("DampStone", "AlleyCobble", 0.94f, 0.30f), false, Generated);
-            roadWet.Emit(parent, "WetRoad", WetMat("WetRoad", "AlleyAsphalt", 0.86f, 0.82f), false, Generated);
-            stoneWet.Emit(parent, "WetStone", WetMat("WetStone", "AlleyCobble", 0.86f, 0.82f), false, Generated);
+            roadWet.Emit(parent, "WetRoad", WaterMat("WetRoad", "AlleyAsphalt"), false, Generated);
+            stoneWet.Emit(parent, "WetStone", WaterMat("WetStone", "AlleyCobble"), false, Generated);
+        }
+
+        /// <summary>
+        /// 水たまりの水面。艶のある面は街灯の照り返しが一点に集まり、乾いた路面にあった広い照り返しが無くなるので、
+        /// 路面と同じ色のままだと看板の映らない所が黒い穴に見える。水面には夜空が映るので、そのぶんの明るさを持たせる
+        /// </summary>
+        static Material WaterMat(string name, string skin)
+        {
+            var m = WetMat(name, skin, 1.15f, 0.82f);
+            m.EnableKeyword("_EMISSION");
+            // 街の灯りを受けた雲の、赤みのある暗い色。_EmissionColor は [HDR] なので、渡した値がそのままリニアで使われる。
+            // 0.1 を越えると、映り込みより地の色が勝って、路面に貼った薄い紙に見える
+            m.SetColor("_EmissionColor", new Color(0.020f, 0.017f, 0.026f));
+            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
+            EditorUtility.SetDirty(m);
+            return m;
         }
 
         /// <summary>
@@ -835,6 +855,9 @@ namespace HalfAware.EditorTools
         {
             return Mathf.Max(w, d) * 0.5f * Swell + 0.20f;
         }
+
+        /// <summary>置いた水たまりの輪郭（x と z）。映り込みの地図（<see cref="BuildAlleyWet"/>）が読む</summary>
+        static readonly List<Vector2[]> PoolRims = new List<Vector2[]>();
 
         /// <summary>うねりで半径が膨らむ上限。Pool のうねりの振れ幅と揃える</summary>
         const float Swell = 1.60f;
@@ -871,6 +894,7 @@ namespace HalfAware.EditorTools
             }
             damp.FanY(new Vector3(cx, y, cz), edge);
             wet.FanY(new Vector3(cx, y + 0.004f, cz), rim);
+            PoolRims.Add(rim);
         }
 
         /// <summary>
@@ -925,16 +949,24 @@ namespace HalfAware.EditorTools
             RenderSettings.reflectionIntensity = 1f;
         }
 
-        /// <summary>映り込みを焼く。組み直すたびに焼き直さないと、前の絵が残る</summary>
+        /// <summary>
+        /// 映り込みを撮って、置いた四つに渡す。組み直すたびに撮り直さないと、前の絵が残る。
+        /// 前は焼いた絵がライティングのデータの側に付き、そのデータを場面が持っていないので、書き出すと四つとも空だった
+        /// </summary>
         static void BakeMirrors(Transform root)
         {
             var probes = root.GetComponentsInChildren<ReflectionProbe>(true);
+            for (var i = 0; i < probes.Length; i++) probes[i].enabled = false;
             for (var i = 0; i < probes.Length; i++)
             {
-                var path = Generated + "Mirror" + i + ".exr";
-                if (!Lightmapping.BakeReflectionProbe(probes[i], path))
-                    Debug.LogWarning("映り込みを焼けなかった: " + path);
+                var picture = MirrorKit.Shoot("Alley" + i, probes[i].transform.position, 60f);
+                if (picture == null) continue;
+                probes[i].mode = UnityEngine.Rendering.ReflectionProbeMode.Custom;
+                probes[i].customBakedTexture = picture;
+                EditorUtility.SetDirty(probes[i]);
+                if (i == 0) MirrorKit.Use(picture, 1f);
             }
+            for (var i = 0; i < probes.Length; i++) probes[i].enabled = true;
         }
 
         /// <summary>
@@ -1808,6 +1840,8 @@ namespace HalfAware.EditorTools
             m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
             m.SetFloat("_ZWrite", 0f);
             m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            // 描く順は _QueueOffset にも入れる。0 のままだと、URP のマテリアルの見直し（取り込みのたびに走る）が 3000 へ戻す
+            m.SetFloat("_QueueOffset", -50f);
             m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent - 50;
             EditorUtility.SetDirty(m);
             return m;
@@ -2550,7 +2584,8 @@ namespace HalfAware.EditorTools
             m.SetTexture("_BaseMap", tex);
             m.SetColor("_BaseColor", new Color(1.7f, 1.7f, 1.7f, 1f));
             m.SetFloat("_Surface", 1f);
-            m.SetFloat("_Blend", 0f);
+            // 2 は URP の Additive。0（Alpha）のままだと、エディタが開くたびに _DstBlend を通常の透過へ書き戻す
+            m.SetFloat("_Blend", 2f);
             m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
             m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
             m.SetFloat("_ZWrite", 0f);
@@ -3689,7 +3724,7 @@ namespace HalfAware.EditorTools
             // 板の背が目の高さに来て、買い手も卓も見えなくなる。頭の上へ吊る
             var front = Quaternion.Euler(0f, MyStallYaw, 0f) * new Vector3(0f, 0f, -1f);
             Board(parent, "SignMemories", "SignMemories",
-                new Vector3(MyStallX, 2.14f, MyStallZ) + front * 1.12f, front, new Vector2(1.5f, 0.75f));
+                new Vector3(MyStallX, 2.14f, MyStallZ) + front * 1.12f, front, new Vector2(1.5f, 0.75f), back: "SignBack");
 
             StreetSigns(parent);
         }
@@ -3794,7 +3829,9 @@ namespace HalfAware.EditorTools
             }
             var most = 0f;
             var wide = Vector3.Cross(Vector3.up, into).normalized;
-            for (var u = -0.45f; u <= 0.46f; u += 0.15f)
+            // 店先の柱は 12 cm しか無い。15 cm おきの線では間をすり抜けて、柱の裏に板が掛かった。
+            // 斜めから読んでも柱が重ならないよう、板の幅より少し外まで見る
+            for (var u = -0.62f; u <= 0.621f; u += 0.04f)
                 for (var v = -0.45f; v <= 0.46f; v += 0.15f)
                 {
                     var on = at + wide * (u * size.x) + Vector3.up * (v * size.y);
@@ -3903,7 +3940,7 @@ namespace HalfAware.EditorTools
         /// 呼ぶ側が角度を書くと必ずどれかが裏返るので、角度は受け取らない
         /// </summary>
         static void Board(Transform parent, string name, string texture, Vector3 at, Vector3 face, Vector2 size,
-            bool glowing = false, bool backing = true, bool mirror = false)
+            bool glowing = false, bool backing = true, bool mirror = false, string back = "Metal")
         {
             var tex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/" + texture + ".png");
             if (tex == null) { Debug.LogWarning("テクスチャが無い: " + texture); return; }
@@ -3919,14 +3956,14 @@ namespace HalfAware.EditorTools
             if (!backing) return;
             // 板の背。1 枚だけだと裏から絵が透けて、しかも左右が返って見える。
             // 表裏で 2 枚使う物（案内の矢）は呼ぶ側で backing を切る
-            var back = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            back.name = name + ".Back";
-            back.transform.SetParent(parent, false);
-            back.transform.localPosition = at - face.normalized * 0.03f;
-            back.transform.localRotation = Quaternion.LookRotation(face.normalized, Vector3.up);
-            back.transform.localScale = new Vector3(size.x, size.y, 1f);
-            back.GetComponent<MeshRenderer>().sharedMaterial = Mat("Metal");
-            Object.DestroyImmediate(back.GetComponent<Collider>());
+            var rear = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            rear.name = name + ".Back";
+            rear.transform.SetParent(parent, false);
+            rear.transform.localPosition = at - face.normalized * 0.03f;
+            rear.transform.localRotation = Quaternion.LookRotation(face.normalized, Vector3.up);
+            rear.transform.localScale = new Vector3(size.x, size.y, 1f);
+            rear.GetComponent<MeshRenderer>().sharedMaterial = Mat(back);
+            Object.DestroyImmediate(rear.GetComponent<Collider>());
         }
 
         /// <summary>
@@ -4480,6 +4517,8 @@ namespace HalfAware.EditorTools
                 case "TarpBlue": col = new Color(0.095f, 0.150f, 0.260f); smooth = 0.28f; break;
                 case "TarpOchre": col = new Color(0.290f, 0.215f, 0.090f); smooth = 0.28f; break;
                 case "TarpMine": col = new Color(0.135f, 0.115f, 0.100f); smooth = 0.30f; break;
+                // 露店の看板の裏。板と桟の絵（tools/make-sign-back.py）を貼る
+                case "SignBack": col = new Color(0.17f, 0.14f, 0.11f); smooth = 0.10f; break;
                 case "Timber": col = new Color(0.130f, 0.105f, 0.080f); smooth = 0.15f; break;
                 // 大型ゴミコンテナの塗り。褪せた黄土。この通りで唯一、地の色で輪郭が出る物
                 case "Skip": col = new Color(0.225f, 0.160f, 0.055f); smooth = 0.20f; break;

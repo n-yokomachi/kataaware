@@ -21,12 +21,12 @@ namespace HalfAware.EditorTools
         public const string GatePath = "Assets/Audio/GateCreak.wav";
 
         /// <summary>輪の圧縮の質（0〜1）。雑踏の輪・自室の空気の音と同じ</summary>
-        const float LoopQuality = 0.5f;
+        const float LoopQuality = WebSound.LongQuality;
         /// <summary>格子戸の圧縮の質。軋みの高い倍音を崩さないよう、輪より高く取る</summary>
         const float GateQuality = 0.8f;
 
         /// <summary>取り込みの設定を替えたら数を上げる（替えた設定で取り込み直させるため）</summary>
-        public override uint GetVersion() { return 1; }
+        public override uint GetVersion() { return 2; }
 
         static bool Is(string path, string target)
         {

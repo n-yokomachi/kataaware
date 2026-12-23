@@ -451,6 +451,9 @@ namespace HalfAware.EditorTools
             TrainBox(t, "mast", m - 0.9f, m - 0.8f, 4.3f, 5.3f, -0.3f, -0.2f);
             TrainBox(t, "wire", m - 0.55f, m - 0.45f, 4.9f, 5.25f, -0.5f, -0.4f);
             TrainBox(t, "wire", m - 1.0f, m - 0.9f, 4.1f, 4.4f, -0.5f, -0.4f);
+            // 柱の灯り。ここと同じ所から TrackLamps が車内を照らす
+            TrainBox(t, "mast", m - 0.62f, m + 0.05f, TrainLampHigh + 0.10f, TrainLampHigh + 0.17f, -0.02f, 0.14f);
+            TrainBox(t, "sodium", m - 0.62f, m - 0.18f, TrainLampHigh - 0.06f, TrainLampHigh + 0.10f, -0.16f, 0.10f);
             // 架空地線。柱の頭を結んで一周を通す
             TrainBox(t, "wire", at, at + p, 5.75f, 5.8f, 0.2f, 0.3f);
             // 線路脇の箱
