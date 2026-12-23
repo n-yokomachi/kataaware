@@ -178,6 +178,7 @@ namespace HalfAware.EditorTools
 
             // 中（柵の外の通りと家並み）。同じ入れ物に溜めて、同じ色の物を一枚の mesh にまとめる
             ParkMid(y);
+            ParkClutter(place, y);
             y.Emit(place, "Park", ParkCrownMat());
 
             // 遠く（本物の地面の縁と、撮って貼った書き割りの輪）

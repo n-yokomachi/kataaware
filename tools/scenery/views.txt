@@ -74,3 +74,7 @@ Dive:classroom m_class_e -2 1.4 -1 60 4
 Dive:estate m_estate_yard 1.6 1.6 -4.5 195 -10
 Dive:estate m_estate_stair 7 1.6 -1.8 195 -10
 Dive:estate m_estate_play 0 1.6 -2 90 2
+Dive:park m_park_bed 3.2 1.4 1.4 45 14
+Dive:kitchen m_hall_e -1.2 1.6 -1.0 140 6
+Dive:estate m_estate_garden 8.4 1.6 -10.2 190 6
+Dive:estate m_estate_deck 4.2 7.2 -13.8 85 6
