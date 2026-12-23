@@ -84,12 +84,18 @@ namespace HalfAware
             Put(amount);
             eye = Camera.main;
             heads.Clear();
-            if (amount <= 0f) return;
+            if (amount > 0f) FindHeads(heads);
+        }
+
+        /// <summary>開いているシーンの人の頭のボーンを into に集める。伏せてある人も含む</summary>
+        public static void FindHeads(List<Transform> into)
+        {
+            into.Clear();
             foreach (var person in FindObjectsByType<PersonMotion>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                 foreach (var bone in person.GetComponentsInChildren<Transform>(true))
                     if (bone.name.EndsWith(HeadBone, System.StringComparison.Ordinal))
                     {
-                        heads.Add(bone);
+                        into.Add(bone);
                         break;
                     }
         }
@@ -100,22 +106,24 @@ namespace HalfAware
             if (eye == null) eye = Camera.main;
             if (eye == null) return;
             var share = 0f;
-            var half = Mathf.Tan(eye.fieldOfView * 0.5f * Mathf.Deg2Rad);
-            var from = eye.transform;
-            foreach (var head in heads)
-            {
-                // 自分の頭はカメラと同じ体に付いている
-                if (head == null || !head.gameObject.activeInHierarchy || head.root == from.root) continue;
-                var to = from.InverseTransformPoint(head.position);
-                if (to.z < 0.1f) continue;
-                var tall = half * to.z;
-                if (Mathf.Abs(to.y) > tall + FaceTall || Mathf.Abs(to.x) > tall * eye.aspect + FaceTall) continue;
-                share = Mathf.Max(share, FaceTall / (2f * tall));
-            }
+            foreach (var head in heads) share = Mathf.Max(share, Share(eye, head));
             var goal = amount * Near(share);
             if (Mathf.Approximately(goal, shown)) return;
             shown = Mathf.MoveTowards(shown, goal, PerSecond * Time.deltaTime);
             Put(shown);
+        }
+
+        /// <summary>頭のボーン head の顔の高さが、カメラ cam の画面の縦に占める割合。画面の外、伏せてある人、カメラと同じ体の頭は 0</summary>
+        public static float Share(Camera cam, Transform head)
+        {
+            if (cam == null || head == null) return 0f;
+            var from = cam.transform;
+            if (!head.gameObject.activeInHierarchy || head.root == from.root) return 0f;
+            var to = from.InverseTransformPoint(head.position);
+            if (to.z < 0.1f) return 0f;
+            var tall = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * to.z;
+            if (Mathf.Abs(to.y) > tall + FaceTall || Mathf.Abs(to.x) > tall * cam.aspect + FaceTall) return 0f;
+            return FaceTall / (2f * tall);
         }
 
         /// <summary>顔の高さが画面の縦の share を占める時に残す濃さの割合。1 で元のまま、0 で消す</summary>

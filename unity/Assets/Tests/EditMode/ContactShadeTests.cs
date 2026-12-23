@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using UnityEngine;
 
 namespace HalfAware.Tests
 {
@@ -25,6 +26,30 @@ namespace HalfAware.Tests
         public void 顔が画面いっぱいまで寄ると影が消える(float share, float left)
         {
             Assert.AreEqual(left, ContactShade.Near(share), 1e-4f);
+        }
+
+        [TestCase(0.5f, true)]
+        [TestCase(1.6f, false)]
+        public void 顔に寄ったカメラほど顔の割合が大きい(float away, bool close)
+        {
+            var eye = new GameObject("eye");
+            var head = new GameObject("Bip01 Head");
+            try
+            {
+                var cam = eye.AddComponent<Camera>();
+                cam.enabled = false;
+                cam.fieldOfView = 40f;
+                head.transform.position = new Vector3(0f, 0f, away);
+                var share = ContactShade.Share(cam, head.transform);
+                Assert.AreEqual(close ? 0f : 1f, ContactShade.Near(share), 1e-4f, "割合 " + share);
+                head.transform.position = new Vector3(0f, 0f, -away);
+                Assert.AreEqual(0f, ContactShade.Share(cam, head.transform), "後ろの顔は数えない");
+            }
+            finally
+            {
+                Object.DestroyImmediate(eye);
+                Object.DestroyImmediate(head);
+            }
         }
 
         [TestCase("Title")]
