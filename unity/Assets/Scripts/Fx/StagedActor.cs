@@ -202,12 +202,14 @@ namespace HalfAware
 
         // ---- 一こま --------------------------------------------------------
 
-        /// <summary>カットの秒 time の形にする</summary>
-        public void Pose(float time)
+        /// <summary>カットの秒 time の形にする。held が 0 以上なら、置き場と動きのクリップをその秒で止め、しぐさだけを進める</summary>
+        public void Pose(float time, float held = -1f)
         {
             if (rig.animator == null || rig.body == null) return;
-            var t = PrologueBeats.Tick(time, part.lag);
-            var at = part.smooth ? time : t;
+            var acting = PrologueBeats.Tick(time, part.lag);
+            var going = held >= 0f ? held : time;
+            var t = PrologueBeats.Tick(going, part.lag);
+            var at = part.smooth ? going : t;
             var far = Travelled(part.pace, t);
             Vector3 ahead;
             var place = Along(part.points, Travelled(part.pace, at), out ahead);
@@ -226,9 +228,9 @@ namespace HalfAware
             Stand();
             Clips(t, far);
             Find();
-            for (var i = 0; i < part.acts.Length; i++) Do(part.acts[i], t);
+            for (var i = 0; i < part.acts.Length; i++) Do(part.acts[i], acting);
             if (part.grounded) Ground();
-            Glow(t);
+            Glow(acting);
         }
 
         /// <summary>体を役の置き場に立たせる。体は役の子ではない（同じ体をほかのカットの役も使う）</summary>

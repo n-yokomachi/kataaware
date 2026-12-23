@@ -191,8 +191,8 @@ namespace HalfAware
             eye.transform.SetPositionAndRotation(place, turn);
             eye.fieldOfView = fov;
             var t = local + s.carried;
-            for (var i = 0; i < s.slides.Length; i++) s.slides[i].Put(PrologueBeats.Tick(t, 0f));
-            for (var i = 0; i < s.cast.Length; i++) if (s.cast[i] != null) s.cast[i].Pose(t);
+            for (var i = 0; i < s.slides.Length; i++) s.slides[i].Put(PrologueBeats.Tick(s.held >= 0f ? s.held : t, 0f));
+            for (var i = 0; i < s.cast.Length; i++) if (s.cast[i] != null) s.cast[i].Pose(t, s.held);
             for (var i = 0; i < s.dust.Length; i++) if (s.dust[i] != null) s.dust[i].Pose(t, eye.transform);
             for (var i = 0; i < s.swarms.Length; i++) if (s.swarms[i] != null) s.swarms[i].Pose(t, eye.transform);
             Shader.SetGlobalFloat(LostId, Mathf.Lerp(s.lostFrom, s.lostTo, length > 0f ? local / length : 1f));
@@ -221,8 +221,9 @@ namespace HalfAware
                     foreach (var a in shots[shot].cast)
                         if (a != null && Array.IndexOf(s.cast, a) < 0) a.Close();
                 foreach (var go in s.show) if (go != null && !go.activeSelf) go.SetActive(true);
-                s.sky.Apply(sun, eye);
             }
+            if (swap && s.turns) s.skyAfter.Apply(sun, eye);
+            else s.sky.Apply(sun, eye);
             foreach (var go in s.swapOff) if (go != null) go.SetActive(!swap);
             foreach (var go in s.swapOn) if (go != null) go.SetActive(swap);
             shot = which;

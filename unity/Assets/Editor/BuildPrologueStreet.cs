@@ -127,6 +127,13 @@ namespace HalfAware.EditorTools
                 min, new Vector2(min.x, max.y), max, new Vector2(max.x, min.y));
         }
 
+        /// <summary>z が一定の壁に貼る板。表は +z</summary>
+        static void PaneBack(Bank b, float z, float x0, float x1, float y0, float y1, Vector2 min, Vector2 max)
+        {
+            b.Patch(new Vector3(x1, y0, z), new Vector3(x1, y1, z), new Vector3(x0, y1, z), new Vector3(x0, y0, z),
+                min, new Vector2(min.x, max.y), max, new Vector2(max.x, min.y));
+        }
+
         static void House(Bank wall, Bank trim, Bank front, Bank glass, Bank lit, Bank shops, Bank signs, int side, float z, float w, float h, System.Func<float> r)
         {
             const float floor = 3.6f;
@@ -408,6 +415,25 @@ namespace HalfAware.EditorTools
                     z += w;
                 }
             }
+            // 大通りに向いた表。逃げ込む時に、店の並びの切れ目が路地の口に見える
+            for (var side = -1; side <= 1; side += 2)
+            {
+                var c = side * (AlleyHalf + 4f);
+                door.Box(new Vector3(c, 1.75f, AlleyMouth + 0.03f), new Vector3(7.7f, 3.5f, 0.1f));
+                trim.Box(new Vector3(c, 3.62f, AlleyMouth + 0.12f), new Vector3(8f, 0.24f, 0.4f));
+                for (var i = -1; i <= 1; i += 2)
+                {
+                    Shop((int)(r() * 7.99f), out min, out max);
+                    PaneBack(shops, AlleyMouth + 0.1f, c + i * 1.9f - 1.6f, c + i * 1.9f + 1.6f, 0.5f, 2.7f, min, max);
+                }
+                for (var y = 4.6f; y < 9f; y += 3f)
+                    for (var i = -1; i <= 1; i++)
+                    {
+                        trim.Box(new Vector3(c + i * 2.5f, y + 0.85f, AlleyMouth + 0.02f), new Vector3(1.4f, 1.95f, 0.12f));
+                        Window((int)(r() * 7.99f), out min, out max);
+                        PaneBack(glass, AlleyMouth + 0.1f, c + i * 2.5f - 0.58f, c + i * 2.5f + 0.58f, y, y + 1.7f, min, max);
+                    }
+            }
             brick.FaceZ(AlleyEnd, -AlleyHalf, AlleyHalf, 0f, 9f, 1);
             // ごみ箱と木箱。倒れた目の高さで、口までの奥行きが読める
             foreach (var p in new[] { new Vector4(-1.85f, 2.6f, 0.75f, 1.1f), new Vector4(-1.95f, 3.7f, 0.6f, 0.9f), new Vector4(1.9f, 6.4f, 0.75f, 1.15f), new Vector4(-1.9f, 8.6f, 0.75f, 1.1f), new Vector4(1.95f, -3f, 0.8f, 1.1f), new Vector4(-1.9f, -7.5f, 0.8f, 1.1f) })
@@ -454,14 +480,14 @@ namespace HalfAware.EditorTools
 
             // 夜のネオン。6 年のあいだに付いた物なので、逃げ込んだ時には無い
             var night = s.alleyNight.transform;
-            Neon(night, "NeonNerve", new Vector3(1.75f, 2.85f, 4.8f), 1.7f, 0.85f, new Color(1.00f, 0.18f, 0.66f));
+            Neon(night, "NeonNerve", new Vector3(1.75f, 2.85f, 4.8f), 1.7f, 0.85f, new Color(1.00f, 0.18f, 0.66f), 2.5f);
             Neon(night, "NeonBar", new Vector3(-1.85f, 2.7f, 5.6f), 0.8f, 1.6f, new Color(0.45f, 0.6f, 1.00f));
             Neon(night, "NeonHotel", new Vector3(1.9f, 3.4f, 8.8f), 0.85f, 1.7f, new Color(1.00f, 0.24f, 0.24f));
             Lamp(night, "Street", new Vector3(0f, 5f, 16f), Hex(0x9fb4ff), 26f, 20f);
             Lamp(s.alleyDusk.transform, "Mouth", new Vector3(0f, 5f, 15f), Hex(0xffb48a), 26f, 18f);
         }
 
-        static void Neon(Transform parent, string tex, Vector3 at, float wide, float high, Color c)
+        static void Neon(Transform parent, string tex, Vector3 at, float wide, float high, Color c, float power = 7f)
         {
             var side = at.x < 0f ? -1f : 1f;
             var face = new Vector3(-side * 0.4f, 0f, -1f).normalized;
@@ -470,7 +496,7 @@ namespace HalfAware.EditorTools
             // 濡れた路面へ落ちる映り込み
             var wet = Plate(parent, tex + "Wet", Glow("Prologue" + tex + "Wet", c * 0.55f), new Vector3(at.x * 0.55f, 0.02f, at.z - 1.2f), Vector3.up, wide * 1.1f, 4.2f);
             wet.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            Lamp(parent, tex + "Lamp", new Vector3(at.x * 0.6f, at.y, at.z - 0.8f), c, 7f, 8f);
+            Lamp(parent, tex + "Lamp", new Vector3(at.x * 0.6f, at.y, at.z - 0.8f), c, power, 8f);
         }
 
         static Light Lamp(Transform parent, string name, Vector3 at, Color c, float power, float reach)

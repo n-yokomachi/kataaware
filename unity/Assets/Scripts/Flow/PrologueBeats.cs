@@ -47,14 +47,14 @@ namespace HalfAware
         /// <summary>一秒のこま数。人と粒はこの刻みで動く（<see cref="PersonMotion.Fps"/> と同じ）</summary>
         public const float Fps = PersonMotion.Fps;
 
-        static readonly float[] Lengths = { 5f, 3f, 4f, 1.5f, 1.5f, 3f, 4f, 3f, 4f, 3f, 3f, 5f, 3f, 4f };
+        static readonly float[] Lengths = { 4.5f, 2.5f, 3.5f, 1.5f, 1.5f, 3.5f, 4f, 3f, 3.5f, 4.5f, 3f, 5f, 3f, 4f };
 
         /// <summary>母が呼ぶ名の所。本人が思い出せないので空けてある</summary>
         public const string Blank = "　　　";
         /// <summary>名の後の言葉。この回想のただ一つの台詞</summary>
         public const string Words = "、手を離さないで";
         /// <summary>台詞の出る秒と、読ませる秒。最初のカットの頭から</summary>
-        public const float LineAt = 0.9f, LineFor = 3.8f;
+        public const float LineAt = 0.8f, LineFor = 3.4f;
         /// <summary>消えていくカットで、字が消え始める秒と消えきる秒</summary>
         public const float LoseFrom = 0.4f, LoseTo = 2.0f;
         /// <summary>終わりに黒へ落とす秒。目覚めの黒へそのまま続く</summary>

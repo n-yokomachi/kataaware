@@ -39,6 +39,8 @@ namespace HalfAware
         public PrologueSlide[] slides = new PrologueSlide[0];
         [Tooltip("人と群れへ渡す秒に足す。前のカットと同じ人を続けて出す時に、前のカットの長さを入れる")]
         public float carried;
+        [Tooltip("人の歩みと車をこの秒で止める。しぐさは進む。負なら止めない")]
+        public float held = -1f;
 
         [Header("目")]
         public Vector3 eyeFrom;
@@ -52,6 +54,8 @@ namespace HalfAware
         public float rollTo;
         [Tooltip("一様に動かす（歩きや走り）。下ろすと始めと終わりを緩める")]
         public bool even = true;
+        [Tooltip("進むのは一様のまま、見る所と画角だけを緩める。歩きながら何かへ目を止める時")]
+        public bool easedLook;
         [Tooltip("歩調。一秒の歩数。0 で揺らさない")]
         public float steps;
         [Tooltip("歩調の上下の幅。m")]
@@ -66,10 +70,13 @@ namespace HalfAware
         [Tooltip("黄・緑・茶を薄める量（LostColor）")]
         public float lostFrom;
         public float lostTo;
-        [Tooltip("この秒に sky へ替わる物と、そこで伏せる物・出す物")]
+        [Tooltip("カットの途中で替わる秒と、そこで伏せる物・出す物")]
         public float swapAt = 1e6f;
         public GameObject[] swapOff = new GameObject[0];
         public GameObject[] swapOn = new GameObject[0];
+        [Tooltip("swapAt で光も替える時に立てる")]
+        public bool turns;
+        public DriveSky skyAfter;
 
         /// <summary>カットの秒 t（長さ length）の目の置き場と向きと画角</summary>
         public void Eye(float t, float length, out Vector3 at, out Quaternion turn, out float fov)
@@ -77,8 +84,10 @@ namespace HalfAware
             var k = length > 0f ? Mathf.Clamp01(t / length) : 0f;
             if (!even) k = Mathf.SmoothStep(0f, 1f, k);
             at = Vector3.LerpUnclamped(eyeFrom, eyeTo, k);
-            var look = Vector3.LerpUnclamped(lookFrom, lookTo, k);
-            fov = Mathf.Lerp(fovFrom, fovTo, k);
+            // 見る所は目からの向きで混ぜる。歩く速さと目を移す速さを分けても、画が前後しない
+            var n = easedLook ? Mathf.SmoothStep(0f, 1f, k) : k;
+            var gaze = Vector3.LerpUnclamped(lookFrom - eyeFrom, lookTo - eyeTo, n);
+            fov = Mathf.Lerp(fovFrom, fovTo, n);
             var roll = Mathf.Lerp(rollFrom, rollTo, k);
             var stride = t * steps * Mathf.PI;
             var pitch = 0f;
@@ -105,8 +114,7 @@ namespace HalfAware
                 yaw += side * hit * 1.4f * Mathf.Sin(since * 11f);
                 pitch += hit * 0.5f * Mathf.Sin(since * 17f);
             }
-            var ahead = look - Vector3.Lerp(eyeFrom, eyeTo, k);
-            turn = Quaternion.LookRotation(ahead, Vector3.up) * Quaternion.Euler(pitch, yaw, -roll);
+            turn = Quaternion.LookRotation(gaze, Vector3.up) * Quaternion.Euler(pitch, yaw, -roll);
         }
     }
 }

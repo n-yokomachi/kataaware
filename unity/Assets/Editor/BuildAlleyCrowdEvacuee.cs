@@ -93,16 +93,27 @@ namespace HalfAware.EditorTools
 
         static Material EvacueeMat(RocketboxMob who, string slot, string folder, string textures)
         {
-            var hair = slot == who.HairSlot;
-            var file = hair ? who.HairSrc : slot == who.HeadSlot ? who.HeadSrc : slot == who.BodySlot ? who.BodySrc : null;
+            var hair = slot == who.HairSlot || slot == who.GlassesSlot;
+            var file = slot == who.GlassesSlot ? who.GlassesSrc : hair ? who.HairSrc : slot == who.HeadSlot ? who.HeadSrc : slot == who.BodySlot ? who.BodySrc : null;
             if (file == null) throw new System.InvalidOperationException("面の組のマテリアルが決まらない: " + who.Name + " の " + slot);
             var name = "Evacuee_" + slot;
-            var small = Shrink(file, textures + name + ".png", 256, hair);
+            var small = Shrink(file, textures + name + ".png", 256, hair, slot == who.BodySlot);
             return Save(BuildRocketboxProtagonist.Lit(name, small, hair ? 0.34f : 0.12f, hair), folder + name + ".mat");
         }
 
-        /// <summary>PNG を一辺 size の写しに縮めて書く</summary>
-        internal static Texture2D Shrink(string from, string to, int size, bool alpha)
+        /// <summary>青い服を灰へ寄せる。青い上着は姉妹だけの色なので、群衆には残さない</summary>
+        static Color Quiet(Color c)
+        {
+            float h, s, v;
+            Color.RGBToHSV(c, out h, out s, out v);
+            var blue = Mathf.Clamp01(1f - Mathf.Abs(h - 0.60f) / 0.12f) * 1.6f;
+            var quiet = Color.HSVToRGB(h, s * (1f - 0.8f * Mathf.Clamp01(blue)), v);
+            quiet.a = c.a;
+            return quiet;
+        }
+
+        /// <summary>PNG を一辺 size の写しに縮めて書く。quiet で服の青を抜く</summary>
+        internal static Texture2D Shrink(string from, string to, int size, bool alpha, bool quiet = false)
         {
             var full = new Texture2D(2, 2, TextureFormat.RGBA32, false);
             full.LoadImage(File.ReadAllBytes(from));
@@ -125,7 +136,8 @@ namespace HalfAware.EditorTools
                             var k = alpha ? c.a + 0.5f : 1f;
                             r += c.r * k; g += c.g * k; b += c.b * k; a += c.a; sum += k; n += 1f;
                         }
-                    made[y * size + x] = new Color32((byte)(r / sum), (byte)(g / sum), (byte)(b / sum), alpha ? (byte)(a / n) : (byte)255);
+                    var mean = new Color32((byte)(r / sum), (byte)(g / sum), (byte)(b / sum), alpha ? (byte)(a / n) : (byte)255);
+                    made[y * size + x] = quiet ? (Color32)Quiet(mean) : mean;
                 }
             small.SetPixels32(made);
             File.WriteAllBytes(to, small.EncodeToPNG());
