@@ -37,7 +37,7 @@ Shader "HalfAware/Person"
         [HDR] _RimColor ("縁の光の色", Color) = (1, 1, 1, 1)
         _RimStrength ("縁の光の強さ", Range(0, 1)) = 0
         _LidColor ("閉じた瞼の色（α が 0 なら替えない）", Color) = (0, 0, 0, 0)
-        [NoScaleOffset] _LidMap ("瞼の位置（列ごとの R が折り目、B が縁。左半分が左の瞼）", 2D) = "black" {}
+        [NoScaleOffset] _LidMap ("瞼の位置（列ごとの R が折り目、B が縁、G が縁の下も替えるか。左半分が左の瞼）", 2D) = "black" {}
         _LidL ("左の瞼の範囲（UV の真ん中と半径）", Vector) = (0, 0, 0, 0)
         _LidR ("右の瞼の範囲（UV の真ん中と半径）", Vector) = (0, 0, 0, 0)
         [HideInInspector] _LidShut ("瞼の下がり方（x が左、y が右。0 で開いた目、1 で閉じた目）", Vector) = (0, 0, 0, 0)
@@ -95,8 +95,8 @@ Shader "HalfAware/Person"
             float inside = step(max(abs(at.x - 0.5), abs(at.y - 0.5)), 0.49);
             float3 map = SAMPLE_TEXTURE2D_LOD(_LidMap, sampler_LidMap, float2(at.x * 0.5 + side, at.y), 0).rgb;
             float across = saturate((map.r - at.y) / max(map.r - map.b, 1e-3)) * smoothstep(0.0, 0.22, min(at.x, 1.0 - at.x));
-            // 縁より下はまつ毛の影なので替えない。帯の高さの 1 割で消す
-            across *= smoothstep(map.b, lerp(map.b, map.r, 0.1), at.y);
+            // 縁より下はまつ毛の影なので替えない。帯の高さの 1 割で消す。G が 1 の人は、縁の下の黒い線も替える
+            across *= max(smoothstep(map.b, lerp(map.b, map.r, 0.1), at.y), map.g);
             return inside * smoothstep(0.0, 0.45, across);
         }
 

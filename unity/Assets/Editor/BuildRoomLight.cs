@@ -56,7 +56,7 @@ namespace HalfAware.EditorTools
         /// <summary>灯りきった画面から机と手へ届く光の強さ</summary>
         const float ScreenPower = 1.1f;
         /// <summary>机の側から体へ返る光の強さ</summary>
-        const float FillDusk = 0.6f;
+        const float FillDusk = 0.8f;
         const float FillNight = 0.4f;
 
         static readonly string[] RoomScenes =
@@ -277,7 +277,7 @@ namespace HalfAware.EditorTools
             var fill = Lamp(view, FillName, at + new Vector3(0f, 0.78f, -0.12f), true);
             fill.type = LightType.Spot;
             fill.transform.localRotation = Quaternion.Euler(46f, 180f, 0f);
-            fill.color = dusk ? new Color(0.86f, 0.66f, 0.84f) : new Color(0.66f, 0.74f, 0.94f);
+            fill.color = dusk ? new Color(0.66f, 0.70f, 0.88f) : new Color(0.66f, 0.74f, 0.94f);
             fill.intensity = dusk ? FillDusk : FillNight;
             fill.range = 4f;
             fill.spotAngle = 125f;

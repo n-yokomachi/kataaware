@@ -31,6 +31,8 @@ namespace HalfAware.EditorTools.Rocketbox
             public float hairLo = 0.06f, hairHi = 0.52f, hairGamma = 1.25f;
             [Tooltip("頭のテクスチャで髪と見なす明るさ。ぼかした明度が cut より暗ければ髪、fade より明るければ肌")]
             public float hairCut = 0.38f, hairFade = 0.50f;
+            [Tooltip("まつ毛の色（sRGB。α が 0 なら元のまま）。入れると、瞼を閉じた時に縁の下の黒い線も肌の色へ替える")]
+            public Color lash = Color.clear;
             [Tooltip("虹彩を琥珀色に塗る量（0 で元の色のまま）と、虹彩の色・縁の色（sRGB）")]
             public float irisTint = 0f;
             public Color irisColour = new Color(0.50f, 0.27f, 0.09f), irisRim = new Color(0.10f, 0.05f, 0.025f);

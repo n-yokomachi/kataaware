@@ -256,7 +256,9 @@ namespace HalfAware.EditorTools.Rocketbox
                     {
                         verts.Add(verts[i] - norms[i] * LiningGap);
                         norms.Add(-norms[i]);
-                        uvs.Add(uvs[i]);
+                        // ブラウスの裏は絵の陰の色の帯から取る。表と同じ絵だと、上を向いた袖口の裏に日が当たって表より白く見えた。
+                        // スカートの裏は、座った形へ作り直す時に UV で列を見分けるので、表と同じ UV のままにする（紺なので白くは見えない）
+                        uvs.Add(LiningUv(uvs[i]));
                         weights.Add(weights[i]);
                         c = verts.Count - 1;
                         lining[i] = c;
@@ -1148,6 +1150,20 @@ namespace HalfAware.EditorTools.Rocketbox
 
         const float LiningGap = 0.0008f;
 
+        /// <summary>
+        /// ブラウスの裏の布が使う陰の色の帯（襟の絵と袖の絵のあいだ。左の半分が胴と襟、右の半分が袖）と、布の色に掛ける明るさ（リニア）。
+        /// 腕を上げると袖口の裏は上を向いて日をまともに受けるので、胴と襟の裏より暗くする
+        /// </summary>
+        const float LiningV0 = 0.664f, LiningV1 = 0.676f, LiningBody = 0.3f, LiningSleeve = 0.17f;
+
+        /// <summary>裏の布の UV。uv は表の UV。スカートとウエストバンドは表と同じ</summary>
+        static Vector2 LiningUv(Vector2 uv)
+        {
+            var part = PartAt(uv.x, uv.y);
+            if (part == Part.Skirt || part == Part.Band) return uv;
+            return new Vector2(Mathf.Lerp(RightU, 1f, part == Part.Sleeve ? 0.75f : 0.25f), (LiningV0 + LiningV1) * 0.5f);
+        }
+
         // ---- 布の絵 -------------------------------------------------------------
 
         /// <summary>
@@ -1190,7 +1206,8 @@ namespace HalfAware.EditorTools.Rocketbox
                     shade += (Noise(x * 0.5f * k512, y * 0.05f * k512) - 0.5f) * 0.05f;
                     shade += (Noise(x * 0.05f * k512 + 50f, y * 0.5f * k512) - 0.5f) * 0.04f;
                     shade += (Noise(x * 0.02f * k512 + 11f, y * 0.02f * k512 + 7f) - 0.5f) * 0.05f;
-                    if (s.On[i])
+                    if (u > RightU && v > LiningV0 && v < LiningV1) shade = u > (RightU + 1f) * 0.5f ? LiningSleeve : LiningBody;
+                    else if (s.On[i])
                     {
                         onCount++;
                         var p = s.P[i];

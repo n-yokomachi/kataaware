@@ -738,7 +738,8 @@ namespace HalfAware.EditorTools
             var toLocal = body.worldToLocalMatrix;
             var weight = new float[v.Length];
             var laid = 0;
-            for (var i = 0; i < v.Length; i++)
+            // 動かすのは服の頂点だけ。waist は布の UV から出すので、肌の頂点に当てると脛の肌まで布として動き、足首の上で裂ける
+            foreach (var i in new HashSet<int>(tris))
             {
                 var down = waist(i);
                 if (down <= 0f) continue;

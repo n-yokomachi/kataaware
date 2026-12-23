@@ -406,6 +406,8 @@ namespace HalfAware.EditorTools.Rocketbox
             k.chestSkin = true;
             k.matchSkinAll = true;
             k.naturalHair = true;
+            // 閉じた瞼の縁の茶に近い色。元のほぼ黒では、寄って瞬いた時に片方の目にだけ黒い点が出た
+            k.lash = new Color(0.40f, 0.26f, 0.20f);
             k.brownShoes = true;
         }
 
