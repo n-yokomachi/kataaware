@@ -39,6 +39,15 @@ namespace HalfAware.Tests
             }
         }
 
+        // 最後の景色の独白の最後の行が字幕に出た時に記憶の霞を掛ける（DriveDirector.Scent）。
+        // 原稿の行の並べ替えや追加で別の行が最後に来ると匂いに気づく行でない所で霞が掛かる
+        [Test]
+        public void TheLastLineOfTheLastBandIsTheRememberedScent()
+        {
+            var page = Load().Find(DriveIds.Page(DriveIds.Triggers.Count - 1));
+            StringAssert.Contains("記憶の中で嗅いだ匂い", page.Lines[page.Lines.Count - 1]);
+        }
+
         [Test]
         public void TheGarageDoorIsThere()
         {
