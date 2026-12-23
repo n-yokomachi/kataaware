@@ -72,7 +72,7 @@ namespace HalfAware.Tests
             var sold = MarketSale.Chips - MarketSale.Left(MarketSale.Count);
             var lines = Load().Find(ConnectIds.Note).Lines;
             Assert.That(lines.Count, Is.GreaterThan(0), ConnectIds.Note + " に文が無い");
-            StringAssert.EndsWith("2166/08/15　" + sold + "枚", lines[lines.Count - 1]);
+            StringAssert.Contains("2166/08/15  売却   " + sold + "枚", lines[lines.Count - 1]);
         }
 
         // 1 ページに入りきらない並びは、字幕の窓が伸びきって下が切れる

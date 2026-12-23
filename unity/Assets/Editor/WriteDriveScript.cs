@@ -41,12 +41,15 @@ namespace HalfAware.EditorTools
             },
         };
 
+        /// <summary>夜の高速から朝の道へ替わる所のページ</summary>
+        public const string MorningLine = "仮眠を挟んで走り続け、その町についたのは夜が明けてからだった。";
+
         /// <summary>きっかけの対象そのものの文。段の前に出る</summary>
         public static readonly string[] TriggerLines =
         {
             "助手席にはメモリーチップの束が転がっている",
             "煙草に火をつけ、窓を開ける",
-            "窓を開けて、大きく息を吸い込んだ",
+            "舗装されていない道を手動で運転しながら、私は窓を開けて大きく息を吸い込んだ。",
         };
 
         /// <summary>きっかけの対象の印に出す文</summary>
@@ -95,6 +98,15 @@ namespace HalfAware.EditorTools
             // 帯ごとのきっかけ。対象の文のあとに、DriveDirector が段を積む
             for (var i = 0; i < DriveIds.Triggers.Count; i++)
             {
+                // 夜から朝へ替わる所の一ページは、朝の景色のきっかけの前に置く
+                if (DriveIds.Triggers[i] == DriveIds.Window)
+                    entries.Add(new ScriptEntry
+                    {
+                        id = DriveIds.Morning,
+                        label = "",
+                        lines = new[] { MorningLine },
+                        hints = new ScriptHint[0],
+                    });
                 entries.Add(new ScriptEntry
                 {
                     id = DriveIds.Triggers[i],

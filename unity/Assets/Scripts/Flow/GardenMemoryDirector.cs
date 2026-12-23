@@ -15,11 +15,13 @@ namespace HalfAware
     ///    字幕は聞き取れた所だけの形（<see cref="GardenMemory.Call"/>）。出終えると案内「E/　聞き返す」が出て、E で送る
     /// 2. **身を乗り出す**。送ると、聞き返すように目が少し前へ出て戻る
     /// 3. **庭を見る**。女性は向き直って水を撒く。座ったまま首の届く範囲で見回せる。歩けない。
+    ///    頭で主人公の考えが 1 ページ出る。足元・空・花に目を向けると案内が出て、E で考えが出る（<see cref="GardenSight"/>、文面は <see cref="GardenMemory"/>）。
+    ///    花の考えは場面 7 の「やはりスコットランド」の元なので、読むまで女性は気づかない
     ///    主は片割れなので、下はほかの場面より深く（<see cref="pitchDown"/>）向けられる
     /// 4. **女性の板**。女性に目を留めると女性の左（トンネルと反対）に板が出る。名前は文字化けで、二行目は薄い色の「防壁あり」（<see cref="HoloPanel.Locked"/>）。
     ///    潜る案内は出さない。E を押すと二行目が少し明るくなって小さな途切れの音が鳴る（弾かれた）
-    /// 5. **視線で進む**。女性から目を離していた時間が合わせて <see cref="awayNeed"/> 秒あって、その後で女性に <see cref="noticeDwell"/> 秒目を留めると、
-    ///    女性が気づいて水を止め、こちらを向き、ホースを置いて歩いてくる。目を離さない人のために、送ってから <see cref="noticeLatest"/> 秒で同じ流れを始める。
+    /// 5. **視線で進む**。花の考えを読み、女性から目を離していた時間が合わせて <see cref="awayNeed"/> 秒あって、その後で女性に <see cref="noticeDwell"/> 秒目を留めると、
+    ///    女性が気づいて水を止め、こちらを向き、ホースを置いて歩いてくる。目を離さない人のために、送ってから <see cref="noticeLatest"/> 秒で花の考えを自動で出し、読み終えたら同じ流れを始める。
     ///    歩き出したら目は女性の顔へ向いて追う
     /// 6. **途切れる**。顔の上半分が影のまま口元が見えた所（目から <see cref="cutDistance"/>）で、足音と環境音が <see cref="thinSeconds"/> 秒で細り、直に切れる。
     ///    途切れた次のフレームに、行き先（<see cref="nextScene"/>、場面 7 の <c>Notice</c>）を読む。空なら、黒と「（仮）続く」で止める
@@ -184,7 +186,7 @@ namespace HalfAware
         [SerializeField] float cutDistance = 1.75f;
         [Tooltip("途切れ始めてから切れるまで。足音と環境音を細くする秒")]
         [SerializeField] float thinSeconds = 0.3f;
-        [Tooltip("顔までの隔たりが縮まらなくても、送ってからこの秒で切る")]
+        [Tooltip("顔までの隔たりが縮まらなくても、女性が気づいてから、この秒と noticeLatest の差だけ経ったら切る")]
         [SerializeField] float cutLatest = 70f;
 
         [Header("逆光")]
@@ -240,6 +242,11 @@ namespace HalfAware
         float noticeAt = -1f;
         bool walkWatched;
         float thinning = -1f;
+        GardenSight[] sights = new GardenSight[0];
+        GardenSight aimed;
+        string[] reading;
+        int page;
+        bool flowersRead;
         float blip = -1f;
         float duck = 1f;
         int lastStep = -1;
@@ -270,6 +277,15 @@ namespace HalfAware
         /// <summary>板を出しているか。動作確認から読む</summary>
         public bool Showing { get { return showing; } }
 
+        /// <summary>主人公の考えを出していて、E で送るのを待っているか。動作確認から読む</summary>
+        public bool Reading { get { return reading != null; } }
+
+        /// <summary>いま案内を出している見る所の名前。無ければ null。動作確認から読む</summary>
+        public string Aimed { get { return aimed != null ? aimed.Label : null; } }
+
+        /// <summary>花の考えを読み終えたか。動作確認から読む</summary>
+        public bool FlowersRead { get { return flowersRead; } }
+
         /// <summary>女性が気づいた庭の秒。まだなら負</summary>
         public float NoticeAt { get { return noticeAt; } }
 
@@ -294,6 +310,9 @@ namespace HalfAware
 
         /// <summary>途切れ始める隔たり。m。場面10の歩み寄りが同じ距離を使うために読む</summary>
         public float CutDistance { get { return cutDistance; } }
+
+        /// <summary>主が庭の空気を深く吸う息。場面10で名を呼ばれた主人公が同じ息をするために読む</summary>
+        public AudioClip Breath { get { return breath; } }
 
         /// <summary>途切れる時に足音と環境音を細くする秒。場面10の歩み寄りが同じ秒を使うために読む</summary>
         public float ThinSeconds { get { return thinSeconds; } }
@@ -401,6 +420,11 @@ namespace HalfAware
             noticeAt = -1f;
             walkWatched = false;
             thinning = -1f;
+            sights = GardenSight.All();
+            aimed = null;
+            reading = null;
+            page = 0;
+            flowersRead = false;
             blip = -1f;
             lastStep = -1;
             SetDuck(1f);
@@ -500,8 +524,10 @@ namespace HalfAware
                 case Beat.Garden:
                     garden += dt;
                     Woman(dt);
+                    // 一度の E は一つにしか使わない。考えを送る E と見る所を選ぶ E は、板へ渡さない
+                    if (Think(press)) press = false;
                     Look(dt);
-                    Watch(dt, press);
+                    if (reading == null) Watch(dt, press);
                     if (Ending(dt)) Cut();
                     break;
             }
@@ -635,6 +661,59 @@ namespace HalfAware
             if (player != null) player.EyeOffset = Vector3.zero;
             Unattend();
             beat = Beat.Garden;
+            Read(GardenMemory.GardenLines);
+        }
+
+        // ---- 3. 庭を見回す間の考え ---------------------------------------------------
+
+        /// <summary>
+        /// 考えのページを送るか、目を向けた所（<see cref="GardenSight"/>）の案内を出して E を受ける。E を使ったら true。
+        /// 女性が気づいた後は新しい考えを出さない
+        /// </summary>
+        bool Think(bool press)
+        {
+            if (reading != null)
+            {
+                if (!press) return false;
+                page++;
+                if (page < reading.Length) { Page(); return true; }
+                if (reading == GardenMemory.FlowersLines) flowersRead = true;
+                reading = null;
+                if (hud != null) hud.SetSubtitle(null);
+                return true;
+            }
+            var eye = player != null ? player.Eye : null;
+            var next = eye != null && noticeAt < 0f ? GardenSight.Pick(sights, eye.forward) : null;
+            // 女性の板は体が画面にある間残る。案内と同じ E を取り合わないよう、目を移したら消す
+            if (next != null && showing) Drop();
+            if (next != aimed)
+            {
+                aimed = next;
+                if (hud != null) hud.SetPrompt(aimed != null ? HudView.Prompt(aimed.Label) : null);
+            }
+            if (!press || aimed == null) return false;
+            var chosen = aimed;
+            chosen.Read = true;
+            Read(chosen.Lines);
+            // 夕方の庭の空気を吸う。場面 8 で同じ息をして匂いを思い出す
+            if (chosen.Breathes && noise != null && breath != null) noise.PlayOneShot(breath, breathVolume);
+            return true;
+        }
+
+        void Read(string[] lines)
+        {
+            aimed = null;
+            if (hud != null) hud.SetPrompt(null);
+            Drop();
+            reading = lines;
+            page = 0;
+            Page();
+        }
+
+        void Page()
+        {
+            ConsoleLog.Said(reading[page]);
+            if (hud != null) hud.SetSubtitle(reading[page], SubtitleKind.Line, true);
         }
 
         // ---- 3〜5. 庭の女性 --------------------------------------------------------
@@ -830,9 +909,20 @@ namespace HalfAware
             var angle = woman != null && player != null && player.Eye != null ? AngleTo(woman.transform) : 0f;
             if (angle > awayAngle) away += dt;
             var looking = woman != null && player != null && player.Eye != null && angle < watchAngle && Visible(woman.transform);
-            gaze = looking && away >= awayNeed ? gaze + dt : 0f;
+            // 考えを読んでいる間は気づかせない。字幕を出したまま女性が歩いてくると、途切れる所を読みながら見ることになる
+            gaze = looking && away >= awayNeed && reading == null && flowersRead ? gaze + dt : 0f;
+            if (reading != null) return;
+            if (!flowersRead)
+            {
+                if (garden < noticeLatest) return;
+                foreach (var s in sights) if (s.Lines == GardenMemory.FlowersLines) s.Read = true;
+                Read(GardenMemory.FlowersLines);
+                return;
+            }
             if (!Notices(away, awayNeed, gaze, noticeDwell, garden, noticeLatest)) return;
             noticeAt = garden;
+            aimed = null;
+            if (hud != null) hud.SetPrompt(null);
         }
 
         // ---- 4. 女性の板 ----------------------------------------------------------
@@ -958,7 +1048,7 @@ namespace HalfAware
 
         /// <summary>
         /// 歩き出していて、口元が見えた所（cutDistance）まで来たら、thinSeconds かけて細くしてから切る。
-        /// 来なくても cutLatest で切る
+        /// 来なくても、気づいてから cutLatest と noticeLatest の差の秒で切る
         /// </summary>
         bool Ending(float dt)
         {
@@ -967,7 +1057,7 @@ namespace HalfAware
                 thinning += dt;
                 return thinning >= thinSeconds;
             }
-            if (garden >= cutLatest) return true;
+            if (noticeAt >= 0f && garden - noticeAt >= cutLatest - noticeLatest) return true;
             if (woman == null || !Walking || Apart > cutDistance) return false;
             thinning = 0f;
             return thinSeconds <= 0f;

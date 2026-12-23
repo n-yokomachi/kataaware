@@ -239,11 +239,11 @@ namespace HalfAware.EditorTools
                     d.Mouth();
                     Physics.SyncTransforms();
                 };
-                // 名を呼ぶ一行を聞き返して庭を見る段へ進む。女性が気づいて歩いてくるのを途切れる隔たりまで待つ
+                // 名を呼ぶ一行を聞き返して庭を見る段へ進む。主人公の考えはすぐ送る。女性が気づいて歩いてくるのを途切れる隔たりまで待つ
                 var guard = 0;
                 while (!d.CanAsk && guard++ < 2000) step(false);
                 step(true);
-                while (d.Apart > cut && guard++ < 20000) step(false);
+                while (d.Apart > cut && guard++ < 20000) step(d.Reading);
                 if (d.Apart > cut || d.NoticeAt < 0f) { sb.AppendLine(Problem + "女性が途切れる隔たりまで来なかった。顔まで " + d.Apart.ToString("0.00") + " m"); return 0f; }
                 // 場面6は途切れる隔たりから音が細る秒だけ進んで切れる
                 for (var t = 0f; t < d.ThinSeconds; t += Dt) step(false);

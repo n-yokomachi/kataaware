@@ -223,10 +223,15 @@ namespace HalfAware
         [SerializeField] Texture2D gardenShot;
         [Tooltip("(a) を出しておく秒")]
         [SerializeField] float mirrorSeconds = 2f;
+        [Tooltip("(b) を一度見せてから、もう一度 (a) へ戻し、また (b) へ替えるまでの秒。同じ所に同じほくろがあることを、文より先に絵で見せる")]
+        [SerializeField] float twinGlance = 1.2f;
+        [SerializeField] float mirrorAgain = 0.7f;
         [Tooltip("(b)・(c) に替わってから、その上に字を出すまでの秒")]
         [SerializeField] float wordsAfter = 1.0f;
 
         [Header("終わり")]
+        [Tooltip("名を呼ばれた主人公が吸う息の大きさ")]
+        [SerializeField, Range(0f, 1f)] float breathVolume = 0.6f;
         [Tooltip("名を呼ぶ一行を送ってから黒へ落とす秒。環境音も同じ秒で絞る")]
         [SerializeField] float blackSeconds = 2.2f;
         [Tooltip("黒のまま置いてから、エンディングを読むまでの秒")]
@@ -238,6 +243,8 @@ namespace HalfAware
         public const string EndingScene = "Ending";
 
         Beat beat = Beat.Off;
+        /// <summary>モンタージュの (b) で (a) と行き来した回数。2 で行き来し終えている</summary>
+        int glances;
         float clock;
         float beatClock;
         bool pending;
@@ -915,7 +922,7 @@ namespace HalfAware
         // ---- モンタージュ -----------------------------------------------------------
 
         /// <summary>
-        /// (a) は決まった秒だけ出して (b) へ。(b) は替わって少し置いてから独白を出し、E で送る。送り終えたら (c)。
+        /// (a) は決まった秒だけ出して (b) へ。(b) は (a) と一度行き来し、少し置いてから独白を出し、E で送る。送り終えたら (c)。
         /// (c) は替わって少し置いてから聞こえた言葉を出し、E で送ると今の場面へ戻る。連続したコマ（<see cref="Reel"/>）があれば (c) は <see cref="Resume"/> が流す
         /// </summary>
         void Flash(float dt, bool press)
@@ -927,6 +934,15 @@ namespace HalfAware
                     if (frameClock >= mirrorSeconds) Frame(1);
                     break;
                 case 1:
+                    if (glances < 2)
+                    {
+                        // 片割れの口元と映った自分の口元を一度行き来する。文が答えを言う前に、同じ顔だと目で分かるようにする
+                        if (frameClock < (glances == 0 ? twinGlance : mirrorAgain)) break;
+                        glances++;
+                        frameClock = 0f;
+                        Show(glances == 1 ? mirrorShot : twinShot);
+                        break;
+                    }
                     if (Words(press, Reunion.SameFaceLines)) Frame(2);
                     break;
                 case 2:
@@ -953,6 +969,7 @@ namespace HalfAware
         {
             frame = n;
             frameClock = 0f;
+            glances = mirrorShot != null && twinShot != null ? 0 : 2;
             page = -1;
             voice = null;
             voiceShown = 0;
@@ -1065,7 +1082,8 @@ namespace HalfAware
                 // 聞き返す時はこの字幕をEで送れないので送りの印を出さない
                 if (hud != null) hud.SetSubtitle(line, SubtitleKind.Line, !askAgain);
                 ConsoleLog.Said(line);
-                if (!askAgain && caption != null) caption.text = Reunion.Row;
+                // 初めて呼ばれた時は名の入る鉤括弧だけを出す。場面 5・7 で最後に残る鉤括弧と、場面 1 の「利用者: 『 』」と同じ、空の名
+                if (caption != null) caption.text = askAgain ? RowType.Frame(Reunion.Row) : Reunion.Row;
                 return;
             }
             if (CanClose)
@@ -1110,16 +1128,31 @@ namespace HalfAware
                 ConsoleLog.Said(Reunion.TwinSays);
             }
             var row = Reunion.Row;
-            var n = RowType.Shown(t, mouthSeconds, row.Length);
+            var n = RowType.Shown(t, mouthSeconds, RowType.Letters(row));
             if (n != rowShown)
             {
                 rowShown = n;
-                if (caption != null) caption.text = RowType.Upto(row, n);
+                if (caption != null) caption.text = RowType.Named(row, n);
             }
             if (askClock < AskSeconds) return;
             canClose = true;
+            Inhale();
             if (player != null) player.EyeOffset = Vector3.zero;
             if (hud != null) hud.SetSubtitle(Reunion.TwinSays, SubtitleKind.Line, true);
+        }
+
+        /// <summary>
+        /// 名が入りきった所で、主人公が深く息を吸う。庭の記憶の頭の息と同じ音。
+        /// 原作に答える文は無いので、名を受け取った事は息と右上の行だけで見せる
+        /// </summary>
+        void Inhale()
+        {
+            var clip = garden != null ? garden.Breath : null;
+            if (clip == null || !Application.isPlaying) return;
+            var voice = gameObject.AddComponent<AudioSource>();
+            voice.playOnAwake = false;
+            voice.spatialBlend = 0f;
+            voice.PlayOneShot(clip, breathVolume);
         }
 
         /// <summary>身の乗り出しの形。場面6と同じ値を使う</summary>
