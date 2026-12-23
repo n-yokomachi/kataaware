@@ -93,6 +93,15 @@ namespace HalfAware
         public const float LetGoSeconds = 0.5f;
         /// <summary>立ち方を、歩き出してから解くのにかける秒。長いと、据えた脚のまま足が床を滑る</summary>
         public const float StanceOffSeconds = 0.25f;
+        /// <summary>
+        /// 手に物を提げた腕を、歩くあいだ立った形へ寄せる割合。動きのままだと、腕を前へ振り切った所から歩き出して、
+        /// 提げた袋が一こまで水平近くまで上がる
+        /// </summary>
+        public const float LadenKeep = 0.6f;
+        /// <summary>走るあいだの同じ割合。走りの腕は肘を深く曲げて大きく振るので、歩きより強く寄せる</summary>
+        public const float LadenKeepRun = 0.75f;
+        /// <summary>物が手に現れてから（消えてから）腕の振りを替え切るまでの秒</summary>
+        public const float LadenSeconds = 0.35f;
 
         /// <summary>
         /// 瞬きで閉じる幅。撮った絵で合わせる値。上瞼と下瞼のボーンの間に対する比で、上瞼は下へ、下瞼は上へ寄せる。
@@ -200,6 +209,12 @@ namespace HalfAware
         [Tooltip("持ち物の置き場。骨のローカル")]
         [SerializeField] Vector3[] carryAt = new Vector3[0];
         [SerializeField] Quaternion[] carryTurn = new Quaternion[0];
+        [Tooltip("手に提げた物。見えているあいだ、その腕の振りを小さくする")]
+        [SerializeField] Renderer[] ladenBy = new Renderer[0];
+        [Tooltip("提げた腕の上腕・前腕・手。ladenBy ごとに三つずつ")]
+        [SerializeField] Transform[] ladenArms = new Transform[0];
+        [Tooltip("提げて立った形での骨の向き（模型の根から見た向き）。ladenArms と同じ並び")]
+        [SerializeField] Quaternion[] ladenRest = new Quaternion[0];
 
         PlayableGraph graph;
         AnimationMixerPlayable mixer;
@@ -227,6 +242,8 @@ namespace HalfAware
         float letGo;
         /// <summary>据えた骨の、動きが置いた向き。解くあいだの混ぜに使う</summary>
         Quaternion[] moving = new Quaternion[0];
+        /// <summary>提げた物ごとの、腕を立った形へ寄せる効き。0〜1</summary>
+        float[] laden = new float[0];
         /// <summary>演出が掛けている形の番号（-1 で掛けない）と効き</summary>
         int pose = -1;
         float poseWeight;
@@ -592,6 +609,8 @@ namespace HalfAware
         {
             look = Vector2.zero;
             letGo = 0f;
+            laden = new float[ladenBy.Length];
+            Burden(LadenSeconds);
             DropLids();
             FindLids();
             Open();
@@ -697,8 +716,40 @@ namespace HalfAware
             // 歩き出したら、据えた形をこまごとに少しずつ解く
             if (stance) letGo = Mathf.MoveTowards(letGo, gait == Gait.Stand ? 0f : 1f, span / (gait == Gait.Stand ? LetGoSeconds : StanceOffSeconds));
             else if (LetGo()) letGo = Mathf.Min(1f, letGo + span / LetGoSeconds);
+            Burden(span);
             travelled = 0f;
             moved = Vector3.zero;
+        }
+
+        /// <summary>手の物が見えているかに合わせて、腕を寄せる効きを span 秒ぶん進める</summary>
+        void Burden(float span)
+        {
+            for (var i = 0; i < laden.Length; i++)
+            {
+                var item = ladenBy[i];
+                var seen = item != null && item.enabled && item.gameObject.activeInHierarchy;
+                laden[i] = Mathf.MoveTowards(laden[i], seen ? 1f : 0f, span / LadenSeconds);
+            }
+        }
+
+        /// <summary>
+        /// 物を提げた腕を、歩くあいだだけ立った形へ寄せる。親の骨から書くので、動きが置いた向きは先に拾う。
+        /// 据えた形を解いている途中の人は、解いた分だけ寄せる
+        /// </summary>
+        void Laden()
+        {
+            if (gait == Gait.Stand) return;
+            for (var i = 0; i < laden.Length && i * 3 + 2 < ladenArms.Length; i++)
+            {
+                var keep = (gait == Gait.Run ? LadenKeepRun : LadenKeep) * laden[i] * (letsGo ? letGo : 1f);
+                if (keep <= 0f) continue;
+                Transform upper = ladenArms[i * 3], lower = ladenArms[i * 3 + 1], hand = ladenArms[i * 3 + 2];
+                if (upper == null || lower == null || hand == null) continue;
+                Quaternion a = upper.rotation, b = lower.rotation, c = hand.rotation;
+                upper.rotation = Quaternion.Slerp(a, body.rotation * ladenRest[i * 3], keep);
+                lower.rotation = Quaternion.Slerp(b, body.rotation * ladenRest[i * 3 + 1], keep);
+                hand.rotation = Quaternion.Slerp(c, body.rotation * ladenRest[i * 3 + 2], keep);
+            }
         }
 
         /// <summary>模型をこまの頭の置き場に据える。こまのあいだは根が動いてもここに留める</summary>
@@ -792,6 +843,7 @@ namespace HalfAware
                     for (var i = 0; i < held.Length && i < holds.Length; i++)
                         if (held[i] != null) held[i].rotation = Quaternion.Slerp(moving[i], frame * holds[i], keep);
                 }
+                Laden();
             }
             for (var i = 0; i < feet.Length && i < ankles.Length; i++)
                 if (feet[i] != null && ankles[i] != null) feet[i].position = ankles[i].position;
@@ -1137,6 +1189,25 @@ namespace HalfAware
             carriers[n] = bone;
             carryAt[n] = bone.InverseTransformPoint(item.position);
             carryTurn[n] = Quaternion.Inverse(bone.rotation) * item.rotation;
+        }
+
+        /// <summary>
+        /// 手に提げた物の腕を覚える。今の形を、提げて立った形にする。歩くあいだ、物が見えていればこの形へ寄せる
+        /// </summary>
+        public void Hang(Renderer item, Transform upper, Transform lower, Transform hand)
+        {
+            if (item == null || body == null || upper == null || lower == null || hand == null) return;
+            var n = ladenBy.Length;
+            System.Array.Resize(ref ladenBy, n + 1);
+            System.Array.Resize(ref ladenArms, n * 3 + 3);
+            System.Array.Resize(ref ladenRest, n * 3 + 3);
+            ladenBy[n] = item;
+            var arm = new[] { upper, lower, hand };
+            for (var i = 0; i < 3; i++)
+            {
+                ladenArms[n * 3 + i] = arm[i];
+                ladenRest[n * 3 + i] = Quaternion.Inverse(body.rotation) * arm[i].rotation;
+            }
         }
 
         /// <summary>
