@@ -9,7 +9,7 @@ namespace HalfAware.EditorTools
     /// 原稿の `&lt;br/&gt;` は改行（\n）、**リスト** はページの頭にリストの印（<see cref="ListFormat.Mark"/>）を付けて写す（場面 1 の取り込みの道具 <see cref="Manuscript"/> と同じ）。
     ///
     /// 項目は煙草とモニターの二つ。煙草（<see cref="RoomIds.Cigarette"/>、場面 1 と同じ綴り）は 1 ページを持ち、送ると一服が流れる（<see cref="RestDirector"/>）。
-    /// モニターは場面 3 と同じ <see cref="ConnectIds.Dive"/> を使う。リスト 2 枚の後に「潜る」の二択を出し、「はい」の後に 1 ページを出してから潜る。
+    /// モニターは場面 3 と同じ <see cref="ConnectIds.Dive"/> を使う。リスト 3 枚の後に「潜る」の二択を出し、「はい」の後に 1 ページを出してから潜る。
     /// 吸い終わりの独白（<see cref="SmokeLines"/>）は対象に紐づかないので、アセットではなく組み立て（BuildRest）が
     /// <see cref="RestDirector"/> へ書き込む。直したら組み直す
     /// </summary>
@@ -26,23 +26,24 @@ namespace HalfAware.EditorTools
         /// <summary>吐き終わった後の独白</summary>
         public static readonly string[] SmokeLines =
         {
+            "他人の記憶を見るということはその人の身体的特徴を主観的に感じることでもある。\n性差や身長、体重、対象の体癖などをそのままに体験することになるので、対象との身体的特徴の差が大きいほど違和感が強くなる。",
+            "顕著なのが視力の違いによる違和感で、酷いときには酔って吐くこともある。",
             "次の記憶で今日は最後にしよう",
         };
 
         /// <summary>
-        /// モニターのリスト 2 枚。期間の指定を外した走査条件と、端末が選んだ相手の行。
+        /// モニターのリスト 3 枚。場面 3 までと同じ走査条件、E を押して期間の指定を外した走査条件、端末が選んだ相手の行。
         /// 相手の行は場面 6 の右上の行（<see cref="GardenMemory.Row"/>）と同じ物から組むので、名と年と日時はそちらの一か所で持つ
         /// </summary>
         public static string[] MonitorLines
         {
             get
             {
+                const string rows = "利用者: 『 』\n条件: 名前を呼ばれた時刻\n対象: 防壁なし\n距離: ランダム\n期間: ";
                 return new[]
                 {
-                    ListFormat.Mark + "条件: 名前を呼ばれた時刻\n" +
-                    "対象: 防壁なし\n" +
-                    "距離: ランダム\n" +
-                    "期間: 指定なし",
+                    ListFormat.Mark + rows + "2156/03/02 - 2156/03/03",
+                    ListFormat.Mark + rows + "指定なし",
                     ListFormat.Mark + GardenMemory.Row,
                 };
             }

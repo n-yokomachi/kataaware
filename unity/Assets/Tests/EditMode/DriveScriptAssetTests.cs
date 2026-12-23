@@ -86,7 +86,7 @@ namespace HalfAware.Tests
         [Test]
         public void ItHoldsEveryIdOfScene8()
         {
-            var want = new System.Collections.Generic.List<string> { DriveIds.Door, DriveIds.Button };
+            var want = new System.Collections.Generic.List<string> { DriveIds.Door, DriveIds.Button, DriveIds.Morning };
             for (var i = 0; i < DriveIds.Triggers.Count; i++)
             {
                 want.Add(DriveIds.Triggers[i]);

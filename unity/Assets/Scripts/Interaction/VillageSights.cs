@@ -9,13 +9,18 @@ namespace HalfAware
     ///
     /// 目を留めると、ほかの場面と同じ案内（<see cref="HudView.Prompt"/>）を出し、調べると目を対象へ向けて、文面（村の <see cref="RoomScript"/> の lines）を一ページずつ出す。
     /// E で送り、最後のページを送ると見回しと歩きを返す。文面が並び（看板の印 <see cref="ListFormat.SignMark"/> の付いたページ）なら画面の真ん中の枠に出る。
-    /// 何度でも読める。場面の進行（必須）には繋がない。選び方は格子戸（<see cref="SwingGate"/>）と同じ。
+    /// 何度でも読める。ただし記憶の庭を見つける文（<see cref="GardenId"/>）だけは一度きりで、格子戸を開けた後は読めない。
+    /// 庭に入った後で「唐突に見覚えのある庭が現れた」が出ると順番が逆になる。読まずに格子戸を開けた時は、格子戸がこの文を先に出す（<see cref="TakeGarden"/>）。
+    /// 場面の進行（必須）には繋がない。選び方は格子戸（<see cref="SwingGate"/>）と同じ。
     ///
     /// 文面の無い対象は組み立てが置かないので、ここでは数に入れない（原稿で独白を外せば対象ごと消える）。
     /// 場面 10 を流している間（<see cref="ReunionHandoff.Active"/>）は何もしない
     /// </summary>
     public sealed class VillageSights : MonoBehaviour
     {
+        /// <summary>記憶の庭を見つける文を持つ対象（路地から見える白いパラソル）の id</summary>
+        public const string GardenId = "village.parasol";
+
         [SerializeField] PlayerController player;
         [SerializeField] HudView hud;
         [Tooltip("任意の調べる対象。位置と案内の文と文面（RoomScript の label と lines）を持つ")]
@@ -36,7 +41,7 @@ namespace HalfAware
 
         bool[] played = new bool[0];
         readonly List<IInteractable> list = new List<IInteractable>();
-        static readonly HashSet<string> None = new HashSet<string>();
+        readonly HashSet<string> spent = new HashSet<string>();
         IInteractable reading;
         int page;
         bool prompting;
@@ -94,6 +99,17 @@ namespace HalfAware
             }
         }
 
+        /// <summary>
+        /// 記憶の庭を見つける文を、まだ読んでいなければ渡して読んだことにする。読んでいれば null。格子戸が開けた後の文の前に出す
+        /// </summary>
+        public IReadOnlyList<string> TakeGarden()
+        {
+            if (!spent.Add(GardenId)) return null;
+            foreach (var i in items)
+                if (i != null && i.Id == GardenId && i.Lines.Count > 0) return i.Lines;
+            return null;
+        }
+
         void Collect()
         {
             list.Clear();
@@ -134,6 +150,7 @@ namespace HalfAware
                 prompting = false;
                 return;
             }
+            foreach (var g in gates) if (g != null && g.IsOpen) spent.Add(GardenId);
             if (Yields())
             {
                 // 案内は譲った相手が書き換えるので、消さずに手を離す
@@ -141,7 +158,7 @@ namespace HalfAware
                 return;
             }
             var eye = player.Eye;
-            var picked = eye != null && player.CanMove && !player.MoveHeld ?InteractionPicker.Select(eye.position, eye.forward, list, None) : null;
+            var picked = eye != null && player.CanMove && !player.MoveHeld ? InteractionPicker.Select(eye.position, eye.forward, list, spent) : null;
             if (picked != null || prompting)
             {
                 hud.SetPrompt(picked != null ? HudView.Prompt(picked.Label) : null);
@@ -155,6 +172,7 @@ namespace HalfAware
         {
             if (item == null || item.Lines.Count == 0) return;
             reading = item;
+            if (item.Id == GardenId) spent.Add(GardenId);
             page = 0;
             if (prompting) hud.SetPrompt(null);
             prompting = false;

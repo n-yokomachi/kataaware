@@ -28,7 +28,7 @@ namespace HalfAware.EditorTools
         /// <summary>調べる対象の id</summary>
         public const string SignId = "village.sign";
         public const string HousesId = "village.houses";
-        public const string ParasolId = "village.parasol";
+        public const string ParasolId = VillageSights.GardenId;
         public const string TableId = "village.table";
 
         /// <summary>

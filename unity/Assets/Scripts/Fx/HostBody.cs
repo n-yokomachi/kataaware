@@ -104,8 +104,7 @@ namespace HalfAware
         {
             if (blur == null && tone == null) Borrow();
 
-            // 記憶の中でも歩くので、目の高さを毎フレーム書き直す者はもういない。
-            // ここで入れた値がその記憶のあいだ残る
+            // 主の高さ。記憶の頭では、この後 DiveDirector が主人公の高さからここまで動かす
             if (player != null) player.EyeHeight = entry.eyeHeight;
 
             Blurred(entry.blur, entry.blurAmount);
