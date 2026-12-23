@@ -33,6 +33,16 @@ namespace HalfAware.Tests
             Assert.AreEqual(0f, LostColor.Of("Drive", 4));
         }
 
+        [TestCase(-1, 0, false)]
+        [TestCase(0, 1, false)]
+        [TestCase(2, 2, false)]
+        [TestCase(-1, 2, true)]
+        [TestCase(2, 0, true)]
+        public void 帯を飛ばして入った時だけすぐにその帯の色になる(int from, int to, bool skipped)
+        {
+            Assert.AreEqual(skipped, LostColor.Skipped(from, to));
+        }
+
         [Test]
         public void 黄は薄まり赤と青緑は変わらない()
         {

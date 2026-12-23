@@ -25,13 +25,14 @@ namespace HalfAware
         /// </summary>
         static readonly float[] Bands = { London, 0.15f, 0f };
 
-        /// <summary>車の場面で色が戻る速さ。1 秒あたり。帯の境で急に変わらない</summary>
+        /// <summary>車の場面で色が戻る速さ。1 秒あたり。次の帯へ進んだ時に急に変わらない</summary>
         const float PerSecond = 0.02f;
 
         static readonly int Id = Shader.PropertyToID(GlobalName);
         static LostColor instance;
 
         float shown;
+        int band = -1;
         DriveDirector drive;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -66,14 +67,27 @@ namespace HalfAware
         {
             if (mode != LoadSceneMode.Single) return;
             drive = scene.name == "Drive" ? FindFirstObjectByType<DriveDirector>() : null;
-            Show(Of(scene.name, drive != null ? drive.Shown : -1));
+            band = drive != null ? drive.Shown : -1;
+            Show(Of(scene.name, band));
         }
 
         void Update()
         {
             if (drive == null) return;
-            var goal = Of("Drive", drive.Shown);
-            if (!Mathf.Approximately(goal, shown)) Show(Mathf.MoveTowards(shown, goal, PerSecond * Time.deltaTime));
+            var from = band;
+            band = drive.Shown;
+            var goal = Of("Drive", band);
+            if (Skipped(from, band)) Show(goal);
+            else if (!Mathf.Approximately(goal, shown)) Show(Mathf.MoveTowards(shown, goal, PerSecond * Time.deltaTime));
+        }
+
+        /// <summary>
+        /// 帯を順に進まずに移ったか（途中からの再開と、コンソールの場面の移動）。
+        /// 走ってきた道のりが無いので、前の帯の色を引きずらずにその帯の色で始める
+        /// </summary>
+        public static bool Skipped(int from, int to)
+        {
+            return to < from || to > from + 1;
         }
 
         void Show(float amount)
