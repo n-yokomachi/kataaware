@@ -56,6 +56,8 @@ namespace HalfAware.EditorTools
                 EditorSceneManager.OpenScene(BuildPrologue.ScenePath, OpenSceneMode.Single);
                 var d = UnityEngine.Object.FindFirstObjectByType<PrologueDirector>(FindObjectsInactive.Include);
                 if (d == null) return "例外: PrologueDirector が無い";
+                var hud = UnityEngine.Object.FindFirstObjectByType<HudView>(FindObjectsInactive.Include);
+                if (hud != null) hud.SetMemory(true);
                 // 同じフレームの中で何枚も撮るので、描くたびにボーンを読み直させる。無いと一つ前のカットの姿勢が写る
                 foreach (var smr in UnityEngine.Object.FindObjectsByType<SkinnedMeshRenderer>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                     smr.forceMatrixRecalculationPerRender = true;

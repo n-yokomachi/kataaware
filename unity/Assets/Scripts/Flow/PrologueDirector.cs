@@ -104,6 +104,7 @@ namespace HalfAware
         void Start()
         {
             MusicBed.Stop();
+            if (hud != null) hud.SetMemory(true);
         }
 
         void Update()
