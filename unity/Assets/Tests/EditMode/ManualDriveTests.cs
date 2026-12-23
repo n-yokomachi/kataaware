@@ -80,6 +80,20 @@ namespace HalfAware.Tests
         }
 
         [Test]
+        public void ThePedalReadIsKept()
+        {
+            var car = Start();
+            car.Tick(Step, 0.8f, 0f, Tune());
+            Assert.AreEqual(0.8f, car.Pedal, 1e-6f);
+            car.Tick(Step, 0.1f, 0f, Tune());
+            Assert.AreEqual(0f, car.Pedal, 1e-6f, "遊びの内は踏んでいないと読む");
+            car.Tick(Step, -3f, 0f, Tune());
+            Assert.AreEqual(-1f, car.Pedal, 1e-6f);
+            car.Reset(11f);
+            Assert.AreEqual(0f, car.Pedal, 1e-6f);
+        }
+
+        [Test]
         public void WithNoPedalTheCarSlowsToACrawlAndKeepsMoving()
         {
             var car = Start();

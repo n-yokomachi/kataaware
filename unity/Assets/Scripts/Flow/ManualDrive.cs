@@ -84,6 +84,9 @@ namespace HalfAware
         /// <summary>アクセルを踏んだ秒の合計。操作の案内を消す目安に使う</summary>
         public float Gassed { get; private set; }
 
+        /// <summary>最後に読んだペダル。正がアクセルで負がブレーキ。-1から1。踏んでいないと読んだ時は0</summary>
+        public float Pedal { get; private set; }
+
         /// <summary>帯に入った時の形へ戻す。速さと左右の位置は受け取った値にする。向きは道の向きにする</summary>
         public void Reset(float speed, float lateral = 0f)
         {
@@ -95,6 +98,7 @@ namespace HalfAware
             Rumble = 1f;
             Halted = 0f;
             Gassed = 0f;
+            Pedal = 0f;
         }
 
         /// <summary>
@@ -105,6 +109,7 @@ namespace HalfAware
             if (dt <= 0f) return;
             pedal = Mathf.Abs(pedal) < Dead ? 0f : Mathf.Clamp(pedal, -1f, 1f);
             steer = Mathf.Abs(steer) < Dead ? 0f : Mathf.Clamp(steer, -1f, 1f);
+            Pedal = pedal;
 
             var was = Speed;
             if (pedal < 0f) Speed = Mathf.MoveTowards(Speed, 0f, tune.brake * -pedal * dt);

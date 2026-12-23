@@ -280,6 +280,12 @@ namespace HalfAware
         float scentClock = -1f;
         /// <summary>手動で運転する帯の車の動き</summary>
         readonly ManualDrive manual = new ManualDrive();
+        /// <summary>速度計と回転計の針が指す所</summary>
+        readonly DriveDials dials = new DriveDials();
+        /// <summary>速度計と回転計の針。車に無ければnull</summary>
+        GaugeNeedle speedNeedle, revNeedle;
+        /// <summary>エンジンの掛かり具合。0で止まっていて1で掛かっている。回転計が読む</summary>
+        float engine;
         /// <summary>仮眠の瞼が落ち始めてからの秒。瞼を動かしていない間は負の値</summary>
         float nap = -1f;
         /// <summary>大きく息を吸う時刻（Time.time）。予定が無い間は負の値</summary>
@@ -345,6 +351,7 @@ namespace HalfAware
             shown = -1;
             flow.Examined += Examined;
             if (!Application.isPlaying) return;
+            Cabin();
             // 曲はチップの独白から。Web で展開を待たないよう、先に読み始めておく
             MusicBed.Warm(MusicCue.Drive);
             // ガレージの空気の音は場面の頭の黒のうちから鳴らす（自室の空気の音と同じ扱い）
@@ -363,6 +370,47 @@ namespace HalfAware
                 MusicBed.Play(MusicCue.Drive);
             }
             Scent();
+            Gauges(Time.deltaTime, false);
+        }
+
+        /// <summary>車の下にある速度計と回転計の針の名。組み立て（BuildDrive.SpeedNeedleName と RevNeedleName）と同じ名</summary>
+        public const string SpeedNeedleName = "SpeedNeedle";
+        public const string RevNeedleName = "RevNeedle";
+
+        /// <summary>
+        /// 車の計器の針を探す。車は運転席（seat）の親。針はエンジンが止まっている所（0）から始める
+        /// </summary>
+        void Cabin()
+        {
+            var car = seat != null ? seat.parent : null;
+            if (car == null) return;
+            speedNeedle = Needle(car, SpeedNeedleName);
+            revNeedle = Needle(car, RevNeedleName);
+            Gauges(0f, true);
+        }
+
+        static GaugeNeedle Needle(Transform car, string name)
+        {
+            var found = car.Find(name);
+            return found != null ? found.GetComponent<GaugeNeedle>() : null;
+        }
+
+        /// <summary>
+        /// 速度計と回転計の針を1フレーム進める。帯の分岐や村へ着く一連の途中でも毎フレーム呼ぶ。
+        /// snap を立てると針を遅れなしで今の値の所へ置く。
+        ///
+        /// 速度計は道の速さを指す。回転計はエンジンが掛かるとアイドリングの所へ上がる。そこから速さとアクセルに連れて上がる
+        /// </summary>
+        void Gauges(float dt, bool snap)
+        {
+            var speed = world.Rolling ? world.Speed : 0f;
+            var cruise = At(shown).speed;
+            var pace = cruise > 0f ? speed / cruise : 0f;
+            var pedal = Driving ? Mathf.Max(0f, manual.Pedal) : 0f;
+            if (snap) dials.Snap(speed, pace, pedal, engine);
+            else dials.Tick(dt, speed, pace, pedal, engine);
+            if (speedNeedle != null) speedNeedle.Show(dials.Speed);
+            if (revNeedle != null) revNeedle.Show(dials.Rev);
         }
 
         /// <summary>いまの記憶の霞の形</summary>
@@ -590,7 +638,11 @@ namespace HalfAware
             }
             if (sound != null) sound.Settle(seen ? arrival.ParkedLevel(times) : arrival.Level(times));
             // エンジンの震えは、エンジンの音が消えるのに合わせて止める
-            if (seen) world.Idling = idleRough * (1f - Ease(times.stop <= 0f ? 1f : arrival.Elapsed / times.stop));
+            if (seen)
+            {
+                engine = 1f - Ease(times.stop <= 0f ? 1f : arrival.Elapsed / times.stop);
+                world.Idling = idleRough * engine;
+            }
             if (arrival.Beat == ArrivalBeat.Arrived)
             {
                 // 間と待つ秒が0でも、村へ切り替わる前に黒を置く
@@ -1020,6 +1072,8 @@ namespace HalfAware
             var quake = Mathf.Min(shakeAt, black);
             yield return Wait(quake);
             world.Idling = idleRough;
+            engine = 1f;
+            dials.Fire();
             // エンジンが掛かったらガレージの空気の音を絞り始める。車が出る所で消える
             if (sound != null) sound.AirOut(black - quake);
             yield return Wait(black - quake);
@@ -1228,6 +1282,8 @@ namespace HalfAware
             // 家は独白を送り切ってから出す。景色に入った時点では小麦だけ
             croftsDue = false;
             ShowCrofts(false);
+            // 景色は黒の間か絵の切り替わりで入れ替わる。針はその景色の速さとエンジンの掛かり具合を指している所から始める
+            Gauges(0f, true);
         }
 
         /// <summary>
@@ -1372,6 +1428,7 @@ namespace HalfAware
             if (garage != null) garage.SetActive(false);
             world.Rolling = true;
             world.Idling = 0f;
+            engine = 1f;
             Dress(which);
             band = which;
             clock.Reset();
