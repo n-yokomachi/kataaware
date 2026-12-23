@@ -247,6 +247,12 @@ namespace HalfAware
                     asset.shadowCascadeCount = cascades;
                 };
             }
+            if (what == "skin")
+            {
+                // 止まっている体も毎フレーム計算する（StillSkin を入れる前と同じ）
+                StillSkin.Off = true;
+                return () => StillSkin.Off = false;
+            }
             if (what == "nocopy")
             {
                 var opaque = asset.supportsCameraOpaqueTexture;
