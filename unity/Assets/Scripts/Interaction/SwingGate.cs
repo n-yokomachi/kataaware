@@ -48,6 +48,9 @@ namespace HalfAware
 
         public bool IsOpen { get { return open; } }
 
+        /// <summary>E を受け取る所か。案内を出しているか、開けてから文面を読み終えるまで。ほかの対象は、この間 E と案内を譲る</summary>
+        public bool Taking { get { return prompting || (open && page != -1); } }
+
         void Awake()
         {
             Remember();
@@ -70,7 +73,8 @@ namespace HalfAware
             }
             if (player == null || hud == null || items.Count == 0) return;
             var eye = player.Eye;
-            var picked = eye != null ? InteractionPicker.Select(eye.position, eye.forward, items, done) : null;
+            // ほかの対象を読んでいる間（歩きが止まっている間）の E では開けない
+            var picked = eye != null && player.CanMove && !player.MoveHeld ? InteractionPicker.Select(eye.position, eye.forward, items, done) : null;
             if (picked != null || prompting)
             {
                 hud.SetPrompt(picked != null ? HudView.Prompt(picked.Label) : null);

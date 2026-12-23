@@ -513,6 +513,9 @@ namespace HalfAware
 
         // ---- 場面 9 の終わり ------------------------------------------------------
 
+        /// <summary>テーブルの案内を出しているか、独白を読んでいるか。任意の対象は、この間 E と案内を譲る</summary>
+        public bool Taking { get { return (beat == Beat.Waiting && prompting) || beat == Beat.Musing; } }
+
         /// <summary>テーブルを狙うと案内を出し、調べると独白の一ページ目へ</summary>
         void Waiting(bool press)
         {
