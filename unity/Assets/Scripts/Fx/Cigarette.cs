@@ -85,6 +85,9 @@ namespace HalfAware
         /// <summary>吐いている間か吐き終わって次をまだ吸えない間か</summary>
         public bool Exhaling { get { return breath == Breath.Out || breath == Breath.Gap; } }
 
+        /// <summary><see cref="DrawIn"/> で吸っている最中か。肺に留めている間と吐いている間は含めない。煙草を口元へ運ぶ手（<see cref="SmokeArm"/>）が読む</summary>
+        public bool Drawing { get { return breath == Breath.In; } }
+
         /// <summary><see cref="OpenHold"/> の後に <see cref="DrawIn"/> で吸った秒の合計</summary>
         public float Drawn { get; private set; }
 
