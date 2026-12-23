@@ -839,8 +839,9 @@ namespace HalfAware.EditorTools
         {
             var m = WetMat(name, skin, 1.15f, 0.82f);
             m.EnableKeyword("_EMISSION");
-            // リニアで (0.013, 0.010, 0.015)。街の灯りを受けた雲の、赤みのある暗い色
-            m.SetColor("_EmissionColor", new Color(0.013f, 0.010f, 0.015f).gamma);
+            // 街の灯りを受けた雲の、赤みのある暗い色。_EmissionColor は [HDR] なので、渡した値がそのままリニアで使われる。
+            // 0.1 を越えると、映り込みより地の色が勝って、路面に貼った薄い紙に見える
+            m.SetColor("_EmissionColor", new Color(0.020f, 0.017f, 0.026f));
             m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
             EditorUtility.SetDirty(m);
             return m;
