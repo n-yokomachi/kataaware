@@ -361,6 +361,42 @@ namespace HalfAware.EditorTools
             }
         }
 
+        /// <summary>
+        /// uv を、面の置かれた座標（m）から振り直す。繰り返しの絵を貼る面だけ、焼く前に呼ぶ。
+        ///
+        /// <see cref="Quad"/> は面ごとに隅から振るので、窓を抜いて割った壁では、割った面ごとに絵が始まり直して
+        /// 煉瓦の段が食い違う。座標から振れば、同じ向きの面はどこで割っても絵がつながる。
+        /// 床と天井は (x, z)、壁は (水平, 高さ)。傾いた面は一番近い向きで見る。<see cref="Texel"/> は掛けないので、
+        /// 1 枚が覆う大きさはマテリアルの Tiling で決める。
+        ///
+        /// 書き出すと uv は半精度になり、20 m 先では 1.6 cm 刻みになる。<paramref name="metres"/>（1 枚が覆う大きさ）を渡すと、
+        /// 面ごとに絵の枚数の整数倍だけ引いて 0 の近くへ寄せる。絵は繰り返すので見た目は変わらない
+        /// </summary>
+        public void Planar(Vector2 metres = default(Vector2))
+        {
+            for (var i = 0; i + 2 < tris.Count; i += 3)
+            {
+                var n = Vector3.Cross(verts[tris[i + 1]] - verts[tris[i]], verts[tris[i + 2]] - verts[tris[i]]);
+                var ax = Mathf.Abs(n.x);
+                var ay = Mathf.Abs(n.y);
+                var az = Mathf.Abs(n.z);
+                // 45 度に回した箱は二つの向きが並ぶ。丸めの差で同じ面の三角が別の向きを選ばないよう、少しだけ片寄せる
+                var flat = ay >= Mathf.Max(ax, az) * 0.99f;
+                var side = ax >= az * 1.01f;
+                // 引くぶんは面の始まりの隅で決める。Quad の二枚の三角は同じ隅から始まるので、同じだけ動く
+                var back = Lay(verts[tris[i]], flat, side);
+                back.x = metres.x > 0f ? Mathf.Floor(back.x / metres.x) * metres.x : 0f;
+                back.y = metres.y > 0f ? Mathf.Floor(back.y / metres.y) * metres.y : 0f;
+                for (var k = 0; k < 3; k++) uvs[tris[i + k]] = Lay(verts[tris[i + k]], flat, side) - back;
+            }
+        }
+
+        /// <summary>座標を面の向きに合わせて二つに落とす。床は (x, z)、x を向く壁は (z, 高さ)、z を向く壁は (x, 高さ)</summary>
+        static Vector2 Lay(Vector3 v, bool flat, bool side)
+        {
+            return flat ? new Vector2(v.x, v.z) : side ? new Vector2(v.z, v.y) : new Vector2(v.x, v.y);
+        }
+
         /// <summary>溜めた面を mesh にして、場面に置く</summary>
         public GameObject Emit(Transform parent, string name, Material mat, bool collide, string assetDir)
         {

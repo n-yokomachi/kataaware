@@ -967,6 +967,8 @@ namespace HalfAware.EditorTools
             if (shapes.TryGetValue(name, out mesh) && mesh != null) return mesh;
             var bank = new Bank { Texel = texel };
             draw(bank);
+            // 持ち物と戸の板。絵を貼るマテリアル（BuildDiveSkins）でも一色でも使えるように、uv はいつも m で振る
+            bank.Planar();
             mesh = Bake(bank, name);
             shapes[name] = mesh;
             return mesh;
@@ -1000,7 +1002,9 @@ namespace HalfAware.EditorTools
         /// </summary>
         static Transform Emit(Transform parent, string name, Bank bank, string material, bool collide)
         {
-            var made = bank.Emit(parent, name, Mat(material), collide, Generated);
+            var mat = Mat(material);
+            LaySkin(bank, mat);
+            var made = bank.Emit(parent, name, mat, collide, Generated);
             return made != null ? made.transform : null;
         }
 
@@ -1099,8 +1103,7 @@ namespace HalfAware.EditorTools
             Color col;
             float smooth;
             Tone(name, out col, out smooth);
-            m.SetTexture("_BaseMap", null);
-            m.SetColor("_BaseColor", col);
+            Clad(m, name, col);
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smooth);
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", name == "Rail" ? 0.6f : 0f);
             EditorUtility.SetDirty(m);

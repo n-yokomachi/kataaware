@@ -1,15 +1,16 @@
 // 書き出したブラウザ版（WebBuild.Bench）を Chrome で開き、場面ごとの速さと画面を保存する。
 //   node run.mjs --build <書き出しの場所> --out <保存の場所> [--size 1920x1080] [--only alley] [--vary noshadow,nocopy] [--settle 3] [--frames 180] [--headed] [--profile] [--shaders shaders.bin]
 // --shaders は、全部の場面で使ったシェーダーの原文を書き出す。書き出した shaders.bin をビルドの index.html の隣に置くと、
-// ページがダウンロードの間に用意する（WebGLTemplates/HalfAware/shaders.js）。シェーダーか Unity を変えたら作り直す
+// ページがダウンロードの間に用意する（WebGLTemplates/HalfAware/shaders.js）。シェーダーか Unity を変えたら作り直す。
+// 作る間は、ビルドに入っている古い shaders.bin を読ませない。通しプレイでだけ使う組は play.mjs の --shaders で追加する
 // --profile は、位置ごとに Chrome のプロファイラで関数ごとの時間を数える（profile.md と <位置の名>.cpuprofile）。
 // 関数の名前を残した書き出し（WebBuild に -haNames）で使う。プロファイラの分だけ遅くなるので、速さの値は使わない
 // 保存する物: result.json（全部の値）、table.md（表）、<位置の名>.png（画面。キャンバスの画素そのまま）
 import fs from "node:fs";
 import path from "node:path";
-import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
+import { savePrograms } from "./programs.mjs";
 import { serve } from "./serve.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -101,28 +102,9 @@ function functions(profile) {
   return [...rows.values()];
 }
 
-/**
- * 全部の場面で使ったシェーダーの原文を、ページが先に用意するためのファイルにする（index.html の prepare）。
- * シェーダーどうしは大半の行が同じなので、行の表と、行の番号の並びで持つ。中身は gzip の JSON
- */
-function pack(programs, attributes) {
-  const lines = new Map();
-  const texts = new Map();
-  const packed = [];
-  const text = (source) => {
-    if (!texts.has(source))
-      texts.set(source, source.split("\n").map((l) => {
-        if (!lines.has(l)) lines.set(l, lines.size);
-        return lines.get(l);
-      }));
-    return [...texts.keys()].indexOf(source);
-  };
-  for (const p of programs) packed.push([text(p.vertex), text(p.fragment), p.bound]);
-  return zlib.gzipSync(JSON.stringify({ attributes, lines: [...lines.keys()], texts: [...texts.values()], programs: packed }), { level: 9 });
-}
-
 const query = ["bench=1"];
 for (const key of ["only", "vary", "settle", "frames"]) if (option[key]) query.push(key + "=" + option[key]);
+if (option.shaders) await page.route("**/shaders.bin", (route) => route.fulfill({ status: 404 }));
 const started = Date.now();
 await page.goto("http://127.0.0.1:" + server.address().port + "/?" + query.join("&"));
 await page.waitForFunction(() => window.__bench.done, null, { timeout: Number(option.timeout || 1800) * 1000, polling: 1000 });
@@ -137,10 +119,7 @@ for (const name of bench.names) {
 }
 if (option.shaders) {
   const [programs, attributes] = await page.evaluate(() => [window.__bench.programs, window.__bench.attributes]);
-  const file = pack(programs, attributes);
-  fs.writeFileSync(option.shaders, file);
-  const all = new Set(programs.flatMap((p) => [p.vertex, p.fragment]));
-  console.log(`シェーダー: ${programs.length} 組、原文 ${all.size} 本 ${([...all].reduce((n, s) => n + s.length, 0) / 1048576).toFixed(1)} MB、${option.shaders} ${(file.length / 1024).toFixed(0)} KB`);
+  savePrograms(option.shaders, programs, attributes);
 }
 await browser.close();
 server.close();
