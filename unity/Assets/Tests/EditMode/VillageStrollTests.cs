@@ -26,5 +26,14 @@ namespace HalfAware.Tests
             Assert.That(VillageStroll.Pace(15f, 18f, 1.25f, 2.4f), Is.InRange(1.3f, 2.3f));
             Assert.That(VillageStroll.Pace(5f, 18f, 1.25f, 2.4f), Is.EqualTo(2.4f));
         }
+
+        [Test]
+        public void Swing_IsOpenWhileTheDogAndTheManPass()
+        {
+            Assert.That(VillageStroll.Swing(-5f), Is.EqualTo(0f));
+            // 犬は 0.9 m 先を行き、鼻先はさらに 0.5 m 先
+            for (var from = -1.6f; from <= 1.4f; from += 0.1f) Assert.That(VillageStroll.Swing(from), Is.EqualTo(1f).Within(1e-3f));
+            Assert.That(VillageStroll.Swing(5f), Is.EqualTo(0f));
+        }
     }
 }

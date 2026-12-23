@@ -45,6 +45,9 @@ namespace HalfAware.EditorTools
             for (var i = 0; i < way.Length; i++) ps.GetArrayElementAtIndex(i).vector3Value = way[i];
             so.FindProperty("dog").objectReferenceValue = filter;
             Meshes(so.FindProperty("gait"), gait);
+            var gateZ = NorthEdge + 0.2f;
+            so.FindProperty("gate").objectReferenceValue = FootpathLeaf(parent, new Vector3(way[4].x - 0.55f, 0f, gateZ));
+            so.FindProperty("gateAt").floatValue = CrowdWalk.Length(new[] { way[0], way[1], way[2], way[3], way[4] }) - (way[4].z - gateZ);
             so.ApplyModifiedPropertiesWithoutUndo();
 
             // 農夫。納屋の口から羊の間を通って牧場の東まで。止まる所で納屋の中、羊、池を見る
@@ -56,6 +59,20 @@ namespace HalfAware.EditorTools
             note.AppendLine("村の人 2 人と犬 1 匹");
         }
 
+        /// <summary>フットパスの小門の戸。at は蝶番（西の柱）の足元。閉まった形で +x へ伸びる</summary>
+        static Transform FootpathLeaf(Transform parent, Vector3 at)
+        {
+            var b = new Bank { Texel = 1f };
+            foreach (var y in new[] { 0.28f, 0.66f, 1.05f }) Tint(b, new Vector3(0.55f, y, 0f), new Vector3(0.98f, 0.08f, 0.05f), Quaternion.identity, SwLog);
+            foreach (var x in new[] { 0.09f, 1.01f }) Tint(b, new Vector3(x, 0.64f, 0f), new Vector3(0.07f, 0.94f, 0.06f), Quaternion.identity, SwLog);
+            var go = new GameObject("FootpathLeaf");
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = at;
+            go.AddComponent<MeshFilter>().sharedMesh = Shape(b, "FootpathLeaf");
+            go.AddComponent<MeshRenderer>().sharedMaterial = SwatchMat();
+            return go.transform;
+        }
+
         /// <summary>白黒の牧羊犬。前は +z、足元が原点。step は歩きのこま（0〜3）、-1 なら立った形</summary>
         static Mesh DogShape(string name, int step)
         {
@@ -64,7 +81,9 @@ namespace HalfAware.EditorTools
             Blob(b, new Vector3(0f, 0.41f, 0.20f), new Vector3(0.125f, 0.155f, 0.13f), Quaternion.identity, SwWhite);
             var nod = step < 0 ? 0f : step % 2 * 0.02f;
             Blob(b, new Vector3(0f, 0.58f - nod, 0.36f), new Vector3(0.075f, 0.075f, 0.095f), Quaternion.identity, SwBlack);
-            Tint(b, new Vector3(0f, 0.555f - nod, 0.47f), new Vector3(0.055f, 0.05f, 0.12f), Quaternion.Euler(8f, 0f, 0f), SwWhite);
+            // 首。胸の白から頭の後ろまで
+            Blob(b, new Vector3(0f, 0.51f - nod * 0.5f, 0.285f), new Vector3(0.082f, 0.085f, 0.125f), Quaternion.Euler(-48f, 0f, 0f), SwWhite);
+            Tint(b, new Vector3(0f, 0.56f - nod, 0.45f), new Vector3(0.062f, 0.06f, 0.13f), Quaternion.Euler(8f, 0f, 0f), SwWhite);
             foreach (var s in new[] { -1f, 1f })
                 Tint(b, new Vector3(s * 0.055f, 0.66f - nod, 0.33f), new Vector3(0.045f, 0.07f, 0.03f), Quaternion.Euler(0f, 0f, s * -18f), SwBlack);
             // 尾。先が白い
