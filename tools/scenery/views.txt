@@ -87,3 +87,5 @@ Village v_roof -50.5 1.6 2.0 170 -18
 Alley alley_neon_n 0 1.6 -6 0 -14
 Alley alley_neon_s 0 1.6 14 180 -14
 Alley alley_sign3 -1.2 1.6 21.6 270 -8
+Village v_folk -74.9 1.6 0.1 92 1
+Village v_farmer -66.0 1.6 -1.0 178 3
