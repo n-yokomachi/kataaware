@@ -124,12 +124,16 @@ namespace HalfAware.EditorTools
             yield return Job("D_stats", Stats);
             yield return Job("E_blink_twin", () => Reunion(true));
             yield return Job("E_blink_woman", () => Garden(true));
-            foreach (var id in new[] { "Mei", "Emily" })
+            foreach (var id in new[] { "Mei", "Hanna", "Albert", "Sofia", "Emily", "Mark", "Linda", "Lee", "Giorgio", "Rosa", "Lucas", "Priya", "Daniel", "Aisha", "Mateo", "Elena" })
             {
                 var want = id;
                 yield return Job("E_blink_" + want, () => BlinkSheet(want, () => DiveMember(want)));
             }
-            yield return Job("E_blink_buyerA", () => BlinkSheet("buyerA", () => Buyer(0)));
+            for (var i = 0; i < 3; i++)
+            {
+                var at = i;
+                yield return Job("E_blink_buyer" + "ABC"[i], () => BlinkSheet("buyer" + "ABC"[at], () => Buyer(at)));
+            }
         }
 
         static KeyValuePair<string, Action> Job(string name, Action act) { return new KeyValuePair<string, Action>(name, act); }

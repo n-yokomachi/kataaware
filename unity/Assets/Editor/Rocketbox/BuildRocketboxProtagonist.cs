@@ -459,14 +459,12 @@ namespace HalfAware.EditorTools.Rocketbox
             int n;
             var head = RocketboxTextures.ReadPng(who.HeadSrc, out n, out n);
             var self = RocketboxPaint.Head(ToColors(head), maps.Head, maps.Anchors, look, false, who.IrisUv, who.IrisRadius);
-            RocketboxLids.Paint(self.Px, n, maps.Lids);
             WritePainted(self.Px, n, dir + "Head_self.png", false, HeadSize);
             WritePainted(ToColors(self.Spec), n, dir + "Head_self_spec.png", true, SpecSize);
             sb.AppendLine("頭（主人公）: " + self.Note + "、UV " + self.MoleUv.ToString("F4"));
             if (withTwinHead)
             {
                 var twin = RocketboxPaint.Head(ToColors(head), maps.Head, maps.Anchors, look, true, who.IrisUv, who.IrisRadius);
-                RocketboxLids.Paint(twin.Px, n, maps.Lids);
                 WritePainted(twin.Px, n, dir + "Head_twin.png", false, HeadSize);
                 sb.AppendLine("頭（片割れ）: " + twin.Note);
             }
@@ -516,8 +514,8 @@ namespace HalfAware.EditorTools.Rocketbox
 
             SaveMaterial(Lit("Body", bodyTex, 0.12f, false), dir + "Body.mat");
             var spec = Load(dir + "Head_self_spec.png");
-            SaveMaterial(LitHead("Head_self", Load(dir + "Head_self.png"), spec), dir + "Head_self.mat");
-            if (withTwinHead) SaveMaterial(LitHead("Head_twin", Load(dir + "Head_twin.png"), spec), dir + "Head_twin.mat");
+            SaveMaterial(Lid(LitHead("Head_self", Load(dir + "Head_self.png"), spec), maps, self.Px, 512, dir + RocketboxLids.HeadMap), dir + "Head_self.mat");
+            if (withTwinHead) SaveMaterial(Lid(LitHead("Head_twin", Load(dir + "Head_twin.png"), spec), maps, self.Px, 512, dir + RocketboxLids.HeadMap), dir + "Head_twin.mat");
             SaveMaterial(Lit("Hair", Load(dir + "Hair.png"), 0.34f, true), dir + "Hair.mat");
             AssetDatabase.SaveAssets();
             sb.AppendLine("書いた所: " + dir + (bodyPx != null ? "" : "（体は " + who.BodySrc + " をそのまま）"));
@@ -759,10 +757,15 @@ namespace HalfAware.EditorTools.Rocketbox
             int n;
             var head = ToColors(RocketboxTextures.ReadPng(who.HeadSrc, out n, out n));
             info = RocketboxPaint.Head(head, maps.Head, maps.Anchors, look, twin, who.IrisUv, who.IrisRadius);
-            RocketboxLids.Paint(info.Px, n, maps.Lids);
             mask = Keep(into, MaskTex(info.Mask, n, headSize));
             var spec = Keep(into, Tex(ToColors(info.Spec), n, true, SpecSize));
-            return Keep(into, LitHead(twin ? "Head_twin" : "Head_self", Keep(into, Tex(info.Px, n, false, headSize)), spec));
+            return Keep(into, Lid(LitHead(twin ? "Head_twin" : "Head_self", Keep(into, Tex(info.Px, n, false, headSize)), spec), maps, info.Px, n, null));
+        }
+
+        static Material Lid(Material head, Maps maps, Color[] px, int n, string map)
+        {
+            RocketboxLids.Put(head, maps.Lids, px, n, 1f, map);
+            return head;
         }
 
         /// <summary>手を入れていない縮めたテクスチャのままの組（撮り比べの「前」）</summary>
@@ -793,8 +796,7 @@ namespace HalfAware.EditorTools.Rocketbox
         {
             public RocketboxPaint.Surface Head, Body;
             public RocketboxPaint.Anchors Anchors;
-            /// <summary>閉じるときに引き伸ばされる瞼の帯</summary>
-            public RocketboxLids.Lid[] Lids;
+            public RocketboxLids.Lids Lids;
             static readonly Dictionary<string, Maps> cache = new Dictionary<string, Maps>();
 
             /// <summary>模型の束ねた姿勢から作る。同じ人・同じ大きさなら使い回す</summary>
@@ -837,7 +839,7 @@ namespace HalfAware.EditorTools.Rocketbox
                         Head = RocketboxPaint.Surface.Of(v, uv, smr.sharedMesh.GetTriangles(head), n),
                         Body = RocketboxPaint.Surface.Of(v, uv, smr.sharedMesh.GetTriangles(body), n),
                         Anchors = RocketboxPaint.Anchors.Of(go.transform),
-                        Lids = RocketboxLids.Of(smr, v, head, n),
+                        Lids = RocketboxLids.Of(smr, go.transform, v, head),
                     };
                     cache[key] = m;
                     return m;

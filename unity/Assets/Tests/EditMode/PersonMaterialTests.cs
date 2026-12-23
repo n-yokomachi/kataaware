@@ -70,5 +70,39 @@ namespace HalfAware.Tests
                 Assert.AreEqual(!path.EndsWith("_Hair.mat"), Load(path).GetShaderPassEnabled("ShadowCaster"), path);
             }
         }
+
+        /// <summary>閉じた瞼を肌の色へ替える値が、記憶の全員と主人公・片割れ・庭の女性の頭に入っていること</summary>
+        [Test]
+        public void EveryHeadHasTheColorOfClosedLids()
+        {
+            var heads = new System.Collections.Generic.List<string>();
+            foreach (var guid in AssetDatabase.FindAssets("t:Material", new[] { People.TrimEnd('/') }))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                if (path.EndsWith("_Head.mat")) heads.Add(path);
+            }
+            Assert.AreEqual(16, heads.Count);
+            foreach (var who in new[] { "Face14_Hair14_BodySports02", "Face14_Hair14_GardenWear", "Face14_Hair14_MadeDress" }) heads.Add(Models + who + "/Painted/Head_self.mat");
+            foreach (var path in heads)
+            {
+                var m = Load(path);
+                var skin = m.GetColor("_LidColor");
+                Assert.AreEqual(1f, skin.a, path);
+                Assert.Greater(skin.r, skin.b, path);
+                Assert.Greater(m.GetFloat("_LidDensity"), 0f, path);
+                foreach (var name in new[] { "_LidL", "_LidR" })
+                {
+                    var at = m.GetVector(name);
+                    // 目の幅は顔の絵の 5〜10% ほど。広がりすぎると瞼でない所まで替わる
+                    Assert.That(at.z, Is.InRange(0.015f, 0.06f), path + " " + name);
+                    Assert.That(at.w, Is.InRange(0.003f, 0.03f), path + " " + name);
+                }
+                var map = m.GetTexture("_LidMap");
+                Assert.IsNotNull(map, path);
+                var ti = (TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(map));
+                Assert.IsFalse(ti.sRGBTexture, path);
+                Assert.IsFalse(ti.mipmapEnabled, path);
+            }
+        }
     }
 }

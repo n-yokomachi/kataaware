@@ -55,6 +55,7 @@ namespace HalfAware.EditorTools.Rocketbox
         {
             if (!Ours(assetPath)) return;
             var ti = (TextureImporter)assetImporter;
+            if (assetPath.EndsWith(RocketboxLids.HeadMap)) { RocketboxLids.Import(ti); return; }
             ti.textureType = TextureImporterType.Default;
             ti.sRGBTexture = true;
             ti.alphaSource = TextureImporterAlphaSource.FromInput;
