@@ -17,7 +17,7 @@ namespace HalfAware
     /// 時間とドローコールの計測、画面の保存はブラウザの側（<c>tools/web-bench/run.mjs</c>）が行う。
     ///
     /// URL の引数:
-    /// <c>only=alley</c> 名の頭が一致する位置だけ／<c>vary=noshadow,shadow25x2</c> 同じ位置で設定を変えた計測を追加（<see cref="Change"/>）／<c>settle=3</c> 計測の前に待つ秒数／<c>frames=180</c> 計測するフレーム数
+    /// <c>only=alley</c> 名の頭が一致する位置だけ／<c>vary=noshadow,shadow25x2</c> 同じ位置で設定を変えた計測を追加（<see cref="Change"/>）。最後にそのままの形をもう一度測る（<c>+same</c>）／<c>settle=3</c> 計測の前に待つ秒数／<c>frames=180</c> 計測するフレーム数
     /// </summary>
     [DefaultExecutionOrder(20000)]
     public sealed class WebBench : MonoBehaviour
@@ -159,6 +159,8 @@ namespace HalfAware
                     yield return Measure(v.name + "+" + change);
                     back();
                 }
+                // 後から測った物ほど、読み込みの残りの仕事が終わっていて軽く出る。そのままの形をもう一度測り、差を読む時はこの二つの間を元の値にする
+                if (vary.Length > 0) yield return Measure(v.name + "+same");
             }
             Say("done", "", null);
         }
@@ -291,6 +293,22 @@ namespace HalfAware
                 if (crowd == null) return null;
                 crowd.SetActive(false);
                 return () => crowd.SetActive(true);
+            }
+            if (what == "nospot")
+            {
+                // 平行光のほかの灯りの影だけを切る。影を落とす物を灯りごとに描き直す分の重さを読む
+                var cast = new List<KeyValuePair<Light, LightShadows>>();
+                foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None))
+                {
+                    if (l.type == LightType.Directional || l.shadows == LightShadows.None) continue;
+                    cast.Add(new KeyValuePair<Light, LightShadows>(l, l.shadows));
+                    l.shadows = LightShadows.None;
+                }
+                if (cast.Count == 0) return null;
+                return () =>
+                {
+                    foreach (var c in cast) if (c.Key != null) c.Key.shadows = c.Value;
+                };
             }
             if (what == "nolight")
             {
