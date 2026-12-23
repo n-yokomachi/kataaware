@@ -11,9 +11,9 @@ namespace HalfAware.EditorTools
         // 煙草の箱と灰皿（別の物）は天板の左の手前、ジャケット（別の物）は右の卓の椅子の側の縁から垂れている。どれも動かさない
 
         /// <summary>机の広さ（前の机の見た目と当たりの広さ）と天板の上面</summary>
-        const float DeskLong = 1.682f;
-        const float DeskDeep = 0.894f;
-        const float DeskTop = 0.652f;
+        internal const float DeskLong = 1.682f;
+        internal const float DeskDeep = 0.894f;
+        internal const float DeskTop = 0.652f;
 
         /// <summary>
         /// 仕事の机（前が +z。置くと椅子の側を向く）。艶のある黒い石の天板、つや消しの黒い鉄の脚（両脇の門の形と足の棒、奥の貫）、奥の目隠しの板、
