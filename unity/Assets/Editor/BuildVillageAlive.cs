@@ -47,13 +47,13 @@ namespace HalfAware.EditorTools
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
 
-            // ミヤマガラス。牧場の低い塀と、広場の十字の上
+            // ミヤマガラス。牧場の低い塀と門の柱の上
             var rook = new[] { BirdShape("RookUp", 42f, true), BirdShape("RookMid", 4f, true), BirdShape("RookDown", -30f, true) };
             var perched = PerchShape();
             var perches = new[]
             {
                 new Vector4(-60.2f, 1.06f, -3.67f, 30f), new Vector4(-59.4f, 1.04f, -3.70f, 330f), new Vector4(-57.6f, 1.05f, -3.65f, 80f),
-                new Vector4(-67.7f, 4.08f, -5.2f, 200f),
+                new Vector4(MeadowGateEast + 0.12f, 1.49f, -3.67f, 200f),
             };
             for (var i = 0; i < perches.Length; i++)
             {

@@ -174,8 +174,8 @@ namespace HalfAware.EditorTools
             b.Dressed.Box(at + Vector3.up * 0.95f, new Vector3(0.62f, 0.46f, 0.62f));
             Prism(b.Dressed, at + Vector3.up * 1.18f, 0.17f, 2.05f, 8, 0.12f);
             b.Dressed.Box(at + Vector3.up * 3.28f, new Vector3(0.40f, 0.14f, 0.40f));
-            // 十字は道の西から来る目に正面を向ける
-            var turn = Quaternion.Euler(0f, 62f, 0f);
+            // 十字は道の側へ正面を向け、西から来る目へ少し振る
+            var turn = Quaternion.Euler(0f, -20f, 0f);
             b.Dressed.Box(at + Vector3.up * 3.70f, new Vector3(0.17f, 0.76f, 0.15f), turn);
             b.Dressed.Box(at + Vector3.up * 3.80f, new Vector3(0.66f, 0.17f, 0.15f), turn);
             foreach (var s in new[] { -1f, 1f })

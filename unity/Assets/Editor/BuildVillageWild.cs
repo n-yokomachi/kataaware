@@ -582,8 +582,8 @@ namespace HalfAware.EditorTools
 
             // 凍結防止の砂の箱。村の入り口の北の生け垣の前
             var grit = new Vector3(-58.5f, 0f, 3.02f);
-            Tint(b.Swatch, grit + Vector3.up * 0.30f, new Vector3(0.95f, 0.60f, 0.55f), Quaternion.identity, SwYellow);
-            Tint(b.Swatch, grit + new Vector3(0f, 0.66f, 0f), new Vector3(1.02f, 0.10f, 0.64f), Quaternion.Euler(7f, 0f, 0f), SwYellow);
+            Tint(b.Swatch, grit + Vector3.up * 0.30f, new Vector3(0.95f, 0.60f, 0.55f), Quaternion.identity, SwBarrow);
+            Tint(b.Swatch, grit + new Vector3(0f, 0.66f, 0f), new Vector3(1.02f, 0.10f, 0.64f), Quaternion.Euler(7f, 0f, 0f), SwBarrow);
             Tint(b.Swatch, grit + new Vector3(0f, 0.03f, 0f), new Vector3(0.99f, 0.06f, 0.59f), Quaternion.identity, SwBlack);
         }
 

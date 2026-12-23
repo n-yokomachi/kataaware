@@ -15,7 +15,7 @@ namespace HalfAware.EditorTools
         /// <summary>絵の中の段の数</summary>
         const int SlateRows = 5;
         /// <summary>段の下の縁の持ち上がり。m</summary>
-        const float SlateLip = 0.028f;
+        const float SlateLip = 0.018f;
 
         /// <summary>
         /// 斜面を一枚葺く。e0 と e1 が軒、k1 と k0 が棟（e0 の上が k0）。軒の段を大きく、棟へ向かって小さくする
@@ -48,7 +48,10 @@ namespace HalfAware.EditorTools
                 Vector2 uv0 = new Vector2(u0, v0), uv1 = new Vector2(u1, v0), uv2 = new Vector2(u1, v1), uv3 = new Vector2(u0, v1);
                 if (Vector3.Dot(Vector3.Cross(p1 - p0, q1 - p0), n) >= 0f) b.Slate.Patch(p0, p1, q1, q0, uv0, uv1, uv2, uv3);
                 else b.Slate.Patch(p1, p0, q0, q1, uv1, uv0, uv3, uv2);
-                TintFace(b.Swatch, a0, a1, p1, p0, -up, SwGalv);
+                // 小口も石版の絵の影の帯で貼る。別の色の升で塗ると放射（RoofFill）が付かず、陰の側で黒い点が並ぶ
+                Vector2 dark0 = new Vector2(u0, v1 - 0.02f), dark1 = new Vector2(u1, v1 - 0.02f);
+                if (Vector3.Dot(Vector3.Cross(a1 - a0, p1 - a0), -up) >= 0f) b.Slate.Patch(a0, a1, p1, p0, dark0, dark1, dark1, dark0);
+                else b.Slate.Patch(a1, a0, p0, p1, dark1, dark0, dark0, dark1);
                 t0 = t1;
             }
         }
