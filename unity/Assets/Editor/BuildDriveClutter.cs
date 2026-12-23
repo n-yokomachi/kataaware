@@ -116,7 +116,8 @@ namespace HalfAware.EditorTools
             var wide = pitch * 0.52f;
             var tall = floor * 0.52f;
             var mid = (z0 + z1) * 0.5f;
-            trim.Box(new Vector3(face + look * 0.10f, foot - 0.10f, mid), new Vector3(0.36f, 0.26f, z1 - z0 - 0.04f));
+            // 店の看板（壁から 0.195 m）より前へ出さない。出すと看板の字を横に切る
+            trim.Box(new Vector3(face + look * 0.05f, foot - 0.10f, mid), new Vector3(0.18f, 0.26f, z1 - z0 - 0.04f));
             for (var r = 0; r < rows; r++)
             {
                 var y0 = foot + r * floor + (floor - tall) * 0.5f;

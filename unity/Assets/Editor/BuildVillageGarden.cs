@@ -563,7 +563,7 @@ namespace HalfAware.EditorTools
             Beam(b, mid0, mid1, 0.02f, 0.02f);
             Beam(b, foot + back * (r - 0.02f) + Vector3.up * seat, crown, 0.02f, 0.02f);
             // 脚の下の輪（脚どうしを繋ぐ桟）
-            Prism(b, foot + Vector3.up * 0.16f, r * 0.8f, 0.015f, 8);
+            IronRing(b, foot + Vector3.up * 0.17f, Vector3.right, Vector3.forward, r * 0.88f, 0.016f, 8);
         }
 
         // ---- 境界 -----------------------------------------------------------------------

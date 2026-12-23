@@ -87,6 +87,7 @@ namespace HalfAware.EditorTools
             FrontDoor(parent, b);
             BackDoor(parent, b);
             HouseRain(b);
+            VineStems(b.Bark);
             FrontGarden(b);
             SideGate(parent, b);
             HouseBounds(Child(parent, "Bounds"));
