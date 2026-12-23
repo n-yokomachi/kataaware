@@ -13,11 +13,11 @@ namespace HalfAware
     public sealed class RowShade : MonoBehaviour
     {
         /// <summary>いちばん濃い所の濃さ。暗い記憶では見えず、夕焼けの前でも帯に見えない</summary>
-        const float Depth = 0.55f;
+        const float Depth = 0.7f;
         /// <summary>行が出てから影が濃くなりきるまで。秒</summary>
         const float RiseSeconds = 0.4f;
         /// <summary>行の左と下へ影を伸ばす長さ。HUDの単位</summary>
-        const float Left = 150f, Below = 46f;
+        const float Left = 260f, Below = 46f;
         const int Wide = 64, High = 32;
 
         static Texture2D fall;
@@ -36,7 +36,7 @@ namespace HalfAware
         /// <summary>左右の位置uと上下の位置v（どちらも0〜1。右上が1）の濃さの割合</summary>
         public static float Fall(float u, float v)
         {
-            return Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(u * 2f)) * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(v * 1.6f));
+            return Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(u * 3.6f)) * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(v * 1.6f));
         }
 
         void Build(TMP_Text row)
