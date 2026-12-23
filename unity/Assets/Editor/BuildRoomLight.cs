@@ -20,7 +20,8 @@ namespace HalfAware.EditorTools
     /// <item><term>天井の明かり</term><description>影の無い点の明かり（RoomLight）一つで照らしていたので、机や椅子や棚の下に影が無く、物が床から浮いて見えた。
     /// 明るさの三分の二を、同じ所から下へ向けた影つきの明かり（RoomLightDown）に分ける。床の明るさの合計は変えない</description></item>
     /// <item><term>机のまわり</term><description>机は北の壁に付いていて、日にも天井の明かりにも背を向ける。座った目には黒い板が並ぶだけだったので、
-    /// モニターの裏に壁を照らす細い灯り（<see cref="BackName"/>）を入れて輪郭を出し、点いた画面の光（<see cref="ScreenName"/>）を机と手へ届ける</description></item>
+    /// モニターの裏に壁を照らす細い灯り（<see cref="BackName"/>）を入れて輪郭を出し、点いた画面の光（<see cref="ScreenName"/>）を机と手へ届ける。
+    /// 北の窓と壁から返る弱い光（<see cref="FillName"/>）で、背中から照らされる体の手前の面を起こす</description></item>
     /// </list>
     ///
     /// 部屋の形も物も動かさない。何度呼んでも同じになる
@@ -35,6 +36,8 @@ namespace HalfAware.EditorTools
         const string BackName = "MonitorBacklight";
         /// <summary>点いた画面から机と人へ届く光。明るさは <see cref="TerminalScreen"/> が書く</summary>
         const string ScreenName = "ScreenSpill";
+        /// <summary>北の窓と壁から体へ返る弱い光</summary>
+        const string FillName = "DeskFill";
 
         /// <summary>沈みかけの日の高さ（度）。低いほど光が部屋の奥まで届く</summary>
         const float SunHigh = 9f;
@@ -52,6 +55,9 @@ namespace HalfAware.EditorTools
         const float LampDown = 0.56f;
         /// <summary>灯りきった画面から机と手へ届く光の強さ</summary>
         const float ScreenPower = 1.1f;
+        /// <summary>机の側から体へ返る光の強さ</summary>
+        const float FillDusk = 0.6f;
+        const float FillNight = 0.4f;
 
         static readonly string[] RoomScenes =
         {
@@ -265,6 +271,18 @@ namespace HalfAware.EditorTools
                 back.range = 1.8f;
                 back.shadows = LightShadows.None;
             }
+
+            // 天井の明かりも日も背中の側から来るので、上を向いた手のひらだけが明るく、机へ向かって下がる前腕は環境の光だけになり、
+            // 手首で色が切り替わって見えた。北の窓と壁から返る光を、体へ向けて弱く当てる。影は持たせない
+            var fill = Lamp(view, FillName, at + new Vector3(0f, 0.78f, -0.12f), true);
+            fill.type = LightType.Spot;
+            fill.transform.localRotation = Quaternion.Euler(46f, 180f, 0f);
+            fill.color = dusk ? new Color(0.86f, 0.66f, 0.84f) : new Color(0.66f, 0.74f, 0.94f);
+            fill.intensity = dusk ? FillDusk : FillNight;
+            fill.range = 4f;
+            fill.spotAngle = 125f;
+            fill.innerSpotAngle = 40f;
+            fill.shadows = LightShadows.None;
 
             // 上の段の高さから見下ろす。下の段の高さに入れると、座って机を見下ろした時に、灯りの丸い照り返しが手前の縁に映る
             var spill = Lamp(view, ScreenName, at + new Vector3(0f, 0.78f, -0.12f), true);
