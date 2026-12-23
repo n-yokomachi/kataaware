@@ -63,13 +63,14 @@ namespace HalfAware.EditorTools
         static Transform FootpathLeaf(Transform parent, Vector3 at)
         {
             var b = new Bank { Texel = 1f };
-            foreach (var y in new[] { 0.28f, 0.66f, 1.05f }) Tint(b, new Vector3(0.55f, y, 0f), new Vector3(0.98f, 0.08f, 0.05f), Quaternion.identity, SwLog);
-            foreach (var x in new[] { 0.09f, 1.01f }) Tint(b, new Vector3(x, 0.64f, 0f), new Vector3(0.07f, 0.94f, 0.06f), Quaternion.identity, SwLog);
+            foreach (var y in new[] { 0.55f, 1.05f }) b.Box(new Vector3(0.55f, y, 0f), new Vector3(0.98f, 0.08f, 0.06f));
+            foreach (var x in new[] { 0.09f, 1.01f }) b.Box(new Vector3(x, 0.80f, 0f), new Vector3(0.07f, 0.58f, 0.05f));
             var go = new GameObject("FootpathLeaf");
             go.transform.SetParent(parent, false);
             go.transform.localPosition = at;
             go.AddComponent<MeshFilter>().sharedMesh = Shape(b, "FootpathLeaf");
-            go.AddComponent<MeshRenderer>().sharedMaterial = SwatchMat();
+            // 柵と同じ板。色の升のマテリアルはつやがあり、横木の上の面が朝の光で白い線になった
+            go.AddComponent<MeshRenderer>().sharedMaterial = Pictured("VillageBoards", "VillageBoards.png", Color.white, 0.05f);
             return go.transform;
         }
 
