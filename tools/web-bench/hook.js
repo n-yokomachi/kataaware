@@ -112,7 +112,8 @@
           now.gap.push(from - last);
           for (const k in count) now[k].push(count[k]);
         }
-      } else if (took > 100) bench.marks.push({ phase: "long", at: from, ms: took, spent, draws: count.draws });
+      }
+      if (took > 100) bench.marks.push({ phase: "long", at: from, ms: took, spent, draws: count.draws });
       last = from;
       if (shot && gl) {
         bench.shots[shot] = gl.canvas.toDataURL("image/png");
