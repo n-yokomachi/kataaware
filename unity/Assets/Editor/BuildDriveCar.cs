@@ -153,7 +153,7 @@ namespace HalfAware.EditorTools
             // 英国なので右ハンドル。メーターは運転席の真上（LaneOffset と対）
             Binnacle(trim, dials);
             // メーターより 0.05 手前へ引く。前後を揃えると輪の向こう端が計器の面と擦れる
-            Wheel(trim, steel, WheelAt, WheelOuter, WheelThick, WheelLean);
+            Wheel(parent, steel);
             // 上を後ろへ倒す。屋根が前へ被さる向きにすると、外が見えなくなる。
             // 古いオフロード車のガラスはほとんど立っているので、乗用車の 22 度から 10 度へ起こした。
             // 起こすと同じ間口でもガラスが縦に広がり、天井の縁が視界から退く。
@@ -2293,22 +2293,37 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>
-        /// ハンドルの輪。Bank に丸い形は無いので、短い箱を円周に並べて繋ぐ。
-        /// lean は x 軸まわりに倒す角。オフロード車なので輪はバスに近いところまで寝ている。
-        /// 立てるとメーターを真正面から塞ぐ。
+        /// ハンドル。**輪・輻・芯・警笛の押しは車体に焼かず、回せるように別の物（<see cref="WheelName"/>）へ出す。**
+        /// 原点は輪の真ん中（<see cref="WheelAt"/>）、ローカルの z は柱の軸。柱は回らないので車体の鉄（steel）に入れる。
         ///
         /// **輪と輻を別の素材に分ける。** 輪は黒い樹脂、輻と芯は塗った鉄で、
         /// 地の明るさが 3 倍近く違う。夜の帯では明暗しか手掛かりが無く、
         /// 全部を同じ黒で塗ると、手前に大きく映っているはずのハンドルが丸ごと消える
         /// </summary>
-        static void Wheel(Bank rim, Bank spoke, Vector3 centre, float outer, float thick, float lean)
+        static void Wheel(Transform car, Bank steel)
         {
-            foreach (var part in WheelParts(centre, outer, thick, lean))
+            var turn = Child(car, WheelName);
+            turn.localPosition = WheelAt;
+            turn.localRotation = Quaternion.Euler(WheelLean, 0f, 0f);
+            var back = Quaternion.Inverse(turn.localRotation);
+            var rim = new Bank { Texel = 1.2f };
+            var hub = new Bank { Texel = 2.2f };
+            foreach (var each in WheelParts(WheelAt, WheelOuter, WheelThick, WheelLean))
             {
-                if (part.torus) Torus(part.rim ? rim : spoke, part);
-                else (part.rim ? rim : spoke).Box(part.centre, part.size, part.rotation);
+                if (each.still) { steel.Box(each.centre, each.size, each.rotation); continue; }
+                var part = each;
+                part.centre = back * (each.centre - WheelAt);
+                part.rotation = back * each.rotation;
+                var bank = part.rim ? rim : hub;
+                if (part.torus) Torus(bank, part);
+                else bank.Box(part.centre, part.size, part.rotation);
             }
+            rim.Emit(turn, "SteeringRim", Mat("CarTrim"), false, Generated);
+            hub.Emit(turn, "SteeringHub", Mat("CarSteel"), false, Generated);
         }
+
+        /// <summary>回るハンドルの名。朝の道を自分で運転する時に、DriveDirector がこの名で探してローカルの z まわりに回す</summary>
+        public const string WheelName = "SteeringWheel";
 
         /// <summary>輪の周りの割り数と、管の周りの割り数</summary>
         public const int RimSegments = 32, TubeSegments = 10;
@@ -2343,6 +2358,8 @@ namespace HalfAware.EditorTools
         public struct WheelPart
         {
             public bool rim, torus;
+            /// <summary>輪と一緒に回らない物（柱）</summary>
+            public bool still;
             public Vector3 centre, size;
             public Quaternion rotation;
             public float ring, tube;
@@ -2372,7 +2389,7 @@ namespace HalfAware.EditorTools
                 parts.Add(new WheelPart { rim = false, centre = centre + tilt * at, size = new Vector3(ring, 0.022f, 0.018f), rotation = rot });
             }
             // 柱。芯から計器盤の面の中へ差し込む。輪が起きて計器盤から離れたので、柱が無いと輪が宙に浮く
-            parts.Add(new WheelPart { rim = false, centre = centre + tilt * new Vector3(0f, 0f, WheelColumn * 0.5f), size = new Vector3(0.050f, 0.050f, WheelColumn), rotation = tilt });
+            parts.Add(new WheelPart { rim = false, still = true, centre = centre + tilt * new Vector3(0f, 0f, WheelColumn * 0.5f), size = new Vector3(0.050f, 0.050f, WheelColumn), rotation = tilt });
             return parts;
         }
 
