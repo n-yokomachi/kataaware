@@ -659,6 +659,7 @@ namespace HalfAware.EditorTools
                 var bump = 0.06f + Hash(seed, i) * 0.14f;
                 b.Hedge.BoxOpenBottom(at + Vector3.up * (high + bump * 0.5f - 0.02f), new Vector3(thick * 0.86f, bump, len / n * 0.9f), rot);
             }
+            Leafage(b, Wild.ThornFringe, from, to, 0f, high, thick, seed, 0.9f, 0.9f);
         }
 
         /// <summary>頭を斜めに刈った生け垣。high0 から high1 へ下げ、頭にだけ小さな不揃いを付ける</summary>

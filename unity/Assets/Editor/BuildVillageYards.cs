@@ -32,6 +32,8 @@ namespace HalfAware.EditorTools
         const int SwSilver = 24, SwSage = 25, SwBarrow = 26, SwSeed = 27;
         // 脇の小さな庭の日除けと椅子の布。生成り、くすんだ緑、藍の縞
         const int SwCanvas = 28, SwSageCloth = 29, SwStripe = 30;
+        // 放牧地の羊の毛（2026-12-23）
+        const int SwWool = 31;
 
         /// <summary>升の色。sRGB。並びは上の番号と同じ</summary>
         static readonly Color[] Swatches =
@@ -43,7 +45,7 @@ namespace HalfAware.EditorTools
             new Color(0.12f, 0.32f, 0.70f), new Color(0.86f, 0.30f, 0.12f), new Color(0.40f, 0.28f, 0.18f), new Color(0.22f, 0.46f, 0.24f),
             new Color(0.93f, 0.93f, 0.90f), new Color(0.46f, 0.62f, 0.80f), new Color(0.92f, 0.62f, 0.70f), new Color(0.70f, 0.56f, 0.38f),
             new Color(0.60f, 0.57f, 0.51f), new Color(0.50f, 0.58f, 0.50f), new Color(0.20f, 0.36f, 0.27f), new Color(0.62f, 0.50f, 0.30f),
-            new Color(0.80f, 0.71f, 0.53f), new Color(0.50f, 0.60f, 0.52f), new Color(0.26f, 0.36f, 0.52f),
+            new Color(0.80f, 0.71f, 0.53f), new Color(0.50f, 0.60f, 0.52f), new Color(0.26f, 0.36f, 0.52f), new Color(0.80f, 0.76f, 0.66f),
         };
 
         const int SwatchCell = 8;

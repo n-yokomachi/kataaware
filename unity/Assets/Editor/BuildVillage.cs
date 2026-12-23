@@ -106,6 +106,7 @@ namespace HalfAware.EditorTools
             Allotment(banks);
             // 家並みの花の縁の下の土を入れ物へ足すので、焼く前に植える
             LanePlants(Child(root, "LanePlants"), banks);
+            Wilds(banks);
             banks.Emit(Child(root, "Built"), "Village");
             Plants(Child(root, "Plants"));
             MergePlants(root);
@@ -297,7 +298,7 @@ namespace HalfAware.EditorTools
         /// <summary>芝の路肩と周りの庭の芝と牧草地。地面の絵の芝と揃えた色</summary>
         static Material VergeMat()
         {
-            return Paint("VillageVerge", new Color(0.27f, 0.34f, 0.15f), 0.03f);
+            return Pictured("VillageVerge", "VillageTurf.png", Color.white, 0.03f);
         }
 
         // ---- 空と時刻 -----------------------------------------------------------------------
@@ -528,6 +529,10 @@ namespace HalfAware.EditorTools
             public readonly Bank Yew = new Bank { Texel = 1f };
             public readonly Bank Beech = new Bank { Texel = 1f };
             public readonly Bank Privet = new Bank { Texel = 1f };
+            /// <summary>野の草と生け垣の葉の札（BuildVillageWild）。細かいので影を落とさない</summary>
+            public readonly Bank Leaf = WildBank();
+            /// <summary>大きな木の枝先の札。路地へ木の影を落とす</summary>
+            public readonly Bank Canopy = WildBank();
 
             /// <summary>
             /// 焼いて置く。**平らな物と窓の奥は影を落とさない。** 影は日の側からもう一度描くので、
@@ -558,6 +563,8 @@ namespace HalfAware.EditorTools
                 BuildVillage.Emit(parent, prefix + "Yew", Yew, Pictured("VillageYew", "VillageHedge.png", new Color(0.56f, 0.66f, 0.60f), 0.06f), false);
                 BuildVillage.Emit(parent, prefix + "Beech", Beech, Pictured("VillageBeech", "VillageHedge.png", new Color(1.10f, 1.06f, 0.74f), 0.04f), false);
                 BuildVillage.Emit(parent, prefix + "Privet", Privet, Pictured("VillagePrivet", "VillageHedge.png", new Color(1.02f, 1.14f, 0.88f), 0.08f), false);
+                NoShadow(BuildVillage.Emit(parent, prefix + "Leaf", Leaf, MeadowMat(false), false));
+                BuildVillage.Emit(parent, prefix + "Canopy", Canopy, MeadowMat(true), false);
             }
         }
 

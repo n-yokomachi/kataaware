@@ -395,6 +395,8 @@ namespace HalfAware.EditorTools
             var hedgeMat = Pictured("VillageHedge", "VillageHedge.png", Color.white, 0.04f);
             NoShadow(Emit(morning != null ? morning : parent, "TallHedge", tall.Hedge, hedgeMat, false));
             Emit(evening != null ? evening : parent, "TallHedgeOnce", once.Hedge, hedgeMat, false);
+            NoShadow(Emit(morning != null ? morning : parent, "TallHedgeLeaf", tall.Leaf, MeadowMat(false), false));
+            NoShadow(Emit(evening != null ? evening : parent, "TallHedgeOnceLeaf", once.Leaf, MeadowMat(false), false));
         }
 
         /// <summary>

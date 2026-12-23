@@ -570,6 +570,8 @@ namespace HalfAware.EditorTools
                 var bump = 0.15f + Hash(seed, i) * 0.45f;
                 b.Hedge.BoxOpenBottom(at + Vector3.up * (high + bump * 0.5f - 0.05f), new Vector3(thick * 0.8f, bump, len / n * (0.55f + Hash(seed + 1, i) * 0.4f)), rot);
             }
+            // 村の中の囲いだけ葉の外皮を付ける。遠い畑の並木は粗い札で頭の輪郭だけ崩す
+            Leafage(b, Wild.ThornFringe, from, to, 0f, high, thick, seed, 0.2f, len < 45f ? 1.3f : 3.2f);
         }
 
         /// <summary>
@@ -580,10 +582,16 @@ namespace HalfAware.EditorTools
         /// </summary>
         static void FieldTree(Banks b, Vector3 at, float scale, int seed)
         {
+            // 路地から枝ぶりの分かる近さなら、枝と葉の塊で組む（BuildVillageWild）
+            if (Mathf.Abs(at.z) < 48f && at.x > -100f && at.x < 45f)
+            {
+                BroadTree(b, b.Leaf, at, 8.6f * scale, 7.0f * scale, Hash(seed, 9) < 0.7f ? Wild.OakSpray : Wild.RowanSpray, 1000 + seed);
+                return;
+            }
             Beam(b.Bark, at, at + Vector3.up * 3.6f * scale, 0.45f * scale, 0.42f * scale);
             var high = 6.2f * scale * (0.92f + Hash(seed * 7 + 5, 0) * 0.16f);
             var wide = 7.2f * scale * (0.9f + Hash(seed * 7 + 6, 0) * 0.2f);
-            Crown(Kind.Oak, at + Vector3.up * (2.6f * scale), high, wide, Hash(seed * 7 + 7, 0) * 180f);
+            Crown(Kind.Oak, at + Vector3.up * (1.7f * scale), high, wide, Hash(seed * 7 + 7, 0) * 180f);
         }
 
         /// <summary>
