@@ -1,9 +1,7 @@
 using System;
-using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
-using System.Reflection;
 using System.Text;
+using HalfAware.EditorTools.Study;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -11,94 +9,64 @@ using UnityEngine;
 namespace HalfAware.EditorTools
 {
     /// <summary>
-    /// 場面5で煙草を持った右手を口元へ上げた形を撮って確認する。再生せずに場面を開いて腕を解いて撮る。
+    /// 煙草を口元へ運ぶ右手（<see cref="SmokeArm"/>）を場面5と場面7で撮って確認する。再生せずに場面を開いて腕を動かして撮る。
+    /// 撮るのは上がる途中の形、上げきって上下左右を見た形、外から見た腕と体、煙が手に重なった絵。
     /// 一人称の絵は<see cref="CheckRoom.Shoot(string, CheckRoom.Stage)"/>で撮る。外から見た絵は別のカメラで撮る。
     /// 場面は開くが保存しない。撮り終えたら場面1を開き直す
     /// </summary>
     public static class CheckSmokeHand
     {
-        /// <summary>候補の一つ。煙草の唇の側の端の位置と煙草の向きは目から見た右・上・前で書く</summary>
-        struct Try
+        /// <summary>見回す向き。左右は右が正で上下は下が正。度</summary>
+        struct View
         {
             public string name;
-            /// <summary>trueなら指を映り込みの煙草と同じ形にして煙草を指の間に通す。falseなら組み立てた時の持ち方のまま</summary>
-            public bool pinch;
-            public Vector3 end;
-            public Vector3 outward;
-            /// <summary>指の向きの真上から左への傾き。度</summary>
-            public float tilt;
+            public float yaw;
+            public float pitch;
         }
 
-        static readonly Try[] Defaults =
+        /// <summary>上がる途中を撮る上がり具合</summary>
+        static readonly float[] Weights = { 0f, 0.25f, 0.5f, 0.75f, 1f };
+
+        /// <summary>上げきった手を見回して撮る向き。上下左右の向けられる上限と斜め</summary>
+        static readonly View[] Around =
         {
-            Make("p01", true, 0.015f, -0.075f, 0.10f, 0.35f, 0.18f, 1f, 60f),
-            Make("p02", true, 0.015f, -0.085f, 0.14f, 0.35f, 0.18f, 1f, 60f),
-            Make("p03", true, 0.015f, -0.095f, 0.18f, 0.35f, 0.18f, 1f, 60f),
-            Make("p04", true, 0.015f, -0.105f, 0.22f, 0.35f, 0.18f, 1f, 60f),
-            Make("p05", true, 0.015f, -0.085f, 0.14f, 0.20f, 0.35f, 1f, 60f),
-            Make("p06", true, 0.015f, -0.095f, 0.18f, 0.20f, 0.35f, 1f, 60f),
-            Make("p07", true, 0.015f, -0.085f, 0.14f, 0.35f, 0.18f, 1f, 35f),
-            Make("p08", true, 0.015f, -0.095f, 0.18f, 0.35f, 0.18f, 1f, 80f),
-            Make("p09", true, 0.030f, -0.100f, 0.16f, 0.50f, 0.10f, 1f, 60f),
-            Make("p10", true, 0.000f, -0.120f, 0.20f, 0.15f, 0.30f, 1f, 50f),
-            Make("b11", false, 0.015f, -0.085f, 0.14f, 0.35f, 0.18f, 1f, 60f),
-            Make("b12", false, 0.015f, -0.095f, 0.18f, 0.35f, 0.18f, 1f, 90f),
-            Make("b13", false, 0.015f, -0.095f, 0.18f, 0.35f, 0.18f, 1f, 0f),
-            Make("p14", true, 0.016f, -0.074f, 0.021f, 0.35f, 0.18f, 1f, 60f),
-            Make("p15", true, 0.020f, -0.090f, 0.16f, 0.35f, 0.18f, 1f, 30f),
-            Make("p16", true, 0.020f, -0.090f, 0.16f, 0.35f, 0.18f, 1f, 10f),
-            Make("p17", true, 0.040f, -0.110f, 0.20f, 0.50f, 0.30f, 1f, 40f),
+            Look("down", 0f, PlayerController.PitchDownLimit),
+            Look("up", 0f, -40f),
+            Look("left", -HeadTurn.DefaultLimit, 0f),
+            Look("right", HeadTurn.DefaultLimit, 0f),
+            Look("leftdown", -45f, 25f),
+            Look("rightdown", 45f, 25f),
         };
 
-        /// <summary>腕の全体を見るために下を向く角。度</summary>
-        const float DownPitch = 30f;
-
-        static Try Make(string name, bool pinch, float x, float y, float z, float ox, float oy, float oz, float tilt)
+        static View Look(string name, float yaw, float pitch)
         {
-            return new Try { name = name, pinch = pinch, end = new Vector3(x, y, z), outward = new Vector3(ox, oy, oz), tilt = tilt };
+            return new View { name = name, yaw = yaw, pitch = pitch };
         }
 
         [MenuItem("HalfAware/Shoot the smoking hand", false, 214)]
         public static void Menu()
         {
-            Debug.Log(ShootAll(Path.Combine(Path.GetTempPath(), "HalfAwareSmokeHand"), null));
+            Debug.Log(ShootAll(Path.Combine(Path.GetTempPath(), "HalfAwareSmokeHand")));
         }
 
-        /// <summary>
-        /// batchmodeから呼ぶ入口。-shotsの次に書いたフォルダへ撮る。-triesの次に候補を書けば既定の候補の代わりに使う。
-        /// 候補は「名前,pまたはb,端の右,上,前,向きの右,上,前,傾き」を「;」でつなぐ
-        /// </summary>
+        /// <summary>撮れなかった時や形が合っていない時にログへ書く行の頭</summary>
+        const string Problem = "問題: ";
+
+        /// <summary>batchmodeから呼ぶ入口。-shotsの次に書いたフォルダへ撮る。問題があれば例外を投げて終了コードを0以外にする</summary>
         public static void Batch()
         {
             var dir = Path.Combine(Path.GetTempPath(), "HalfAwareSmokeHand");
-            string tries = null;
             var args = Environment.GetCommandLineArgs();
             for (var i = 0; i + 1 < args.Length; i++)
-            {
                 if (args[i] == "-shots") dir = args[i + 1];
-                if (args[i] == "-tries") tries = args[i + 1];
-            }
-            var log = ShootAll(dir, tries);
+            var log = ShootAll(dir);
             Directory.CreateDirectory(dir);
             File.WriteAllText(Path.Combine(dir, "shots.txt"), log);
             Debug.Log(log);
+            if (log.Contains(Problem)) throw new Exception("煙草を持つ手の撮影に問題がある。" + Path.Combine(dir, "shots.txt") + " を読む");
         }
 
-        static Try[] Parse(string text)
-        {
-            if (string.IsNullOrEmpty(text)) return Defaults;
-            var list = new List<Try>();
-            foreach (var one in text.Split(';'))
-            {
-                var f = one.Trim().Split(',');
-                if (f.Length != 9) continue;
-                Func<int, float> n = i => float.Parse(f[i].Trim(), CultureInfo.InvariantCulture);
-                list.Add(Make(f[0].Trim(), f[1].Trim() == "p", n(2), n(3), n(4), n(5), n(6), n(7), n(8)));
-            }
-            return list.ToArray();
-        }
-
-        public static string ShootAll(string dir, string tries)
+        public static string ShootAll(string dir)
         {
             if (EditorApplication.isPlaying) return "再生中は撮らない";
             var active = EditorSceneManager.GetActiveScene();
@@ -109,11 +77,12 @@ namespace HalfAware.EditorTools
             try
             {
                 ShaderUtil.allowAsyncCompilation = false;
-                Rest(dir, Parse(tries), log);
+                ShootScene(dir, "rest", BuildRest.ScenePath, typeof(RestDirector), log);
+                ShootScene(dir, "notice", BuildNotice.ScenePath, typeof(NoticeDirector), log);
             }
             catch (Exception e)
             {
-                log.AppendLine("例外: " + e);
+                log.AppendLine(Problem + "例外 " + e);
             }
             finally
             {
@@ -124,15 +93,18 @@ namespace HalfAware.EditorTools
             return log.ToString();
         }
 
-        static void Rest(string dir, Try[] tries, StringBuilder log)
+        /// <summary>場面を開いて撮る。絵の名前はtagで始める。directorは指に挟んだ煙草を持つ演出の型</summary>
+        static void ShootScene(string dir, string tag, string scenePath, Type director, StringBuilder log)
         {
-            EditorSceneManager.OpenScene(BuildRest.ScenePath, OpenSceneMode.Single);
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            log.AppendLine("---- " + scenePath);
             var flow = UnityEngine.Object.FindFirstObjectByType<SceneFlow>(FindObjectsInactive.Include);
             var player = flow.Player;
-            var director = UnityEngine.Object.FindFirstObjectByType<RestDirector>(FindObjectsInactive.Include);
-            var dso = new SerializedObject(director);
-            var seatEye = dso.FindProperty("seatEyeHeight").floatValue;
+            var dso = new SerializedObject(UnityEngine.Object.FindFirstObjectByType(director, FindObjectsInactive.Include));
+            var seat = dso.FindProperty("seatEyeHeight") ?? new SerializedObject(flow).FindProperty("seatEyeHeight");
+            var seatEye = seat.floatValue;
             var held = dso.FindProperty("heldCigarette").objectReferenceValue as GameObject;
+            if (held == null) { log.AppendLine(Problem + "指に挟んだ煙草が無い"); return; }
             var pose = player.GetComponentInChildren<SeatedPose>(true);
             var an = pose.Animator;
             var body = pose.transform;
@@ -140,21 +112,19 @@ namespace HalfAware.EditorTools
             pose.Apply();
             var screen = UnityEngine.Object.FindFirstObjectByType<TerminalScreen>(FindObjectsInactive.Include);
             if (screen != null) screen.LightNow();
+            CheckRoom.Daze(0f, 0f);
             var foot = player.transform.position;
             var limit = HeadTurn.DefaultLimit;
             player.PlaceAt(foot, 0f, limit, 0f, 0f, seatEye);
             var eye = player.Eye;
             var cam = eye.GetComponentInChildren<Camera>(true);
-            if (held != null) held.SetActive(true);
+            held.SetActive(true);
+            var cig = held.transform;
 
-            var upper = an.GetBoneTransform(HumanBodyBones.RightUpperArm);
             var lower = an.GetBoneTransform(HumanBodyBones.RightLowerArm);
             var hand = an.GetBoneTransform(HumanBodyBones.RightHand);
             var head = an.GetBoneTransform(HumanBodyBones.Head);
-            var lipA = Deep(body, "Bip01 MUpperLip");
-            var lipB = Deep(body, "Bip01 MBottomLip");
-            var rest = ArmReach.RestOf(SkinPoint.BodyOf(an), upper, lower, hand);
-            var cig = held != null ? held.transform : null;
+            var rest = ArmReach.RestOf(SkinPoint.BodyOf(an), an.GetBoneTransform(HumanBodyBones.RightUpperArm), lower, hand);
             var cables = UnityEngine.Object.FindObjectsByType<Cable>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
             // エディタでは一度描いた後にボーンを動かしても肌が描き直されない。描くたびにボーンから組み直させる
             foreach (var smr in body.GetComponentsInChildren<SkinnedMeshRenderer>(true)) smr.forceMatrixRecalculationPerRender = true;
@@ -163,92 +133,32 @@ namespace HalfAware.EditorTools
             var headSkin = shadow != null ? shadow.GetComponent<SkinnedMeshRenderer>() : null;
             var points = body.GetComponentsInChildren<SkinPoint>(true);
 
-            // 座った形のボーンと煙草の置き方を覚える。候補ごとにここへ戻す
+            // 座った形のボーンと煙草の位置を覚える。1枚ごとにここへ戻す
             var all = body.GetComponentsInChildren<Transform>(true);
             var keepPos = new Vector3[all.Length];
             var keepRot = new Quaternion[all.Length];
             for (var i = 0; i < all.Length; i++) { keepPos[i] = all[i].localPosition; keepRot[i] = all[i].localRotation; }
-            Action restore = () =>
-            {
-                for (var i = 0; i < all.Length; i++) { all[i].localPosition = keepPos[i]; all[i].localRotation = keepRot[i]; }
-            };
 
-            // 体の寸法と目から見た位置
-            Func<Vector3, string> E = p => eye.InverseTransformPoint(p).ToString("F3");
-            log.AppendLine("目: " + eye.position.ToString("F3") + " 向き " + eye.rotation.eulerAngles.ToString("F1")
-                + " 視野 " + (cam != null ? cam.fieldOfView.ToString("F1") : "?") + " 手前の限り " + (cam != null ? cam.nearClipPlane.ToString("F3") : "?"));
-            log.AppendLine("体の根: " + body.position.ToString("F3") + " 向き " + body.rotation.eulerAngles.ToString("F1"));
-            log.AppendLine("以下は目から見た右・上・前（m）");
-            if (head != null) log.AppendLine("頭のボーン: " + E(head.position));
-            if (lipA != null && lipB != null) log.AppendLine("唇: " + E((lipA.position + lipB.position) * 0.5f));
-            log.AppendLine("右の肩: " + E(upper.position) + " 肘: " + E(lower.position) + " 手首: " + E(hand.position));
-            log.AppendLine("上腕の長さ " + Vector3.Distance(upper.position, lower.position).ToString("F3")
-                + " 前腕の長さ " + Vector3.Distance(lower.position, hand.position).ToString("F3"));
-            if (cig != null)
+            // 形のアセットが今の主人公から解いた形と合っているか
+            if (!BuildSmokeArm.Matches(pose, log))
+                log.AppendLine(Problem + "形のアセットが今の主人公と合っていない。HalfAware/Build the smoking arm を走らせ直す");
+            var shape = Resources.Load<SmokeArmPose>(SmokeArmPose.Path);
+            var arm = pose.gameObject.AddComponent<SmokeArm>();
+            if (shape == null || !arm.Bind(pose, eye, cig))
             {
-                var tip = cig.Find(HandCigarette.TipName);
-                log.AppendLine("置いた手の煙草: 挟む所 " + E(cig.position) + " 向き " + eye.InverseTransformDirection(cig.up).ToString("F2")
-                    + (tip != null ? " 火の先 " + E(tip.position) : ""));
-            }
-            foreach (var c in cables)
-            {
-                var so = new SerializedObject(c);
-                var from = so.FindProperty("from").objectReferenceValue as Transform;
-                var to = so.FindProperty("to").objectReferenceValue as Transform;
-                log.AppendLine("ケーブル " + PathOf(c.transform) + ": 端 " + (from != null ? PathOf(from) : "無し") + " と " + (to != null ? PathOf(to) : "無し")
-                    + " 巻き取り " + so.FindProperty("reel").boolValue);
+                log.AppendLine(Problem + "腕を動かす部品がボーンか形のアセットを見つけられなかった。HalfAware/Build the smoking arm を先に走らせる");
+                return;
             }
 
-            // 映り込みの煙草と同じ指の形と挟む所
-            var note = new StringBuilder();
-            var arm = PlaceProtagonist.SolveSmokingArm(pose.gameObject, note);
-            log.Append(note);
-            if (arm == null) { log.AppendLine("映り込みの腕を解けなかった"); return; }
-            var chain = new List<Transform>();
-            foreach (var name in arm.names) chain.Add(Deep(upper, name) ?? (upper.name == name ? upper : null));
-            log.AppendLine("挟む所（手のボーンから見た位置）: " + arm.holdLocal.ToString("F5") + " 向き " + arm.holdTurn.ToString("F5"));
-            for (var i = 0; i < chain.Count; i++)
-                if (chain[i] != null)
-                    log.AppendLine("ボーン " + arm.names[i] + (chain[i].IsChildOf(hand) && chain[i] != hand ? " 指" : " 腕")
-                        + " 唇 " + arm.lips[i].ToString("F5") + " 脇 " + arm.aside[i].ToString("F5") + " 座った形 " + chain[i].localRotation.ToString("F5"));
-
-            // ケーブルは再生中だけ張られる。撮る前に自分で張る
-            var flags = BindingFlags.NonPublic | BindingFlags.Instance;
-            var awake = typeof(Cable).GetMethod("Awake", flags);
-            var late = typeof(Cable).GetMethod("LateUpdate", flags);
-            var strung = true;
-            try { foreach (var c in cables) awake.Invoke(c, null); }
-            catch (Exception e) { strung = false; log.AppendLine("ケーブルを張れなかった: " + e.Message); }
-            Action settle = () =>
-            {
-                foreach (var p in points) p.Follow();
-                if (!strung) return;
-                foreach (var c in cables) late.Invoke(c, null);
-            };
-
-            // 外から見る時だけ点ける明かり。唇と目の所には印を置く
+            // 外から見る時だけ点ける明かり
             var lamp = new GameObject("CheckSmokeHandLamp") { hideFlags = HideFlags.DontSave };
             var light = lamp.AddComponent<Light>();
             light.type = LightType.Directional;
             light.intensity = 1.4f;
             light.shadows = LightShadows.None;
-            var marks = new List<GameObject>();
-            Func<Vector3, GameObject> mark = at =>
-            {
-                var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                go.hideFlags = HideFlags.DontSave;
-                UnityEngine.Object.DestroyImmediate(go.GetComponent<Collider>());
-                go.transform.position = at;
-                go.transform.localScale = Vector3.one * 0.016f;
-                marks.Add(go);
-                return go;
-            };
-            if (lipA != null && lipB != null) mark((lipA.position + lipB.position) * 0.5f);
-            mark(eye.position);
             Action<bool> outside = on =>
             {
                 lamp.SetActive(on);
-                foreach (var m in marks) m.SetActive(on);
                 if (headSkin != null)
                     headSkin.shadowCastingMode = on ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
             };
@@ -263,116 +173,71 @@ namespace HalfAware.EditorTools
                 probe.nearClipPlane = 0.03f;
                 probe.fieldOfView = 50f;
 
+                // 1枚を撮る。座った形へ戻して向きを決めて腕を上がり具合weightの形にする。withOutsideなら外からも撮る
+                Action<string, float, View, bool> shoot = (name, weight, view, withOutside) =>
+                {
+                    for (var i = 0; i < all.Length; i++) { all[i].localPosition = keepPos[i]; all[i].localRotation = keepRot[i]; }
+                    player.PlaceAt(foot, 0f, limit, view.yaw, view.pitch, seatEye);
+                    arm.Pose(weight);
+                    foreach (var p in points) p.Follow();
+                    // ケーブルは再生中だけ張られる。撮る前に張り直す
+                    foreach (var c in cables) BodyStudy.CablePoints(c);
+
+                    float forearm, wrist;
+                    ArmReach.Twists(lower, hand, rest, out forearm, out wrist);
+                    var path = Path.Combine(dir, tag + "_" + name);
+                    log.AppendLine(name + ": 上がり具合 " + weight.ToString("F2") + " 向き 左右 " + view.yaw.ToString("F0") + " 上下 " + view.pitch.ToString("F0")
+                        + (weight > 0f ? " 煙草の端の外れ " + (Vector3.Distance(cig.position - cig.up * shape.FromEnd, arm.LipsAt) * 1000f).ToString("F0") + " mm" : "")
+                        + " 手首の曲がり " + ArmReach.WristBend(lower, hand, rest).ToString("F0") + " 度 ひねり 前腕 " + forearm.ToString("F0") + " 手首 " + wrist.ToString("F0")
+                        + " 目から見た手首 " + eye.InverseTransformPoint(hand.position).ToString("F3") + " 肘 " + eye.InverseTransformPoint(lower.position).ToString("F3"));
+                    log.AppendLine(CheckRoom.Shoot(path + ".png", null));
+                    if (withOutside) log.AppendLine(Outside(probe, body, head, outside, path));
+                };
+
                 // 場面を開いて最初の1枚はモニターが違う色で写る事があるので撮って捨てる
                 var first = Path.Combine(dir, "first.png");
                 CheckRoom.Shoot(first, null);
                 if (File.Exists(first)) File.Delete(first);
 
-                var pack = Item(RoomIds.Cigarette);
-                var lead = new SerializedObject(player).FindProperty("eyeLead").floatValue;
-                var want = Gaze.Toward(foot, 0f, false, new Vector3(0f, seatEye, lead), pack.position);
-                var packYaw = Mathf.Clamp(Mathf.DeltaAngle(0f, want.x), -limit, limit);
-                var packPitch = PlayerController.ClampPitch(want.y);
-                log.AppendLine("煙草の箱を見る向き: 左右 " + packYaw.ToString("F1") + " 上下 " + packPitch.ToString("F1"));
-
-                // 手を置いたままの絵
-                restore();
-                player.PlaceAt(foot, 0f, limit, 0f, 0f, seatEye);
-                settle();
-                log.AppendLine(CheckRoom.Shoot(Path.Combine(dir, "rest_front.png"), null));
-                player.PlaceAt(foot, 0f, limit, packYaw, packPitch, seatEye);
-                log.AppendLine(CheckRoom.Shoot(Path.Combine(dir, "rest_pack.png"), null));
-                player.PlaceAt(foot, 0f, limit, 0f, 0f, seatEye);
-                log.AppendLine(Outside(probe, body, head, outside, Path.Combine(dir, "rest")));
-
-                // 映り込みと同じ唇に当てた形をそのまま当てた絵
-                restore();
-                for (var i = 0; i < chain.Count; i++) if (chain[i] != null) chain[i].localRotation = arm.lips[i];
-                Seat(cig, hand, arm);
-                settle();
-                float trueForearm, trueWrist;
-                ArmReach.Twists(lower, hand, rest, out trueForearm, out trueWrist);
-                log.AppendLine("映り込みの形: 手首 " + E(hand.position) + (cig != null ? " 煙草の挟む所 " + E(cig.position) : "")
-                    + " 手首の曲がり " + ArmReach.WristBend(lower, hand, rest).ToString("F0") + " 度 ひねり 前腕 " + trueForearm.ToString("F0") + " 手首 " + trueWrist.ToString("F0"));
-                log.AppendLine(CheckRoom.Shoot(Path.Combine(dir, "true_front.png"), null));
-                log.AppendLine(Outside(probe, body, head, outside, Path.Combine(dir, "true")));
-
-                foreach (var t in tries)
+                var front = Look("front", 0f, 0f);
+                foreach (var w in Weights)
                 {
-                    foreach (var view in new[] { "front", "pack", "down" })
+                    var name = "w" + Mathf.RoundToInt(w * 100f).ToString("000");
+                    shoot(name + "_front", w, front, true);
+                    if (w > 0f && w < 1f) shoot(name + "_down", w, Around[0], false);
+                }
+
+                // 煙が手に重なった絵。指先の一筋（場面7）と口元の煙（場面5）を流れている形まで進めて撮る。
+                // 腕は直前に撮った正面の上げきった形のまま使う
+                var puffs = UnityEngine.Object.FindFirstObjectByType<SmokePuffs>(FindObjectsInactive.Include);
+                if (puffs != null)
+                {
+                    var tip = cig.Find(HandCigarette.TipName);
+                    var wisp = puffs.MakeWisp(tip != null ? tip : cig);
+                    wisp.Simulate(wisp.main.startLifetime.constantMax, true, true);
+                    log.AppendLine(CheckRoom.Shoot(Path.Combine(dir, tag + "_w100_wisp.png"), null));
+                    UnityEngine.Object.DestroyImmediate(wisp.gameObject);
+                    var mouthSmoke = new SerializedObject(puffs).FindProperty("puffs").objectReferenceValue as ParticleSystem;
+                    if (mouthSmoke != null)
                     {
-                        restore();
-                        var yaw = view == "pack" ? packYaw : 0f;
-                        var pitch = view == "pack" ? packPitch : view == "down" ? DownPitch : 0f;
-                        player.PlaceAt(foot, 0f, limit, yaw, pitch, seatEye);
-                        var line = Reach(t, eye, body, an, upper, lower, hand, rest, cig, arm, chain);
-                        settle();
-                        log.AppendLine(t.name + " " + view + ": " + line);
-                        log.AppendLine(CheckRoom.Shoot(Path.Combine(dir, t.name + "_" + view + ".png"), null));
-                        if (view == "front") log.AppendLine(Outside(probe, body, head, outside, Path.Combine(dir, t.name)));
+                        mouthSmoke.Simulate(mouthSmoke.main.startLifetime.constantMax, true, true);
+                        log.AppendLine(CheckRoom.Shoot(Path.Combine(dir, tag + "_w100_mouth.png"), null));
+                        mouthSmoke.Clear(true);
                     }
                 }
+
+                foreach (var view in Around) shoot("w100_" + view.name, 1f, view, true);
             }
             finally
             {
                 if (probe != null) UnityEngine.Object.DestroyImmediate(probe.gameObject);
                 UnityEngine.Object.DestroyImmediate(lamp);
-                foreach (var m in marks) UnityEngine.Object.DestroyImmediate(m);
+                UnityEngine.Object.DestroyImmediate(arm);
             }
         }
 
         /// <summary>
-        /// 右腕を候補の形にする。煙草の唇の側の端を目から見たt.endへ置いて煙草をt.outwardへ向ける。
-        /// 返すのは狙いからの外れや手首の曲がりを書いた1行
-        /// </summary>
-        static string Reach(Try t, Transform eye, Transform body, Animator an, Transform upper, Transform lower, Transform hand,
-            ArmReach.Rest rest, Transform cig, PlaceProtagonist.SmokingArm arm, List<Transform> chain)
-        {
-            Vector3 holdOffset, axisLocal;
-            if (t.pinch)
-            {
-                for (var i = 0; i < chain.Count; i++)
-                    if (chain[i] != null && chain[i] != hand && chain[i].IsChildOf(hand)) chain[i].localRotation = arm.lips[i];
-                Seat(cig, hand, arm);
-                holdOffset = Quaternion.Inverse(hand.rotation) * (hand.TransformPoint(arm.holdLocal) - hand.position);
-                axisLocal = arm.holdTurn * Vector3.up;
-            }
-            else
-            {
-                if (cig == null) return "煙草が無い";
-                holdOffset = Quaternion.Inverse(hand.rotation) * (cig.position - hand.position);
-                axisLocal = Quaternion.Inverse(hand.rotation) * cig.up;
-            }
-            var fingerLocal = Quaternion.Inverse(hand.rotation) * BodyPoser.FingerDir(an, false);
-            var outward = eye.TransformDirection(t.outward.normalized);
-            var fingers = Quaternion.AngleAxis(t.tilt, eye.forward) * eye.up;
-            var local = Quaternion.LookRotation(axisLocal, Vector3.ProjectOnPlane(fingerLocal, axisLocal));
-            var world = Quaternion.LookRotation(outward, Vector3.ProjectOnPlane(fingers, outward));
-            var handRotation = world * Quaternion.Inverse(local);
-            var end = eye.TransformPoint(t.end);
-            var handPosition = end + outward * PlaceProtagonist.HoldFromEnd - handRotation * holdOffset;
-            var e = PlaceProtagonist.ElbowPole;
-            var pole = upper.position + body.right * e.x + body.up * e.y + body.forward * e.z;
-            var far = Vector3.Distance(upper.position, handPosition);
-            var length = Vector3.Distance(upper.position, lower.position) + Vector3.Distance(lower.position, hand.position);
-            ArmReach.Solve(upper, lower, hand, handPosition, pole, 1f, handRotation);
-            ArmReach.Untwist(lower, hand, rest, ArmReach.TwistShare);
-            float forearm, wrist;
-            ArmReach.Twists(lower, hand, rest, out forearm, out wrist);
-            return "肩から手首 " + far.ToString("F3") + "（腕の長さ " + length.ToString("F3") + "）外れ " + (Vector3.Distance(hand.position, handPosition) * 1000f).ToString("F0") + " mm"
-                + " 手首の曲がり " + ArmReach.WristBend(lower, hand, rest).ToString("F0") + " 度 ひねり 前腕 " + forearm.ToString("F0") + " 手首 " + wrist.ToString("F0")
-                + " 手首（目から）" + eye.InverseTransformPoint(hand.position).ToString("F3") + " 肘 " + eye.InverseTransformPoint(lower.position).ToString("F3");
-        }
-
-        /// <summary>煙草を映り込みと同じ挟む所へ置く</summary>
-        static void Seat(Transform cig, Transform hand, PlaceProtagonist.SmokingArm arm)
-        {
-            if (cig == null) return;
-            cig.SetPositionAndRotation(hand.TransformPoint(arm.holdLocal), hand.rotation * arm.holdTurn);
-        }
-
-        /// <summary>
-        /// 体の右前と真横の2か所から頭と胸の辺りを見て撮る。明かりと印と頭はこの間だけ点ける。
+        /// 体の右前と真横の2か所から頭と胸の辺りを見て撮る。明かりと頭はこの間だけ点ける。
         /// 絵はpathに_out.pngと_side.pngを付けた名前で書く
         /// </summary>
         static string Outside(Camera probe, Transform body, Transform head, Action<bool> outside, string path)
@@ -405,27 +270,6 @@ namespace HalfAware.EditorTools
                 outside(false);
             }
             return note;
-        }
-
-        static Transform Item(string id)
-        {
-            foreach (var item in UnityEngine.Object.FindObjectsByType<Interactable>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-                if (item.Id == id) return item.transform;
-            throw new Exception("対象が無い: " + id);
-        }
-
-        static Transform Deep(Transform root, string name)
-        {
-            foreach (var t in root.GetComponentsInChildren<Transform>(true))
-                if (t.name == name) return t;
-            return null;
-        }
-
-        static string PathOf(Transform t)
-        {
-            var s = t.name;
-            for (var p = t.parent; p != null; p = p.parent) s = p.name + "/" + s;
-            return s;
         }
     }
 }
