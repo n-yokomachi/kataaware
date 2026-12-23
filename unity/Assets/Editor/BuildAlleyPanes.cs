@@ -16,8 +16,8 @@ namespace HalfAware.EditorTools
     public static partial class BuildAlley
     {
         const string PaneFolder = "Assets/Textures/WindowLight";
-        const int PaneWide = 256;
-        const int PaneHigh = 128;
+        /// <summary>絵の一辺。スポットライトの Cookie は正方形しか受け付けない</summary>
+        const int PaneSide = 256;
         /// <summary>スポットライトの開き。度。間口の広い店でも両端の硝子まで入る</summary>
         const float PaneSpread = 130f;
         /// <summary>店の中の灯りの、窓からの奥行きと高さ。m</summary>
@@ -57,15 +57,15 @@ namespace HalfAware.EditorTools
             var turn = Aim(leak);
             var tan = Mathf.Tan(PaneSpread * 0.5f * Mathf.Deg2Rad);
             var soft = new[] { Vector2.zero, new Vector2(PaneSoft, 0f), new Vector2(-PaneSoft, 0f), new Vector2(0f, PaneSoft), new Vector2(0f, -PaneSoft) };
-            var px = new Color32[PaneWide * PaneHigh];
-            for (var y = 0; y < PaneHigh; y++)
-                for (var x = 0; x < PaneWide; x++)
+            var px = new Color32[PaneSide * PaneSide];
+            for (var y = 0; y < PaneSide; y++)
+                for (var x = 0; x < PaneSide; x++)
                 {
                     var hit = 0;
                     for (var s = 0; s < 4; s++)
                     {
-                        var u = ((x + 0.25f + 0.5f * (s & 1)) / PaneWide * 2f - 1f) * tan;
-                        var v = ((y + 0.25f + 0.5f * (s >> 1)) / PaneHigh * 2f - 1f) * tan;
+                        var u = ((x + 0.25f + 0.5f * (s & 1)) / PaneSide * 2f - 1f) * tan;
+                        var v = ((y + 0.25f + 0.5f * (s >> 1)) / PaneSide * 2f - 1f) * tan;
                         var dir = turn * new Vector3(u, v, 1f);
                         var away = Vector3.Dot(dir, leak.n);
                         if (away < 0.01f) continue;
@@ -74,10 +74,10 @@ namespace HalfAware.EditorTools
                             if (Open(panes, at.z + o.x, leak.at.y + at.y + o.y)) hit++;
                     }
                     var k = (byte)(255 * hit / (4 * soft.Length));
-                    px[y * PaneWide + x] = new Color32(k, k, k, 255);
+                    px[y * PaneSide + x] = new Color32(k, k, k, 255);
                 }
 
-            var draw = new Texture2D(PaneWide, PaneHigh, TextureFormat.RGB24, false, true);
+            var draw = new Texture2D(PaneSide, PaneSide, TextureFormat.RGB24, false, true);
             draw.SetPixels32(px);
             var png = draw.EncodeToPNG();
             Object.DestroyImmediate(draw);
