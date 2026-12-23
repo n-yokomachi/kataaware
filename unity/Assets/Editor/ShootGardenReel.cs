@@ -18,6 +18,7 @@ namespace HalfAware.EditorTools
     /// そこから女性が歩き終えるまでを人の動きと同じ1/12秒ごとに撮る。最初のコマは場面6と同じく主の目から女性の顔を追った絵である。歩いてくる間に撮る目を顔へ近づける。
     /// 歩いてくる間に逆光の影を外し、縁の光と口元の灯りを下げて、顔を起こす灯りを上げる。最後のコマで女性の顔が初めて見える。
     /// 影と縁の光と口元の灯りは場面6の演出の値を書き替えて演出自身に描かせる。歩き終えた女性は体を主へ向け直す。
+    /// 最後の数コマで女性の口角と瞼を少しずらして表情を緩める。直後に出る言葉に合わせるためで、笑顔にはしない。
     ///
     /// コマは320×180である。1枚のテクスチャ（<see cref="SheetPath"/>）に左上から右へ並べる。並びとコマの数と言葉を出し切る秒は<see cref="AssetPath"/>のアセットに書く。
     /// 葉の揺れは庭の時計に合わせて撮る。同じ場面を同じ値でもう一度撮った時の違いは葉の縁の画素だけになる。
@@ -65,6 +66,28 @@ namespace HalfAware.EditorTools
 
         /// <summary>影が外れきった時の縁の光の強さ。場面6の強さに掛ける。静止画の三枚目は縁の光を切って撮っている</summary>
         public static float RimEnd = 0f;
+
+        /// <summary>表情を緩めるコマの数。最後のコマで緩みきる。女性が立ち止まって体を主へ向ける間に当たる。0で緩めない</summary>
+        public static int EaseFrames = 5;
+
+        /// <summary>緩みきった時の強さ。口角と瞼のずらしの寸法に掛ける。2を超えると頬に皺が出て笑顔に見える</summary>
+        public static float Ease = 1f;
+
+        /// <summary>緩みきった時に上瞼を下げる寸法と下瞼を上げる寸法。m</summary>
+        public static float LidDown = 0.0012f, LidUp = 0.0012f;
+
+        /// <summary>
+        /// 緩みきった時に口角を上げる寸法と外へ広げる寸法。m。場面10の片割れが名を呼ぶ所（BuildVillageReunionの表情のずらし）の2倍である。
+        /// 庭の女性は素の口角が下がっている。片割れと同じ寸法では口が水平になるだけで険しさが残る
+        /// </summary>
+        const float CornerUp = 0.0036f, CornerOut = 0.002f;
+
+        /// <summary>表情を緩める時にずらすボーン。口角の左右、上瞼の左右、下瞼の左右の順</summary>
+        static readonly string[] FaceNames =
+        {
+            "Bip01 LMouthCorner", "Bip01 RMouthCorner", "Bip01 LEyeBlinkTop", "Bip01 REyeBlinkTop",
+            "Bip01 LEyeBlinkBottom", "Bip01 REyeBlinkBottom",
+        };
 
         /// <summary>一歩の秒。3歩で人の動きの1コマになる</summary>
         const float Dt = PersonMotion.Tick / 3f;
@@ -179,6 +202,8 @@ namespace HalfAware.EditorTools
             motion.Blinks = false;
             motion.Restart();
             GameObject eyeGo = null, lampGo = null;
+            Transform[] faceBones = null;
+            Vector3[] faceRest = null;
             try
             {
                 motion.Late();
@@ -187,8 +212,13 @@ namespace HalfAware.EditorTools
                 var an = motion.GetComponentInChildren<Animator>();
                 var head = an != null && an.isHuman ? an.GetBoneTransform(HumanBodyBones.Head) : null;
                 if (head == null) { sb.AppendLine(Problem + "女性の頭のボーンが無い"); return 0f; }
+                faceBones = FaceBones(head, sb);
+                faceRest = new Vector3[faceBones.Length];
+                for (var i = 0; i < faceBones.Length; i++) if (faceBones[i] != null) faceRest[i] = faceBones[i].localPosition;
+                var faceShift = FaceShift(faceBones);
 
                 var facing = false;
+                var soft = 0f;
                 Action<bool> step = press =>
                 {
                     d.Step(Dt, press);
@@ -203,6 +233,8 @@ namespace HalfAware.EditorTools
                     }
                     motion.Step(Dt);
                     motion.Late();
+                    // 人の動きは瞼を毎回素の位置へ書く。その後でずらす
+                    Place(faceBones, faceRest, faceShift, soft);
                     if (hose != null) hose.Refresh();
                     d.Mouth();
                     Physics.SyncTransforms();
@@ -242,6 +274,7 @@ namespace HalfAware.EditorTools
                     var reveal = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(RevealFrom, RevealTo, along));
                     var close = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(CloseFrom, CloseTo, along));
                     var shade = Mathf.Lerp(shadeAtCut, ShadeEnd, reveal);
+                    soft = Ease * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(frames - 1 - EaseFrames, frames - 1, i));
                     if (i > 0)
                     {
                         // 影と縁の光と口元の灯りは演出の値を書き替えてから進める。色と灯りは演出が自分で書く
@@ -276,9 +309,9 @@ namespace HalfAware.EditorTools
                         int loose;
                         small = TitleShots.Shrink(big, out loose);
                         cells.Add(small.GetPixels32());
-                        sb.AppendFormat("コマ {0:00}: 庭 {1:0.00} 秒・顔まで {2:0.00} m（上から見て {3:0.00} m）・撮る目から顔まで {4:0.00} m・影 {5:0.00}・顔の灯り {6:0.00}・{7}・体と主の向きの差 {8:0} 度・3×3が揃っていない塊 {9}",
+                        sb.AppendFormat("コマ {0:00}: 庭 {1:0.00} 秒・顔まで {2:0.00} m（上から見て {3:0.00} m）・撮る目から顔まで {4:0.00} m・影 {5:0.00}・顔の灯り {6:0.00}・{7}・体と主の向きの差 {8:0} 度・表情の緩み {10:0.00}・3×3が揃っていない塊 {9}",
                             i, d.Garden, d.Apart, new Vector2(face.x - eye.x, face.z - eye.z).magnitude, Vector3.Distance(eyeGo.transform.position, eyes), d.Shade, lamp.intensity, motion.Current,
-                            Mathf.Abs(Mathf.DeltaAngle(motion.Body.eulerAngles.y, Yaw(motion.Body.position, eye))), loose).AppendLine();
+                            Mathf.Abs(Mathf.DeltaAngle(motion.Body.eulerAngles.y, Yaw(motion.Body.position, eye))), loose, soft).AppendLine();
                         if (dir != null && (i == 0 || i == frames - 1 || i % 6 == 0))
                             CheckDiveSky.Save(big, Path.Combine(dir, "reel_" + i.ToString("00") + ".png"));
                     }
@@ -294,9 +327,55 @@ namespace HalfAware.EditorTools
             {
                 if (eyeGo != null) Object.DestroyImmediate(eyeGo);
                 if (lampGo != null) Object.DestroyImmediate(lampGo);
+                if (faceBones != null && faceRest != null) Place(faceBones, faceRest, null, 0f);
                 // 再生の外では人の動きのグラフが場面を閉じても残る。ここで閉じる
                 motion.Close();
             }
+        }
+
+        /// <summary>表情を緩める時にずらすボーンを<see cref="FaceNames"/>の順に探す。無いボーンは一覧に書いて飛ばす</summary>
+        static Transform[] FaceBones(Transform head, StringBuilder sb)
+        {
+            var bones = new Transform[FaceNames.Length];
+            foreach (var t in head.GetComponentsInChildren<Transform>(true))
+            {
+                var at = Array.IndexOf(FaceNames, t.name);
+                if (at >= 0 && bones[at] == null) bones[at] = t;
+            }
+            for (var i = 0; i < bones.Length; i++)
+                if (bones[i] == null) sb.AppendLine("顔のボーンが無い。このボーンはずらさない: " + FaceNames[i]);
+            return bones;
+        }
+
+        /// <summary>
+        /// 緩みきった時のずらしをボーンの親から見た向きで返す。顔の上と外は口角と上瞼の並びから決めるので頭が傾いていても同じ形になる。
+        /// 口角か上瞼が無い時は何もずらさない
+        /// </summary>
+        static Vector3[] FaceShift(Transform[] bones)
+        {
+            var shift = new Vector3[bones.Length];
+            if (bones[0] == null || bones[1] == null || bones[2] == null || bones[3] == null) return shift;
+            var mouth = (bones[0].position + bones[1].position) * 0.5f;
+            var side = (bones[1].position - bones[0].position).normalized;
+            var up = (bones[2].position + bones[3].position) * 0.5f - mouth;
+            up = (up - Vector3.Dot(up, side) * side).normalized;
+            for (var i = 0; i < bones.Length; i++)
+            {
+                if (bones[i] == null) continue;
+                Vector3 moved;
+                if (i < 2) moved = up * CornerUp + side * ((i == 0 ? -1f : 1f) * CornerOut);
+                else if (i < 4) moved = -up * LidDown;
+                else moved = up * LidUp;
+                shift[i] = bones[i].parent.InverseTransformVector(moved);
+            }
+            return shift;
+        }
+
+        /// <summary>顔のボーンを素の位置からずらしのweight倍だけ動かした所へ置く。shiftが無ければ素の位置へ戻す</summary>
+        static void Place(Transform[] bones, Vector3[] rest, Vector3[] shift, float weight)
+        {
+            for (var i = 0; i < bones.Length; i++)
+                if (bones[i] != null) bones[i].localPosition = shift != null ? rest[i] + shift[i] * weight : rest[i];
         }
 
         /// <summary>fromからtoへの水平の向き。度</summary>
