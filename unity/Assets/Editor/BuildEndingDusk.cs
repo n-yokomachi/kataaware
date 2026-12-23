@@ -129,12 +129,7 @@ namespace HalfAware.EditorTools
             PavedRoad(s, 2.2f);
             // 左。石垣と林
             Strip(s, -1, 2.15f, 3.45f, VergeY, Swatch.Grass);
-            for (var z = 0f; z < TileLength - 0.01f; z += 1.25f)
-            {
-                var high = s.Range(0.95f, 1.12f);
-                s.paint.Box(new Vector3(-3.7f, VergeY + high * 0.5f, z + 0.625f), new Vector3(0.6f, high, 1.26f), s.Range(-1.5f, 1.5f),
-                    Swatch.Slate, s.Next() < 0.5f ? Swatch.Slate : Swatch.GraniteDark);
-            }
+            DryWall(s, new Vector3(-3.7f, 0f, 0f), new Vector3(-3.7f, 0f, TileLength), z => VergeY, true);
             Strip(s, -1, 3.95f, 48f, FloorY, Swatch.Floor);
             for (var z = s.Next(); z < TileLength; z += s.Range(0.6f, 1.2f))
             {
@@ -158,12 +153,10 @@ namespace HalfAware.EditorTools
             for (var z = s.Next() * 3f; z < TileLength; z += s.Range(3f, 5f))
                 Plant(s.farm, s.Next() < 0.5f ? F.Oak : F.Beech, new Vector3(-s.Range(26f, 36f), FloorY - 0.5f, z), s.Range(1.6f, 2.2f), s.Next() * 180f, Vector3.zero);
 
-            // 右。草の縁、小石の浜、水
+            // 右。草の縁、小石の浜。湖の面は遠景の入れ物に置く（Water）
             Strip(s, 1, 2.15f, 4.2f, VergeY, Swatch.Grass);
             s.paint.Quad(new Vector3(4.15f, VergeY, TileLength), new Vector3(Shore + 0.4f, LakeY - 0.1f, TileLength),
                 new Vector3(Shore + 0.4f, LakeY - 0.1f, 0f), new Vector3(4.15f, VergeY, 0f), Swatch.Sand);
-            s.water.Patch(new Vector3(Shore, LakeY, TileLength), new Vector3(900f, LakeY, TileLength), new Vector3(900f, LakeY, 0f), new Vector3(Shore, LakeY, 0f),
-                new Vector2(Shore / 8f, 5f), new Vector2(900f / 8f, 5f), new Vector2(900f / 8f, 0f), new Vector2(Shore / 8f, 0f));
             for (var z = s.Next(); z < TileLength; z += s.Range(0.7f, 1.3f))
                 Plant(s.farm, s.Next() < 0.6f ? F.Tuft : F.Grass, new Vector3(s.Range(2.3f, 4.0f), VergeY, z), s.Range(0.7f, 1.0f), s.Next() * 180f, new Vector3(-0.1f, 0f, 0f));
             // ヨシとガマの群れ。浅い所に、切れ目を空けて
@@ -220,13 +213,13 @@ namespace HalfAware.EditorTools
         // ---- 遠景 --------------------------------------------------------------------------
 
         /// <summary>
-        /// 帯 6 の遠景。夕日を受けた畑の斜面と、前の左の低い所の沈みかけた日の円（幹のあいだから覗く）
+        /// 帯 6 の遠景。夕日を受けた畑の斜面。沈みかけた日の円は、日の方の靄（<see cref="Air"/>）が前の左の低い所に描く
         /// </summary>
-        static void DuskBackdrop(Paint p, Paint glow, Bank trees, System.Random rnd)
+        static void DuskBackdrop(Paint p, Bank trees, System.Random rnd)
         {
-            var az = Fields(-100f, 100f, 9f, 0.6f, rnd);
+            var az = Fields(-FrontEdge, FrontEdge, 9f, 0.6f, rnd);
             var us = Fields(0f, 1f, 0.18f, 0.02f, rnd);
-            Hillside(p, az, us, 395f, (a, u, e) =>
+            FieldHills(p, az, us, 9f, 0.6f, (a, u, e) =>
             {
                 var d = Mathf.Min(170f, e * Mathf.Abs(Mathf.Sin(a * Mathf.Deg2Rad)));
                 var edge = 6f * (1f - Mathf.Exp(-Mathf.Pow(Mathf.Max(0f, d - 9f) / 60f, 2f)));
@@ -245,39 +238,6 @@ namespace HalfAware.EditorTools
                 for (var q = 0; q < 3; q++)
                     Plant(trees, (q & 1) == 0 ? F.Oak : F.Beech, at + new Vector3((float)rnd.NextDouble() * 12f - 6f, -1f, (float)rnd.NextDouble() * 12f - 6f), 2.4f, (float)rnd.NextDouble() * 180f, Vector3.zero);
             }
-            // 沈みかけた日。日の差す向き（DuskBeech の aim の逆）の、少し下
-            Disc(glow, -30f, 6.5f, 300f, 7f, Swatch.Dusk);
-        }
-
-        /// <summary>半径 radius の円弧（方位 from〜to）に、高さ y0〜y1 の帯を立てる。原点を向く</summary>
-        static void Glow(Paint glow, float radius, float from, float to, float y0, float y1, Swatch col)
-        {
-            const int n = 36;
-            for (var i = 0; i < n; i++)
-            {
-                var a0 = Mathf.Lerp(from, to, i / (float)n) * Mathf.Deg2Rad;
-                var a1 = Mathf.Lerp(from, to, (i + 1) / (float)n) * Mathf.Deg2Rad;
-                var d0 = new Vector3(Mathf.Sin(a0), 0f, Mathf.Cos(a0)) * radius;
-                var d1 = new Vector3(Mathf.Sin(a1), 0f, Mathf.Cos(a1)) * radius;
-                var mid = (d0 + d1) * 0.5f;
-                Face4(glow, d0 + Vector3.up * y0, d1 + Vector3.up * y0, d1 + Vector3.up * y1, d0 + Vector3.up * y1, -mid, col);
-            }
-        }
-
-        /// <summary>方位 deg・高さ elev（度）・隔たり dist の、原点を向く円（半径 radius）</summary>
-        static void Disc(Paint glow, float deg, float elev, float dist, float radius, Swatch col)
-        {
-            var dir = Quaternion.Euler(-elev, deg, 0f) * Vector3.forward;
-            var centre = dir * dist;
-            var right = Vector3.Cross(Vector3.up, dir).normalized;
-            var up = Vector3.Cross(dir, right).normalized;
-            const int n = 20;
-            for (var i = 0; i < n; i++)
-            {
-                var a0 = 2f * Mathf.PI * i / n;
-                var a1 = 2f * Mathf.PI * (i + 1) / n;
-                glow.Tri(centre, centre + (right * Mathf.Cos(a1) + up * Mathf.Sin(a1)) * radius, centre + (right * Mathf.Cos(a0) + up * Mathf.Sin(a0)) * radius, col);
-            }
         }
 
         /// <summary>
@@ -286,15 +246,12 @@ namespace HalfAware.EditorTools
         /// </summary>
         static void LakeBackdrop(Paint p, Paint glow, System.Random rnd)
         {
-            // 地平の明るみ。月明かりの靄で、地平の近くの空は天頂より明るい。丘の影はこの明るみに対して黒く立つ
-            // （明るみが無いと、丘は霧の色に溶けて空と見分けられなかった）
-            Glow(glow, 398f, -20f, 180f, -2f, 26f, Swatch.NightGlow);
-            Glow(glow, 398f, -20f, 180f, 26f, 60f, Swatch.NightGlowHigh);
-            Ridge(p, rnd, 395f, -10f, 175f, 30f, 70f, Swatch.HillNight3, -20f);
-            Ridge(p, rnd, 330f, 0f, 170f, 20f, 52f, Swatch.HillNight2, -20f);
-            Ridge(p, rnd, 262f, 5f, 165f, 10f, 36f, Swatch.HillNight, -20f);
+            // 丘の影の後ろの地平の明るみは、空の靄（Air）が描く
+            Ridge(p, rnd, 395f, -10f, 175f, 30f, 70f, Swatch.HillNight3, -20f, false, 22f);
+            Ridge(p, rnd, 330f, 0f, 170f, 20f, 52f, Swatch.HillNight2, -20f, false, 16f);
+            Ridge(p, rnd, 262f, 5f, 165f, 10f, 36f, Swatch.HillNight, -20f, false, 14f);
             // 丘の影の手前の縁（湖の向こう岸）に沿った、水際の暗い林の帯
-            Ridge(p, rnd, 250f, 5f, 165f, 3f, 9f, Swatch.HillNight, LakeY - 0.5f);
+            Ridge(p, rnd, 250f, 5f, 165f, 3f, 9f, Swatch.HillNight, LakeY - 0.5f, false, 5f);
             for (var i = 0; i < 14; i++)
             {
                 var deg = Mathf.Lerp(12f, 150f, (float)rnd.NextDouble());
@@ -313,8 +270,10 @@ namespace HalfAware.EditorTools
                     Face4(glow, p0 - side, p0 + side, p1 + side, p1 - side, Vector3.up, Swatch.LampDim);
                 }
             }
-            Moon(glow, rnd);
+            Moon(glow);
             Stars(glow, rnd);
+            // 左の林の奥の丘。無いと、幹の間に地平の空の明るみが点々と覗く
+            Ridge(p, rnd, 330f, -150f, 4f, 12f, 30f, Swatch.HillNight2, -20f, false, 10f);
         }
     }
 }

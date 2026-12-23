@@ -577,6 +577,7 @@ namespace HalfAware.EditorTools.Rocketbox
                 var k = FaceFrom.Look();
                 k.blackenKnit = BodyFrom.Look().blackenKnit;
                 k.matchSkin = FaceFrom != BodyFrom;
+                if (BodyFrom == Sports02) k.pantsMid = 44f;
                 if (IsHairSwap)
                 {
                     // 顔の人の頭皮は別の人の髪の下地になるので一色にし、元の前髪の影を額から消す

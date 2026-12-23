@@ -25,6 +25,7 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
+    - _Catch: 0.6
     - _Creep: 0.7
     - _Fall: 0.18
     - _Fan: 0.14

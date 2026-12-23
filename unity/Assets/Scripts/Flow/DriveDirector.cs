@@ -194,6 +194,8 @@ namespace HalfAware
         int band = -1;
         /// <summary>景色を並べてある帯。黒へ入った時点で次へ進む</summary>
         int shown = -1;
+        /// <summary>いま見えている景色の帯。乗る前は -1。色の戻り方（<see cref="LostColor"/>）が読む</summary>
+        public int Shown { get { return shown; } }
         bool aboard;
         /// <summary>乗り込みの最中。aboard はこの一連が終わってから立てる</summary>
         bool boarding;

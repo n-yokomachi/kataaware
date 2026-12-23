@@ -348,9 +348,12 @@ namespace HalfAware.EditorTools
             bounce.spotAngle = 165f;
             bounce.innerSpotAngle = 90f;
 
-            // 玄関。開いた戸の白い外の光がここまでは届いている
-            Lamp(place, "HallGlow", LightType.Point, new Vector3(-2.15f, 1.7f, -1.95f),
-                Vector3.zero, new Color(0.90f, 0.94f, 1f), 4.0f, 5.0f);
+            // 玄関。開いた戸の白い外の光がここまでは届いている。
+            // 顔の高さの点の灯りにすると、送り出す妻（1.2 m 先）の顔だけが白く飛んだ。戸の上から下へ向けて広げる
+            var hall = Lamp(place, "HallGlow", LightType.Spot, new Vector3(-2.15f, 2.3f, -2.05f),
+                new Vector3(90f, 0f, 0f), new Color(0.90f, 0.94f, 1f), 5.0f, 5.5f);
+            hall.spotAngle = 165f;
+            hall.innerSpotAngle = 90f;
             // 階段の上。二階の窓から落ちてくる朝の光。上がるほど明るく、廊下は暗がりのまま
             Lamp(place, "StairGlow", LightType.Point, new Vector3(1.9f, 4.4f, -3.6f),
                 Vector3.zero, new Color(0.84f, 0.89f, 1f), 3.0f, 5.5f);

@@ -68,6 +68,11 @@ namespace HalfAware
         /// </summary>
         static MaterialPropertyBlock paint;
 
+        /// <summary>これより弱い日射しは月明かりとみなす</summary>
+        const float MoonPower = 0.6f;
+        /// <summary>月明かりの帯で影を描く距離。m。鼻先までの 2 m と、車のすぐ脇</summary>
+        const float CarReach = 14f;
+
         /// <summary>
         /// この帯の空と灯りに差し替える。暗転の裏で呼ぶ。
         /// 明るいところで呼ぶと、時間帯が切り替わるのがそのまま見える。
@@ -100,6 +105,8 @@ namespace HalfAware
                 sunLight.transform.rotation = Quaternion.Euler(aim);
                 RenderSettings.sun = sunLight;
             }
+            // 月明かりの帯は、影の要る物が車の中と車体だけ。沿道の影は暗くて読めない
+            ShadowReach.Use(power < MoonPower ? CarReach : 0f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = mist ? FogMode.Exponential : FogMode.ExponentialSquared;
             RenderSettings.fogColor = haze;

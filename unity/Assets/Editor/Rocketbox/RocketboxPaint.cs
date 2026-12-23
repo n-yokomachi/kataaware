@@ -45,6 +45,13 @@ namespace HalfAware.EditorTools.Rocketbox
             public Color knitShine = new Color(0.085f, 0.087f, 0.098f);
             public float knitLo = 0.22f, knitHi = 0.68f, knitGamma = 1.10f;
 
+            [Header("暗いパンツの明暗を広げる（元の絵の明るさが 17〜34/255 に収まっていて、画面の量子化で皺もポケットも消える体の人）")]
+            [Tooltip("広げた後の真ん中の明るさ（0〜255。0 で何もしない）、大きな明暗の倍率、細部の倍率")]
+            public float pantsMid = 0f;
+            public float pantsBroad = 2.6f, pantsFine = 3.2f;
+            [Tooltip("掛ける色（黒に近い青みの灰）")]
+            public Color pantsCast = new Color(0.94f, 1.0f, 1.10f);
+
             [Header("服の塗り直し（パンツ・靴・中のトップス）。元の明暗を影の色から明るい色へ写す（色は sRGB）")]
             public bool recolourPants;
             public Color pantsShadow = new Color(0.010f, 0.010f, 0.012f), pantsShine = new Color(0.070f, 0.070f, 0.078f);
@@ -990,6 +997,42 @@ namespace HalfAware.EditorTools.Rocketbox
                     }
                 }
                 Recolour(px, vt, Spread(top, n), k.topShadow, k.topShine);
+            }
+        }
+
+        /// <summary>
+        /// 暗いパンツの明暗を広げる（<see cref="Look.pantsMid"/>）。明るさを、6 画素でぼかした大きな明暗と残りの細部に分け、
+        /// 別々の倍率で広げてから真ん中を持ち上げる。皺・ポケット・縫い目が、画面の量子化の段をまたぐようになる。
+        /// 場所は束ねた姿勢の足首から腰までの暗い所（靴・肌・白いシャツ・手首の時計を外す）。UV の島の外は、となりの島の中から広げる
+        /// </summary>
+        public static void PantsRelief(Color[] px, Surface s, Look k)
+        {
+            if (k.pantsMid <= 0f) return;
+            var n = s.N;
+            var w = new float[n * n];
+            var L = new float[n * n];
+            for (var i = 0; i < px.Length; i++)
+            {
+                L[i] = Lum(px[i]) * 255f;
+                if (!s.On[i]) { w[i] = -1f; continue; }
+                var p = s.P[i];
+                float h, sat, v;
+                Color.RGBToHSV(px[i], out h, out sat, out v);
+                w[i] = Smooth(0.09f, 0.12f, p.y) * Smooth(1.14f, 1.10f, p.y) * Smooth(0.30f, 0.27f, Mathf.Abs(p.x)) * Smooth(0.34f, 0.26f, v);
+            }
+            var broad = Blur(L, s.On, n, Mathf.Max(2, Mathf.RoundToInt(6 * n / 512f)));
+            var sum = 0f;
+            var cnt = 0f;
+            for (var i = 0; i < px.Length; i++) if (w[i] > 0.5f) { sum += L[i]; cnt++; }
+            var mid = sum / Mathf.Max(1f, cnt);
+            w = Spread(w, n);
+            for (var i = 0; i < px.Length; i++)
+            {
+                if (w[i] <= 0f) continue;
+                var big = s.On[i] ? broad[i] : L[i];
+                var y = Mathf.Clamp(k.pantsMid + (big - mid) * k.pantsBroad + (L[i] - big) * k.pantsFine, 14f, 140f) / 255f;
+                var c = new Color(y * k.pantsCast.r, y * k.pantsCast.g, y * k.pantsCast.b, px[i].a);
+                px[i] = Color.Lerp(px[i], c, w[i]);
             }
         }
 

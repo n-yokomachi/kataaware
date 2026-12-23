@@ -643,7 +643,7 @@ namespace HalfAware.EditorTools.Rocketbox
         static Color[] PaintBody(RocketboxPerson who, RocketboxPaint.Look look, Maps maps, RocketboxPaint.HeadResult head, out string skinNote)
         {
             skinNote = null;
-            if (!look.blackenKnit && !look.matchSkin && !look.recolourPants && !look.recolourShoes && !look.recolourTop && !look.dress) return null;
+            if (!look.blackenKnit && !look.matchSkin && !look.recolourPants && !look.recolourShoes && !look.recolourTop && !look.dress && look.pantsMid <= 0f) return null;
             int n;
             var px = ToColors(RocketboxTextures.ReadPng(who.BodySrc, out n, out n));
             if (look.blackenKnit || look.recolourPants || look.recolourShoes || look.recolourTop)
@@ -651,6 +651,7 @@ namespace HalfAware.EditorTools.Rocketbox
                 float[] knit;
                 px = RocketboxPaint.Body(px, maps.Body, look, out knit);
             }
+            RocketboxPaint.PantsRelief(px, maps.Body, look);
             if (look.dress) RocketboxPaint.Dress(px, maps.Body, look, who.LegsFrom != null ? who.LegsCut - 0.05f : 0f, 9f, false);
             if (look.matchSkin)
                 px = who.ChestFromBody

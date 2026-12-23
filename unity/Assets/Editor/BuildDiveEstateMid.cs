@@ -88,7 +88,8 @@ namespace HalfAware.EditorTools
         {
             var m = EstatePaint(name, col, smooth);
             m.EnableKeyword("_EMISSION");
-            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            // None にすると、URP のマテリアルの見直し（取り込みのたびに走る）が _EMISSION を落とす
+            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
             m.SetColor("_EmissionColor", new Color(col.r * fill, col.g * fill, col.b * fill, 1f));
             UnityEditor.EditorUtility.SetDirty(m);
             return m;

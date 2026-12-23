@@ -102,6 +102,9 @@ namespace HalfAware.EditorTools
             Color fogColor;
             float fogDensity, fogStart, fogEnd;
             Light sun;
+            DefaultReflectionMode mirrorMode;
+            Texture mirror;
+            float mirrorGain;
 
             public static Sky Read()
             {
@@ -121,6 +124,9 @@ namespace HalfAware.EditorTools
                     fogStart = RenderSettings.fogStartDistance,
                     fogEnd = RenderSettings.fogEndDistance,
                     sun = RenderSettings.sun,
+                    mirrorMode = RenderSettings.defaultReflectionMode,
+                    mirror = RenderSettings.customReflectionTexture,
+                    mirrorGain = RenderSettings.reflectionIntensity,
                 };
             }
 
@@ -140,6 +146,9 @@ namespace HalfAware.EditorTools
                 RenderSettings.fogStartDistance = fogStart;
                 RenderSettings.fogEndDistance = fogEnd;
                 RenderSettings.sun = sun;
+                RenderSettings.defaultReflectionMode = mirrorMode;
+                RenderSettings.customReflectionTexture = mirror;
+                RenderSettings.reflectionIntensity = mirrorGain;
             }
         }
 

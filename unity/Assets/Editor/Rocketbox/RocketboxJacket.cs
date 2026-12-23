@@ -2681,7 +2681,8 @@ namespace HalfAware.EditorTools.Rocketbox
             imp.sRGBTexture = !normalMap;
             imp.alphaSource = normalMap ? TextureImporterAlphaSource.None : TextureImporterAlphaSource.FromInput;
             imp.alphaIsTransparency = false;
-            imp.maxTextureSize = n;
+            // 絵は 2048 で描き、取り込みで 1024 に縮める。画面の 1/3 の解像度では見分けがつかず、容量とメモリが 1/4 になる
+            imp.maxTextureSize = Mathf.Min(n, 1024);
             imp.mipmapEnabled = true;
             imp.wrapMode = TextureWrapMode.Repeat;
             imp.SaveAndReimport();

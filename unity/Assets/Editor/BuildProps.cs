@@ -1618,9 +1618,10 @@ namespace HalfAware.EditorTools
             main.startSpeed = new ParticleSystem.MinMaxCurve(0.03f, 0.07f);
             main.startSize = new ParticleSystem.MinMaxCurve(0.09f, 0.16f);
             main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
-            // 1 粒ずつが丸く見えないよう、薄いものを数多く重ねる
+            // 1 粒ずつが丸く見えないよう、薄いものを数多く重ねる。
+            // 毎秒 5 粒・濃さ 0.17〜0.26 では間が空いて丸い粒の列に見えた。数を四倍にし、重なった所の濃さが前と同じになる薄さにする
             main.startColor = new ParticleSystem.MinMaxGradient(
-                new Color(0.82f, 0.81f, 0.78f, 0.17f), new Color(0.74f, 0.73f, 0.71f, 0.26f));
+                new Color(0.82f, 0.81f, 0.78f, 0.046f), new Color(0.74f, 0.73f, 0.71f, 0.073f));
             main.gravityModifier = new ParticleSystem.MinMaxCurve(-0.010f);
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.maxParticles = 500;
@@ -1628,7 +1629,7 @@ namespace HalfAware.EditorTools
             var em = ps.emission;
             em.enabled = true;
             // 吸っているあいだは細く燻るだけ。濃くなるのは吐いたとき
-            em.rateOverTime = 5f;
+            em.rateOverTime = 20f;
 
             var shape = ps.shape;
             shape.enabled = true;

@@ -73,11 +73,17 @@ namespace HalfAware
         /// <summary>今の帯に入ってから走った距離。帯を跨ぐと 0 に戻る。揺れがこれを位相に使う</summary>
         public float Travelled { get; private set; }
 
+        /// <summary>今出している沿道の帯の番号。乗る前は -1</summary>
+        public int Band { get; private set; } = -1;
+
         /// <summary>今出している沿道。道と同じ環に乗せるので Place が面倒を見る</summary>
         Transform dressed;
 
         /// <summary>今出している対向車。道より速い環に乗せる</summary>
         Transform rushing;
+
+        /// <summary>走った距離を水の面（HalfAware/Sea）へ渡す名前。きらめきの升目を道と一緒に流すため</summary>
+        static readonly int Road = Shader.PropertyToID("_HaRoad");
 
         readonly RoadShake bump = new RoadShake();
 
@@ -125,6 +131,7 @@ namespace HalfAware
         /// <summary>今の走行距離で、道と沿道と対向車を並べ直す</summary>
         public void Place()
         {
+            Shader.SetGlobalFloat(Road, Travelled);
             for (var i = 0; i < tiles.Length; i++) Slide(tiles[i], i, tiles.Length, Travelled);
             // 沿道は出ている帯のぶんだけ。道と同じ環に乗せるので、道との継ぎ目がずれない
             if (dressed != null)
@@ -156,6 +163,7 @@ namespace HalfAware
         /// <summary>which 番目の帯の沿道と対向車だけ出す。-1 でどれも出さない</summary>
         public void Dress(int which)
         {
+            Band = which;
             dressed = Only(roadsides, which);
             rushing = Only(oncoming, which);
         }

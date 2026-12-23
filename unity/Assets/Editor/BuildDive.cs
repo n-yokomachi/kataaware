@@ -86,6 +86,12 @@ namespace HalfAware.EditorTools
             Panel(root);
             Wire(root, roster, places, takes);
             Register();
+            // 光の筋・線路脇の灯り・映り込み（BuildDiveLight.cs）。空の並びが決まってから撮る
+            ShadowReachKit.Give(root.gameObject, 50f, 4);
+            DiveAir(places);
+            var train = places.Find(DiveIds.Train);
+            if (train != null) TrainPass(train);
+            ShootDiveMirrors(root);
 
             var scene = EditorSceneManager.GetActiveScene();
             EditorSceneManager.MarkSceneDirty(scene);
@@ -709,6 +715,7 @@ namespace HalfAware.EditorTools
                 else if (id == DiveIds.Kitchen) each = KitchenPlaceSky(places.Find(id));
                 else if (id == DiveIds.Classroom) each = ClassroomPlaceSky(places.Find(id));
                 else each = PlainSky(Skies[i]);
+                each.reach = ReachOf(id);
                 WriteSky(sky.GetArrayElementAtIndex(i), each);
             }
             Fill(dso.FindProperty("takes"), Numbered(takes, roster.Count));
@@ -747,6 +754,7 @@ namespace HalfAware.EditorTools
             at.FindPropertyRelative("ambientEquator").colorValue = sky.ambientEquator;
             at.FindPropertyRelative("ambientGround").colorValue = sky.ambientGround;
             at.FindPropertyRelative("sun").objectReferenceValue = sky.sun;
+            at.FindPropertyRelative("reach").floatValue = sky.reach;
         }
 
         /// <summary>場所の環境音のファイルの名前（<c>Assets/Audio/Dive/</c> の下）。年寄りの耳の音は後ろに Dull を付けた名前</summary>

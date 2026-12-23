@@ -1,0 +1,155 @@
+// 計測用の書き出し（WebBuild.Bench）を Chrome で開き、自動で通しプレイする（Scripts/Bench/AutoPlay.cs と WebPlay.cs）。
+//   node play.mjs --build <書き出しの場所> --out <保存の場所> [--play Title] [--stop Connect] [--cut 7] [--size 1920x1080] [--kbps 8000] [--timeout 5400] [--chrome <path>]
+// --play 始める場面（SceneMenu の一覧の名。Title なら頭から）／--stop この場面へ入ったら終わる／--cut 渡る人数／--kbps 0 で録画をしない
+// カーソルを掴むには本物のクリックが要るので、窓を出して動かす。音は鳴らさず録画にだけ入れる。
+// 保存する物: play.log（操作と字幕とエラー）、play.md（場面ごとの速さと止まったフレーム）、<順番_場面>.webm、<番号_場面_きっかけ>.jpg、sheet-<番号>.jpg（絵の一覧）
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright-core";
+import { serve } from "./serve.mjs";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const option = {};
+for (let i = 2; i + 1 < process.argv.length; i += 2) option[process.argv[i].slice(2)] = process.argv[i + 1];
+const [width, height] = String(option.size || "1920x1080").split("x").map(Number);
+const out = path.resolve(option.out || "web-play-out");
+fs.mkdirSync(out, { recursive: true });
+
+const server = await serve(option.build);
+const browser = await chromium.launch({
+  channel: option.chrome ? undefined : "chrome",
+  executablePath: option.chrome || undefined,
+  headless: false,
+  args: [
+    "--ignore-gpu-blocklist",
+    "--enable-gpu",
+    "--autoplay-policy=no-user-gesture-required",
+    "--mute-audio",
+    // 窓が隠れても、フレームと時計を止めない
+    "--disable-background-timer-throttling",
+    "--disable-backgrounding-occluded-windows",
+    "--disable-renderer-backgrounding",
+    ...(process.platform === "win32" ? ["--use-angle=d3d11"] : []),
+  ],
+});
+const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
+await page.exposeBinding("__save", (_, name, data, more) => {
+  const file = path.join(out, path.basename(name));
+  if (more) fs.appendFileSync(file, Buffer.from(data, "base64"));
+  else fs.writeFileSync(file, Buffer.from(data, "base64"));
+});
+await page.addInitScript({ path: path.join(here, "hook.js") });
+await page.addInitScript(`window.__record = { kbps: ${Number(option.kbps ?? 8000)} };`);
+await page.addInitScript({ path: path.join(here, "record.js") });
+
+const log = fs.createWriteStream(path.join(out, "play.log"));
+const problems = [];
+let finish;
+const finished = new Promise((done) => (finish = done));
+let clicked = 0;
+let last = Date.now();
+page.on("console", (m) => {
+  const text = m.text();
+  if (text.startsWith("[PLAY] ")) {
+    last = Date.now();
+    const what = text.slice(7);
+    if (what === "click") {
+      // 続けて頼まれても、一度押したら掛かるのを待つ
+      if (Date.now() - clicked < 2000) return;
+      clicked = Date.now();
+      page.mouse.click(width / 2, height / 2).catch(() => {});
+      return;
+    }
+    if (what.startsWith("done")) finish(what);
+    if (what.startsWith("shot ")) return;
+    log.write(what.replace(/^log /, "") + "\n");
+    if (what.includes("!!")) problems.push(what.replace(/^log /, ""));
+    if (what.includes("== scene") || what.includes("!!")) console.log(what);
+  } else if (m.type() === "error" || m.type() === "warning") {
+    log.write("console " + m.type() + ": " + text + "\n");
+    problems.push(m.type() + ": " + text);
+  }
+});
+page.on("pageerror", (e) => {
+  log.write("pageerror: " + e.message + "\n");
+  problems.push("pageerror: " + e.message);
+});
+page.on("crash", () => finish("落ちた"));
+
+const query = ["play=" + (option.play || "Title")];
+for (const key of ["stop", "cut"]) if (option[key]) query.push(key + "=" + option[key]);
+await page.goto("http://127.0.0.1:" + server.address().port + "/?" + query.join("&"));
+await page.bringToFront();
+// ログが 3 分途切れたら止まったとみなす
+const watch = setInterval(() => {
+  if (Date.now() - last > 180000) finish("ログが途切れた");
+}, 5000);
+const limit = setTimeout(() => finish("時間切れ"), Number(option.timeout || 5400) * 1000);
+const end = await finished;
+clearInterval(watch);
+clearTimeout(limit);
+
+let bench = null;
+if (end !== "落ちた") {
+  await page.evaluate(() => window.__flush());
+  bench = await page.evaluate(() => {
+    const { shots, programs, ...rest } = window.__bench;
+    return { ...rest, prepared: window.preparedShaders };
+  });
+}
+
+// 絵の一覧。横 5 枚・縦 6 枚ずつ
+const pictures = fs.readdirSync(out).filter((f) => /^\d{4}_.*\.jpg$/.test(f)).sort();
+const table = await browser.newPage();
+for (let from = 0, n = 1; from < pictures.length; from += 30, n++) {
+  const part = pictures.slice(from, from + 30).map((f) => ({ name: f.slice(0, -4), url: "data:image/jpeg;base64," + fs.readFileSync(path.join(out, f)).toString("base64") }));
+  const sheet = await table.evaluate(async (part) => {
+    const w = 384, h = 216;
+    const c = document.createElement("canvas");
+    c.width = w * 5;
+    c.height = (h + 16) * Math.ceil(part.length / 5);
+    const g = c.getContext("2d");
+    g.fillStyle = "#000";
+    g.fillRect(0, 0, c.width, c.height);
+    g.font = "12px sans-serif";
+    for (const [i, p] of part.entries()) {
+      const image = new Image();
+      image.src = p.url;
+      await image.decode();
+      const x = (i % 5) * w, y = Math.floor(i / 5) * (h + 16);
+      g.drawImage(image, x, y + 16, w, h);
+      g.fillStyle = "#fff";
+      g.fillText(p.name, x + 4, y + 12);
+    }
+    return c.toDataURL("image/jpeg", 0.85);
+  }, part);
+  fs.writeFileSync(path.join(out, `sheet-${String(n).padStart(2, "0")}.jpg`), Buffer.from(sheet.split(",")[1], "base64"));
+}
+await browser.close();
+server.close();
+log.end();
+
+const at = (a, p) => (a.length ? [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * p))] : NaN);
+const lines = [`終わり: ${end}`];
+if (bench) {
+  lines.push(`GPU: ${bench.gpu}、${width}×${height}、録画 ${Number(option.kbps ?? 8000)} kbps`);
+  if (bench.prepared && bench.prepared.total) lines.push(`先に用意したシェーダー: ${bench.prepared.total} 組のうち、使った物 ${bench.prepared.used}、合わずにその場でコンパイルした物 ${bench.prepared.missed}`);
+  lines.push("", "| 場面 | 秒 | fps（中央） | フレームの間隔 95% ms | 33 ms 超え | 100 ms 超え | 一番長い ms | CPU 中央 ms | GPU 中央 ms | ドローコール中央 | ドローコール最大 |",
+    "|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|");
+  for (const r of bench.results) {
+    const long = r.gap.reduce((a, b) => Math.max(a, b), 0);
+    const most = r.draws.reduce((a, b) => Math.max(a, b), 0);
+    lines.push(`| ${r.name} | ${(r.gap.reduce((a, b) => a + b, 0) / 1000).toFixed(0)} | ${(1000 / at(r.gap, 0.5)).toFixed(0)} | ${at(r.gap, 0.95).toFixed(1)} | ${r.gap.filter((g) => g > 33.5).length} | ${r.gap.filter((g) => g > 100).length} | ${long.toFixed(0)} | ${at(r.cpu, 0.5).toFixed(2)} | ${at(r.gpu, 0.5).toFixed(2)} | ${at(r.draws, 0.5)} | ${most} |`);
+  }
+  const kinds = ["compile", "link", "status", "texture", "buffer", "draw", "wait"];
+  lines.push("", "| 100 ms を超えたフレーム | 場面の頭からの秒 | ms | コンパイル | リンク | 結果待ち | テクスチャ | バッファ | 描く命令 | 同期待ち |", "|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|");
+  let place = "起動", began = 0;
+  for (const m of bench.marks) {
+    if (m.phase === "begin") { place = m.name; began = m.at; }
+    if (m.phase === "long") lines.push(`| ${place} | ${((m.at - began) / 1000).toFixed(1)} | ${m.ms.toFixed(0)} | ${kinds.map((k) => ((m.spent && m.spent[k]) || { ms: 0 }).ms.toFixed(0)).join(" | ")} |`);
+  }
+}
+lines.push("", `問題 ${problems.length} 件`, ...[...new Set(problems)].slice(0, 80).map((p) => "- " + p.replace(/\s+/g, " ").slice(0, 300)));
+fs.writeFileSync(path.join(out, "play.md"), lines.join("\n") + "\n");
+console.log(lines.join("\n"));

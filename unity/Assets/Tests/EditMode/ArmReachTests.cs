@@ -168,6 +168,31 @@ namespace HalfAware.Tests
         }
 
         [Test]
+        public void UntwistWorksOnAMirroredBody()
+        {
+            ArmReach.Rest rest;
+            var c = Chain(out rest);
+            var holder = new GameObject("mirrored").transform;
+            try
+            {
+                holder.localScale = new Vector3(-1f, 1f, 1f);
+                c[0].SetParent(holder, false);
+                c[2].localRotation = Quaternion.AngleAxis(80f, Vector3.down);
+                var fingers = c[2].TransformPoint(new Vector3(0.03f, -0.1f, 0.05f));
+                ArmReach.Untwist(c[1], c[2], rest, 0.5f);
+                float forearm, wrist;
+                ArmReach.Twists(c[1], c[2], rest, out forearm, out wrist);
+                Assert.AreEqual(40f, forearm, 0.5f, "根の x を裏返した体でも、前腕が半分持つ");
+                Assert.AreEqual(40f, wrist, 0.5f, "根の x を裏返した体でも、手首に半分残る");
+                Assert.Less(Vector3.Distance(fingers, c[2].TransformPoint(new Vector3(0.03f, -0.1f, 0.05f))), 1e-4f, "指の位置は変わらない");
+            }
+            finally
+            {
+                Object.DestroyImmediate(holder.gameObject);
+            }
+        }
+
+        [Test]
         public void CarryReachesEachEndWithItsOwnWrist()
         {
             ArmReach.Rest rest;

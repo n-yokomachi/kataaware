@@ -350,23 +350,26 @@ namespace HalfAware.EditorTools
                     // 地平が空より明るいという逆さまの絵になっていた。靄がいちばん厚いのは
                     // 視線が水平に近いところで、そこは空も畑も同じ白へ寄るのが正しい。
                     //
-                    // 濃さのままになるのは 0.26（15 度）。屋根に切られた窓は上が 21 度なので、
-                    // 見上げた先には深い青が残り、稜線のあたりだけが靄で白く抜ける。
+                    // 濃さのままになるのは 0.42（25 度）。屋根に切られた窓は上が 21 度なので、
+                    // 見えている空は地平の靄の色から淡い青へ、ずっと移り変わっていく。
+                    // 0.26（15 度）で (0.45, 0.58, 0.81) まで上げると、昼の空の濃い青が目の前に広がった。
+                    // 独白は「まだ薄青い高い空」なので、青そのものも淡くする
                     //
                     // **雲より先に塗る。** 並び順は距離で決まり、この板（26 m）は雲（88 / 155 m）
                     // より手前になるので、放っておくと青が雲の上に乗って千切れ雲が沈む
                     if (high != null)
                         Deck(band, "High", high, 26f, 680f, 0.0008f,
-                            new Color(0.400f, 0.520f, 0.800f, 1f), 0.085f, 0.26f, Vector2.zero, 2940);
+                            new Color(0.560f, 0.670f, 0.810f, 1f), 0.085f, 0.42f, Vector2.zero, 2940);
                     // 千切れ雲。二層に分けるのは、遠近だけでは高さが出ないため。
                     // 別々の速さで流れる二枚が重なって初めて「高い空」に見える。
                     // **絵の刻みは粗く取る。** 細かく繰り返すと、浅い角度で見たときに
                     // 雲ではなく空に散った点々になる。1 枚がおよそ 160 m になる刻みにしてある
                     Deck(band, "Torn0", torn, 88f, 680f, 0.0062f,
-                        new Color(1f, 1f, 1f, 0.90f), 0.135f, 0.42f, new Vector2(0.0016f, 0.0006f));
+                        new Color(1f, 0.97f, 0.91f, 0.90f), 0.135f, 0.42f, new Vector2(0.0016f, 0.0006f));
                     Deck(band, "Torn1", torn, 155f, 680f, 0.0034f,
                         new Color(0.94f, 0.96f, 1f, 0.55f), 0.232f, 0.58f, new Vector2(0.0008f, 0.0003f));
                     LoneTree(band);
+                    MorningLight(band);
                 }
                 // 三日月。**倫敦の市街に出す。**
                 //
@@ -627,7 +630,7 @@ namespace HalfAware.EditorTools
         /// 置く場所は霧の届く 100〜200 m に留める。帯 4 の霧（0.0080）では
         /// 250 m より先は何も見えないので、本当に遠くへは置けない。
         ///
-        /// **左に立てる。** 日は後ろ寄りの右（方位 298 度）から差すので、こちらから見える面は
+        /// **左に立てる。** 日は右の真横から差すので、こちらから見える面は
         /// 左に立てたときだけ日を受ける。右に置くと、通り過ぎるあいだ陰の側しか見えない。
         ///
         /// 空の入れ物に入れておけば、帯の出し分け（DriveDirector.ShowSky）に連れて
@@ -635,59 +638,17 @@ namespace HalfAware.EditorTools
         /// </summary>
         static void LoneTree(Transform band)
         {
-            var mesh = Shape("LoneTree", 0.25f, b =>
+            // 樹冠は葉の絵の札を交差させて作る。箱を重ねた塊では、靄の中で茸か給水塔に見えた。
+            // 大きい木の両脇に小さい樹冠を寄せて、左右が揃わない一本の広い木にする
+            var mesh = Shape("LoneTree", 1f, b =>
             {
-                var rnd = new System.Random(8831);
-                // 幹。**短く太く。** 樹冠の裾（4 m あたり）のすぐ上までしか要らない。
-                //
-                // 細い幹の上に樹冠を高く載せると、地平では茸か給水塔に見える。
-                // 遠くの一本木で目に入るのは樹冠の塊で、幹は足元に少し覗くだけ。
-                // 樹冠の中まで通しておくのは、隙間が空くと樹冠が宙に浮くため
-                b.Box(new Vector3(0f, 3.5f, 0f), new Vector3(2.6f, 7.0f, 2.6f));
-                // 樹冠。**丸い塊を重ねて作る。** 一つの箱では、靄に沈んでも箱のままに見える。
-                // 大きさと位置をばらしながら 10 個重ねると、縁が凸凹して樹冠の丸みが出る。
-                //
-                // **天へ向かって細らせる。** 上まで同じ幅で積んだら、幹の上に板が載った
-                // 給水塔になった。いちばん広いところを裾寄り（下から三分の一）に置いて、
-                // そこから上へ窄めると、枝を張った広葉樹の形になる。
-                //
-                // **細らせるのは形のためだけではない。** 地平の空は靄の白（仰角 5 度まで）で、
-                // そこから上は空の板が青を混ぜはじめる（15 度で青のまま）。霧が 6 割掛かる
-                // 距離では木の色は 0.75 より暗くならないので、青い空を背にした部分は
-                // 木の方が明るくなって形が読めない。天を細らせておけば、そこは
-                // 「靄へ溶けていく穂先」として収まる。太いまま上げると灰色の長方形が浮く。
-                // 背は幅の 0.8 倍。裾の高さも塊ごとに振って、下端が水平線にならないようにする
-                var lobes = new[]
-                {
-                    new Vector4(0.0f, 10.5f, 0.0f, 13.0f),
-                    new Vector4(-6.6f, 9.6f, 0.8f, 9.6f),
-                    new Vector4(6.8f, 9.2f, -0.9f, 10.0f),
-                    new Vector4(-3.8f, 13.8f, -1.2f, 8.6f),
-                    new Vector4(4.0f, 14.2f, 1.1f, 8.2f),
-                    new Vector4(-1.2f, 16.6f, 0.2f, 5.8f),
-                    new Vector4(2.2f, 16.0f, -0.8f, 5.0f),
-                    new Vector4(0.4f, 18.6f, 0.0f, 3.6f),
-                    new Vector4(-3.0f, 6.6f, 0.6f, 7.0f),
-                    new Vector4(3.2f, 6.2f, -0.4f, 6.4f),
-                };
-                for (var i = 0; i < lobes.Length; i++)
-                {
-                    var l = lobes[i];
-                    var wide = l.w;
-                    b.Box(new Vector3(l.x, l.y, l.z), new Vector3(wide, wide * 0.72f, wide * 0.88f),
-                        Quaternion.Euler(0f, (float)rnd.NextDouble() * 90f, 0f));
-                }
+                b.Rooted = true;
+                b.CardLift = 1.4f;
+                BuildEndingLand.Tree(b, true, new Vector3(0f, 0f, 0f), 3.1f, 12f);
+                BuildEndingLand.Tree(b, true, new Vector3(6.4f, 0.4f, 1.5f), 2.1f, 47f);
+                BuildEndingLand.Tree(b, true, new Vector3(-5.2f, 0.2f, -1.2f), 2.4f, 80f);
             });
-            // 木の色。**地の素材（Tree 0.045）ではこの距離では出ない。**
-            //
-            // 靄が 65% 掛かるので、画面に出る色は「靄の色 × 0.65 ＋ 木の色 × 0.35」になる。
-            // 暗いだけの色を置くと日の当たった側と陰の側の差まで 0.35 倍に潰れて、
-            // 片側が明るいどころか一様な灰の塊になる。実際 0.15 で撮ったら、
-            // 明暗の差が sRGB で 0.02 しか残らず、雲の切れ端にしか見えなかった。
-            //
-            // 遠いものは空気に洗われて明るくなる。0.22 まで上げると、日の当たった側が
-            // 0.83、陰の側が 0.78 で、空（0.92）よりはっきり暗いまま片側だけが明るい
-            var tree = Piece(band, "LoneTree", mesh, CityMat("LoneTree", new Color(0.228f, 0.218f, 0.132f), 0.05f));
+            var tree = Piece(band, "LoneTree", mesh, BuildEndingLand.Greens());
             tree.localPosition = new Vector3(Lane(-LoneTreeAt), LoneTreeFoot, LoneTreeFrom);
             var far = tree.gameObject.AddComponent<FarTree>();
             var so = new SerializedObject(far);
@@ -789,10 +750,7 @@ namespace HalfAware.EditorTools
             var blade = Shape("NeonBlade", 0.5f, b => b.Box(Vector3.zero, new Vector3(0.80f, 0.90f, 0.10f)));
             var sheen = Shape("Sheen", 0.25f, b => b.FaceY(SheenY, Lane(-RoadHalf), Lane(RoadHalf), 0f, TileLength, 1));
             var walk = WalkMesh();
-            var hues = new[]
-            {
-                new Color(1f, 0.30f, 0.34f), new Color(0.36f, 0.72f, 1f), new Color(0.44f, 1f, 0.62f),
-            };
+            var hues = NeonHues;
 
             // 濡れた舗装に落ちるネオンの映り込み。**看板と同じ色を、同じ割り付けで引く。**
             // 板そのものは色を持たず、マテリアルが看板ごとに 1 枚ずつ要る
@@ -844,7 +802,8 @@ namespace HalfAware.EditorTools
             // 路面に貼る面は CheckDrive.Paving に名前で載っているものしか道へ出せない。
             // 帯 1 の溜まりと同じ名前にしておけば、そちらの並びにそのまま乗る
             var pool = Card("CityPool", CityPoolWide, CityPoolDeep);
-            var poolMat = GlowMat("CityPool", "Pool", CityLampHue, 0.38f, CityPoolWide, CityPoolDeep);
+            // 高速の溜まりと同じ理由で 0.38 から下げた。真下は灯り（<see cref="CityLanterns"/>）が照らす
+            var poolMat = GlowMat("CityPool", "Pool", CityLampHue, 0.26f, CityPoolWide, CityPoolDeep);
             Along(slices, CityLampStep, (slice, z, k) =>
             {
                 var side = LampSide(k);
@@ -852,6 +811,12 @@ namespace HalfAware.EditorTools
                     .localPosition = new Vector3(Lane((CityLampAt - CityLampReach) * side), 0f, z);
             });
         }
+
+        /// <summary>看板の色。看板・路面の映り込み・看板の灯り（<see cref="CityLanterns"/>）が同じ割り付けで引く</summary>
+        static readonly Color[] NeonHues =
+        {
+            new Color(1f, 0.30f, 0.34f), new Color(0.36f, 0.72f, 1f), new Color(0.44f, 1f, 0.62f),
+        };
 
         /// <summary>ネオンの映り込みの板の幅。濡れた舗装の映り込みは看板より広がる</summary>
         const float SmearWide = 3.2f;
@@ -1722,7 +1687,7 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>街灯の橙。頭も溜まりも同じ色から出す</summary>
-        static readonly Color LampHue = new Color(1f, 0.72f, 0.36f);
+        static readonly Color LampHue = new Color(1f, 0.63f, 0.25f);
         /// <summary>街灯の間隔。m。180 を割り切ること。28 m/s で 1.3 秒ごとに 1 本すれ違う</summary>
         const float LampStep = 36f;
         /// <summary>街灯の柱の、道の中心からの距離</summary>
@@ -1762,7 +1727,9 @@ namespace HalfAware.EditorTools
                 b.Box(new Vector3(LampArm, 6.86f, 0f), new Vector3(0.54f, 0.10f, 0.30f));
             });
             var pool = Card("LampPool", PoolWide, PoolDeep);
-            var poolMat = GlowMat("LampPool", "Pool", LampHue, 0.34f, PoolWide, PoolDeep);
+            // **0.34 から下げた。** 街灯が本物の灯りになり（<see cref="MotorLanterns"/>）、真下の路面は
+            // 灯りの側で明るくなる。板は遠くの溜まりの形を画素に残す役だけにする
+            var poolMat = GlowMat("LampPool", "Pool", LampHue, 0.22f, PoolWide, PoolDeep);
 
             Along(slices, LampStep, (slice, z, k) => Sides("Lamp" + k, LampAt, (at, side, name) =>
             {
@@ -2525,9 +2492,43 @@ namespace HalfAware.EditorTools
                 var at = new Vector3(Lane((LampAt - LampArm) * side), 6.95f, z);
                 Blot(c.Haze, at, new Vector3(HaloWide * 0.5f, 0f, 0f), new Vector3(0f, HaloHigh * 0.5f, 0f));
                 Blot(c.Haze, at, new Vector3(0f, 0f, HaloWide * 0.5f), new Vector3(0f, HaloHigh * 0.5f, 0f));
+                Shaft(c.Haze, at, Vector3.right);
+                Shaft(c.Haze, at, Vector3.forward);
                 Blot(c.Haze,
                     new Vector3(Lane(PuddleAt * side), -ShoulderDrop + 0.010f, z + 2.6f),
                     new Vector3(PuddleWide * 0.5f, 0f, 0f), new Vector3(0f, 0f, PuddleDeep * 0.5f));
+            }
+        }
+
+        /// <summary>光の筋の下の端。車の屋根（1.97）より上で止める。下まで伸ばすと、くぐる瞬間に札が車内を横切る</summary>
+        const float ShaftLow = 2.3f;
+        /// <summary>光の筋の、上の端と下の端の半幅。m</summary>
+        const float ShaftTop = 0.35f;
+        const float ShaftFoot = 3.1f;
+
+        /// <summary>
+        /// 街灯の頭から下へ開く光の筋。雨の粒が灯りを受けて見える分。
+        ///
+        /// 絵は暈と同じ丸い溜まり（DrivePool）で、縦は中心から縁までの半分だけを使う。
+        /// 灯りの頭が一番明るく、下と横へ向かって消える。台形に 1 枚で張ると対角線で絵が折れるので四段に割る
+        /// </summary>
+        static void Shaft(Bank b, Vector3 head, Vector3 across)
+        {
+            const int steps = 4;
+            for (var i = 0; i < steps; i++)
+            {
+                var t0 = i / (float)steps;
+                var t1 = (i + 1) / (float)steps;
+                var y0 = Mathf.Lerp(head.y - 0.15f, ShaftLow, t0);
+                var y1 = Mathf.Lerp(head.y - 0.15f, ShaftLow, t1);
+                var w0 = across * Mathf.Lerp(ShaftTop, ShaftFoot, t0);
+                var w1 = across * Mathf.Lerp(ShaftTop, ShaftFoot, t1);
+                var p0 = new Vector3(head.x, y0, head.z);
+                var p1 = new Vector3(head.x, y1, head.z);
+                var v0 = 0.5f + 0.5f * t0;
+                var v1 = 0.5f + 0.5f * t1;
+                b.Patch(p1 - w1, p1 + w1, p0 + w0, p0 - w0,
+                    new Vector2(0f, v1), new Vector2(1f, v1), new Vector2(1f, v0), new Vector2(0f, v0));
             }
         }
 
@@ -2779,7 +2780,7 @@ namespace HalfAware.EditorTools
             // 天面が平らに切れ、株のあいだが覗けなかった。麦が麦に見えるのは面の絵柄ではなく
             // 輪郭で、穂先の凸凹と株の隙間がそれを作る。形を絵の α に預けると、
             // 上端は勝手に毛羽立ち、向こうが透けて見える。三角も箱の 12 枚から 4 枚へ減る
-            var wheat = Shape("Wheat", WheatTexel, b =>
+            System.Action<Bank, bool> sheaves = (b, edge) =>
             {
                 var rnd = new System.Random(4021);
                 // 根からの高さを uv1 に持たせる。丘の上の株は y が丸ごと持ち上がるので、
@@ -2862,19 +2863,26 @@ namespace HalfAware.EditorTools
                                 var farEnd = Land(from + across.x * side, atZ + across.z);
                                 var foot = Mathf.Min(ground, Mathf.Min(nearEnd, farEnd)) - 0.05f;
                                 var up = new Vector3(0f, ground + high - foot, 0f);
+                                // 影だけの株は、道に影の届く右の四列。乱数は引き終えているので、並びは株と同じ
+                                if (edge && (c >= 4 || side < 0f)) continue;
                                 b.Card(new Vector3(Lane(from * side), foot, atZ), across, up, uOff);
                             }
                         }
                 }
-            });
+            };
+            var wheat = Shape("Wheat", WheatTexel, b => sheaves(b, false));
+            var shade = Shape("WheatShade", WheatTexel, b => sheaves(b, true));
             var crop = WheatMat();
             var loam = FieldMat();
+            var shadeMat = WheatShadeMat(crop);
             for (var i = 0; i < slices.Length; i++)
             {
                 Piece(slices[i], "Earth", earth, Mat("Dirt"));
                 Piece(slices[i], "Ruts", ruts, Mat("Rut"));
                 Piece(slices[i], "Field", field, loam);
                 Piece(slices[i], "Wheat", wheat, crop);
+                Piece(slices[i], "WheatShade", shade, shadeMat).GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+                Vapour(slices[i], i);
             }
             Crofts(slices);
         }
@@ -2999,6 +3007,8 @@ namespace HalfAware.EditorTools
             public readonly Bank Roof = new Bank { Texel = 0.3f };
             /// <summary>暗いもの。窓・戸口・鼻隠し・笠石・門・生け垣・防風の木立</summary>
             public readonly Bank Dark = new Bank { Texel = 0.4f };
+            /// <summary>生け垣と防風の木立の葉。絵の札（EndingField.png）</summary>
+            public readonly Bank Green = BuildEndingLand.GreenBank();
         }
 
         /// <summary>
@@ -3050,7 +3060,7 @@ namespace HalfAware.EditorTools
             // 木立と生け垣の方が量として多いため。
             //
             // **0.062 では穴になる。** 右手の構えは道を向いた面に日が回らないので
-            // （日は後ろ寄りの右から差す）、家も垣も木立もまとめて日陰に入る。
+            // （日は右の真横から差す）、家も垣も木立もまとめて日陰に入る。
             // そこへ真っ黒に近い素材を置くと、脇を過ぎるあいだ右の畑に黒い帯が乗る。
             // 0.085 まで上げても、硝子は日の当たる壁（画面 184）に対して 49〜95 に留まり、
             // 窓が窓として読める暗さは変わらない
@@ -3066,6 +3076,7 @@ namespace HalfAware.EditorTools
                 banks[i].Wall.Emit(holder, "CroftHarl" + i, harl, false, Generated);
                 banks[i].Roof.Emit(holder, "CroftRoof" + i, lime, false, Generated);
                 banks[i].Dark.Emit(holder, "CroftShade" + i, shade, false, Generated);
+                banks[i].Green.Emit(holder, "CroftGreen" + i, BuildEndingLand.Greens(), false, Generated);
                 holder.gameObject.SetActive(false);
             }
         }
@@ -3075,13 +3086,12 @@ namespace HalfAware.EditorTools
         ///
         /// 向きは左右で変える。**日射しの向きが決まっているので、揃えると片側が丸損になる。**
         ///
-        /// 日は後ろ寄りの右（方位 298 度）から差すので、明るいのは +x を向いた面
-        /// （日射しの 86%）と -z を向いた面（46%）だけ。
+        /// 日は右の真横（光の進む向き 264 度、高さ 14 度）から差すので、明るいのは +x を向いた面だけ。
         /// 左手の家は棟を道と平行にすれば、道を向いた屋根の流れが +x を向いて明るい。
         /// 右手の家は同じことをすると道を向いた流れが -x になり、白い屋根がどこにも
-        /// 出ない。実際に組んで見たところ、右手の家は屋根も壁も日陰の一色の塊だった。
-        /// 棟を道と直交させれば、近づいてくるあいだ見えている流れが -z を向いて明るく、
-        /// 戸口の並ぶ面も同じ -z を向く。
+        /// 出ない。棟を道と直交させれば、見えている流れが前後（±z）を向いて、
+        /// 日の高さのぶんだけ光を受ける。壁は日陰で、屋根だけが明るく残る。
+        /// 右手の家は道へ長い影を落とす。家の前を過ぎるあいだ、車内の日が一度途切れる。
         ///
         /// それでも四軒に一軒ほどは逆を取る。全部を同じ向きに揃えると、
         /// 畑に並んだ家がどれも同じ角度の同じ絵になる
@@ -3289,9 +3299,18 @@ namespace HalfAware.EditorTools
                     var top = Mathf.Max(Turf(x, z0), Mathf.Max(Turf(x, (z0 + z1) * 0.5f), Turf(x, z1)))
                         + stand * (0.88f + (float)rnd.NextDouble() * 0.24f);
                     var mid = (z0 + z1) * 0.5f;
-                    var bank = hedge ? c.Dark : c.Wall;
-                    bank.Box(new Vector3(x, (low - 0.4f + top) * 0.5f, mid),
-                        new Vector3(thick, top - low + 0.4f, z1 - z0 + 0.06f));
+                    if (hedge)
+                    {
+                        // 暗い芯の両側に葉の札を立てる。芯が無いと、日の側から向こうが透ける
+                        c.Dark.Box(new Vector3(x, (low - 0.4f + top - 0.3f) * 0.5f, mid),
+                            new Vector3(thick * 0.55f, top - low + 0.1f, z1 - z0 - 0.1f));
+                        for (var f = 0; f < 2; f++)
+                            BuildEndingLand.HedgeCard(c.Green, new Vector3(x + (f - 0.5f) * thick, low - 0.1f, mid),
+                                new Vector3(0f, 0f, (f == 0 ? 0.5f : -0.5f) * (z1 - z0 + 0.5f)), top - low + 0.12f);
+                    }
+                    else
+                        c.Wall.Box(new Vector3(x, (low - 0.4f + top) * 0.5f, mid),
+                            new Vector3(thick, top - low + 0.4f, z1 - z0 + 0.06f));
                     if (!hedge)
                         c.Dark.Box(new Vector3(x, top + 0.05f, mid),
                             new Vector3(thick + 0.08f, 0.10f, z1 - z0 + 0.06f));
@@ -3308,24 +3327,16 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>
-        /// 防風の木立 1 本。<see cref="TreeMesh"/> と同じ考えで、塊だけを積む。
-        /// 逆光でも順光でも、この距離では枝葉は一つの暗い塊にしかならない
+        /// 防風の木立 1 本。幹と、葉の絵の札を交差させた樹冠。
+        /// 右の木立は日を背にするので、葉の札が透けて縁から光り、影が道まで伸びる
         /// </summary>
         static void Shelter(CroftBanks c, System.Random rnd, float from, float at, float side)
         {
             var x = Lane(from * side);
             var foot = Turf(x, at) - 0.2f;
-            var high = 3.4f + (float)rnd.NextDouble() * 2.2f;
-            var turn = Quaternion.Euler(0f, (float)rnd.NextDouble() * 90f, 0f);
-            c.Dark.Box(new Vector3(x, foot + high * 0.30f, at), new Vector3(0.36f, high * 0.60f, 0.36f));
-            for (var i = 0; i < 3; i++)
-            {
-                var wide = (2.3f - i * 0.55f) * (0.8f + (float)rnd.NextDouble() * 0.4f);
-                c.Dark.Box(new Vector3(x + ((float)rnd.NextDouble() - 0.5f) * 0.6f,
-                        foot + high * 0.52f + i * high * 0.17f,
-                        at + ((float)rnd.NextDouble() - 0.5f) * 0.6f),
-                    new Vector3(wide, high * 0.22f, wide), turn);
-            }
+            var scale = 1.05f + (float)rnd.NextDouble() * 0.55f;
+            c.Dark.Box(new Vector3(x, foot + 1.5f, at), new Vector3(0.32f, 3.0f, 0.32f));
+            BuildEndingLand.Tree(c.Green, rnd.NextDouble() < 0.5, new Vector3(x, foot + 1.3f, at), scale, (float)rnd.NextDouble() * 180f);
         }
 
         /// <summary>

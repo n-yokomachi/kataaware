@@ -24,7 +24,8 @@ namespace HalfAware.EditorTools
     /// 夜は空を落とし、窓の灯りを増やし（夜のアトラス）、街灯の暈とネオンを強める。場面 3 の組み立て（<see cref="BuildConnect"/>）が
     /// Room を写した直後に夜へ替え、場面 5・7 は場面 3 から写すので夜のまま来る</description></item>
     /// <item><term>ガラス</term><description>不透明に光る板（NightGlass）をやめ、薄い藤色が乗る透けたガラスにする。
-    /// ガラスは影を落とさなくなるので、窓の抜けに影だけを落とす板（ShadowStop）を置き、部屋の中の日の当たり方を変えない</description></item>
+    /// ガラスは影を落とさなくなるので、窓の抜けに影だけを落とす板（ShadowStop）を置く。夕暮れは北の窓の板を外して日を入れる</description></item>
+    /// <item><term>光</term><description>夕暮れは沈みかけの日が北の窓から低く入り、夜は日を消す（<c>BuildRoomLight.cs</c>）。<see cref="SetHour"/> が一緒に替える</description></item>
     /// <item><term>重さ</term><description>描く回数は街並み・暈・空の三つ。mesh は <c>Assets/Models/generated/roomview/</c> に焼き、
     /// 何度押しても上書きで同じ物になる</description></item>
     /// </list>
@@ -78,6 +79,7 @@ namespace HalfAware.EditorTools
             var root = Place(scene, town, RoomView.Hour.Dusk);
             var glass = Glass(root.transform);
             var curtains = Curtains();
+            var light = Relight(scene, RoomView.Hour.Dusk);
             AssetDatabase.SaveAssets();
             var sb = new StringBuilder();
             sb.AppendFormat("窓の外を組んだ（夕暮れ）。家 {0} 軒・木 {1} 本・車 {2} 台・街灯 {3} 本・名所 {4}", town.Houses, town.Trees, town.Cars, town.Lamps.Count, town.Landmarks).AppendLine();
@@ -85,7 +87,8 @@ namespace HalfAware.EditorTools
                 town.Solid.Tris, town.Glow.Tris, town.Sky.Tris, town.Solid.Verts, town.Glow.Verts, town.Sky.Verts).AppendLine();
             sb.AppendLine("mesh の大きさ: " + MeshSizes());
             sb.AppendLine(glass);
-            sb.Append(curtains);
+            sb.AppendLine(curtains);
+            sb.Append("光: " + light);
             return sb.ToString();
         }
 
@@ -305,6 +308,7 @@ namespace HalfAware.EditorTools
                 return false;
             }
             Dress(root, Materials(), hour);
+            Debug.Log("部屋の光: " + Relight(SceneManager.GetActiveScene(), hour));
             return true;
         }
 
@@ -386,7 +390,7 @@ namespace HalfAware.EditorTools
         /// 北の窓は左右の襞を窓の抜けの外まで寄せ、座って始めた目から名所の並ぶ側が見えるようにする。
         /// 東の窓は左右へ 0.18 m ずつ寄せる。襞の間隔は元の 0.09 m のまま、レールは寄せた襞に合わせて伸ばす。
         /// 居間の窓のカーテン（CurtainFrontWest）は北の窓のものを写して西へずらした物（BuildRoomShell）なので、同じ値で同じ開き方になる。
-        /// 置く所を決め打ちするので、何度押しても同じ所に来る。カーテンは影を落とすが、日の灯りは窓の影止めで止まるので、部屋の中の当たり方は変わらない
+        /// 置く所を決め打ちするので、何度押しても同じ所に来る。カーテンは影を落とすので、開き方を変えると夕暮れの日の入り方も変わる
         /// </summary>
         static string Curtains()
         {
