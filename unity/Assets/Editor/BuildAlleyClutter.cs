@@ -24,6 +24,7 @@ namespace HalfAware.EditorTools
         /// <summary>壁際に置いた大きな物。x・z・半径。ごみはここを避ける</summary>
         static readonly List<Vector3> Claims = new List<Vector3>();
         static int shopSeen;
+        static int shutterSeen;
 
         static void BeginClutter()
         {
@@ -32,6 +33,7 @@ namespace HalfAware.EditorTools
             spare = new Bank();
             Claims.Clear();
             shopSeen = 0;
+            shutterSeen = 0;
         }
 
         /// <summary>壁の物を焼く。人を置く前に呼ぶ</summary>
@@ -41,7 +43,8 @@ namespace HalfAware.EditorTools
             LaneWalls();
             YardWalls();
             YardLines();
-            foreach (var c in Claims) Occupy(c.x, c.y, c.z);
+            // 荷は壁に寄せてあるので、人を遠ざける半径は荷の半分でよい。広く取ると通りの人が減る
+            foreach (var c in Claims) Occupy(c.x, c.y, c.z * 0.5f);
             junk.Emit(parent, "Junk", JunkMat(), false, Generated);
             shops.Emit(parent, "Shops", ShopMat(), false, Generated);
         }
@@ -103,6 +106,8 @@ namespace HalfAware.EditorTools
             return Px(i % 8 * 128, i / 8 * 128, 128 * wide, 128);
         }
 
+        /// <summary>吹いた字。Graffiti の升 2 つを 128×64 の四つに割ってある</summary>
+        internal static Rect Tag(int i) { return Px((int)Junk.Graffiti % 8 * 128 + i % 2 * 128, (int)Junk.Graffiti / 8 * 128 + i / 2 % 2 * 64, 128, 64); }
         internal static Rect ShopWall(int kind) { return Px(kind % 4 * 256, kind / 4 * 256, 256, 256); }
         internal static Rect ShopTall(int i) { return Px(i * 128, 512, 128, 256); }
         internal static Rect ShopGoods(int i) { return Px(i * 128, 768, 128, 128); }
@@ -269,6 +274,17 @@ namespace HalfAware.EditorTools
             }
         }
 
+        /// <summary>上の階の点いた窓。灯りの面は映り込みが拾うので残し、すぐ手前に中の見える絵を重ねる</summary>
+        static void UpperRoom(int axis, float plane, int towards, Vector4 o)
+        {
+            var n = axis == 0 ? new Vector3(towards, 0f, 0f) : new Vector3(0f, 0f, towards);
+            var a = (o.x + o.y) * 0.5f;
+            var y = (o.z + o.w) * 0.5f;
+            var at = axis == 0 ? new Vector3(plane + towards * 0.02f, y, a) : new Vector3(a, y, plane + towards * 0.02f);
+            var pick = (int)(Scramble((int)(plane * 10f) + (int)(y * 3f), (int)(a * 5f)) * 8f) % 8;
+            Stuck(shops, at, n, Vector3.up, o.y - o.x, o.w - o.z, ShopWindow(pick));
+        }
+
         /// <summary>通りの店先。部屋の奥行きと、日除けの布と、店によって表へ出した台</summary>
         static void ShopStreet(float wx, float z0, float z1, float gz0, float gz1, float y0, float y1, int inward, float deep)
         {
@@ -377,8 +393,11 @@ namespace HalfAware.EditorTools
             var rng = new System.Random((int)(z0 * 19f) + inward);
             var n = new Vector3(inward, 0f, 0f);
             var wide = Mathf.Min(z1 - z0 - 0.7f, 3.4f);
-            if (rng.NextDouble() < 0.7)
-                Stuck(junk, new Vector3(wx + inward * 0.192f, 1.35f, (z0 + z1) * 0.5f + F(rng, -0.4f, 0.4f)), n, Vector3.up, wide, wide * 0.5f, Uv(Junk.Graffiti, 2));
+            // 字は四種。隣のシャッターと同じ物を続けない
+            var cell = shutterSeen++;
+            if (cell % 3 == 2) Posters(new Vector3(wx + inward * 0.18f, 1.5f, (z0 + z1) * 0.5f), n, wide, rng);
+            else
+                Stuck(junk, new Vector3(wx + inward * 0.192f, F(rng, 1.15f, 1.45f), (z0 + z1) * 0.5f + F(rng, -0.4f, 0.4f)), n, Vector3.up, wide, wide * 0.5f, Tag(cell - cell / 3));
             PropRun(wx, z0 + 0.6f, inward, rng);
         }
 
@@ -545,6 +564,8 @@ namespace HalfAware.EditorTools
             for (var i = 0; i < n; i++)
             {
                 var h = F(rng, 0.26f, 0.42f);
+                // 目の高さの看板へ届く前に止める
+                if (y + h > 1.45f) break;
                 Case(junk, at + new Vector3(F(rng, -0.05f, 0.05f), y + h * 0.5f, F(rng, -0.05f, 0.05f)), new Vector3(w, h, w * F(rng, 0.72f, 0.95f)),
                     Quaternion.Euler(0f, F(rng, -14f, 14f) + rng.Next(2) * 90f, 0f), Uv(Junk.Carton), Uv(rng.Next(2) == 0 ? Junk.CartonPrint : Junk.Carton), Uv(Junk.CartonTop));
                 y += h;

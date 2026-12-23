@@ -354,7 +354,9 @@ namespace HalfAware.EditorTools
             foreach (var o in openings)
             {
                 Reveal(stone, wx, back, o);
-                glow.Pick(rng, 0.40).FaceX(back, o.x, o.y, o.z, o.w, inward);
+                var pane = glow.Pick(rng, 0.40);
+                pane.FaceX(back, o.x, o.y, o.z, o.w, inward);
+                if (pane != glass) UpperRoom(0, back, inward, o);
                 stone.Box(new Vector3(wx + inward * 0.06f, o.z - 0.07f, (o.x + o.y) * 0.5f),
                     new Vector3(0.13f, 0.09f, o.y - o.x + 0.24f));
                 stone.Box(new Vector3(wx + inward * 0.04f, o.w + 0.09f, (o.x + o.y) * 0.5f),
@@ -2941,7 +2943,9 @@ namespace HalfAware.EditorTools
             foreach (var o in holes)
             {
                 Reveal(stone, wx, back, o);
-                glow.Pick(rng, 0.34).FaceX(back, o.x, o.y, o.z, o.w, inward);
+                var pane = glow.Pick(rng, 0.34);
+                pane.FaceX(back, o.x, o.y, o.z, o.w, inward);
+                if (pane != glass) UpperRoom(0, back, inward, o);
                 stone.Box(new Vector3(wx + inward * 0.07f, o.z - 0.08f, (o.x + o.y) * 0.5f),
                     new Vector3(0.16f, 0.10f, o.y - o.x + 0.26f));
                 // 物干し。窓から窓へ渡した紐と布
@@ -2992,7 +2996,9 @@ namespace HalfAware.EditorTools
                 stone.FaceX(o.y, y0, y1, o.z, o.w, 1);
                 stone.FaceY(o.w, o.x, o.y, y0, y1, -1);
                 stone.FaceY(o.z, o.x, o.y, y0, y1, 1);
-                glow.Pick(rng, 0.34).FaceZ(back, o.x, o.y, o.z, o.w, inward);
+                var pane = glow.Pick(rng, 0.34);
+                pane.FaceZ(back, o.x, o.y, o.z, o.w, inward);
+                if (pane != glass) UpperRoom(2, back, inward, o);
                 stone.Box(new Vector3((o.x + o.y) * 0.5f, o.z - 0.08f, wz + inward * 0.07f),
                     new Vector3(o.y - o.x + 0.26f, 0.10f, 0.16f));
             }

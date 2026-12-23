@@ -216,7 +216,7 @@ namespace HalfAware.EditorTools
             BuildAlley.Posters(new Vector3(east, 1.60f, -8.6f), Vector3.left, 1.4f, rnd);
 
             // 前の壁。シャッターの両脇
-            BuildAlley.Stuck(b, new Vector3(-4.6f, 1.45f, front - 0.012f), Vector3.back, Vector3.up, 3.0f, 1.5f, BuildAlley.Uv(BuildAlley.Junk.Graffiti, 2));
+            BuildAlley.Stuck(b, new Vector3(-4.6f, 1.45f, front - 0.012f), Vector3.back, Vector3.up, 2.6f, 1.3f, BuildAlley.Tag(1));
             BuildAlley.Posters(new Vector3(4.7f, 1.62f, front), Vector3.back, 1.7f, rnd);
             BuildAlley.CartonStack(new Vector3(5.7f, fy, front - 0.42f), rnd, 3);
             BuildAlley.Cylinders(new Vector3(6.5f, fy, front - 0.45f), rnd);
