@@ -106,6 +106,16 @@ namespace HalfAware
         float roadLevel;
         /// <summary>走行音・雨・麦の風に掛ける大きさ。場面 8 の終わりにだけ 1 から下がる</summary>
         float settle = 1f;
+        /// <summary>雨の輪を重ねているか</summary>
+        bool wet;
+
+        /// <summary>
+        /// 雨の景色で走行音と雨の両方に掛ける大きさ（約 -2dB）。どちらも 1.00 のまま重ねると、曲と合わせた頂点が 1 を超えて音が割れる。
+        /// 二つの釣り合いは変えない
+        /// </summary>
+        const float WetTrim = 0.8f;
+
+        float Trim { get { return wet ? WetTrim : 1f; } }
 
         // 単発の長さ。Web では鳴らした直後（読み込みから展開が済むまで）に長さが 0 になるので、
         // 鳴らす前に読んだ値を持っておく（SoundLoad.Seconds）。エディタとスタンドアロンでは使わない
@@ -254,8 +264,8 @@ namespace HalfAware
         public void Settle(float level)
         {
             settle = Mathf.Clamp01(level);
-            if (road != null) road.volume = roadLevel * settle;
-            if (weather != null) weather.volume = rainVolume * settle;
+            if (road != null) road.volume = roadLevel * settle * Trim;
+            if (weather != null) weather.volume = rainVolume * settle * Trim;
             if (field != null) field.volume = fieldLevel * settle;
         }
 
@@ -307,6 +317,8 @@ namespace HalfAware
         /// <summary>雨の輪。走行音に重ねる。降っていない景色では止める</summary>
         public void Weather(bool wet)
         {
+            this.wet = wet;
+            if (road != null) road.volume = roadLevel * settle * Trim;
             if (weather == null) return;
             if (!wet)
             {
@@ -314,7 +326,7 @@ namespace HalfAware
                 return;
             }
             if (rain == null) return;
-            weather.volume = rainVolume * settle;
+            weather.volume = rainVolume * settle * Trim;
             if (weather.clip == rain && weather.isPlaying) return;
             weather.clip = rain;
             weather.loop = true;
@@ -328,7 +340,7 @@ namespace HalfAware
             var want = rough ? gravel : paved;
             if (want == null) return;
             roadLevel = rough ? gravelVolume : pavedVolume;
-            road.volume = roadLevel * settle;
+            road.volume = roadLevel * settle * Trim;
             // **同じ音なら触らない。** 帯が変わっても舗装のままなら、
             // 鳴らし直すと輪の頭へ戻って継ぎ目が聞こえる
             if (road.clip == want && road.isPlaying) return;
