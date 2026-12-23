@@ -391,7 +391,7 @@ namespace HalfAware.EditorTools
         /// <summary>周りの家の庭の木（リンゴ）の足元</summary>
         static readonly Vector3[] YardTrees =
         {
-            new Vector3(-16.5f, 0f, 30.5f), new Vector3(-10.5f, 0f, 24.0f), new Vector3(-40.5f, 0f, 33.0f),
+            new Vector3(-16.2f, 0f, 33.6f), new Vector3(-10.5f, 0f, 29.6f), new Vector3(-40.5f, 0f, 33.0f),
             new Vector3(-54.0f, 0f, -15.2f), new Vector3(-40.0f, 0f, -16.0f), new Vector3(-17.2f, 0f, -15.5f), new Vector3(-5.0f, 0f, -15.8f),
         };
 

@@ -40,3 +40,8 @@ Village v_right_e -1.66 1.25 17.95 75 4 e
 Drive d_garage 4.1 1.7 -6.8 345 6
 Drive d_garage_w 0 1.7 0 270 4
 Drive d_garage_e 0 1.7 4 80 4
+Village v_peek -12.5 1.6 1.6 34 -2
+Village v_seat6 -1.66 1.25 17.95 -58 -6 e
+Alley alley_shop_w 1.0 1.6 2 270 2
+Alley alley_shop_e -1.0 1.6 18 90 2
+Alley alley_market -21 1.65 33.6 330 4

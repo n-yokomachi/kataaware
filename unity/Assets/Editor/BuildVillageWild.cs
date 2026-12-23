@@ -71,7 +71,7 @@ namespace HalfAware.EditorTools
             m.SetFloat("_Wrap", 0.45f);
             m.SetFloat("_Glow", 0.28f);
             m.SetFloat("_Shade", canopy ? 0.55f : 0.5f);
-            m.SetFloat("_SkyLift", 0.35f);
+            m.SetFloat("_SkyLift", 0.7f);
             m.SetFloat("_Sway", canopy ? 0.05f : 0.08f);
             m.SetFloat("_SwayRate", canopy ? 0.9f : 1.4f);
             m.SetFloat("_DappleScale", canopy ? 2.4f : 1f);
@@ -493,7 +493,7 @@ namespace HalfAware.EditorTools
             BroadTree(b, b.Canopy, new Vector3(-33.0f, 0f, -17.2f), 8.0f, 6.6f, Wild.OakSpray, 941);
             BroadTree(b, b.Canopy, new Vector3(-28.6f, 0f, 24.0f), 7.6f, 5.2f, Wild.BirchSpray, 951, 0.3f);
             BroadTree(b, b.Leaf, new Vector3(22.5f, 0f, -7.4f), 8.4f, 7.4f, Wild.OakSpray, 961);
-            BroadTree(b, b.Leaf, new Vector3(16.8f, 0f, 19.5f), 7.4f, 5.6f, Wild.RowanSpray, 971, 0.2f);
+            BroadTree(b, b.Leaf, new Vector3(16.8f, -0.9f, 19.5f), 7.4f, 5.6f, Wild.RowanSpray, 971, 0.2f);
             BroadTree(b, b.Leaf, new Vector3(1.0f, 0f, -14.5f), 8.2f, 7.0f, Wild.OakSpray, 981);
         }
 

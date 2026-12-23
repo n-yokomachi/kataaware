@@ -65,11 +65,10 @@ namespace HalfAware.EditorTools
 
         static readonly RectInt CorkArea = new RectInt(0, 188, 64, 46);
         static readonly RectInt ClockArea = new RectInt(64, 188, 24, 24);
-        static readonly RectInt PosterArea = new RectInt(64, 214, 20, 28);
         static readonly RectInt PegArea = new RectInt(200, 188, 48, 32);
         static readonly RectInt MeterArea = new RectInt(200, 224, 20, 24);
 
-        /// <summary>ピンボード・時計・貼り紙・工具板・分電盤の絵をアトラスの空きに描く</summary>
+        /// <summary>ピンボード・時計・工具板・分電盤の絵をアトラスの空きに描く</summary>
         static void PaintWalls(Canvas cv)
         {
             // ピンボード。コルクの地に、写真・メモ・切り抜き・地図
@@ -121,18 +120,6 @@ namespace HalfAware.EditorTools
             for (var i = 0; i < 7; i++) { cv.Put(r.x + 12, r.y + 12 - i, ink, 0.3f); if (i < 6) cv.Put(r.x + 11, r.y + 12 - i, ink, 0.3f); }
             for (var i = 0; i < 9; i++) cv.Put(r.x + 12 + i, r.y + 12 + i / 3, ink, 0.3f);
             cv.Fill(r.x + 11, r.y + 11, 2, 2, new Color(0.55f, 0.10f, 0.08f), 0.4f);
-
-            // 貼り紙。暗い地に円と帯（古い催しの刷り物）
-            r = PosterArea;
-            for (var y = r.y; y < r.yMax; y++)
-                for (var x = r.x; x < r.xMax; x++)
-                {
-                    var d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(r.x + 10f, r.y + 17f));
-                    var c = d < 7f ? Color.Lerp(new Color(0.78f, 0.34f, 0.16f), new Color(0.70f, 0.52f, 0.30f), (y - r.y - 10f) / 14f) : new Color(0.10f, 0.13f, 0.20f);
-                    if (d < 7f && (y - r.y) < 17 && (y - r.y) % 3 == 0) c = new Color(0.10f, 0.13f, 0.20f);
-                    cv.Put(x, y, c * (0.92f + 0.12f * Hash(x, y)), 0.12f);
-                }
-            for (var k = 0; k < 3; k++) cv.Scribble(r.x + 3, r.y + 2 + k * 2, k == 2 ? 14 : 10, new Color(0.66f, 0.62f, 0.52f), 0.1f, k + 31);
 
             // 工具板。孔の並んだ鋼の板
             r = PegArea;
