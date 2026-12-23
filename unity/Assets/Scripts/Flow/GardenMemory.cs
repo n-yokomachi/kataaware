@@ -11,11 +11,11 @@ namespace HalfAware
         /// <summary>片割れ（記憶の主）の名。主人公の名（<see cref="Reunion.HeroineName"/>）と合わせると「ローズマリー」になる</summary>
         public const string TwinName = "マリー";
 
-        /// <summary>片割れの、この記憶の時の年。二人は 2134 年生まれ</summary>
-        public const int TwinAge = 29;
+        /// <summary>片割れの、この記憶の時の年。二人は 2142 年生まれ</summary>
+        public const int TwinAge = 18;
 
         /// <summary>記憶の日時</summary>
-        public const string Stamp = "2163/08/16 19:45";
+        public const string Stamp = "2160/08/16 19:45";
 
         /// <summary>記憶の場所の名。コンソールの頭の行に出す</summary>
         public const string Place = "村";
