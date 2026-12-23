@@ -459,12 +459,14 @@ namespace HalfAware.EditorTools.Rocketbox
             int n;
             var head = RocketboxTextures.ReadPng(who.HeadSrc, out n, out n);
             var self = RocketboxPaint.Head(ToColors(head), maps.Head, maps.Anchors, look, false, who.IrisUv, who.IrisRadius);
+            RocketboxLids.Paint(self.Px, n, maps.Lids);
             WritePainted(self.Px, n, dir + "Head_self.png", false, HeadSize);
             WritePainted(ToColors(self.Spec), n, dir + "Head_self_spec.png", true, SpecSize);
             sb.AppendLine("頭（主人公）: " + self.Note + "、UV " + self.MoleUv.ToString("F4"));
             if (withTwinHead)
             {
                 var twin = RocketboxPaint.Head(ToColors(head), maps.Head, maps.Anchors, look, true, who.IrisUv, who.IrisRadius);
+                RocketboxLids.Paint(twin.Px, n, maps.Lids);
                 WritePainted(twin.Px, n, dir + "Head_twin.png", false, HeadSize);
                 sb.AppendLine("頭（片割れ）: " + twin.Note);
             }
@@ -757,6 +759,7 @@ namespace HalfAware.EditorTools.Rocketbox
             int n;
             var head = ToColors(RocketboxTextures.ReadPng(who.HeadSrc, out n, out n));
             info = RocketboxPaint.Head(head, maps.Head, maps.Anchors, look, twin, who.IrisUv, who.IrisRadius);
+            RocketboxLids.Paint(info.Px, n, maps.Lids);
             mask = Keep(into, MaskTex(info.Mask, n, headSize));
             var spec = Keep(into, Tex(ToColors(info.Spec), n, true, SpecSize));
             return Keep(into, LitHead(twin ? "Head_twin" : "Head_self", Keep(into, Tex(info.Px, n, false, headSize)), spec));
@@ -790,6 +793,8 @@ namespace HalfAware.EditorTools.Rocketbox
         {
             public RocketboxPaint.Surface Head, Body;
             public RocketboxPaint.Anchors Anchors;
+            /// <summary>閉じるときに引き伸ばされる瞼の帯</summary>
+            public RocketboxLids.Lid[] Lids;
             static readonly Dictionary<string, Maps> cache = new Dictionary<string, Maps>();
 
             /// <summary>模型の束ねた姿勢から作る。同じ人・同じ大きさなら使い回す</summary>
@@ -802,7 +807,7 @@ namespace HalfAware.EditorTools.Rocketbox
                 {
                     // 頭と顔の骨は頭の人、体は体の人の地図（骨の束ねた姿勢は同じ）
                     var h = Get(who.FaceFrom, n);
-                    m = new Maps { Head = h.Head, Anchors = h.Anchors, Body = Get(who.BodyFrom, n).Body };
+                    m = new Maps { Head = h.Head, Anchors = h.Anchors, Lids = h.Lids, Body = Get(who.BodyFrom, n).Body };
                     cache[key] = m;
                     return m;
                 }
@@ -832,6 +837,7 @@ namespace HalfAware.EditorTools.Rocketbox
                         Head = RocketboxPaint.Surface.Of(v, uv, smr.sharedMesh.GetTriangles(head), n),
                         Body = RocketboxPaint.Surface.Of(v, uv, smr.sharedMesh.GetTriangles(body), n),
                         Anchors = RocketboxPaint.Anchors.Of(go.transform),
+                        Lids = RocketboxLids.Of(smr, v, head, n),
                     };
                     cache[key] = m;
                     return m;

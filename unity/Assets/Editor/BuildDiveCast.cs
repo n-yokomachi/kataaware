@@ -257,17 +257,20 @@ namespace HalfAware.EditorTools
 
             // 頭
             Texture2D head;
-            if (m.Hair != null)
             {
                 var px = BuildRocketboxProtagonist.ToColors(RocketboxTextures.ReadPng(who.HeadSrc, out w, out h));
                 if (w != HeadSize) throw new System.InvalidOperationException("頭のテクスチャが " + HeadSize + " でない（" + w + "）: " + who.HeadSrc);
-                float[] weight;
-                string n;
-                px = RocketboxMemoryPaint.Head(px, maps.Head, maps.Anchors, m.Hair, m.HairLowest, m.Hairline, out weight, out n);
-                notes.Add("頭: " + n);
+                if (m.Hair != null)
+                {
+                    float[] weight;
+                    string n;
+                    px = RocketboxMemoryPaint.Head(px, maps.Head, maps.Anchors, m.Hair, m.HairLowest, m.Hairline, out weight, out n);
+                    notes.Add("頭: " + n);
+                }
+                // 閉じた瞼は誰でも肌の色にする
+                notes.Add("瞼 " + RocketboxLids.Paint(px, w, maps.Lids) + " 画素");
                 head = Write(px, w, h, Folder + m.Id + "_Head.png", false, HeadSize);
             }
-            else head = Load(who.HeadSrc);
 
             // 体（256。上の服を塗る人と、取り込んだ写しが 512 の人は写して描く）
             Texture2D body;
@@ -319,6 +322,8 @@ namespace HalfAware.EditorTools
         {
             public RocketboxPaint.Surface Head, Hair, Body;
             public RocketboxPaint.Anchors Anchors;
+            /// <summary>閉じるときに引き伸ばされる瞼の帯</summary>
+            public RocketboxLids.Lid[] Lids;
             public float Tall;
 
             public static Maps Of(RocketboxMob who)
@@ -343,7 +348,11 @@ namespace HalfAware.EditorTools
                     for (var i = 0; i < names.Length; i++)
                     {
                         if (names[i] == null) continue;
-                        if (names[i].name == who.HeadSlot) maps.Head = RocketboxPaint.Surface.Of(v, uv, smr.sharedMesh.GetTriangles(i), HeadSize);
+                        if (names[i].name == who.HeadSlot)
+                        {
+                            maps.Head = RocketboxPaint.Surface.Of(v, uv, smr.sharedMesh.GetTriangles(i), HeadSize);
+                            maps.Lids = RocketboxLids.Of(smr, v, i, HeadSize);
+                        }
                         if (names[i].name == who.HairSlot) maps.Hair = RocketboxPaint.Surface.Of(v, uv, smr.sharedMesh.GetTriangles(i), HeadSize);
                         if (names[i].name == who.BodySlot) maps.Body = RocketboxPaint.Surface.Of(v, uv, smr.sharedMesh.GetTriangles(i), BodySize);
                     }
