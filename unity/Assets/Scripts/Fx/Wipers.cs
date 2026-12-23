@@ -97,6 +97,7 @@ namespace HalfAware
         static readonly int AimId = Shader.PropertyToID("_WipeAim");
         static readonly int SpanId = Shader.PropertyToID("_WipeSpan");
         static readonly int WashId = Shader.PropertyToID("_WipeWash");
+        static readonly int WindId = Shader.PropertyToID("_WipeWind");
 
         /// <summary>一周</summary>
         public const float Turn = Mathf.PI * 2f;
@@ -110,8 +111,28 @@ namespace HalfAware
         /// </summary>
         public const float Loop = 600f;
 
+        /// <summary>羽根が伏せて止まる位相。中心から伏せた側へ振りきった所</summary>
+        public const float Parked = Mathf.PI * 1.5f;
+
         float phase;
         float wash;
+        float blown;
+        float held;
+
+        /// <summary>
+        /// ワイパーが動いているか。切っても羽根はその場で止まらず、伏せた所まで払ってから止まる。
+        /// エンジンが止まっている間だけ切る
+        /// </summary>
+        public bool Powered { get; set; } = true;
+
+        /// <summary>
+        /// 走行風の強さ。帯の速さで走っている時が1、停まっている時が0。
+        /// 弱まるほど後ろへ引かれる水が遅く薄くなり、0ではガラスを伝って落ちる水だけになる。雨は降り続けるので水は消えない
+        /// </summary>
+        public float Wind { get; set; } = 1f;
+
+        /// <summary>羽根が伏せて止まっているか</summary>
+        public bool AtRest { get { return !Powered && Mathf.Approximately(phase, Parked); } }
 
         /// <summary>今の位相。0 から一周まで。動作確認から読む</summary>
         public float Phase { get { return phase; } }
@@ -138,6 +159,18 @@ namespace HalfAware
         }
 
         /// <summary>
+        /// 位相 at を by だけ進める。powered が false なら伏せた所（<see cref="Parked"/>）を越えずに止まる
+        /// </summary>
+        public static float Step(float at, float by, bool powered)
+        {
+            if (powered) return Wrap(at + by);
+            var left = Mathf.Repeat(Parked - at, Turn);
+            // 止まっている位相が桁落ちでわずかに先へ出ると、残りがほぼ一周になる。もう一往復させない
+            if (left <= by || left > Turn - 0.001f) return Parked;
+            return Wrap(at + by);
+        }
+
+        /// <summary>
         /// 羽根の角（ラジアン）から、羽根の localRotation に入れる z の角（度）。
         ///
         /// Unity の z 回りの回転は +y を -x へ倒すので、こちらの取り方とは向きが逆になる
@@ -156,13 +189,23 @@ namespace HalfAware
 
         void Update()
         {
-            Set(phase + Time.deltaTime * Rate, wash + Time.deltaTime);
+            Tick(Time.deltaTime);
+        }
+
+        /// <summary>dt 秒進める</summary>
+        public void Tick(float dt)
+        {
+            var next = Step(phase, dt * Rate, Powered);
+            held = AtRest ? held + dt : 0f;
+            blown = Mathf.Repeat(blown + dt * Mathf.Clamp01(Wind), Loop);
+            wash = Mathf.Repeat(wash + dt, Loop);
+            Put(next);
         }
 
         /// <summary>羽根だけを動かす。水の流れはそのまま</summary>
         public void Set(float at)
         {
-            Set(at, wash);
+            Put(at);
         }
 
         /// <summary>
@@ -171,8 +214,15 @@ namespace HalfAware
         /// </summary>
         public void Set(float at, float flowing)
         {
-            phase = Wrap(at);
             wash = Mathf.Repeat(flowing, Loop);
+            blown = wash;
+            held = 0f;
+            Put(at);
+        }
+
+        void Put(float at)
+        {
+            phase = Wrap(at);
             var mid = centre * Mathf.Deg2Rad;
             var amp = sweep * Mathf.Deg2Rad;
             var lean = Lean(Aim(mid, amp, phase));
@@ -192,6 +242,7 @@ namespace HalfAware
             Shader.SetGlobalVector(AimId, new Vector4(mid, amp, Rate, phase));
             Shader.SetGlobalVector(SpanId, new Vector4(inner, outer, dry, Mathf.Min(live, 2)));
             Shader.SetGlobalFloat(WashId, wash);
+            Shader.SetGlobalVector(WindId, new Vector4(blown, Mathf.Clamp01(Wind), held, 0f));
         }
     }
 }
