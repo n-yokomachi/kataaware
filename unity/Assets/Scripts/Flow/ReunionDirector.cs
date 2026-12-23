@@ -188,7 +188,7 @@ namespace HalfAware
         [Tooltip("表情を掛ける・外す秒")]
         [SerializeField] float moodSeconds = 0.6f;
         [Tooltip("名を呼ぶ口の開き。度")]
-        [SerializeField] float mouthOpen = 7f;
+        [SerializeField] float mouthOpen = 5f;
         [Tooltip("名を呼ぶ口が動いている秒")]
         [SerializeField] float mouthSeconds = 0.7f;
         [Tooltip("1度目の呼びかけで口が動き出してから名を呼ぶ一行を出すまで。聞き返しがオフなら右上の行も同時に出す")]
