@@ -230,6 +230,12 @@ namespace HalfAware
         readonly DiveHeard heard = new DiveHeard();
         /// <summary>いまの行を次へ送る時を決める時計。もう読んだ行は秒で流す</summary>
         readonly DiveSkim skim = new DiveSkim();
+        /// <summary>いま流している記憶の、一覧での番号</summary>
+        int playing = -1;
+        /// <summary>いまの記憶で板が出る人の名前。entry.seen と同じ並び</summary>
+        string[] seenNames = new string[0];
+        /// <summary>記憶ごとの、名が分かった人（<see cref="DivePeople.Has"/>）。一覧の番号の並び。同じ記憶へ戻っても残る</summary>
+        int[] known = new int[0];
 
         /// <summary>いま潜っている人。一覧での番号。動作確認から読む</summary>
         public int Current { get { return chain != null ? chain.Current : -1; } }
@@ -423,7 +429,6 @@ namespace HalfAware
             for (var m = 0; m < cued.Length; m++) { cued[m] = -1f; cued2[m] = -1f; }
 
             if (body != null) body.Apply(entry);
-            if (caption != null) caption.text = entry.row ?? "";
             RowShade.Under(caption);
             // コンソールの頭の行は「潜行中」と、この記憶の日時と場所
             ImplantConsole.SetPlace(ConsolePlace.Dive(entry.row, entry.place));
@@ -448,6 +453,10 @@ namespace HalfAware
             if (DiveEntry.AllDone(talks, done)) finished.Add(i);
             line = -1;
             skim.Clear();
+            playing = i;
+            seenNames = DivePeople.Names(entry.seen);
+            if (known.Length != roster.Count) known = new int[roster.Count];
+            Roll();
             hushed = false;
             pending = false;
             leading = false;
@@ -1038,10 +1047,35 @@ namespace HalfAware
             return turn > 0f ? Mathf.Max(seconds, turn + skimLook) : seconds;
         }
 
-        /// <summary>at 行目を読んだことにする。この行をもう読んでいたなら true</summary>
+        /// <summary>
+        /// at 行目を読んだことにして、その話し手の名を右上の並びへ入れる。この行をもう読んでいたなら true
+        /// </summary>
         bool Read(int at)
         {
-            return !heard.Add(entry.said[at].line);
+            var text = entry.said[at].line;
+            var again = !heard.Add(text);
+            Know(DiveEntry.Speaker(entry.seen, text));
+            return again;
+        }
+
+        /// <summary>見える人の i 番目の名が分かった。右上の並びに名を入れる</summary>
+        void Know(int i)
+        {
+            if (i < 0 || i >= seenNames.Length || i >= DivePeople.Most || DivePeople.Has(known[playing], i)) return;
+            known[playing] |= 1 << i;
+            Roll();
+        }
+
+        /// <summary>
+        /// 右上の字を書く。一行目は記憶の主の行、二行目はこの記憶で板が出る人の名の並び（<see cref="DivePeople"/>）
+        /// </summary>
+        void Roll()
+        {
+            if (caption == null) return;
+            var dived = 0;
+            for (var i = 0; i < seenNames.Length && i < DivePeople.Most; i++)
+                if (chain != null && chain.Visited(entry.seen[i].target)) dived |= 1 << i;
+            caption.text = DivePeople.Caption(entry.row, seenNames, known[playing], dived);
         }
 
         /// <summary>
@@ -1173,6 +1207,7 @@ namespace HalfAware
             {
                 shown = aimed;
                 lastStep = 0;
+                Know(Index(shown));
                 // 板は潜ってよい人にだけ出す。次の会話の相手には、画面の下の `話す` の案内だけ
                 if (Divable(shown)) panel.Show(shown, entry.row, Row(Target(shown)));
                 else panel.Hide();
@@ -1517,6 +1552,9 @@ namespace HalfAware
         /// <summary>案内の鍵の後ろに続く、潜る先の言い方</summary>
         const string DiveLabel = "この人の記憶へ潜る";
 
+        /// <summary>もう頭を借りた人の板での言い方。同じ記憶が頭から流れると先に分かる</summary>
+        const string AgainLabel = "この人の記憶へもう一度潜る";
+
         /// <summary>次の会話の相手に目を留めたときの、案内の鍵の後ろに続く言い方</summary>
         const string TalkLabel = "話す";
 
@@ -1543,21 +1581,31 @@ namespace HalfAware
         void Guide()
         {
             if (hud == null || panel == null || chain == null) return;
-            if (!chain.CanCut) { hud.SetPrompt(HudView.Prompt(DiveLabel)); return; }
-            var dive = (panel.Index == 0 ? Choice.Cursor : Blank) + DiveLabel;
+            var label = chain.Visited(Target(shown)) ? AgainLabel : DiveLabel;
+            if (!chain.CanCut) { hud.SetPrompt(HudView.Prompt(label)); return; }
+            var dive = (panel.Index == 0 ? Choice.Cursor : Blank) + label;
             var cut = (panel.Index == 1 ? Choice.Cursor : Blank) + HoloPanel.Cut;
             hud.SetPrompt(HudView.Prompt(dive + Blank + cut + "　" + Axis));
+        }
+
+        /// <summary>その人が見える人（entry.seen）の何番目か。居なければ -1</summary>
+        int Index(Transform who)
+        {
+            if (who == null) return -1;
+            var seen = entry.seen;
+            if (seen == null) return -1;
+            // 板が出ている間は毎フレーム呼ばれる。名前を読むたびに文字列が作られるので、読むのは一度
+            var name = who.name;
+            for (var i = 0; i < seen.Length; i++)
+                if (seen[i].name == name) return i;
+            return -1;
         }
 
         /// <summary>その人の飛び先。一覧に無ければ -1</summary>
         int Target(Transform who)
         {
-            if (who == null) return -1;
-            var seen = entry.seen;
-            if (seen == null) return -1;
-            for (var i = 0; i < seen.Length; i++)
-                if (seen[i].name == who.name) return seen[i].target;
-            return -1;
+            var i = Index(who);
+            return i < 0 ? -1 : entry.seen[i].target;
         }
 
         /// <summary>一覧の i 番の行。範囲の外なら空</summary>
@@ -1633,7 +1681,7 @@ namespace HalfAware
             DiveHandoff.Hops = chain.Hops;
             DiveHandoff.FromDive = true;
             // 右上の行も持ち越す。自室で字が抜けて消える（LingerRow）
-            if (caption != null) DiveHandoff.KeepRow(caption.text, caption.fontSize);
+            if (caption != null) DiveHandoff.KeepRow(entry.row ?? "", caption.fontSize);
             // 曲は裂け目で断つ。借りた頭から抜けた瞬間に、記憶の曲も途切れる（ごく短く消して、波形の段で弾けないようにする）
             MusicBed.FadeOut(MusicBed.Snap);
             StartCoroutine(Cutting());
@@ -1712,6 +1760,8 @@ namespace HalfAware
             public int[] finished = new int[0];
             /// <summary>これまでに帯へ出した行の文（<see cref="DiveHeard.Lines"/>）</summary>
             public string[] heard = new string[0];
+            /// <summary>記憶ごとの、名が分かった人（<see cref="DivePeople.Has"/>）。一覧の番号の並び</summary>
+            public int[] known = new int[0];
         }
 
         /// <summary>movers の並びの名前。記憶の下の道筋（<see cref="Names"/>）</summary>
@@ -1834,6 +1884,8 @@ namespace HalfAware
             }
             // 読んだ行は増えるだけなので、数が同じなら中身も同じ
             if (into.heard == null || into.heard.Length != heard.Count) into.heard = heard.Lines();
+            if (into.known == null || into.known.Length != known.Length) into.known = new int[known.Length];
+            System.Array.Copy(known, into.known, known.Length);
         }
 
         /// <summary>
@@ -1878,6 +1930,8 @@ namespace HalfAware
             finished.Clear();
             if (m.finished != null) foreach (var f in m.finished) finished.Add(f);
             heard.Restore(m.heard);
+            known = new int[roster.Count];
+            if (m.known != null) System.Array.Copy(m.known, known, Mathf.Min(m.known.Length, known.Length));
             Shut();
             turnDelay = 0f;
             Play(chain.Current, false);

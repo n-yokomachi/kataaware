@@ -487,6 +487,22 @@ namespace HalfAware.Tests
             Assert.AreEqual(0, old.heard.Length);
         }
 
+        [Test]
+        public void TheDiveKeepsTheNamesLearned()
+        {
+            var memo = new DiveDirector.Memo { path = new[] { 0, 9 }, known = new[] { 1, 0, 0, 0, 0, 0, 0, 0, 0, 5 } };
+            var scene = new SceneMemo { parts = new[] { new MemoPart(DiveDirector.MemoryKey, JsonUtility.ToJson(memo)) } };
+            var back = JsonUtility.FromJson<DiveDirector.Memo>(ThroughTheStore(scene, 4, "Dive").Part(DiveDirector.MemoryKey));
+            CollectionAssert.AreEqual(memo.known, back.known);
+            Assert.IsTrue(DivePeople.Has(back.known[9], 0));
+            Assert.IsFalse(DivePeople.Has(back.known[9], 1));
+            Assert.IsTrue(DivePeople.Has(back.known[9], 2));
+
+            // 名の並びを持たない頃のセーブは、空で戻る
+            var old = JsonUtility.FromJson<DiveDirector.Memo>("{\"path\":[0,9],\"clock\":3.0,\"spoken\":1,\"talked\":0}");
+            Assert.AreEqual(0, old.known.Length);
+        }
+
         // ---- 場面 5（小休止） --------------------------------------------------
 
         [Test]
