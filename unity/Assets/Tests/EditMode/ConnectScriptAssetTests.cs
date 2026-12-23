@@ -50,7 +50,9 @@ namespace HalfAware.Tests
         public void TheLondonLineKeepsItsRubyAsPlainText()
         {
             var script = Load();
-            var line = script.Find(ConnectIds.List).Lines[4];
+            string line = null;
+            foreach (var page in script.Find(ConnectIds.List).Lines) if (page.Contains("倫敦")) line = page;
+            Assert.IsNotNull(line, "倫敦の行が無い");
             StringAssert.Contains(Ruby.Head.ToString(), line);
 
             int baseFrom, baseTo, rubyFrom, rubyTo;

@@ -9,6 +9,7 @@ namespace HalfAware
     /// <summary>
     /// 字幕（画面の下から上へ薄れる黒の地に、名前の行と台詞の行）、二択の札（<see cref="ChoiceView"/>）、リストの枠（<see cref="ListView"/>）、
     /// 印（中央）、中央の文字、暗転、幕。
+    /// 記憶の中にいる間は字幕を緑の枠の窓（<see cref="MemoryPane"/>）に替える（<see cref="SetMemory"/>）。
     /// 見せるだけで、何をいつ出すかは SceneFlow と場面固有の演出が決める。
     /// 煙は画面を覆う層ではなく世界の粒で描くので、ここには無い（SmokePuffs）。
     /// 暗転と幕の層は、繋がっていなければ何もしない。
@@ -46,9 +47,25 @@ namespace HalfAware
 
         float baseFontSize;
         TextAlignmentOptions listlessAlignment = TextAlignmentOptions.TopLeft;
-        /// <summary>地のふだんの色を覚えたか。組み立てたままの色を、流れる行のあとで戻す</summary>
+        /// <summary>組み立てた字幕の色と位置を覚えたか。流れる行と記憶の中の窓のあとで覚えた色と位置へ戻す</summary>
         bool framed;
         Color bandColor;
+        Color textColor;
+        Color nameColor;
+        Color hintColor;
+        float bandY;
+        float nameY;
+        /// <summary>記憶の中の窓で出しているか</summary>
+        bool memory;
+        /// <summary>地と字が組み立てた形から変わっているか（流れる行か記憶の中の窓）</summary>
+        bool dressed;
+        /// <summary>記憶の中の窓。初めて記憶の中の窓にする時に作る</summary>
+        MemoryPane pane;
+        /// <summary>いま字幕に出している行と出し方。字幕が出ている最中に窓を替える時に出し直す</summary>
+        string shownText;
+        SubtitleKind shownKind;
+        bool shownPassing;
+        bool shownAdvance;
         /// <summary>出すように言われているか。コンソールを開いている間は、言われていても伏せる</summary>
         bool subtitleOn;
         bool promptOn;
@@ -308,15 +325,23 @@ namespace HalfAware
                 text = null;
             }
             subtitleOn = text != null;
+            shownText = text;
+            shownKind = kind;
+            shownPassing = passing;
+            shownAdvance = advance;
             Sync();
             subtitleText.text = text ?? string.Empty;
             if (subtitleName != null) subtitleName.text = string.Empty;
             if (subtitleHint != null) subtitleHint.gameObject.SetActive(false);
-            if (text == null) return;
+            if (text == null)
+            {
+                // 伏せている間は組み立てた形へ戻しておく。再生せずに撮る道具が窓を出した後もシーンのオブジェクトに窓の色と位置を残さない
+                if (dressed) Shape(false, false, (RectTransform)subtitleBand.transform);
+                return;
+            }
             // 一行に入る幅は地の幅と字の大きさで決まるので、どちらも先に決める。
             // エディタで Awake を通さずに呼ばれると字の大きさが 0 のままで、一行に二文字ずつ割れる
             if (baseFontSize <= 0f) baseFontSize = subtitleText.fontSize;
-            Shape(passing);
             // 「名前「台詞」」は名前の行と台詞の行に分け、鉤括弧を外す。独白は名前の行を出さない
             var who = string.Empty;
             var said = text;
@@ -344,14 +369,17 @@ namespace HalfAware
             subtitleText.alignment = listlessAlignment;
             // 字の枠の高さは行の数と一定の行の間で決まる。字を小さくしたぶん低くなる
             var body = SubtitleBox.BodyEm(rows) * fontSize;
+            // 記憶の中の窓は名前を窓の上の札に出すので窓の中に名前の行を取らない
+            var head = memory ? MemoryPane.Head : subtitleHead;
             var band = subtitleBand.GetComponent<RectTransform>();
             if (band != null)
             {
                 var size = band.sizeDelta;
                 // 地の下の余白は SubtitleBottom（オーナー、2026-09-29「下側の余白はもうちょっととってほしい。そのため帯自体をもう少し幅出して」）。
                 // 名前の行と字の枠の頭までの寸法（subtitleHead）だけを場面から読み、下の余白は場面に焼かずにここで足す
-                size.y = subtitleHead > 0f ? subtitleHead + body + SubtitleBottom : subtitlePadding + body;
+                size.y = head > 0f ? head + body + SubtitleBottom : subtitlePadding + body;
                 band.sizeDelta = size;
+                Shape(memory, passing, band);
             }
             if (subtitleHint != null)
             {
@@ -361,12 +389,26 @@ namespace HalfAware
             }
             // 台詞の行は、地の上の縁から名前の行のぶん下げて置く。
             // 独白でも同じ所に置き、会話と独白が続いても行が跳ねないようにする
-            if (subtitleHead > 0f)
+            if (head > 0f)
             {
                 var line = subtitleText.rectTransform;
-                line.anchoredPosition = new Vector2(line.anchoredPosition.x, -subtitleHead);
+                line.anchoredPosition = new Vector2(line.anchoredPosition.x, -head);
                 line.sizeDelta = new Vector2(line.sizeDelta.x, body);
             }
+        }
+
+        /// <summary>記憶の中の窓で出しているか</summary>
+        public bool Memory => memory;
+
+        /// <summary>
+        /// 字幕を記憶の中の窓（<see cref="MemoryPane"/>）にする。falseで現実の帯へ戻す。独白も台詞も流れる行も同じ窓に出る。
+        /// 場面のHUDは現実の帯で始まる。絵が記憶へ替わる瞬間と現実へ戻る瞬間に演出が呼ぶ。字幕が出ている最中に呼ぶとその場で替わる
+        /// </summary>
+        public void SetMemory(bool inside)
+        {
+            if (memory == inside) return;
+            memory = inside;
+            if (subtitleOn) Show(shownText, shownKind, shownPassing, shownAdvance);
         }
 
         /// <summary>
@@ -381,7 +423,7 @@ namespace HalfAware
         public const float HintBottom = 2f * ChoiceLayout.Dot;
 
         /// <summary>
-        /// 地のふだんの色を覚える。**組み立てた色をそのまま正とする。**
+        /// 組み立てた字幕の色と位置を覚える。**組み立てた形をそのまま現実の帯の正とする。**
         /// エディタで Awake を通さずに呼ばれたときのために、初めて出すときにも呼ぶ
         /// </summary>
         void Frame()
@@ -389,19 +431,55 @@ namespace HalfAware
             if (framed || subtitleBand == null || subtitleText == null) return;
             var shade = subtitleBand.GetComponent<Image>();
             bandColor = shade != null ? shade.color : Color.black;
+            bandY = ((RectTransform)subtitleBand.transform).anchoredPosition.y;
+            textColor = subtitleText.color;
+            if (subtitleName != null)
+            {
+                nameColor = subtitleName.color;
+                nameY = subtitleName.rectTransform.anchoredPosition.y;
+            }
+            if (subtitleHint != null) hintColor = subtitleHint.color;
             framed = true;
         }
 
-        /// <summary>地を、流れる行の薄さか、ふだんの濃さにする</summary>
-        void Shape(bool passing)
+        /// <summary>
+        /// 地と字を出し方の形にする。現実は組み立てた黒の帯。流れる行（passing）は帯を薄くする。
+        /// 記憶の中（inside）は帯を消して画面の下の縁から離し、緑の枠の窓を敷いて名前を窓の上の札へ上げる
+        /// </summary>
+        void Shape(bool inside, bool passing, RectTransform band)
         {
             Frame();
             if (!framed) return;
+            dressed = inside || passing;
             var shade = subtitleBand.GetComponent<Image>();
-            if (shade == null) return;
-            var col = bandColor;
-            if (passing) col.a = passingAlpha;
-            shade.color = col;
+            if (shade != null)
+            {
+                var col = bandColor;
+                if (inside) col.a = 0f;
+                else if (passing) col.a = passingAlpha;
+                shade.color = col;
+            }
+            Lift(band, inside ? bandY + MemoryPane.Raise : bandY);
+            subtitleText.color = inside ? MemoryPane.Ink : textColor;
+            if (subtitleHint != null) subtitleHint.color = inside ? MemoryPane.HintInk : hintColor;
+            var nameWide = 0f;
+            if (subtitleName != null)
+            {
+                subtitleName.color = inside ? MemoryPane.Green : nameColor;
+                Lift(subtitleName.rectTransform, inside ? MemoryPane.TabHigh : nameY);
+                if (inside && !string.IsNullOrEmpty(subtitleName.text)) nameWide = subtitleName.preferredWidth;
+            }
+            if (inside && pane == null) pane = new MemoryPane(band, subtitleText.rectTransform);
+            if (pane == null) return;
+            pane.Visible = inside;
+            if (inside) pane.Lay(band.sizeDelta.y, nameWide, passing);
+        }
+
+        /// <summary>rの高さをyにする。同じ高さなら触らない</summary>
+        static void Lift(RectTransform r, float y)
+        {
+            var at = r.anchoredPosition;
+            if (at.y != y) r.anchoredPosition = new Vector2(at.x, y);
         }
 
         /// <summary>地に入る横幅を em で。1 行に入る字数をこれで決める</summary>

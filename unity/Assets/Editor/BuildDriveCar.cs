@@ -1447,8 +1447,8 @@ namespace HalfAware.EditorTools
             RearMirror(parent, trim, steel, gap);
             RadioSet(steel, gap, paper, tail);
             FuelDial(trim, gap, scale, pointer);
-            Needle(parent, scale, SpeedNeedleName, 74f, 0.46f);
-            Needle(parent, scale, RevNeedleName, 190f, 0.34f);
+            Needle(parent, scale, SpeedNeedleName, 74f);
+            Needle(parent, scale, RevNeedleName, 190f);
             CigarettePack(parent);
             WindowCrank(steel, gap, leaf);
 
@@ -1481,9 +1481,10 @@ namespace HalfAware.EditorTools
 
         /// <summary>
         /// 動く針。盤の絵には針を描かず、<paramref name="px"/>（絵の横の画素）を真ん中にする盤の上へ、回せる別の物として載せる。
-        /// 原点は盤の真ん中、ローカルの z は盤の奥。長さと太さは絵の針と同じ（半径 52 画素、1 画素 0.94 mm）
+        /// 原点は盤の真ん中、ローカルの z は盤の奥。長さと太さは絵の針と同じ（半径 52 画素、1 画素 0.94 mm）。
+        /// エンジンの掛かっていない車で組むので 0 を指す。走る場面は組んだ後か再生中に <see cref="GaugeNeedle.Show"/> で振る
         /// </summary>
-        static void Needle(Transform car, Bank scale, string name, float px, float share)
+        static void Needle(Transform car, Bank scale, string name, float px)
         {
             var outward = PodLean * Vector3.back;
             var at = PodFace + PodLean * Vector3.right * (0.14f + px / 512f * DialWide - WheelAt.x);
@@ -1496,7 +1497,7 @@ namespace HalfAware.EditorTools
             hand.Emit(turn, name + "Hand", NeedleMat(), false, Generated);
             var gauge = turn.GetComponent<GaugeNeedle>();
             if (gauge == null) gauge = turn.gameObject.AddComponent<GaugeNeedle>();
-            gauge.Rest(PodLean, share);
+            gauge.Rest(PodLean, 0f);
             EditorUtility.SetDirty(gauge);
             // 針の軸。回らないので車体の側に入れる
             Disc(scale, at + outward * 0.0055f, outward, 0.0047f, 6);

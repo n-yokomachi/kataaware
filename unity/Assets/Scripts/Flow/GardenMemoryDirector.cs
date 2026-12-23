@@ -458,7 +458,8 @@ namespace HalfAware
             Seat();
             if (caption != null) caption.text = GardenMemory.Row;
             RowShade.Under(caption);
-            if (hud != null) { hud.SetHaze(haze); hud.SetPrompt(null); hud.SetSubtitle(null); }
+            // 庭の記憶の間は台詞を記憶の中の窓で出す。記憶が切れると次の場面を読むので現実の帯へ戻す呼び出しは要らない
+            if (hud != null) { hud.SetMemory(true); hud.SetHaze(haze); hud.SetPrompt(null); hud.SetSubtitle(null); }
             if (panel != null) { panel.Hide(); panel.Prefer(-1f); }
             if (woman != null)
             {

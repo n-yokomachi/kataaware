@@ -19,7 +19,7 @@ namespace HalfAware
     /// - **手動（記憶する）**は、押した時の場面の中の状態（<see cref="memo"/>）も残す。読むと、そこから続ける。
     ///   台詞・二択・演出の途中で記憶した時は、その直前の、自由に動ける所を残す（<see cref="SceneMemory"/>）
     ///
-    /// 場面をまたいで持ち越す状態（いまは場面 4 から場面 5 へ渡す <see cref="DiveHandoff"/> だけ）も入れる。
+    /// 場面をまたいで持ち越す状態（いまは場面 4 から後の場面へ渡す <see cref="DiveHandoff"/> だけ）も入れる。
     /// ログは入れない（場面ごとに消える物なので）。
     /// 持ち越す状態を増やしたら、ここに項目を足し、<see cref="SaveStore.Capture"/> と
     /// <see cref="SaveStore.Restore"/> にも足す
@@ -50,6 +50,12 @@ namespace HalfAware
 
         /// <summary>場面 4 から切断して来たか（<see cref="DiveHandoff.FromDive"/>）</summary>
         public bool fromDive;
+
+        /// <summary>場面 4 で照合を終えた記憶の数（<see cref="DiveHandoff.Matches"/>）</summary>
+        public int diveMatches;
+
+        /// <summary>場面 4 で照合した人の名（<see cref="DiveHandoff.MatchNames"/>）</summary>
+        public string[] diveMatchNames = new string[0];
 
         /// <summary>書いた日時。その土地の時刻で「2026/09/27 14:05」。行に出す</summary>
         public string written = string.Empty;

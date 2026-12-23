@@ -405,6 +405,27 @@ def body():
 
 DIALS = (512, 128)
 
+# 盤の数字。横 3 升 × 縦 5 升。フォントの字は縮めると線が 1 画素を切って消える。
+# 運転席の目からは絵の 1 画素が 0.33〜0.43 画素に写るので、升を 3 以上にすると線が 1 画素残る
+NUMERALS = {
+    '0': '111101101101111', '1': '010110010010111', '2': '111001111100111',
+    '3': '111001111001111', '4': '101101111001001', '5': '111100111001111',
+    '8': '111101111101111',
+}
+
+
+def numeral(d, ss, text, cx, cy, cell, fill):
+    """text を (cx, cy) を真ん中にして升で描く。2 桁以上の数の 1 は棒 1 本に詰める"""
+    marks = [('11111', 1) if c == '1' and len(text) > 1 else (NUMERALS[c], 3) for c in text]
+    x = cx - (sum(n + 1 for _, n in marks) - 1) * cell * 0.5
+    y = cy - 2.5 * cell
+    for cells, n in marks:
+        for i, on in enumerate(cells):
+            if on == '1':
+                left, top = x + (i % n) * cell, y + (i // n) * cell
+                d.rectangle([left * ss, top * ss, (left + cell) * ss - 1, (top + cell) * ss - 1], fill=fill)
+        x += (n + 1) * cell
+
 
 def dials():
     """
@@ -424,7 +445,7 @@ def dials():
         k = 0.55 + 0.45 * (y / float(size[1]))
         d.line([(0, y), (size[0], y)], fill=(int(34 * k), int(33 * k), int(38 * k)))
 
-    def face(cx, cy, r, ticks, major, needle, label):
+    def face(cx, cy, r, ticks, major, needle, numbers=()):
         cx, cy, r = cx * ss, cy * ss, r * ss
         # 枠の輪。塗った鉄
         d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(104, 99, 90))
@@ -433,7 +454,9 @@ def dials():
         for i in range(ticks + 1):
             a = math.radians(135 + 270.0 * i / ticks)
             big = (i % major) == 0
-            r0, r1 = r - (11 if big else 7) * ss, r - 5 * ss
+            # 数字のある盤は目盛りを短くして、字と離す
+            long = 9 if numbers else 11
+            r0, r1 = r - (long if big else 7) * ss, r - (4 if numbers else 5) * ss
             col = (238, 228, 198) if big else (148, 142, 124)
             d.line([cx + r0 * math.cos(a), cy + r0 * math.sin(a),
                     cx + r1 * math.cos(a), cy + r1 * math.sin(a)],
@@ -444,17 +467,19 @@ def dials():
                     cx + (r - 9 * ss) * math.cos(a), cy + (r - 9 * ss) * math.sin(a)],
                    fill=(252, 160, 56), width=3 * ss)
         d.ellipse([cx - 5 * ss, cy - 5 * ss, cx + 5 * ss, cy + 5 * ss], fill=(126, 118, 104))
-        if label:
-            f = ImageFont.truetype(FONT, int(r * 0.32))
-            box = d.textbbox((0, 0), label, font=f)
-            d.text((cx - (box[2] - box[0]) * 0.5, cy + r * 0.36), label,
-                   font=f, fill=(198, 188, 162))
+        for text, x, y, cell in numbers:
+            numeral(d, ss, text, cx / ss + x, cy / ss + y, cell, (238, 228, 198))
 
     # 速度計と回転計の針は描かない。動かすので別の物（Car/SpeedNeedle と Car/RevNeedle）にある
-    face(74, 64, 52, 12, 2, None, 'MPH')
-    face(190, 64, 52, 10, 2, None, None)
-    face(292, 64, 34, 4, 2, 0.62, None)
-    face(366, 64, 34, 4, 2, 0.28, None)
+    # 速度計は 20 マイル毎時ごとの太い目盛り、回転計は 1000 回転ごと。
+    # 0 は止まっている針の右下へ外す。針の先へ置くと、停車中に針で潰れて読めない
+    face(74, 64, 52, 12, 2, None,
+         (('0', -13, 30, 3.2), ('40', -18, -18, 3.4), ('80', 18, -18, 3.4), ('120', 15, 22, 3.0)))
+    face(190, 64, 52, 10, 2, None,
+         (('0', -13, 30, 3.2), ('1', -29, -8, 3.4), ('2', -13, -26, 3.4), ('3', 13, -26, 3.4),
+          ('4', 29, -8, 3.4), ('5', 20, 23, 3.4)))
+    face(292, 64, 34, 4, 2, 0.62)
+    face(366, 64, 34, 4, 2, 0.28)
     # 警告灯。消えている玉が二つと、点いている玉がひとつ
     for x, col in ((424, (54, 40, 34)), (452, (216, 76, 48)), (480, (44, 50, 42))):
         d.ellipse([(x - 8) * ss, 38 * ss, (x + 8) * ss, 54 * ss], fill=col)
