@@ -452,11 +452,8 @@ namespace HalfAware.EditorTools
         /// <summary>裾を詰め始める高さ（立った形の床から m。膝の少し下）</summary>
         const float SeatedTier = 0.44f;
 
-        /// <summary>ブラウスの裾を、スカートの載る面から離しておく量（m）</summary>
-        const float TailOver = 0.012f;
-
         /// <summary>
-        /// 座った体のスカートとブラウスの裾を、座った形の布に作り直してベイクし（<see cref="SeatedMesh"/>）、ボーンで動く体の代わりに置く。
+        /// 座った体のスカートを、座った形の布に作り直してベイクし（<see cref="SeatedMesh"/>）、ボーンで動く体の代わりに置く。
         /// 主は歩かないので、座った形の体を一枚のメッシュにして置く（<see cref="HostSeatedPath"/>）。骨で動く元の体は切り、頭の影（HeadShadow）はそのまま残す
         /// </summary>
         static void SeatedDrape(GameObject her, StringBuilder note)
@@ -608,7 +605,7 @@ namespace HalfAware.EditorTools
                 v = nv;
                 n = nn;
             }
-            var laid = LayOnLegs(her, body.transform, uv, i => RocketboxGardenWear.TailDown(frame, uv[i]), v, n, dress);
+            var laid = LayOnLegs(her, body.transform, uv, i => RocketboxGardenWear.WaistDown(frame, uv[i]), v, n, dress);
             mesh.vertices = v;
             mesh.normals = n;
             HideKnees(her, body.transform, mesh, v);
@@ -678,11 +675,11 @@ namespace HalfAware.EditorTools
         /// - 二本の脚のあいだでは、二本の上の縁を結んだ線から少し沈む（<see cref="LapSag"/>）
         /// - 膝の先では、脛の上の縁に沿って下がる。布は膝から脛へ垂れる
         ///
-        /// ブラウスの裾（tail が腰の切り替えからの下がりを返す頂点。裾でなければ 0）は、スカートの載る面より <see cref="TailOver"/> 上までに抑え、膝の上のスカートに被せる。
+        /// waist は頂点のウエストバンドからの下がりを返す。バンドに近い布ほど下ろさず、腰とつないだままにする。バンドとブラウス（0）は動かさない。
         /// 脚より低い所の布（脇に垂れた布や腿の下の布）は動かさない。動かした布の法線は、面の形から出し直す（上へ向け揃えると、白い板に見えた）。
         /// v と n は体のメッシュの中の位置と法線で、書き換える。tris は服の面（前半が表、後半が裏）。下ろした頂点の数を返す
         /// </summary>
-        static int LayOnLegs(GameObject her, Transform body, Vector2[] uv, System.Func<int, float> tail, Vector3[] v, Vector3[] n, int[] tris)
+        static int LayOnLegs(GameObject her, Transform body, Vector2[] uv, System.Func<int, float> waist, Vector3[] v, Vector3[] n, int[] tris)
         {
             var an = her.GetComponent<Animator>();
             System.Func<HumanBodyBones, Vector3> B = b => an.GetBoneTransform(b).position;
@@ -743,19 +740,16 @@ namespace HalfAware.EditorTools
             var laid = 0;
             for (var i = 0; i < v.Length; i++)
             {
-                var blouse = uv[i].y >= 0.5f;
-                var down = blouse ? tail(i) : 0f;
-                if (blouse && down <= 0f) continue;
+                var down = waist(i);
+                if (down <= 0f) continue;
                 var w = toWorld.MultiplyPoint3x4(v[i]);
                 var f = Vector3.Dot(w, ahead);
                 if (f < hipAhead + 0.04f) continue;
-                // 腰の近くは少しずつ下ろす。ブラウスの裾は、腰の切り替えに近い所ほど下ろさず、胴とつないだままにする
-                var k = Mathf.Clamp01((f - hipAhead - 0.04f) / 0.08f);
-                if (blouse) k *= Mathf.SmoothStep(0f, 1f, down / 0.10f);
+                // 腰の近くは少しずつ下ろす
+                var k = Mathf.Clamp01((f - hipAhead - 0.04f) / 0.08f) * Mathf.SmoothStep(0f, 1f, down / 0.10f);
                 weight[i] = k;
-                var cap = top(w) + (blouse ? TailOver : 0f);
-                // スカートの下へ少し潜ったブラウスの裾は、スカートの上へ出す
-                if (w.y <= cap && !(blouse && cap - w.y < 0.07f)) continue;
+                var cap = top(w);
+                if (w.y <= cap) continue;
                 w.y = Mathf.Lerp(w.y, cap, k);
                 v[i] = toLocal.MultiplyPoint3x4(w);
                 laid++;
