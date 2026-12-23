@@ -13,7 +13,7 @@ namespace HalfAware.EditorTools
     /// 絵が寸法に合わせて伸びてしまい、壁が書き割りに見える。
     /// 当たり判定は見た目と分け、見えない箱で通りの輪郭だけ囲う
     /// </summary>
-    public static class BuildAlley
+    public static partial class BuildAlley
     {
         public const string Materials = "Assets/Materials/Alley/";
         public const string Generated = "Assets/Models/generated/alley/";
