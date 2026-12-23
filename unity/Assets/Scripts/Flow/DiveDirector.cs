@@ -236,6 +236,10 @@ namespace HalfAware
         string[] seenNames = new string[0];
         /// <summary>記憶ごとの、名が分かった人（<see cref="DivePeople.Has"/>）。一覧の番号の並び。同じ記憶へ戻っても残る</summary>
         int[] known = new int[0];
+        /// <summary>照合を終えた記憶（<see cref="DiveMatch"/>）。一覧の番号を終えた順に持つ。同じ記憶へ戻っても照合し直さない</summary>
+        readonly System.Collections.Generic.List<int> matched = new System.Collections.Generic.List<int>();
+        /// <summary>いまの記憶の照合の時計。結果が出た後の環境音の引きも持つ</summary>
+        readonly DiveMatch match = new DiveMatch();
 
         /// <summary>いま潜っている人。一覧での番号。動作確認から読む</summary>
         public int Current { get { return chain != null ? chain.Current : -1; } }
@@ -338,8 +342,8 @@ namespace HalfAware
         void Update()
         {
             if (cutting || chain == null || take == null) return;
-            // TAB のコンソールを開いている間は、記憶の時計も会話も止める
-            if (ImplantConsole.IsOpen) return;
+            // TAB のコンソールを開いている間は、記憶の時計も会話も止める。照合の後に引いた環境音だけは戻す
+            if (ImplantConsole.IsOpen) { Lull(Time.unscaledDeltaTime); return; }
             var press = player.InteractPressed || pending;
             pending = false;
             Step(Time.deltaTime, press);
@@ -371,6 +375,7 @@ namespace HalfAware
             Rise();
             Track();
             Voice();
+            Lull(dt);
             // 記憶の頭の、名を呼ぶ声。目を声の主へ回し、E で送る
             if (leading)
             {
@@ -381,6 +386,7 @@ namespace HalfAware
             if (Talking) { Converse(skim.Tick(dt, press, skimGuard)); return; }
             Call();
             Watch(dt);
+            Collate(dt);
             Choose(press);
             // ここで記憶を閉じない。会話を出し切っても、鍵打ちの秒を過ぎても、
             // 場所はそのまま続く。出る道は Choose の `潜る` と `切断` だけ
@@ -458,6 +464,7 @@ namespace HalfAware
             playing = i;
             seenNames = DivePeople.Names(entry.seen);
             if (known.Length != roster.Count) known = new int[roster.Count];
+            match.Reset(matched.Contains(i));
             Roll();
             hushed = false;
             pending = false;
@@ -607,7 +614,7 @@ namespace HalfAware
                 ambience.clip = clip;
                 if (clip != null) ambience.Play();
             }
-            ambience.volume = ambienceVolume;
+            ambience.volume = ambienceVolume * match.Gain;
             if (ring == null) ring = Source("Ring", true);
             var level = chain != null ? RingLevel(chain.CanCut, chain.Hops, cutAfter, ringNear, ringOn) : 0f;
             ring.volume = level;
@@ -1007,6 +1014,8 @@ namespace HalfAware
         {
             leading = false;
             if (DiveEntry.AllDone(talks, done)) return;
+            // 照合の途中で話し始めたら照合を止める。会話が閉じた後に頭から照合し直す
+            if (match.Running) { match.Reset(); Roll(); }
             Hush();
             Drop();
             line = 0;
@@ -1071,15 +1080,75 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// 右上の字を書く。一行目は記憶の主の行、二行目はこの記憶で板が出る人の名の並び（<see cref="DivePeople"/>）
+        /// 右上の字を書く。一行目は記憶の主の行、二行目はこの記憶で板が出る人の名の並び、三行目は利用者の行（<see cref="DivePeople"/>）
         /// </summary>
         void Roll()
         {
             if (caption == null) return;
+            caption.text = DivePeople.Caption(entry.row, seenNames, known[playing], Dived(), match.At, match.Told);
+            Point();
+        }
+
+        /// <summary>いまの記憶で板が出る人の中でもう頭を借りた人（<see cref="DivePeople.Has"/>）</summary>
+        int Dived()
+        {
             var dived = 0;
             for (var i = 0; i < seenNames.Length && i < DivePeople.Most; i++)
                 if (chain != null && chain.Visited(entry.seen[i].target)) dived |= 1 << i;
-            caption.text = DivePeople.Caption(entry.row, seenNames, known[playing], dived);
+            return dived;
+        }
+
+        /// <summary>
+        /// 利用者の行の空の名にカーソルを出す。場面1と3の走査条件で点滅していた空の名と同じ物。
+        /// 照合の結果が出たら消す。人の並びの無い記憶には利用者の行が無いので出さない。エディタで撮る時はシーンに物を残さないよう作らない
+        /// </summary>
+        void Point()
+        {
+            if (!Application.isPlaying) return;
+            var cursor = TextCursor.On(caption);
+            if (cursor == null) return;
+            if (match.Told || seenNames.Length == 0) cursor.Hide();
+            else cursor.AfterLast(RowDrain.Open);
+        }
+
+        /// <summary>
+        /// この記憶にいる人の全員の名が右上の並びに入ると端末が名を頭から順に利用者と照合する（<see cref="DiveMatch"/>）。
+        /// 結果が出ると利用者の行のカーソルが消えて環境音が少し引く。コンソールのログには何回目の照合かが残る。
+        /// 会話の間は進めない。照合の途中で話し始めると止まって会話の後に頭から照合し直す（<see cref="Begin"/>）。
+        /// 名が揃う前に別の人へ潜った記憶は照合しないままになる。照合を終えた記憶では何もしない
+        /// </summary>
+        void Collate(float dt)
+        {
+            if (match.Told) return;
+            if (!match.Running)
+            {
+                if (!DivePeople.All(seenNames.Length, known[playing] | Dived())) return;
+                match.Begin(seenNames.Length);
+            }
+            var before = match.At;
+            if (match.Tick(dt))
+            {
+                matched.Add(playing);
+                ConsoleLog.Reported(DivePeople.Matching, DivePeople.Report(matched.Count, seenNames));
+            }
+            else if (match.At == before) return;
+            Roll();
+        }
+
+        /// <summary>照合の結果が出た後の環境音。少し引いてからゆっくり戻す（<see cref="DiveMatch.Gain"/>）。会話の間もコンソールを開いている間も進める</summary>
+        void Lull(float dt)
+        {
+            if (!match.Hushing) return;
+            match.Fade(dt);
+            if (ambience != null) ambience.volume = ambienceVolume * match.Gain;
+        }
+
+        /// <summary>照合した人の名。照合を終えた記憶の順に並べる。同じ名は1回だけ入れる</summary>
+        string[] Collated()
+        {
+            var names = new System.Collections.Generic.List<string>();
+            foreach (var m in matched) DivePeople.Gather(names, DivePeople.Names(roster[m].seen));
+            return names.ToArray();
         }
 
         /// <summary>
@@ -1691,6 +1760,7 @@ namespace HalfAware
             cutting = true;
             DiveHandoff.Hops = chain.Hops;
             DiveHandoff.FromDive = true;
+            DiveHandoff.KeepMatches(matched.Count, Collated());
             // 右上の行も持ち越す。自室で字が抜けて消える（LingerRow）
             if (caption != null) DiveHandoff.KeepRow(entry.row ?? "", caption.fontSize);
             // 曲は裂け目で断つ。借りた頭から抜けた瞬間に、記憶の曲も途切れる（ごく短く消して、波形の段で弾けないようにする）
@@ -1773,6 +1843,8 @@ namespace HalfAware
             public string[] heard = new string[0];
             /// <summary>記憶ごとの、名が分かった人（<see cref="DivePeople.Has"/>）。一覧の番号の並び</summary>
             public int[] known = new int[0];
+            /// <summary>照合を終えた記憶（<see cref="matched"/>）。一覧の番号を終えた順に持つ</summary>
+            public int[] matched = new int[0];
         }
 
         /// <summary>movers の並びの名前。記憶の下の道筋（<see cref="Names"/>）</summary>
@@ -1897,6 +1969,8 @@ namespace HalfAware
             if (into.heard == null || into.heard.Length != heard.Count) into.heard = heard.Lines();
             if (into.known == null || into.known.Length != known.Length) into.known = new int[known.Length];
             System.Array.Copy(known, into.known, known.Length);
+            // 照合を終えた記憶は増えるだけなので数が同じなら中身も同じ
+            if (into.matched == null || into.matched.Length != matched.Count) into.matched = matched.ToArray();
         }
 
         /// <summary>
@@ -1943,6 +2017,10 @@ namespace HalfAware
             heard.Restore(m.heard);
             known = new int[roster.Count];
             if (m.known != null) System.Array.Copy(m.known, known, Mathf.Min(m.known.Length, known.Length));
+            matched.Clear();
+            if (m.matched != null)
+                foreach (var memory in m.matched)
+                    if (memory >= 0 && memory < roster.Count && !matched.Contains(memory)) matched.Add(memory);
             Shut();
             turnDelay = 0f;
             Play(chain.Current, false);

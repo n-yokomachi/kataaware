@@ -2,11 +2,13 @@ using NUnit.Framework;
 
 namespace HalfAware.Tests
 {
-    /// <summary>場面4の右上に出す、その記憶にいる人の名の並び（<see cref="DivePeople"/>）</summary>
+    /// <summary>場面4の右上に出す字。その記憶にいる人の名の並びと利用者の行（<see cref="DivePeople"/>）</summary>
     public sealed class DivePeopleTests
     {
         static readonly string[] Names = { "ハンナ", "ジョルジョ", "カルラ" };
         const string Head = DivePeople.Size + DivePeople.Label + "　";
+        const string Mark = DivePeople.BeenSize + DivePeople.Been + DivePeople.BeenEnd;
+        const string User = DivePeople.User + "　『　　』";
 
         [Test]
         public void NobodyIsNamedBeforeSheLooks()
@@ -22,11 +24,58 @@ namespace HalfAware.Tests
         }
 
         [Test]
-        public void AHeadAlreadyBorrowedIsNamedAndDimmed()
+        public void AHeadAlreadyBorrowedIsNamedAndMarked()
         {
-            // 頭を借りた人は、この記憶で目を留めていなくても名が出る
+            // 頭を借りた人はこの記憶で目を留めていなくても名が出る。名は薄くしない。後ろに小さい印を付ける
             var line = DivePeople.Line(Names, 1, 2);
-            Assert.AreEqual(Head + "『ハンナ』" + DivePeople.Dim + "『ジョルジョ』" + RowDrain.Show + "『　　』", line);
+            Assert.AreEqual(Head + "『ハンナ』『ジョルジョ』" + Mark + "『　　』", line);
+            StringAssert.DoesNotContain("<alpha", line);
+        }
+
+        [Test]
+        public void TheNameBeingMatchedIsLit()
+        {
+            Assert.AreEqual(Head + "『ハンナ』" + DivePeople.Lit + "『ジョルジョ』" + DivePeople.Unlit + Mark + "『カルラ』",
+                DivePeople.Line(Names, 5, 2, 1));
+            Assert.AreEqual(DivePeople.Line(Names, 7, 0), DivePeople.Line(Names, 7, 0, Names.Length), "利用者の行を照合している間はどの名も白くしない");
+        }
+
+        [Test]
+        public void TheUserRowStaysBlankAndTakesTheVerdict()
+        {
+            Assert.AreEqual(User, DivePeople.UserLine(false, false));
+            Assert.AreEqual(DivePeople.User + "　" + DivePeople.Lit + "『　　』" + DivePeople.Unlit, DivePeople.UserLine(true, false));
+            Assert.AreEqual(User + "　" + DivePeople.NoMatch, DivePeople.UserLine(false, true));
+            // カーソルは最後の開く鉤括弧の後ろに出す（TextCursor.AfterLast）。結果の字に鉤括弧が混ざると利用者の名を指さなくなる
+            Assert.Less(DivePeople.NoMatch.IndexOf(RowDrain.Open), 0);
+        }
+
+        [Test]
+        public void TheMatchStartsOnlyWhenEveryoneIsNamed()
+        {
+            Assert.IsFalse(DivePeople.All(3, 0));
+            Assert.IsFalse(DivePeople.All(3, 5), "真ん中の人がまだ空");
+            Assert.IsTrue(DivePeople.All(3, 7));
+            Assert.IsTrue(DivePeople.All(3, 5 | 2), "頭を借りた人は名が出ている");
+            Assert.IsTrue(DivePeople.All(1, 1));
+            Assert.IsFalse(DivePeople.All(0, -1), "人の居ない記憶は照合しない");
+        }
+
+        [Test]
+        public void TheLogSaysWhichMatchItWasAndWhoWasMatched()
+        {
+            Assert.AreEqual("3回目　『ハンナ』『ジョルジョ』『カルラ』　一致なし", DivePeople.Report(3, Names));
+            Assert.AreEqual("1回目　　一致なし", DivePeople.Report(1, null));
+        }
+
+        [Test]
+        public void TheNamesMatchedAreGatheredOnce()
+        {
+            var all = new System.Collections.Generic.List<string>();
+            DivePeople.Gather(all, new[] { "ハンナ" });
+            DivePeople.Gather(all, new[] { "メイ", "ハンナ", "", "カルラ" });
+            DivePeople.Gather(all, null);
+            CollectionAssert.AreEqual(new[] { "ハンナ", "メイ", "カルラ" }, all);
         }
 
         [Test]
@@ -40,12 +89,17 @@ namespace HalfAware.Tests
         }
 
         [Test]
-        public void TheCaptionIsTheRowThenThePeople()
+        public void TheCaptionIsTheRowThenThePeopleThenTheUser()
         {
             const string row = "女　6　『メイ』　2156/03/02 07:14";
-            Assert.AreEqual(row + "\n" + Head + "『　　』", DivePeople.Caption(row, new[] { "ハンナ" }, 0, 0));
+            var one = new[] { "ハンナ" };
+            Assert.AreEqual(row + "\n" + Head + "『　　』\n" + User, DivePeople.Caption(row, one, 0, 0));
             Assert.AreEqual(row, DivePeople.Caption(row, new string[0], 0, 0), "人が居なければ行だけ");
             Assert.AreEqual("", DivePeople.Caption(null, null, 0, 0));
+            // 照合は名、利用者の行、結果の順に進む
+            Assert.AreEqual(row + "\n" + Head + DivePeople.Lit + "『ハンナ』" + DivePeople.Unlit + "\n" + User, DivePeople.Caption(row, one, 1, 0, 0));
+            Assert.AreEqual(row + "\n" + Head + "『ハンナ』\n" + DivePeople.UserLine(true, false), DivePeople.Caption(row, one, 1, 0, 1));
+            Assert.AreEqual(row + "\n" + Head + "『ハンナ』\n" + User + "　" + DivePeople.NoMatch, DivePeople.Caption(row, one, 1, 0, -1, true));
         }
 
         [Test]
@@ -70,9 +124,10 @@ namespace HalfAware.Tests
                 Assert.Greater(names.Length, 0, "記憶 " + i + " に板の出る人が居ない");
                 Assert.LessOrEqual(names.Length, DivePeople.Most);
                 foreach (var name in names) Assert.IsNotEmpty(name, "記憶 " + i + " に名前を引けない人が居る");
-                // 全員の名が入った並びが、右上の枠の幅800に入る。字は29.333の85%で、全角1字が1字ぶんの幅なので32字まで
+                // 全員の名が入って全員に印が付いた並びが右上の枠の幅800に入る。字は29.333の85%。全角1字が1字ぶんの幅なので32字まで
                 var full = DivePeople.Line(names, -1, 0).Substring(DivePeople.Size.Length);
-                Assert.LessOrEqual(full.Length, 32, "記憶 " + i + " の並びが枠の幅を超える");
+                // 印は行の67%の字なので、並びの字（85%）を1とした幅は0.67÷0.85
+                Assert.LessOrEqual(full.Length + names.Length * (0.67f / 0.85f), 32f, "記憶 " + i + " の並びが枠の幅を超える");
             }
         }
     }
