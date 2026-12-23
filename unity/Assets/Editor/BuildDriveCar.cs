@@ -1447,6 +1447,8 @@ namespace HalfAware.EditorTools
             RearMirror(parent, trim, steel, gap);
             RadioSet(steel, gap, paper, tail);
             FuelDial(trim, gap, scale, pointer);
+            Needle(parent, scale, SpeedNeedleName, 74f, 0.46f);
+            Needle(parent, scale, RevNeedleName, 190f, 0.34f);
             CigarettePack(parent);
             WindowCrank(steel, gap, leaf);
 
@@ -1468,8 +1470,36 @@ namespace HalfAware.EditorTools
                 false, Generated);
             scale.Emit(parent, "CarGaugeMark", ItemLamp("CarGaugeMark", new Color(0.520f, 0.470f, 0.338f)),
                 false, Generated);
-            pointer.Emit(parent, "CarGaugeNeedle", ItemLamp("CarGaugeNeedle", new Color(0.593f, 0.215f, 0.024f)),
-                false, Generated);
+            pointer.Emit(parent, "CarGaugeNeedle", NeedleMat(), false, Generated);
+        }
+
+        static Material NeedleMat() { return ItemLamp("CarGaugeNeedle", new Color(0.593f, 0.215f, 0.024f)); }
+
+        /// <summary>速度計と回転計の針の名。DriveDirector がこの名で探して <see cref="GaugeNeedle.Show"/> で振る</summary>
+        public const string SpeedNeedleName = "SpeedNeedle";
+        public const string RevNeedleName = "RevNeedle";
+
+        /// <summary>
+        /// 動く針。盤の絵には針を描かず、<paramref name="px"/>（絵の横の画素）を真ん中にする盤の上へ、回せる別の物として載せる。
+        /// 原点は盤の真ん中、ローカルの z は盤の奥。長さと太さは絵の針と同じ（半径 52 画素、1 画素 0.94 mm）
+        /// </summary>
+        static void Needle(Transform car, Bank scale, string name, float px, float share)
+        {
+            var outward = PodLean * Vector3.back;
+            var at = PodFace + PodLean * Vector3.right * (0.14f + px / 512f * DialWide - WheelAt.x);
+            var turn = Child(car, name);
+            turn.localPosition = at + outward * 0.0035f;
+            // 0 は左下（<see cref="DialWay"/> の part 0）
+            var way = DialWay(Vector3.right, Vector3.up, 0f);
+            var hand = new Bank { Texel = 1f };
+            hand.Box(way * 0.0158f, new Vector3(0.0030f, 0.0015f, 0.0491f), Quaternion.LookRotation(way, Vector3.back));
+            hand.Emit(turn, name + "Hand", NeedleMat(), false, Generated);
+            var gauge = turn.GetComponent<GaugeNeedle>();
+            if (gauge == null) gauge = turn.gameObject.AddComponent<GaugeNeedle>();
+            gauge.Rest(PodLean, share);
+            EditorUtility.SetDirty(gauge);
+            // 針の軸。回らないので車体の側に入れる
+            Disc(scale, at + outward * 0.0055f, outward, 0.0047f, 6);
         }
 
         /// <summary>
