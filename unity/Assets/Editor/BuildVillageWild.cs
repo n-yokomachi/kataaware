@@ -217,6 +217,8 @@ namespace HalfAware.EditorTools
             yield return new Vector4(PhoneBoxAt.x - 0.75f, PhoneBoxAt.x + 0.75f, -1f, 1.2f);
             yield return new Vector4(PostBoxAt.x - 0.4f, PostBoxAt.x + 0.4f, -1f, 1.2f);
             yield return new Vector4(-67.0f, -65.8f, -1f, 0.9f);
+            yield return new Vector4(GreenWest + 0.4f, GreenEast - 0.4f, 1f, 0.7f);
+            yield return new Vector4(MeadowGateWest - 0.2f, MeadowGateEast + 0.2f, -1f, 1.2f);
             yield return new Vector4(-21.1f, -19.7f, 1f, 0.8f);
             yield return new Vector4(BenchAt.x - 1.1f, BenchAt.x + 1.1f, -1f, 0.75f);
             yield return new Vector4(FingerpostAt.x - 0.2f, FingerpostAt.x + 0.2f, 1f, 0.6f);
@@ -644,6 +646,9 @@ namespace HalfAware.EditorTools
         {
             Verges(b);
             PastureLife(b);
+            Meadow(b);
+            Green(b);
+            WashingLine(b);
             LaneTrees(b);
             WallIvies(b);
             LaneLife(b);

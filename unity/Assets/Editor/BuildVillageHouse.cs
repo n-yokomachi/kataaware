@@ -156,6 +156,7 @@ namespace HalfAware.EditorTools
                 var ridge1 = new Vector3(x1, Ridge, RidgeZ);
                 var outward = new Vector3(0f, 1f, side / t).normalized;
                 Face(b.Slate, eave0, eave1, ridge1, ridge0, outward);
+                Slates(b, eave0, eave1, ridge1, ridge0, outward, side < 0f ? 3 : 57);
                 // 軒先の小口と軒裏
                 var drop = new Vector3(0f, -0.14f, 0f);
                 Face(b.Slate, eave0 + drop, eave1 + drop, eave1, eave0, new Vector3(0f, 0f, side));
@@ -164,8 +165,8 @@ namespace HalfAware.EditorTools
                 // 雨樋
                 b.Iron.Box(new Vector3((x0 + x1) * 0.5f, yEave - 0.16f, zEave + side * 0.05f), new Vector3(x1 - x0 + 0.1f, 0.11f, 0.12f));
             }
-            // 棟の石版
-            b.Slate.Box(new Vector3((x0 + x1) * 0.5f, Ridge + 0.04f, RidgeZ), new Vector3(x1 - x0, 0.16f, 0.30f));
+            // 棟石
+            RidgeStones(b, new Vector3(x0, Ridge + 0.05f, RidgeZ), new Vector3(x1, Ridge + 0.05f, RidgeZ), 71);
         }
 
         /// <summary>両妻の煙突。妻の立ち上がりの上に石の胴を立て、笠石と土管を二本ずつ</summary>

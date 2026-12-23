@@ -419,6 +419,7 @@ namespace HalfAware.EditorTools
                 // 厚みは面の法線に沿って上へ持ち上げる
                 var lift = outward.normalized * thick;
                 Face(b.Slate, e0 + lift, e1 + lift, k1 + lift, k0 + lift, outward);
+                Slates(b, e0 + lift, e1 + lift, k1 + lift, k0 + lift, outward, (int)(c.West * 11f) + (side < 0f ? 0 : 50));
                 // 軒先の小口と軒裏
                 Face(b.Slate, e0, e1, e1 + lift, e0 + lift, D(0f, 0f, side));
                 var wallR = side < 0f ? r0 : r1;
@@ -434,8 +435,8 @@ namespace HalfAware.EditorTools
                 }
                 b.Iron.Box(P((ra + rb) * 0.5f, ye - 0.08f, re + side * 0.05f), D(rb - ra + 0.1f, 0.11f, 0.12f));
             }
-            // 棟の石版。屋根と同じ白
-            b.Slate.Box(P((ra + rb) * 0.5f, ridge + thick + 0.04f, rc), D(rb - ra, 0.16f, 0.30f));
+            // 棟石
+            RidgeStones(b, P(ra, ridge + thick / Mathf.Cos(c.Pitch * Mathf.Deg2Rad) + 0.03f, rc), P(rb, ridge + thick / Mathf.Cos(c.Pitch * Mathf.Deg2Rad) + 0.03f, rc), (int)(c.West * 13f));
 
             // 煙突。棟の上に胴を立て、笠と土管を
             var stack = WallBank(b, c.StackWall);
@@ -565,7 +566,10 @@ namespace HalfAware.EditorTools
             FieldWall(b, bounds, "WallNW0", new Vector3(LaneWest, 0f, (zn0 + zn1) * 0.5f), new Vector3(ArriveGateWest - 0.25f, 0f, (zn0 + zn1) * 0.5f));
             FieldWall(b, bounds, "WallNW1", new Vector3(ArriveGateEast + 0.25f, 0f, (zn0 + zn1) * 0.5f), new Vector3(VillageWest, 0f, (zn0 + zn1) * 0.5f));
             FieldGate(b, bounds, "GateArrive", ArriveGateWest, ArriveGateEast, (zn0 + zn1) * 0.5f, true);
-            Clipped(b, bounds, "HedgeNW", Shrub.Thorn, new Vector3(VillageWest, 0f, zn + 0.1f), new Vector3(PlotAWest, 0f, zn + 0.1f), 1.5f, 0.9f, 11);
+            // 生け垣の途中を窪ませて、村の十字の立つ小さな広場を開ける（BuildVillageWay.Green）
+            Clipped(b, bounds, "HedgeNW", Shrub.Thorn, new Vector3(VillageWest, 0f, zn + 0.1f), new Vector3(GreenWest, 0f, zn + 0.1f), 1.5f, 0.9f, 11);
+            Clipped(b, bounds, "HedgeNW1", Shrub.Thorn, new Vector3(GreenEast, 0f, zn + 0.1f), new Vector3(PlotAWest, 0f, zn + 0.1f), 1.5f, 0.9f, 12);
+            Wall(bounds, "GreenShut", new Vector3(GreenWest, 0f, zn), new Vector3(GreenEast, 0f, zn), 2.2f, 0.3f);
 
             // 家 A。路地の側はブナ（1.15 m。西の脇の庭が垣越しに覗ける高さ）、口は翼の玄関へ一つ。西の境はイチイ（1.9 m）、東はフットパスとの生け垣
             var aDoor = -34.0f;
@@ -591,9 +595,11 @@ namespace HalfAware.EditorTools
             Clipped(b, null, null, Shrub.Beech, new Vector3(PlotBEast - 0.3f, 0f, GateZ + 0.3f), new Vector3(PlotBEast - 0.3f, 0f, BackHedge - 0.5f), 1.8f, 0.7f, 37);
             b.Flag.FaceY(0.03f, bDoor - 0.5f, bDoor + 0.5f, zn0 + 0.7f, 6.2f - 0.3f, 1);
 
-            // 南の西の端（車の着く所）は野石の塀。村の西の縁から東はサンザシの生け垣
-            FieldWall(b, bounds, "WallSW", new Vector3(LaneWest, 0f, (zs0 + zs1) * 0.5f), new Vector3(VillageWest, 0f, (zs0 + zs1) * 0.5f));
-            Clipped(b, bounds, "HedgeSW", Shrub.Thorn, new Vector3(VillageWest, 0f, zs - 0.1f), new Vector3(PlotCWest, 0f, zs - 0.1f), 1.5f, 0.9f, 15);
+            // 南の西の端（車の着く所）は野石の塀。牧場（BuildVillageWay.Meadow）の前は低い塀と門にして、羊と池を見せる
+            FieldWall(b, bounds, "WallSW", new Vector3(LaneWest, 0f, (zs0 + zs1) * 0.5f), new Vector3(MeadowWest, 0f, (zs0 + zs1) * 0.5f));
+            FieldWall(b, bounds, "WallMeadow0", new Vector3(MeadowWest, 0f, (zs0 + zs1) * 0.5f), new Vector3(MeadowGateWest - 0.25f, 0f, (zs0 + zs1) * 0.5f), PastureWallHigh);
+            FieldWall(b, bounds, "WallMeadow1", new Vector3(MeadowGateEast + 0.25f, 0f, (zs0 + zs1) * 0.5f), new Vector3(PlotCWest, 0f, (zs0 + zs1) * 0.5f), PastureWallHigh);
+            FieldGate(b, bounds, "GateMeadow", MeadowGateWest, MeadowGateEast, (zs0 + zs1) * 0.5f, false);
 
             // 家 C。路地の側はイボタ（1.0 m）に、頭に飾りを載せた高い門柱と白い木戸。西の境はイチイ
             var cDoor = -47.5f;

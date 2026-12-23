@@ -144,10 +144,14 @@ namespace HalfAware.EditorTools
         static readonly Vector4[] WheatFields =
         {
             new Vector4(-131f, LaneWest - 0.5f, RoadHalf + 1.0f, 100f),
-            new Vector4(LaneWest, PlotAWest - 0.6f, NorthEdge + 0.9f, 100f),
+            new Vector4(LaneWest, GreenWest - 0.6f, NorthEdge + 0.9f, 100f),
+            new Vector4(GreenWest - 0.6f, GreenEast + 0.6f, GreenBack + 0.8f, 100f),
+            new Vector4(GreenEast + 0.6f, PlotAWest - 0.6f, NorthEdge + 0.9f, 100f),
             new Vector4(PlotAWest + 0.6f, 20f, BackHedge + 0.8f, 100f),
             new Vector4(-131f, LaneWest - 0.5f, -98f, -RoadHalf - 1.0f),
-            new Vector4(LaneWest, PlotCWest - 0.6f, -98f, -NorthEdge - 0.9f),
+            // 村の入り口の南は牧場（BuildVillageWay.Meadow）
+            new Vector4(LaneWest, MeadowWest - 0.6f, -98f, -NorthEdge - 0.9f),
+            new Vector4(MeadowWest - 0.6f, PlotCWest - 0.6f, -98f, MeadowBack - 0.8f),
             new Vector4(PlotCWest, 40f, -98f, SouthHedge - 0.8f),
             // 農場の門の奥（家 C と家 D の間）は麦畑をやめて菜園にした（2026-09-27、BuildVillageAllotment）
         };
@@ -159,6 +163,7 @@ namespace HalfAware.EditorTools
             new Vector4(20f, 69f, BackHedge + 0.5f, 100f),
             new Vector4(PlotDEast + 0.5f, 69f, SouthHedge, -NorthEdge - 0.9f),
             new Vector4(40f, 69f, -98f, SouthHedge),
+            new Vector4(MeadowWest, PlotCWest, MeadowBack, -NorthEdge - 0.3f),
         };
 
         /// <summary>畑を区切る生け垣の並木。(x0, z0, x1, z1)</summary>
@@ -169,6 +174,7 @@ namespace HalfAware.EditorTools
             new Vector4(PlotAWest, BackHedge, PlotAWest, 100f), new Vector4(20f, BackHedge, 20f, 100f),
             new Vector4(PlotDWest, SouthHedge, PlotDWest, -98f), new Vector4(40f, SouthHedge, 40f, -98f),
             new Vector4(PlotEast + 0.4f, BackHedge, 20f, BackHedge), new Vector4(PlotDEast, SouthHedge, 40f, SouthHedge),
+            new Vector4(MeadowWest, MeadowBack, PlotCWest, MeadowBack),
         };
 
         /// <summary>
@@ -538,6 +544,14 @@ namespace HalfAware.EditorTools
                     : c + new Vector3(0f, eaves + rise * 0.5f + 0.1f, side * half * 0.5f);
                 var size = alongZ ? new Vector3(slope, 0.16f, run + 0.3f) : new Vector3(run + 0.3f, 0.16f, slope);
                 b.Slate.Box(mid, size, q);
+                // 上の面を段に葺く。斜面の下の縁から棟へ
+                var n = q * Vector3.up;
+                var climb = alongZ ? q * new Vector3(side, 0f, 0f) : q * new Vector3(0f, 0f, -side);
+                var along = alongZ ? Vector3.forward : Vector3.right;
+                var low = mid + n * 0.08f - climb * (slope * 0.5f);
+                var high = mid + n * 0.08f + climb * (slope * 0.5f);
+                var reach = along * ((run + 0.3f) * 0.5f);
+                Slates(b, low - reach, low + reach, high + reach, high - reach, n, (int)(len * 17f) + (side < 0f ? 0 : 50));
             }
             foreach (var e in new[] { -1f, 1f })
             {

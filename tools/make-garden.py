@@ -472,22 +472,40 @@ def sage():
 
 
 def hydrangea():
-    """アジサイ。暗い葉の茂みに、大きな球の花房"""
+    """
+    アジサイ。葉の茂みから、大小の花房が高さを違えて覗く。
+    **花房を上の縁に詰めない。** 同じ大きさの球を並べて上半分を埋めたら、青い球を積んだように見えた。
+    花房は小花の塊を平たくいびつに寄せて描き、上から大きな葉を何枚か被せる。終わりかけの緑がかった房と蕾も混ぜる
+    """
     w, h = UNIT * 2, UNIT
     rng = random.Random(313)
     b = Brush(w, h)
-    foliage(b, rng, 8, 248, h * 0.25, h - 2, 120, 14, LEAF_DARK, LEAF_MID)
-    for _ in range(17):
-        x = rng.uniform(26, 230)
+    foliage(b, rng, 8, 248, h * 0.16, h - 2, 120, 15, LEAF_DARK, LEAF_MID)
+    heads = [
+        (30, 74, 10, 0), (52, 47, 14, 0), (74, 84, 9, 2), (92, 30, 12, 1), (112, 58, 17, 0), (134, 23, 9, 3),
+        (150, 78, 12, 1), (168, 38, 16, 0), (196, 64, 11, 2), (212, 42, 9, 3), (230, 82, 13, 0),
+    ]
+    hues = [(150, 172, 226), (206, 204, 232), (176, 194, 178), (128, 158, 92)]
+    for x, y, r, kind in heads:
+        hue = hues[kind]
+        x += rng.uniform(-4, 4)
+        b.line([(x, y + r * 0.4), (x + rng.uniform(-8, 8), h - 8)], (62, 88, 44), 2)
+        # 房の下の陰
+        b.ell(x + 1, y + r * 0.35, r * 0.95, r * 0.62, mix(hue, (44, 56, 78), 0.55))
+        n = int(r * 2.1)
+        for k in range(n):
+            a = 2 * math.pi * k * 0.618
+            d = r * math.sqrt((k + 0.5) / n)
+            px = x + math.cos(a) * d * 1.12 + rng.uniform(-1.5, 1.5)
+            py = y + math.sin(a) * d * 0.66 + rng.uniform(-1.5, 1.5)
+            lit = 0.5 - 0.5 * math.sin(a) * d / r
+            b.ell(px, py, 3.4, 2.9, jitter(mix(mix(hue, (60, 76, 120), 0.30), mix(hue, (255, 255, 255), 0.35), lit), rng, 8))
+    # 花房に掛かる大きな葉
+    for _ in range(26):
+        x = rng.uniform(16, 240)
         t = (x - 128) / 128.0
-        y = rng.uniform(h_top(t, 22), 70)
-        base = rng.choice([(176, 192, 226), (160, 178, 222), (232, 234, 228), (214, 200, 226)])
-        r = rng.uniform(15, 19)
-        b.ell(x, y, r, r * 0.85, mix(base, (60, 70, 90), 0.25))
-        for _k in range(14):
-            a = rng.uniform(0, 2 * math.pi)
-            d = rng.uniform(0, r * 0.75)
-            b.ell(x + math.cos(a) * d - 2, y + math.sin(a) * d * 0.8 - 2, 4.5, 4, jitter(base, rng, 10))
+        y = rng.uniform(h_top(t, 34), 112)
+        b.leaf(x, y + 8, rng.uniform(15, 22), rng.uniform(-75, 75), rng.uniform(5, 7.5), jitter(mix(LEAF_MID, LEAF_LIGHT, rng.random()), rng, 8))
     return b.done()
 
 
@@ -1336,25 +1354,59 @@ def harl():
 
 def slate():
     """
-    白く塗った石版の屋根。256 画素で 2 m 四方。段の目地と石版の継ぎ目を薄い灰で残す。
-    苔や汚れは描かない
+    白く塗った古い石版の屋根。256 画素で 2 m 四方、5 段（BuildVillage.Slates が一段の面に一列ずつ貼る）。
+
+    **320×180 で段が読めるように、一段を大きく（40 cm）、上の段の落とす影を濃く太く描く。**
+    細い段を淡い灰で描いていた頃は、遠目に段が消えて、屋根に雪が積もったように見えた。
+    色は白のまま、石版ごとの明るさの差・欠けた角・段の縁に付いた苔・地衣で古さを出す
     """
     size = (256, 256)
     rng = random.Random(411)
-    im = Image.new('RGB', size, (196, 197, 196))
+    im = Image.new('RGB', size, (120, 120, 114))
     w = D.Wrap(im)
-    rows = 12
+    rows = 5
     course = 256.0 / rows
     for row in range(rows):
         y = row * course
         x = rng.uniform(0, 30)
-        while x < 256 + 30:
-            ww = rng.uniform(22, 44)
-            base = mix((243, 242, 237), (230, 231, 229), rng.random())
-            w.rect([x + 1, y, x + ww - 1, y + course - 1], fill=base)
-            w.rect([x + 1, y + course - 3, x + ww - 1, y + course - 1], fill=mix(base, (150, 152, 154), 0.5))
+        end = x + 256
+        while x < end - 1:
+            ww = rng.uniform(26, 50)
+            if end - x - ww < 22:
+                ww = end - x
+            pick = rng.random()
+            base = mix((246, 244, 236), (222, 222, 216), rng.random())
+            if pick < 0.14:
+                base = (190, 192, 188)
+            elif pick < 0.22:
+                base = (206, 198, 178)
+            low = y + course - rng.choice((0, 0, 1, 3))
+            w.rect([x + 1.5, y, x + ww - 1.5, low], fill=base)
+            # 上の段の落とす影
+            w.rect([x, y, x + ww, y + 8], fill=mix(base, (62, 64, 66), 0.78))
+            w.rect([x + 1.5, y + 8, x + ww - 1.5, y + 13], fill=mix(base, (96, 98, 98), 0.42))
+            # 下の縁の明るい角
+            w.rect([x + 2, low - 4, x + ww - 2, low - 1], fill=mix(base, (255, 255, 250), 0.6))
+            # 欠けた角
+            if rng.random() < 0.30:
+                cw, ch = rng.uniform(7, 14), rng.uniform(6, 13)
+                cx = x + 1 if rng.random() < 0.5 else x + ww - 1 - cw
+                w.rect([cx, low - ch, cx + cw, low + 1], fill=(104, 104, 100))
             x += ww
-    D.shade(im, D.spread(D.clouds(size, 413, 4, 1.2), 2.0), 0.04)
+    # 苔。段の縁に沿って、いくつかの群れに寄せる
+    for _ in range(9):
+        cx = rng.uniform(0, 256)
+        edge = (rng.randrange(rows) + 1) * course
+        for _k in range(rng.randrange(9, 20)):
+            mx = cx + rng.gauss(0, 15)
+            my = edge - abs(rng.gauss(0, 6))
+            r = rng.uniform(2.0, 4.6)
+            w.rect([mx - r, my - r * 0.7, mx + r, my + r * 0.7], fill=jitter(mix((92, 108, 54), (134, 140, 78), rng.random()), rng, 8))
+    # 地衣の淡い黄の斑
+    for _ in range(16):
+        mx, my, r = rng.uniform(0, 256), rng.uniform(0, 256), rng.uniform(2, 4)
+        w.rect([mx - r, my - r, mx + r, my + r], fill=(206, 190, 128))
+    D.shade(im, D.spread(D.clouds(size, 413, 4, 1.2), 2.0), 0.09)
     return im
 
 
