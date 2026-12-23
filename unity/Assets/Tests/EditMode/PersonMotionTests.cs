@@ -574,5 +574,42 @@ namespace HalfAware.Tests
                 Object.DestroyImmediate(go);
             }
         }
+
+        // 庭の女性も、口が動く間に顎が上がらない
+        [Test]
+        public void TheWomanInTheGardenOpensHerJawDownward([Values(false, true)] bool mirrored)
+        {
+            Transform jaw;
+            var go = Talker(mirrored, out jaw);
+            var host = new GameObject("garden");
+            host.SetActive(false);
+            var garden = host.AddComponent<GardenMemoryDirector>();
+            var hid = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            System.Action<string, object> put = (name, value) => typeof(GardenMemoryDirector).GetField(name, hid).SetValue(garden, value);
+            try
+            {
+                var shut = Chin(go, jaw);
+                put("jaw", jaw);
+                put("jawRest", jaw.localRotation);
+                put("jawKept", true);
+                put("beat", GardenMemoryDirector.Beat.Calling);
+                put("voiceAt", 0f);
+                var most = 0f;
+                for (var i = 0; i < 12; i++)
+                {
+                    put("clock", (i + 0.5f) * PersonMotion.Tick);
+                    garden.Mouth();
+                    var down = shut - Chin(go, jaw);
+                    Assert.Greater(down, -1e-5f, "顎が上がった");
+                    most = Mathf.Max(most, down);
+                }
+                Assert.Greater(most, 0.003f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(host);
+                Object.DestroyImmediate(go);
+            }
+        }
     }
 }
