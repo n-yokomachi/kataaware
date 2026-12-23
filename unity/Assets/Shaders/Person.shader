@@ -7,10 +7,10 @@
 // - 光の当たらない側は黒へ落とさず、当たっている光の色に陰の色を掛けて残す。
 //   陰の色は、テクスチャの色が肌に近い所で _SkinShadeColor、ほかで _ShadeColor。
 //   体のテクスチャは一枚に肌と服を持つので、マテリアルではなく画素で分ける（首や手首の継ぎ目で陰の色が変わらない）
-// - 受ける影は _ShadowStrength まで弱める（主な光と、点光源やスポットライトの両方）
+// - 点光源とスポットライトから受ける影は _ShadowStrength まで弱める。主な光の影は弱めない（強い夕日の色が影の中の肌に残るため）
 //
 // 髪の房のマテリアルは ShadowCaster のパスを切って使う（PersonMaterial）。房の影が顔に硬い帯で落ちるため。
-// DepthNormals のパスは持たない。法線を求める機能（SSAO など）が PC_Renderer で動いていない
+// DepthNormals のパスは持たない。PC_Renderer の SSAO は深度だけから求めるので要らない
 Shader "HalfAware/Person"
 {
     Properties
@@ -146,10 +146,10 @@ Shader "HalfAware/Person"
             };
 
             // 一つの光の受け方。diffuse はテクスチャの色に掛け、gloss はそのまま足す
-            void AddLight(Light light, Person p, inout half3 diffuse, inout half3 gloss, inout half3 around)
+            void AddLight(Light light, half shadowStrength, Person p, inout half3 diffuse, inout half3 gloss, inout half3 around)
             {
                 half3 color = light.color * light.distanceAttenuation;
-                half shadow = lerp(1.0h, light.shadowAttenuation, _ShadowStrength);
+                half shadow = lerp(1.0h, light.shadowAttenuation, shadowStrength);
                 half ndl = dot(p.normal, light.direction);
                 // 回り込ませた分だけ傾きをゆるめ、正面の明るさは変えない
                 half lit = pow(saturate((ndl + _Wrap) / (1.0h + _Wrap)), 1.0h + _Wrap);
@@ -202,7 +202,7 @@ Shader "HalfAware/Person"
             #if defined(_LIGHT_LAYERS)
                 if (IsMatchingLightLayer(sun.layerMask, layers))
             #endif
-                    AddLight(sun, p, diffuse, gloss, around);
+                    AddLight(sun, 1.0h, p, diffuse, gloss, around);
 
             #if defined(_ADDITIONAL_LIGHTS)
                 uint count = GetAdditionalLightsCount();
@@ -214,7 +214,7 @@ Shader "HalfAware/Person"
                     #if defined(_LIGHT_LAYERS)
                     if (IsMatchingLightLayer(light.layerMask, layers))
                     #endif
-                        AddLight(light, p, diffuse, gloss, around);
+                        AddLight(light, _ShadowStrength, p, diffuse, gloss, around);
                 }
                 #endif
 
@@ -223,7 +223,7 @@ Shader "HalfAware/Person"
                     #if defined(_LIGHT_LAYERS)
                     if (IsMatchingLightLayer(light.layerMask, layers))
                     #endif
-                        AddLight(light, p, diffuse, gloss, around);
+                        AddLight(light, _ShadowStrength, p, diffuse, gloss, around);
                 LIGHT_LOOP_END
             #endif
 
