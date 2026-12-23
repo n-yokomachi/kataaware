@@ -26,7 +26,7 @@ namespace HalfAware.EditorTools
         static readonly List<Vector3> Claims = new List<Vector3>();
         /// <summary>店の窓と自動販売機から外へこぼれる光の置き場。灯りは <see cref="Shine"/> が付ける</summary>
         static List<Leak> leaks = new List<Leak>();
-        /// <summary>壁の貼り紙。看板の場所が決まった後の <see cref="Dress"/> で、看板に掛からない物だけを貼る。null の間はその場で貼る</summary>
+        /// <summary>壁の貼り紙とシャッターの字。看板の場所が決まった後の <see cref="Dress"/> で、看板に掛からない物だけを貼る。null の間はその場で貼る</summary>
         static List<Paper> papers;
         static int shopSeen;
         static int shutterSeen;
@@ -498,7 +498,14 @@ namespace HalfAware.EditorTools
             var cell = shutterSeen++;
             if (cell % 3 == 2) Posters(new Vector3(wx + inward * 0.18f, 1.5f, (z0 + z1) * 0.5f), n, wide, rng);
             else
-                Stuck(junk, new Vector3(wx + inward * 0.192f, F(rng, 1.15f, 1.45f), (z0 + z1) * 0.5f + F(rng, -0.4f, 0.4f)), n, Vector3.up, wide, wide * 0.5f, Tag(cell - cell / 3));
+            {
+                var art = new Paper
+                {
+                    at = new Vector3(wx + inward * 0.192f, F(rng, 1.15f, 1.45f), (z0 + z1) * 0.5f + F(rng, -0.4f, 0.4f)),
+                    n = n, wide = wide, high = wide * 0.5f, uv = Tag(cell - cell / 3), shrinks = true,
+                };
+                if (papers == null) art.Draw(junk); else papers.Add(art);
+            }
             PropRun(wx, z0 + 0.6f, inward, rng);
         }
 
@@ -537,31 +544,41 @@ namespace HalfAware.EditorTools
                     var paper = new Paper
                     {
                         at = at + along * a + Vector3.up * ((row - 0.5f) * 0.74f + F(rng, -0.07f, 0.07f)) + n * lift,
-                        n = n, high = high, uv = Uv(Junk.Poster0 + rng.Next(8)), roll = F(rng, -4f, 4f),
+                        n = n, wide = high * 0.74f, high = high, uv = Uv(Junk.Poster0 + rng.Next(8)), roll = F(rng, -4f, 4f),
                     };
                     if (papers == null) paper.Draw(junk); else papers.Add(paper);
                     lift += 0.0015f;
                 }
         }
 
-        /// <summary>貼り紙 1 枚。at は真ん中、n は表の向き</summary>
+        /// <summary>貼り紙かシャッターの字 1 枚。at は真ん中、n は表の向き。shrinks なら、看板に掛かる時は外さずに小さくする</summary>
         struct Paper
         {
             public Vector3 at;
             public Vector3 n;
+            public float wide;
             public float high;
             public Rect uv;
             public float roll;
+            public bool shrinks;
 
-            public float Wide { get { return high * 0.74f; } }
+            public void Draw(Bank b) { Stuck(b, at, n, Vector3.up, wide, high, uv, roll); }
 
-            public void Draw(Bank b) { Stuck(b, at, n, Vector3.up, Wide, high, uv, roll); }
+            /// <summary>下の縁の真ん中を動かさずに k 倍にした物</summary>
+            public Paper Scaled(float k)
+            {
+                var small = this;
+                small.wide = wide * k;
+                small.high = high * k;
+                small.at = at + Vector3.up * ((small.high - high) * 0.5f);
+                return small;
+            }
 
             /// <summary>紙の隅が板の厚みの中に入るか。見直し（CheckAlley の Buried）より少し厚く取る</summary>
             public bool Bites(Transform board)
             {
                 var up = Quaternion.AngleAxis(roll, n) * Vector3.up;
-                var right = Vector3.Cross(n, up) * (Wide * 0.5f);
+                var right = Vector3.Cross(n, up) * (wide * 0.5f);
                 up *= high * 0.5f;
                 foreach (var corner in new[] { at - right - up, at + right - up, at + right + up, at - right + up })
                 {
@@ -572,18 +589,25 @@ namespace HalfAware.EditorTools
             }
         }
 
-        /// <summary>溜めた貼り紙を貼る。看板に食い込む紙は貼らない</summary>
+        /// <summary>溜めた貼り紙とシャッターの字を貼る。看板に食い込む紙は貼らず、字は食い込まなくなるまで小さくする</summary>
         static void Paste(Transform boards)
         {
             foreach (var paper in papers)
-            {
-                var bites = false;
-                if (boards != null)
-                    foreach (Transform board in boards)
-                        if (board.GetComponent<MeshRenderer>() != null && paper.Bites(board)) { bites = true; break; }
-                if (!bites) paper.Draw(junk);
-            }
+                for (var k = 1f; k > 0.5f; k -= 0.05f)
+                {
+                    var fit = paper.Scaled(k);
+                    if (!Bitten(boards, fit)) { fit.Draw(junk); break; }
+                    if (!paper.shrinks) break;
+                }
             papers = null;
+        }
+
+        static bool Bitten(Transform boards, Paper paper)
+        {
+            if (boards == null) return false;
+            foreach (Transform board in boards)
+                if (board.GetComponent<MeshRenderer>() != null && paper.Bites(board)) return true;
+            return false;
         }
 
         internal static void Vending(Vector3 at, int inward, int which)
