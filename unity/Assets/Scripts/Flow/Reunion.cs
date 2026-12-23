@@ -14,7 +14,7 @@ namespace HalfAware
         public const string HeroineName = "ローズ";
 
         /// <summary>主人公の年（場面 10 の今、2166 年）。二人は同じ日に生まれた</summary>
-        public const int HeroineAge = 32;
+        public const int HeroineAge = 24;
 
         /// <summary>名を呼ばれた時刻。右上の行に出す</summary>
         public const string Stamp = "2166/08/16 06:34";

@@ -120,7 +120,7 @@ namespace HalfAware.Tests
         public void TheHeroineRowIsWrittenLikeTheMemoryRows()
         {
             // 記憶の右上の行と同じ書式（性別・年・『名』・日時を全角の空白で区切る）
-            Assert.AreEqual("女　32　『ローズ』　2166/08/16 06:34", Reunion.Row);
+            Assert.AreEqual("女　24　『ローズ』　2166/08/16 06:34", Reunion.Row);
             Assert.AreEqual(GardenMemory.Row.Split('　').Length, Reunion.Row.Split('　').Length);
             Assert.AreEqual("ローズ", Reunion.HeroineName);
         }

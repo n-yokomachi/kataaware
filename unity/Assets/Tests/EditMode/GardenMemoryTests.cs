@@ -19,7 +19,7 @@ namespace HalfAware.Tests
         {
             // 場面 4 の見出しと同じ書式（「女　6　『メイ』　2156/03/02 07:14」）で、片割れ（記憶の主）の欄
             Assert.AreEqual("女　" + GardenMemory.TwinAge + "　『" + GardenMemory.TwinName + "』　" + GardenMemory.Stamp, GardenMemory.Row);
-            Assert.AreEqual("2163/08/16 19:45", ConsolePlace.Stamp(GardenMemory.Row));
+            Assert.AreEqual("2160/08/16 19:45", ConsolePlace.Stamp(GardenMemory.Row));
         }
 
         [Test]
