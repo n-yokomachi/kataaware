@@ -15,5 +15,5 @@ MonoBehaviour:
   sheet: {fileID: 2800000, guid: 78fdd1e1ddcb9a6478d82eb3d14583db, type: 3}
   columns: 6
   rows: 6
-  frames: 32
+  frames: 33
   voiceSeconds: 1.8
