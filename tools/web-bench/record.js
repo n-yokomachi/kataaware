@@ -65,7 +65,7 @@
 
   const log = console.log;
   console.log = (...a) => {
-    const text = String(a[0]);
+    const text = String(a[0]).trimEnd();
     if (text.startsWith("[PLAY] shot ")) shots.push(text.slice(12));
     else if (text.startsWith("[BENCH] ")) {
       const m = JSON.parse(text.slice(8));

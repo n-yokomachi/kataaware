@@ -771,7 +771,8 @@ namespace HalfAware.EditorTools
         static Material TrainPaint(string name, Color col, float smooth, Texture2D tex)
         {
             var m = EstatePaint(name, col, smooth);
-            m.SetTexture("_BaseMap", tex);
+            // 絵を渡さない面は、EstatePaint が貼った絵（BuildDiveSkins の表）のまま
+            if (tex != null) m.SetTexture("_BaseMap", tex);
             EditorUtility.SetDirty(m);
             return m;
         }

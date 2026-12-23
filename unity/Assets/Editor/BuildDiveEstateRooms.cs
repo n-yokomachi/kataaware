@@ -280,8 +280,8 @@ namespace HalfAware.EditorTools
             FlatThing(b.Shade, u, 5.20f, 7.85f, f3 + 0.62f, new Vector3(0.05f, 0.52f, 0.90f));
             FlatThing(b.Paper, u, 5.00f, 7.60f, f3 + 0.55f, new Vector3(0.22f, 0.006f, 0.22f));
             // 肘掛け椅子を二つ。どちらも暖炉とテレビを向く
-            EstateArmchair(b, b.Moss, u, 3.05f, 5.90f, f3, 90f);
-            EstateArmchair(b, b.Moss, u, 3.05f, 7.30f, f3, 90f);
+            EstateArmchair(b, b.Cord, u, 3.05f, 5.90f, f3, 90f);
+            EstateArmchair(b, b.Cord, u, 3.05f, 7.30f, f3, 90f);
             // 小卓。レースの敷物、新聞、老眼鏡、茶碗
             FlatThing(b.Set, u, 3.95f, 6.60f, f3, new Vector3(0.50f, 0.44f, 0.60f));
             FlatThing(b.Frame, u, 3.95f, 6.60f, f3 + 0.44f, new Vector3(0.34f, 0.004f, 0.34f));

@@ -256,8 +256,10 @@ namespace HalfAware.EditorTools
             /// <summary>明るい色。A の家の子どもの物と、戸の塗り分け</summary>
             public readonly Bank Yellow = new Bank { Texel = 0.5f };
             public readonly Bank Blue = new Bank { Texel = 0.5f };
-            /// <summary>くすんだ緑。B の肘掛け椅子と浴室、C の戸</summary>
+            /// <summary>くすんだ緑。B の浴室とカーテン、C の戸</summary>
             public readonly Bank Moss = new Bank { Texel = 0.5f };
+            /// <summary>B の肘掛け椅子の張り地。色は Moss と同じで、織り柄を付ける</summary>
+            public readonly Bank Cord = new Bank { Texel = 0.5f };
             /// <summary>前庭の芝と植木の葉</summary>
             public readonly Bank Turf = new Bank { Texel = 0.5f };
             /// <summary>
@@ -296,6 +298,12 @@ namespace HalfAware.EditorTools
             var yellow = EstatePaint("EstateYellow", new Color(0.760f, 0.580f, 0.180f), 0.10f);
             var blue = EstatePaint("EstateBlue", new Color(0.200f, 0.350f, 0.580f), 0.12f);
             var moss = EstatePaint("EstateMoss", new Color(0.300f, 0.350f, 0.180f), 0.10f);
+            // 椅子張りの布。色は苔の緑と同じで、織り柄を付ける
+            var cord = EstatePaint("EstateCord", new Color(0.300f, 0.350f, 0.180f), 0.04f);
+            // 干した布と畳んだ布。色はコンクリートの床と同じ
+            var linen = EstatePaint("EstateLinen", new Color(0.400f, 0.394f, 0.372f), 0.04f);
+            // 陶器。陶板と同じ色で、目地が無い
+            var ceramic = EstatePaint("EstateCeramic", new Color(0.620f, 0.640f, 0.620f), 0.35f);
             var turf = EstatePaint("EstateTurf", new Color(0.220f, 0.300f, 0.130f), 0.03f);
             var pale = Glow("EstatePale", new Color(0.86f, 0.87f, 0.90f), 0.62f);
             var bulbs = Glow("EstateBulb", new Color(1f, 0.93f, 0.80f), 1.50f);
@@ -321,7 +329,7 @@ namespace HalfAware.EditorTools
             // 足音は場所の既定（コンクリート。外階段・踊り場・デッキ・地面の小径）のほか、住戸の中だけ床で替える（BuildDive.PlaceStepPaths）
             StepFloor(EstateEmit(place, "EstateRoomFloor", b.Board, board, true), StepSets.Room);
             StepFloor(EstateEmit(place, "EstateTile", b.Tile, tiles, true), StepSets.HardFloor);
-            EstateEmit(place, "EstateFixture", b.Fixture, tiles, false);
+            EstateEmit(place, "EstateFixture", b.Fixture, ceramic, false);
             EstateEmit(place, "EstateCast", b.Cast, cast, true);
             EstateEmit(place, "EstateFacing", b.Facing, brick, true);
             EstateEmit(place, "EstateWallA", b.WallA, wallA, true);
@@ -334,11 +342,12 @@ namespace HalfAware.EditorTools
             EstateEmit(place, "EstateYellow", b.Yellow, yellow, false);
             EstateEmit(place, "EstateBlue", b.Blue, blue, false);
             EstateEmit(place, "EstateMoss", b.Moss, moss, false);
+            EstateEmit(place, "EstateCord", b.Cord, cord, false);
             EstateEmit(place, "EstateTurf", b.Turf, turf, false);
             EstateEmit(place, "EstateDoor", b.Leaf, Mat("Door"), false);
             EstateEmit(place, "EstateGear", b.Gear, Mat("Rail"), false);
             EstateEmit(place, "EstateSoft", b.Soft, Mat("Cloth"), false);
-            EstateEmit(place, "EstateLinen", b.Linen, crete, false);
+            EstateEmit(place, "EstateLinen", b.Linen, linen, false);
             EstateEmit(place, "EstateTimber", b.Set, Mat("Timber"), false);
             EstateEmit(place, "EstatePaper", b.Paper, sheet, false);
             EstateEmit(place, "EstateRed", b.Red, rust, false);
@@ -410,9 +419,12 @@ namespace HalfAware.EditorTools
                         new Vector3(ox + lamp.at.x, lamp.at.y, FlatZ(lamp.at.z)),
                         Vector3.zero, new Color(1f, 0.93f, 0.84f), lamp.power, lamp.range);
             }
-            // テレビの光は面だけでは床に届かない。B の居間に青い灯りを一つ据える
-            Lamp(place, "TvGlow", LightType.Point, EstateTv + new Vector3(-0.55f, -0.15f, 0f),
-                Vector3.zero, new Color(0.62f, 0.76f, 1f), 1.6f, 3.4f);
+            // テレビの光は面だけでは床に届かない。B の居間に青い灯りを一つ据える。
+            // 画面から部屋の中（西と少し北）へ向けた円錐にする。四方へ照らすと、50 cm 横の窓の幕と壁が白く飛んで花柄が消える
+            var tv = Lamp(place, "TvGlow", LightType.Spot, EstateTv + new Vector3(-0.06f, 0f, 0f),
+                new Vector3(12f, 290f, 0f), new Color(0.62f, 0.76f, 1f), 2.4f, 3.8f);
+            tv.spotAngle = 125f;
+            tv.innerSpotAngle = 30f;
         }
 
         // ---- 外階段の塔 --------------------------------------------------------
@@ -1096,8 +1108,7 @@ namespace HalfAware.EditorTools
                 m.name = name;
                 AssetDatabase.CreateAsset(m, path);
             }
-            m.SetTexture("_BaseMap", null);
-            m.SetColor("_BaseColor", col);
+            Clad(m, name, col);
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smooth);
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
             EditorUtility.SetDirty(m);
@@ -1107,6 +1118,7 @@ namespace HalfAware.EditorTools
         /// <summary>マテリアルを直に渡して焼く。<see cref="Mat"/> の表に無い色を使うため</summary>
         static Transform EstateEmit(Transform parent, string name, Bank bank, Material mat, bool collide)
         {
+            LaySkin(bank, mat);
             var made = bank.Emit(parent, name, mat, collide, Generated);
             return made != null ? made.transform : null;
         }

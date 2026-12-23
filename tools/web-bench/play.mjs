@@ -1,12 +1,14 @@
 // 計測用の書き出し（WebBuild.Bench）を Chrome で開き、自動で通しプレイする（Scripts/Bench/AutoPlay.cs と WebPlay.cs）。
-//   node play.mjs --build <書き出しの場所> --out <保存の場所> [--play Title] [--stop Connect] [--cut 7] [--size 1920x1080] [--kbps 8000] [--timeout 5400] [--chrome <path>]
+//   node play.mjs --build <書き出しの場所> --out <保存の場所> [--play Title] [--stop Connect] [--cut 7] [--size 1920x1080] [--kbps 8000] [--timeout 5400] [--shaders shaders.bin] [--headed 1] [--chrome <path>]
 // --play 始める場面（SceneMenu の一覧の名。Title なら頭から）／--stop この場面へ入ったら終わる／--cut 渡る人数／--kbps 0 で録画をしない
-// カーソルを掴むには本物のクリックが要るので、窓を出して動かす。音は鳴らさず録画にだけ入れる。
-// 保存する物: play.log（操作と字幕とエラー）、play.md（場面ごとの速さと止まったフレーム）、<順番_場面>.webm、<番号_場面_きっかけ>.jpg、sheet-<番号>.jpg（絵の一覧）
+// --shaders <file> 通しプレイで使ったシェーダーの組も加えた shaders.bin を書き出す（run.mjs の --shaders で作った物を先にビルドへ入れておく）
+// --headed 1 で窓を出す。窓を出しても出さなくても、本物のカーソルは掴まない（lock.js）。音は鳴らさず録画にだけ入れる。
+// 保存する物: play.log（操作と字幕とエラー）、play.md（場面ごとの速さと止まったフレーム。場面が終わるたびに書き直す）、<順番_場面>.webm、<番号_場面_きっかけ>.jpg、sheet-<番号>.jpg（絵の一覧）
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
+import { savePrograms } from "./programs.mjs";
 import { serve } from "./serve.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -20,7 +22,7 @@ const server = await serve(option.build);
 const browser = await chromium.launch({
   channel: option.chrome ? undefined : "chrome",
   executablePath: option.chrome || undefined,
-  headless: false,
+  headless: !option.headed,
   args: [
     "--ignore-gpu-blocklist",
     "--enable-gpu",
@@ -30,6 +32,7 @@ const browser = await chromium.launch({
     "--disable-background-timer-throttling",
     "--disable-backgrounding-occluded-windows",
     "--disable-renderer-backgrounding",
+    ...(option.headed ? ["--disable-features=CalculateNativeWinOcclusion"] : []),
     ...(process.platform === "win32" ? ["--use-angle=d3d11"] : []),
   ],
 });
@@ -39,19 +42,58 @@ await page.exposeBinding("__save", (_, name, data, more) => {
   if (more) fs.appendFileSync(file, Buffer.from(data, "base64"));
   else fs.writeFileSync(file, Buffer.from(data, "base64"));
 });
+await page.addInitScript({ path: path.join(here, "lock.js") });
 await page.addInitScript({ path: path.join(here, "hook.js") });
 await page.addInitScript(`window.__record = { kbps: ${Number(option.kbps ?? 8000)} };`);
 await page.addInitScript({ path: path.join(here, "record.js") });
 
 const log = fs.createWriteStream(path.join(out, "play.log"));
 const problems = [];
+
+/** ページの中で計測した値 */
+const measured = () => page.evaluate(() => {
+  const { shots, programs, ...rest } = window.__bench;
+  return { ...rest, prepared: window.preparedShaders };
+});
+let bench = null;
+
+/** play.md を書く。場面が終わるたびに書き直すので、途中で止めてもそこまでの値が残る */
+function write(end) {
+  const at = (a, p) => (a.length ? [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * p))] : NaN);
+  const lines = [`終わり: ${end}`];
+  if (bench) {
+    lines.push(`GPU: ${bench.gpu}、${width}×${height}、録画 ${Number(option.kbps ?? 8000)} kbps`);
+    if (bench.prepared && bench.prepared.total) lines.push(`先に用意したシェーダー: ${bench.prepared.total} 組のうち、使った物 ${bench.prepared.used}、合わずにその場でコンパイルした物 ${bench.prepared.missed}`);
+    lines.push("", "| 場面 | 秒 | fps（中央） | フレームの間隔 95% ms | 33 ms 超え | 100 ms 超え | 一番長い ms | CPU 中央 ms | GPU 中央 ms | ドローコール中央 | ドローコール最大 | ポリゴン数最大 |",
+      "|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|");
+    for (const r of bench.results) {
+      if (!r.gap.length) continue;
+      const most = (a) => a.reduce((x, y) => Math.max(x, y), 0);
+      lines.push(`| ${r.name} | ${(r.gap.reduce((a, b) => a + b, 0) / 1000).toFixed(0)} | ${(1000 / at(r.gap, 0.5)).toFixed(0)} | ${at(r.gap, 0.95).toFixed(1)} | ${r.gap.filter((g) => g > 33.5).length} | ${r.gap.filter((g) => g > 100).length} | ${most(r.gap).toFixed(0)} | ${at(r.cpu, 0.5).toFixed(2)} | ${at(r.gpu, 0.5).toFixed(2)} | ${at(r.draws, 0.5)} | ${most(r.draws)} | ${Math.round(most(r.tris)).toLocaleString("en")} |`);
+    }
+    const kinds = ["compile", "link", "status", "texture", "buffer", "draw", "wait"];
+    lines.push("", "| 100 ms を超えたフレーム | 場面の頭からの秒 | ms | コンパイル | リンク | 結果待ち | テクスチャ | バッファ | 描く命令 | 同期待ち | それ以外 |", "|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|");
+    let place = "起動", began = 0;
+    for (const m of bench.marks) {
+      if (m.phase === "begin") { place = m.name; began = m.at; }
+      if (m.phase !== "long") continue;
+      const parts = kinds.map((k) => (m.spent && m.spent[k]) || { ms: 0, n: 0 });
+      lines.push(`| ${place} | ${((m.at - began) / 1000).toFixed(1)} | ${m.ms.toFixed(0)} | ${parts.map((p) => `${p.ms.toFixed(0)}（${p.n}）`).join(" | ")} | ${(m.ms - parts.reduce((sum, p) => sum + p.ms, 0)).toFixed(0)} |`);
+    }
+  }
+  lines.push("", `問題 ${problems.length} 件`, ...[...new Set(problems)].slice(0, 80).map((p) => "- " + p.replace(/\s+/g, " ").slice(0, 300)));
+  fs.writeFileSync(path.join(out, "play.md"), lines.join("\n") + "\n");
+}
 let finish;
 const finished = new Promise((done) => (finish = done));
 let clicked = 0;
 let last = Date.now();
 page.on("console", (m) => {
-  const text = m.text();
-  if (text.startsWith("[PLAY] ")) {
+  // Unity のログは終わりに改行が付く
+  const text = m.text().trimEnd();
+  if (text.startsWith("[BENCH] ") && JSON.parse(text.slice(8)).phase === "end") {
+    measured().then((b) => { bench = b; write("途中"); }).catch(() => {});
+  } else if (text.startsWith("[PLAY] ")) {
     last = Date.now();
     const what = text.slice(7);
     if (what === "click") {
@@ -90,13 +132,13 @@ const end = await finished;
 clearInterval(watch);
 clearTimeout(limit);
 
-let bench = null;
 if (end !== "落ちた") {
   await page.evaluate(() => window.__flush());
-  bench = await page.evaluate(() => {
-    const { shots, programs, ...rest } = window.__bench;
-    return { ...rest, prepared: window.preparedShaders };
-  });
+  bench = await measured();
+  if (option.shaders) {
+    const [programs, attributes] = await page.evaluate(() => [window.__bench.programs, window.__bench.attributes]);
+    savePrograms(option.shaders, programs, attributes);
+  }
 }
 
 // 絵の一覧。横 5 枚・縦 6 枚ずつ
@@ -130,26 +172,5 @@ await browser.close();
 server.close();
 log.end();
 
-const at = (a, p) => (a.length ? [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * p))] : NaN);
-const lines = [`終わり: ${end}`];
-if (bench) {
-  lines.push(`GPU: ${bench.gpu}、${width}×${height}、録画 ${Number(option.kbps ?? 8000)} kbps`);
-  if (bench.prepared && bench.prepared.total) lines.push(`先に用意したシェーダー: ${bench.prepared.total} 組のうち、使った物 ${bench.prepared.used}、合わずにその場でコンパイルした物 ${bench.prepared.missed}`);
-  lines.push("", "| 場面 | 秒 | fps（中央） | フレームの間隔 95% ms | 33 ms 超え | 100 ms 超え | 一番長い ms | CPU 中央 ms | GPU 中央 ms | ドローコール中央 | ドローコール最大 |",
-    "|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|");
-  for (const r of bench.results) {
-    const long = r.gap.reduce((a, b) => Math.max(a, b), 0);
-    const most = r.draws.reduce((a, b) => Math.max(a, b), 0);
-    lines.push(`| ${r.name} | ${(r.gap.reduce((a, b) => a + b, 0) / 1000).toFixed(0)} | ${(1000 / at(r.gap, 0.5)).toFixed(0)} | ${at(r.gap, 0.95).toFixed(1)} | ${r.gap.filter((g) => g > 33.5).length} | ${r.gap.filter((g) => g > 100).length} | ${long.toFixed(0)} | ${at(r.cpu, 0.5).toFixed(2)} | ${at(r.gpu, 0.5).toFixed(2)} | ${at(r.draws, 0.5)} | ${most} |`);
-  }
-  const kinds = ["compile", "link", "status", "texture", "buffer", "draw", "wait"];
-  lines.push("", "| 100 ms を超えたフレーム | 場面の頭からの秒 | ms | コンパイル | リンク | 結果待ち | テクスチャ | バッファ | 描く命令 | 同期待ち |", "|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|");
-  let place = "起動", began = 0;
-  for (const m of bench.marks) {
-    if (m.phase === "begin") { place = m.name; began = m.at; }
-    if (m.phase === "long") lines.push(`| ${place} | ${((m.at - began) / 1000).toFixed(1)} | ${m.ms.toFixed(0)} | ${kinds.map((k) => ((m.spent && m.spent[k]) || { ms: 0 }).ms.toFixed(0)).join(" | ")} |`);
-  }
-}
-lines.push("", `問題 ${problems.length} 件`, ...[...new Set(problems)].slice(0, 80).map((p) => "- " + p.replace(/\s+/g, " ").slice(0, 300)));
-fs.writeFileSync(path.join(out, "play.md"), lines.join("\n") + "\n");
-console.log(lines.join("\n"));
+write(end);
+console.log(fs.readFileSync(path.join(out, "play.md"), "utf8"));

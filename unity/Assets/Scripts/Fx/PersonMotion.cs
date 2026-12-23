@@ -404,6 +404,15 @@ namespace HalfAware
             jawOpen = degrees;
         }
 
+        /// <summary>
+        /// 顎のボーン（MJaw）を degrees 度だけ開く回転。閉じた口のローカルの向きへ後から掛ける。
+        /// このボーンは前の軸まわりに正へ回すと閉じる。裏返した体は根の縮尺で裏返すので、ローカルの回し方は同じ
+        /// </summary>
+        public static Quaternion JawTurn(float degrees)
+        {
+            return Quaternion.Euler(0f, 0f, -degrees);
+        }
+
         /// <summary>今の頭の傾けと伏せ（度）と、顎の開き（度）</summary>
         public Vector3 Leaning { get { return new Vector3(leanRoll, leanBow, jawOpen); } }
 
@@ -888,7 +897,7 @@ namespace HalfAware
                 head.rotation = Quaternion.AngleAxis(-leanRoll, aim) * Quaternion.AngleAxis(leanBow, body.right) * head.rotation;
             }
             Features();
-            if (jaw != null) jaw.localRotation = jawRest * Quaternion.Euler(0f, 0f, jawOpen);
+            if (jaw != null) jaw.localRotation = jawRest * JawTurn(jawOpen);
         }
 
         /// <summary>表情のボーンと瞼を置く。瞼は素の位置（表情が動かす人は、表情を掛けた位置）から閉じ切る位置へ、瞬きの効きの分だけ寄せる</summary>
