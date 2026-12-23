@@ -9,21 +9,21 @@ namespace HalfAware.Tests
         [Test]
         public void TheNameFillsTheEmptyBrackets()
         {
-            const string row = "女　32　『ローズ』　2166";
+            const string row = "女　24　『ローズ』　2166";
             Assert.AreEqual(3, RowType.NameLength(row));
-            Assert.AreEqual("女　32　『<alpha=#00>ローズ<alpha=#FF>』　2166", RowType.Named(row, 0));
-            Assert.AreEqual("女　32　『ロ<alpha=#00>ーズ<alpha=#FF>』　2166", RowType.Named(row, 1));
+            Assert.AreEqual("女　24　『<alpha=#00>ローズ<alpha=#FF>』　2166", RowType.Named(row, 0));
+            Assert.AreEqual("女　24　『ロ<alpha=#00>ーズ<alpha=#FF>』　2166", RowType.Named(row, 1));
             Assert.AreEqual(row, RowType.Named(row, 3), "入れ終えたらタグは残らない");
         }
 
         [Test]
         public void TheRestOfTheRowStaysTransparent()
         {
-            Assert.AreEqual("<alpha=#00>女　32", RowType.Upto("女　32", 0));
-            Assert.AreEqual("女<alpha=#00>　32", RowType.Upto("女　32", 1));
-            Assert.AreEqual("女　<alpha=#00>32", RowType.Upto("女　32", 2), "空白も1字として数える");
-            Assert.AreEqual("女　32", RowType.Upto("女　32", 4), "出し終えたらタグは残らない");
-            Assert.AreEqual("女　32", RowType.Upto("女　32", 100));
+            Assert.AreEqual("<alpha=#00>女　24", RowType.Upto("女　24", 0));
+            Assert.AreEqual("女<alpha=#00>　24", RowType.Upto("女　24", 1));
+            Assert.AreEqual("女　<alpha=#00>24", RowType.Upto("女　24", 2), "空白も1字として数える");
+            Assert.AreEqual("女　24", RowType.Upto("女　24", 4), "出し終えたらタグは残らない");
+            Assert.AreEqual("女　24", RowType.Upto("女　24", 100));
             Assert.AreEqual(string.Empty, RowType.Upto(null, 3));
         }
 

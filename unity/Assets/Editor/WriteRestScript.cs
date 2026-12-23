@@ -32,18 +32,18 @@ namespace HalfAware.EditorTools
         };
 
         /// <summary>
-        /// モニターのリスト 3 枚。場面 3 までと同じ走査条件、E を押して期間の指定を外した走査条件、端末が選んだ相手の行。
+        /// モニターのリスト 3 枚。場面 3 までと同じ走査条件、E を押して距離と期間の指定を続けて外した走査条件、端末が選んだ相手の行。
         /// 相手の行は場面 6 の右上の行（<see cref="GardenMemory.Row"/>）と同じ物から組むので、名と年と日時はそちらの一か所で持つ
         /// </summary>
         public static string[] MonitorLines
         {
             get
             {
-                const string rows = "利用者: 『 』\n条件: 名前を呼ばれた時刻\n対象: 防壁なし\n距離: ランダム\n期間: ";
+                const string rows = "利用者: 『 』\n条件: 名前を呼ばれた時刻\n対象: 防壁なし\n距離: ";
                 return new[]
                 {
-                    ListFormat.Mark + rows + "2156/03/02 - 2156/03/03",
-                    ListFormat.Mark + rows + "指定なし",
+                    ListFormat.Mark + rows + "ランダム\n期間: 2156/03/02 - 2156/03/03",
+                    ListFormat.Mark + rows + "指定なし\n期間: 指定なし",
                     ListFormat.Mark + GardenMemory.Row,
                 };
             }

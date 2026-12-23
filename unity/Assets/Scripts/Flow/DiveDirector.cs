@@ -1039,12 +1039,14 @@ namespace HalfAware
 
         /// <summary>
         /// もう読んだ行 said を流す時に出しておく秒。
-        /// 目を移す行は、目が向き終える秒 turn の後に <see cref="skimLook"/> 秒は見ていられるようにする
+        /// 目を移す行は、目が向き終える秒 turn の後に <see cref="skimLook"/> 秒は見ていられるようにする。
+        /// 動きを見せる行（<see cref="Said.hold"/>）は、その動きが済むまで残す
         /// </summary>
         float Skim(Said said, float turn)
         {
             var seconds = DiveHeard.Seconds(said.line, skimPerLetter, skimLeast, skimMost);
-            return turn > 0f ? Mathf.Max(seconds, turn + skimLook) : seconds;
+            if (turn > 0f) seconds = Mathf.Max(seconds, turn + skimLook);
+            return Mathf.Max(seconds, said.hold);
         }
 
         /// <summary>
@@ -1084,7 +1086,9 @@ namespace HalfAware
         /// **「見て！　鳩がいっせいに飛んだ」では群れを見上げて追う**（記憶 2・3）。話している間は相手の顔に目が留まるので、
         /// 鳩が空へ散る所を見られなかった（2026-09-27）。この行が出たら目を 1 秒かけて群れの真ん中へ上げ、飛ぶのに付いて追い、
         /// 次の行で相手の顔へ戻す。群れはこの行で飛び立つ（鳩の Mover の合図）。
-        /// 目を移した時は、向き終えるまでの秒を返す。移さなければ0
+        /// 目を移した時は、向き終えるまでの秒を返す。移さなければ0。
+        ///
+        /// **行き先が人なら、その顔へ向けて追う。** 「おや。誰か上がってくるぞ」では、話している老人から階段の口の娘へ目を移す（記憶 1）
         /// </summary>
         float Glance(string what)
         {
@@ -1098,6 +1102,11 @@ namespace HalfAware
                 return 0f;
             }
             glanced = group;
+            if (group.GetComponent<PersonMotion>() != null)
+            {
+                flock = new Pigeon[0];
+                return Attend(group, PlayerController.FaceSeconds);
+            }
             flock = group.GetComponentsInChildren<Pigeon>(true);
             if (flockPoint == null)
             {
@@ -1115,7 +1124,7 @@ namespace HalfAware
         /// </summary>
         void Track()
         {
-            if (glanced == null || flockPoint == null) return;
+            if (glanced == null || flockPoint == null || attending == glanced) return;
             var sum = Vector3.zero;
             var n = 0;
             for (var i = 0; i < flock.Length; i++)
