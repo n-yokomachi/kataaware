@@ -188,7 +188,7 @@ namespace HalfAware.EditorTools
             // 卓の前面はここから -z の側。買い手はそちらに立って、店を向く
             var front = spin * new Vector3(0f, 0f, -1f);
             var made = new GameObject[MarketSale.Count];
-            var poses = new[] { BuildAlleyCrowd.Pose.Rest, BuildAlleyCrowd.Pose.Crossed, BuildAlleyCrowd.Pose.Stand };
+            var poses = new[] { BuildAlleyCrowd.Pose.Pocket, BuildAlleyCrowd.Pose.Crossed, BuildAlleyCrowd.Pose.Folded };
             // 看板の幅（1.5 m）の内側に収める。
             // 外へ外れると、看板と人が別々に見えて花が無い
             var sway = new[] { -0.26f, 0.22f, -0.06f };
