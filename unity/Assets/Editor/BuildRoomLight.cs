@@ -196,6 +196,13 @@ namespace HalfAware.EditorTools
                 so.ApplyModifiedPropertiesWithoutUndo();
                 notes.Add("通りの車の前照灯");
             }
+
+            // ---- 映り込み ----
+            // 夕暮れは場面 1、夜は場面 3 で撮る。場面 5・7 は同じ部屋なので夜の絵を使い回す
+            var name0 = dusk ? "RoomDusk" : "RoomNight";
+            var picture = scene.name == "Room" || scene.name == "Connect" ? MirrorKit.Shoot(name0, new Vector3(-0.6f, 1.5f, 0.9f)) : MirrorKit.Load(name0);
+            MirrorKit.Use(picture, 1f);
+            notes.Add(picture != null ? "映り込み " + name0 : "映り込みが無い");
             return string.Join("、", notes.ToArray());
         }
 
