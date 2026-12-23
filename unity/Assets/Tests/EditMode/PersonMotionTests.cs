@@ -504,5 +504,75 @@ namespace HalfAware.Tests
             }
             return n;
         }
+
+        // ---- 顎 ----
+
+        /// <summary>頭のメッシュを持つ人。mirrored は、片割れと同じく根の縮尺で左右を裏返す</summary>
+        static GameObject Talker(bool mirrored, out Transform jaw)
+        {
+            var go = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Models/generated/dive/People/Emily.prefab"));
+            go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            if (mirrored) go.transform.localScale = new Vector3(-1f, 1f, 1f);
+            jaw = null;
+            foreach (var t in go.GetComponentsInChildren<Transform>(true)) if (t.name == "Bip01 MJaw") jaw = t;
+            Assert.IsNotNull(jaw);
+            return go;
+        }
+
+        /// <summary>顎のボーンだけに付く頂点の高さの平均（顎先と下唇）</summary>
+        static float Chin(GameObject go, Transform jaw)
+        {
+            var sum = 0f;
+            var n = 0;
+            var baked = new Mesh();
+            foreach (var smr in go.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                var at = System.Array.IndexOf(smr.bones, jaw);
+                if (at < 0) continue;
+                smr.BakeMesh(baked, true);
+                var v = baked.vertices;
+                var w = smr.sharedMesh.boneWeights;
+                for (var i = 0; i < v.Length; i++)
+                {
+                    if (w[i].boneIndex0 != at || w[i].weight0 < 0.9f) continue;
+                    sum += smr.transform.TransformPoint(v[i]).y;
+                    n++;
+                }
+            }
+            Object.DestroyImmediate(baked);
+            Assert.Greater(n, 0, "顎のボーンに付く頂点が無い");
+            return sum / n;
+        }
+
+        // 正の開きで顎が下がる。裏返した体でも同じ。0 では元の形のまま
+        [Test]
+        public void TheJawOpensDownward([Values(false, true)] bool mirrored)
+        {
+            Transform jaw;
+            var go = Talker(mirrored, out jaw);
+            var motion = go.AddComponent<PersonMotion>();
+            var so = new SerializedObject(motion);
+            so.FindProperty("jaw").objectReferenceValue = jaw;
+            so.FindProperty("jawRest").quaternionValue = jaw.localRotation;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            try
+            {
+                var rest = jaw.localRotation;
+                var shut = Chin(go, jaw);
+                motion.Restart();
+                motion.Jaw(0f);
+                OneTick(motion);
+                Assert.That(Quaternion.Angle(jaw.localRotation, rest), Is.EqualTo(0f).Within(1e-3f));
+                Assert.That(Chin(go, jaw), Is.EqualTo(shut).Within(1e-5f));
+                motion.Jaw(7f);
+                OneTick(motion);
+                Assert.Less(Chin(go, jaw), shut - 0.003f);
+            }
+            finally
+            {
+                motion.Close();
+                Object.DestroyImmediate(go);
+            }
+        }
     }
 }
