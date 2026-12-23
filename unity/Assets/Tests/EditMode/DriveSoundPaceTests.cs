@@ -2,7 +2,7 @@ using NUnit.Framework;
 
 namespace HalfAware.Tests
 {
-    /// <summary>場面8の手動で運転する帯の走行音。速さの割合から大きさと高さとエンジンだけの音の割合を出す</summary>
+    /// <summary>場面8の走行音。速さの割合から大きさと高さとエンジンだけの音の割合を出す。止まる音と掛け直す音を素材の途中から鳴らす位置</summary>
     public class DriveSoundPaceTests
     {
         [Test]
@@ -33,6 +33,14 @@ namespace HalfAware.Tests
             Assert.AreEqual(0.5f, DriveSound.IdleShare(0.25f), 1e-6f);
             Assert.AreEqual(0f, DriveSound.IdleShare(0.5f), 1e-6f, "帯の速さの半分から上では鳴らさない");
             Assert.AreEqual(0f, DriveSound.IdleShare(1f), 1e-6f);
+        }
+
+        [Test]
+        public void TheRestartSkipsTheKeyGoingInAndStartsBeforeItTurns()
+        {
+            // 素材（Ignition.wavの10.52秒）は鍵を差す音が3.6秒まで続く。鍵を回す音は3.9秒から始まる。エンジンが掛かるのは5秒を過ぎた所
+            Assert.Greater(DriveSound.RestartFrom, 3.6f, "鍵を差す音は鳴らさない");
+            Assert.Less(DriveSound.RestartFrom, 3.9f, "鍵を回す音の前から鳴らす");
         }
 
         [Test]
