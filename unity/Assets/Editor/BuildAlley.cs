@@ -81,8 +81,6 @@ namespace HalfAware.EditorTools
             Bounds(Child(root, "Bounds"));
             Roofs(Child(root, "Roofs"));
             NightSky();
-            Mirrors(Child(root, "Mirrors"));
-            BakeMirrors(root);
             Rain();
             Noise();
             Radio(root);
@@ -95,6 +93,10 @@ namespace HalfAware.EditorTools
             BuildAlleyWet.Build(root, Child(root, "Wet"), PoolRims);
             // 小さな箱をマテリアルごとにまとめる。見直しはまとめた後の形で行う
             Merge(root);
+            // 街灯を下へ向け、影を持たせる。映り込みは灯りが決まってから撮る
+            Debug.Log(Lighting(root));
+            Mirrors(Child(root, "Mirrors"));
+            BakeMirrors(root);
             // 組み終えたら必ず見直す。目で気づくまで放っておかない
             CheckAlley.Run(root);
             Selection.activeGameObject = root.gameObject;
@@ -932,16 +934,24 @@ namespace HalfAware.EditorTools
             RenderSettings.reflectionIntensity = 1f;
         }
 
-        /// <summary>映り込みを焼く。組み直すたびに焼き直さないと、前の絵が残る</summary>
+        /// <summary>
+        /// 映り込みを撮って、置いた四つに渡す。組み直すたびに撮り直さないと、前の絵が残る。
+        /// 前は焼いた絵がライティングのデータの側に付き、そのデータを場面が持っていないので、書き出すと四つとも空だった
+        /// </summary>
         static void BakeMirrors(Transform root)
         {
             var probes = root.GetComponentsInChildren<ReflectionProbe>(true);
+            for (var i = 0; i < probes.Length; i++) probes[i].enabled = false;
             for (var i = 0; i < probes.Length; i++)
             {
-                var path = Generated + "Mirror" + i + ".exr";
-                if (!Lightmapping.BakeReflectionProbe(probes[i], path))
-                    Debug.LogWarning("映り込みを焼けなかった: " + path);
+                var picture = MirrorKit.Shoot("Alley" + i, probes[i].transform.position, 60f);
+                if (picture == null) continue;
+                probes[i].mode = UnityEngine.Rendering.ReflectionProbeMode.Custom;
+                probes[i].customBakedTexture = picture;
+                EditorUtility.SetDirty(probes[i]);
+                if (i == 0) MirrorKit.Use(picture, 1f);
             }
+            for (var i = 0; i < probes.Length; i++) probes[i].enabled = true;
         }
 
         /// <summary>
@@ -3697,7 +3707,7 @@ namespace HalfAware.EditorTools
             // 板の背が目の高さに来て、買い手も卓も見えなくなる。頭の上へ吊る
             var front = Quaternion.Euler(0f, MyStallYaw, 0f) * new Vector3(0f, 0f, -1f);
             Board(parent, "SignMemories", "SignMemories",
-                new Vector3(MyStallX, 2.14f, MyStallZ) + front * 1.12f, front, new Vector2(1.5f, 0.75f));
+                new Vector3(MyStallX, 2.14f, MyStallZ) + front * 1.12f, front, new Vector2(1.5f, 0.75f), back: "SignBack");
 
             StreetSigns(parent);
         }
@@ -3802,7 +3812,9 @@ namespace HalfAware.EditorTools
             }
             var most = 0f;
             var wide = Vector3.Cross(Vector3.up, into).normalized;
-            for (var u = -0.45f; u <= 0.46f; u += 0.15f)
+            // 店先の柱は 12 cm しか無い。15 cm おきの線では間をすり抜けて、柱の裏に板が掛かった。
+            // 斜めから読んでも柱が重ならないよう、板の幅より少し外まで見る
+            for (var u = -0.62f; u <= 0.621f; u += 0.04f)
                 for (var v = -0.45f; v <= 0.46f; v += 0.15f)
                 {
                     var on = at + wide * (u * size.x) + Vector3.up * (v * size.y);
@@ -3911,7 +3923,7 @@ namespace HalfAware.EditorTools
         /// 呼ぶ側が角度を書くと必ずどれかが裏返るので、角度は受け取らない
         /// </summary>
         static void Board(Transform parent, string name, string texture, Vector3 at, Vector3 face, Vector2 size,
-            bool glowing = false, bool backing = true, bool mirror = false)
+            bool glowing = false, bool backing = true, bool mirror = false, string back = "Metal")
         {
             var tex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/" + texture + ".png");
             if (tex == null) { Debug.LogWarning("テクスチャが無い: " + texture); return; }
@@ -3927,14 +3939,14 @@ namespace HalfAware.EditorTools
             if (!backing) return;
             // 板の背。1 枚だけだと裏から絵が透けて、しかも左右が返って見える。
             // 表裏で 2 枚使う物（案内の矢）は呼ぶ側で backing を切る
-            var back = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            back.name = name + ".Back";
-            back.transform.SetParent(parent, false);
-            back.transform.localPosition = at - face.normalized * 0.03f;
-            back.transform.localRotation = Quaternion.LookRotation(face.normalized, Vector3.up);
-            back.transform.localScale = new Vector3(size.x, size.y, 1f);
-            back.GetComponent<MeshRenderer>().sharedMaterial = Mat("Metal");
-            Object.DestroyImmediate(back.GetComponent<Collider>());
+            var rear = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            rear.name = name + ".Back";
+            rear.transform.SetParent(parent, false);
+            rear.transform.localPosition = at - face.normalized * 0.03f;
+            rear.transform.localRotation = Quaternion.LookRotation(face.normalized, Vector3.up);
+            rear.transform.localScale = new Vector3(size.x, size.y, 1f);
+            rear.GetComponent<MeshRenderer>().sharedMaterial = Mat(back);
+            Object.DestroyImmediate(rear.GetComponent<Collider>());
         }
 
         /// <summary>
@@ -4488,6 +4500,8 @@ namespace HalfAware.EditorTools
                 case "TarpBlue": col = new Color(0.095f, 0.150f, 0.260f); smooth = 0.28f; break;
                 case "TarpOchre": col = new Color(0.290f, 0.215f, 0.090f); smooth = 0.28f; break;
                 case "TarpMine": col = new Color(0.135f, 0.115f, 0.100f); smooth = 0.30f; break;
+                // 露店の看板の裏。板と桟の絵（tools/make-sign-back.py）を貼る
+                case "SignBack": col = new Color(0.17f, 0.14f, 0.11f); smooth = 0.10f; break;
                 case "Timber": col = new Color(0.130f, 0.105f, 0.080f); smooth = 0.15f; break;
                 // 大型ゴミコンテナの塗り。褪せた黄土。この通りで唯一、地の色で輪郭が出る物
                 case "Skip": col = new Color(0.225f, 0.160f, 0.055f); smooth = 0.20f; break;

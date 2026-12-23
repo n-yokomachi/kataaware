@@ -34,8 +34,9 @@ namespace HalfAware.EditorTools
         static readonly string[] Unlit = { "Metal", "CityIron" };
 
         // 車を照らす強さ。車までの距離の二乗で弱まる。
-        // 街灯は 5 m 先で車まで 7.5 m なので、計器盤に届く光がほぼ 1 になる
-        const float MotorSweep = 52f;
+        // 街灯は 5 m 先で車まで 7.5 m なので、計器盤に届く光がほぼ 2 になる。
+        // 高速は街灯のほかに車内を照らす物が無いので、街より強くして、過ぎるたびに車内が浮かんで沈むようにする
+        const float MotorSweep = 104f;
         const float CitySweep = 36f;
         const float NeonSweep = 17f;
         const float OncomingSweep = 48f;
@@ -252,6 +253,8 @@ namespace HalfAware.EditorTools
 
             var sweep = root.GetComponent<LampSweep>();
             if (sweep == null) sweep = root.gameObject.AddComponent<LampSweep>();
+            // 朝の帯は場面の値のまま。月明かりの帯は DriveSky が車のまわりだけに縮める
+            ShadowReachKit.Give(root.gameObject, 50f, 4);
             var at = new SerializedObject(sweep);
             var row = at.FindProperty("beams");
             row.arraySize = beams.Length;

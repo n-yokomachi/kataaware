@@ -196,8 +196,8 @@ Shader "HalfAware/Foliage"
             {
                 float4 positionCS : SV_POSITION;
                 float2 uv : TEXCOORD0;
-                float3 positionWS : TEXCOORD1;
-                float3 toLight : TEXCOORD2;
+                float high : TEXCOORD1;
+                float3 hole : TEXCOORD2;
             };
 
             float3 Chance(float2 cell)
@@ -223,17 +223,29 @@ Shader "HalfAware/Foliage"
                 return length(at - centre) - r * open;
             }
 
-            // 木漏れ日の抜け。日に垂直な面の座標で決める
-            void Dapple(float3 world, float3 toLight)
+            // 抜けの位置を決める座標（xy を z で割る）。同じ光の線の上ではどの高さでも同じ値になる。
+            // 日は、日に垂直な面の座標。頭の上の灯り（アーチの上の ArchDapple）は、線を地面まで延ばした所の座標
+            float3 HoleAt(float3 world, float3 toLight)
             {
+            #if _CASTING_PUNCTUAL_LIGHT_SHADOW
+                float fall = max(_LightPosition.y - world.y, 0.01);
+                return float3(_LightPosition.xz * fall + (world.xz - _LightPosition.xz) * _LightPosition.y, fall);
+            #else
                 float3 side = normalize(cross(float3(0.0, 1.0, 0.0), toLight) + float3(1e-4, 0.0, 0.0));
                 float3 up = cross(toLight, side);
                 float3 from = world - UNITY_MATRIX_M._m03_m13_m23 * _DappleRide;
-                float2 at = float2(dot(from, side), dot(from, up)) / _DappleScale;
+                return float3(dot(from, side), dot(from, up), 1.0);
+            #endif
+            }
+
+            // 木漏れ日の抜け
+            void Dapple(float3 hole, float world)
+            {
+                float2 at = hole.xy / hole.z / _DappleScale;
                 float t = _Time.y + _FloraShift;
                 float gap = min(Gaps(at, 0.21, 0.62, float2(0.022, 0.075), t),
                                 Gaps(at + 5.3, 0.63, 0.30, float2(0.09, 0.17), t));
-                float high = smoothstep(_DappleFrom, _DappleFrom + 0.5, world.y);
+                float high = smoothstep(_DappleFrom, _DappleFrom + 0.5, world);
                 // _Dapple を 1 より下げると円が縮み、0 で消える
                 clip(gap + (1.0 - _Dapple * high) * 0.18);
             }
@@ -249,8 +261,8 @@ Shader "HalfAware/Foliage"
                 float3 toLight = _LightDirection;
             #endif
                 float4 cs = TransformWorldToHClip(ApplyShadowBias(world, normal, toLight));
-                o.positionWS = world;
-                o.toLight = toLight;
+                o.high = world.y;
+                o.hole = HoleAt(world, toLight);
             #if UNITY_REVERSED_Z
                 cs.z = min(cs.z, UNITY_NEAR_CLIP_VALUE);
             #else
@@ -264,7 +276,7 @@ Shader "HalfAware/Foliage"
             half4 ShadowFrag(ShadowOut i) : SV_Target
             {
                 clip(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).a - _Cutoff);
-                Dapple(i.positionWS, normalize(i.toLight));
+                Dapple(i.hole, i.high);
                 return 0;
             }
             ENDHLSL

@@ -24,9 +24,16 @@ namespace HalfAware
         [SerializeField] float blowSpread = 0.13f;
 
         // ---- 吸い終えた後の一筋（場面 1。右手の指先から）。場面ファイルに持たせない（複数の担当が場面を保存し直すので、古い値が残らないよう定数にする）
-        /// <summary>一筋の粒を出す数。毎秒。粒が重なって筋に見えるだけ出す</summary>
-        const float WispRate = 26f;
-        /// <summary>昇る速さ。m/秒（粒ごとにこの 0.85〜1.15 倍）</summary>
+        /// <summary>
+        /// 一筋の粒を出す数。毎秒。粒が重なって切れ目の無い筋に見えるだけ出す。
+        /// 26 では隣の粒との間が空いて、丸い粒の列に見えた。数を三倍にした分、粒の濃さ（<see cref="WispAlpha"/>）を下げて、
+        /// 重なった所の濃さは前と同じにしてある（1 - 0.6 の三乗根）
+        /// </summary>
+        const float WispRate = 78f;
+        /// <summary>
+        /// 昇る速さ。m/秒。粒ごとの差は付けない。差があると後の粒が前の粒に追い付いて固まり、間が空く。
+        /// 隣り合う粒は同じ揺れの中を通るので、筋はつながったまま曲がる
+        /// </summary>
         const float WispRise = 0.15f;
         /// <summary>粒の寿命。秒。昇る速さとの積がおおよその高さ、流れる速さとの積がおおよその流れる先</summary>
         const float WispLife = 5.5f;
@@ -47,8 +54,8 @@ namespace HalfAware
         const float WispSpread = 6f;
         /// <summary>横の揺れの強さ。昇るほど強くなる</summary>
         const float WispSway = 0.11f;
-        /// <summary>粒の濃さ（不透明さ）。口元の燻る煙（0.17〜0.26）より明るく</summary>
-        const float WispAlpha = 0.6f;
+        /// <summary>粒の濃さ（不透明さ）</summary>
+        const float WispAlpha = 0.26f;
         /// <summary>指先の骨から、煙草の火の所までの高さ。m</summary>
         const float WispLift = 0.02f;
 
@@ -193,13 +200,13 @@ namespace HalfAware
             var d = Draft(t);
             var along = Quaternion.AngleAxis(d.x, Vector3.up) * Body(new Vector3(-WispDraft.x, 0f, WispDraft.y), false) * d.y;
             var velocity = wisp.velocityOverLifetime;
-            velocity.x = new ParticleSystem.MinMaxCurve(along.x - 0.006f, along.x + 0.006f);
-            velocity.z = new ParticleSystem.MinMaxCurve(along.z - 0.006f, along.z + 0.006f);
+            velocity.x = new ParticleSystem.MinMaxCurve(along.x - 0.002f, along.x + 0.002f);
+            velocity.z = new ParticleSystem.MinMaxCurve(along.z - 0.002f, along.z + 0.002f);
         }
 
         /// <summary>
         /// 吸い終えた後の一筋を作る（まだ無ければ）。anchor（右手の指先の骨）の少し上から出し、付いて動く。無ければ口元から。
-        /// 一点から出し、粒ごとに少し違う速さで昇らせ、昇るほど強くなる横の揺れ（ノイズ）で揺らし、太らせ、薄れさせる。
+        /// 一点から出し、同じ速さで昇らせ、昇るほど強くなる横の揺れ（ノイズ）で揺らし、太らせ、薄れさせる。
         /// 粒は世界の座標で動かす（手が動いても昇った煙は置き去り）。マテリアルは口元の煙と同じ。
         /// エディタで撮るときにも呼ぶ（その時は呼んだ側が撮った後に消す）
         /// </summary>
@@ -210,12 +217,12 @@ namespace HalfAware
             var ps = NewSystem("SmokeWisp", at, at.position + Vector3.up * WispLift);
 
             var main = ps.main;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(WispLife * 0.85f, WispLife * 1.1f);
+            main.startLifetime = new ParticleSystem.MinMaxCurve(WispLife * 0.97f, WispLife * 1.03f);
             // 大きさは昇りきった所の大きさで持ち、昇るほど太る曲線（出る所で 1/WispSpread）を掛ける
-            main.startSize = new ParticleSystem.MinMaxCurve(WispSize * WispSpread * 0.8f, WispSize * WispSpread * 1.2f);
+            main.startSize = new ParticleSystem.MinMaxCurve(WispSize * WispSpread * 0.94f, WispSize * WispSpread * 1.06f);
             main.startColor = new ParticleSystem.MinMaxGradient(
-                new Color(0.90f, 0.89f, 0.87f, WispAlpha), new Color(0.84f, 0.83f, 0.81f, WispAlpha * 0.8f));
-            main.maxParticles = 200;
+                new Color(0.90f, 0.89f, 0.87f, WispAlpha), new Color(0.84f, 0.83f, 0.81f, WispAlpha * 0.9f));
+            main.maxParticles = 600;
 
             var emission = ps.emission;
             emission.rateOverTime = WispRate;
@@ -226,13 +233,13 @@ namespace HalfAware
             shape.shapeType = ParticleSystemShapeType.Sphere;
             shape.radius = 0.002f;
 
-            // 昇る。粒ごとに速さを少し違えて、筋が途切れず伸びるように。横（空気の流れ）は Breeze が毎こま決める
+            // 昇る。横（空気の流れ）は Breeze が毎こま決める
             var velocity = ps.velocityOverLifetime;
             velocity.enabled = true;
             velocity.space = ParticleSystemSimulationSpace.World;
-            velocity.x = new ParticleSystem.MinMaxCurve(-0.006f, 0.006f);
-            velocity.y = new ParticleSystem.MinMaxCurve(WispRise * 0.85f, WispRise * 1.15f);
-            velocity.z = new ParticleSystem.MinMaxCurve(-0.006f, 0.006f);
+            velocity.x = new ParticleSystem.MinMaxCurve(-0.002f, 0.002f);
+            velocity.y = new ParticleSystem.MinMaxCurve(WispRise, WispRise);
+            velocity.z = new ParticleSystem.MinMaxCurve(-0.002f, 0.002f);
 
             // 横の揺れ。出る所では細くまっすぐ、昇るほど大きく揺れる
             var noise = ps.noise;

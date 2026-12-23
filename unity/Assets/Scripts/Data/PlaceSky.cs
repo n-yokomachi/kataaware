@@ -39,6 +39,10 @@ namespace HalfAware
         public Color ambientGround;
         [Tooltip("影を落とす日。空の絵の日と同じ向きを指す灯り。無ければ一番明るい Directional が使われる")]
         public Light sun;
+        [Tooltip("日の影を描く距離。m。0 なら場面の設定のまま。部屋の中だけの場所は短くする")]
+        public float reach;
+        [Tooltip("艶のある面に映る周りの絵。空なら場面の設定のまま。前の場所の絵が残るので、並びの中では全部に持たせるか、どれにも持たせない")]
+        public Texture mirror;
 
         /// <summary>
         /// 霞も空の絵も持たない、一色の空。環境光は三色
@@ -84,6 +88,13 @@ namespace HalfAware
             RenderSettings.ambientEquatorColor = ambientEquator;
             RenderSettings.ambientGroundColor = ambientGround;
             RenderSettings.sun = sun;
+            ShadowReach.Use(reach);
+            if (mirror != null)
+            {
+                RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
+                RenderSettings.customReflectionTexture = mirror;
+                RenderSettings.reflectionIntensity = 1f;
+            }
             if (eye == null) return;
             eye.clearFlags = skybox != null ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
             eye.backgroundColor = flat;

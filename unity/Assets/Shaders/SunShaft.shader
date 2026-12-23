@@ -103,7 +103,7 @@ Shader "HalfAware/SunShaft"
                 float span = leave - enter;
                 if (span <= 0.001) return 0;
 
-                const int count = 14;
+                const int count = 20;
                 float stride = span / count;
                 float jitter = InterleavedGradientNoise(i.positionCS.xy, 0);
                 half sum = 0;

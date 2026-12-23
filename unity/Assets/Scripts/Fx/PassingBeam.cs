@@ -19,7 +19,7 @@ namespace HalfAware
         [Tooltip("狙う所。窓の真ん中のあたり（世界の座標）")]
         [SerializeField] Vector3 aim = new Vector3(-2.5f, 1.7f, 3f);
         [Tooltip("一番明るいときの強さ")]
-        [SerializeField] float power = 200f;
+        [SerializeField] float power = 460f;
         [Tooltip("通り抜ける時間（秒）")]
         [SerializeField] float cross = 4.5f;
         [Tooltip("次の車までの間（秒）。順に使う")]
