@@ -46,6 +46,7 @@ namespace HalfAware.EditorTools.Rocketbox
                 turned++;
             }
             var joined = Join(n, groups);
+            Lip(n, moved.uv, tris, groups);
             moved.normals = n;
             return string.Format("{0}: 頭の頂点 {1}、鼻に合わせて回した {2}、継ぎ目で平均した {3}", moved.name, groups.Count, turned, joined);
         }
@@ -105,6 +106,44 @@ namespace HalfAware.EditorTools.Rocketbox
             }
             return joined;
         }
+
+        /// <summary>
+        /// 鼻の下から上唇の縁までの面の法線を、となりの点となだらかに繋ぐ。
+        /// ここの法線は上を向いていて、口の端の外の頬は横を向いている。間に点が無く、上からの光で鼻の下だけが、
+        /// 口の端の真上で縦に切れた明るい帯になる。場所は顔のテクスチャの上（女大 14 の頭。512 の画素、上が 0）で決める
+        /// </summary>
+        static void Lip(Vector3[] n, Vector2[] uv, int[] tris, Dictionary<int, int> groups)
+        {
+            var w = new Dictionary<int, float>();
+            var near = new Dictionary<int, HashSet<int>>();
+            for (var t = 0; t < tris.Length; t += 3)
+                for (var k = 0; k < 3; k++)
+                {
+                    var i = tris[t + k];
+                    float x = Mathf.Abs(uv[i].x * 512f - 256f), y = (1f - uv[i].y) * 512f;
+                    var a = Mathf.InverseLerp(44f, 30f, x) * Mathf.InverseLerp(189f, 192f, y) * Mathf.InverseLerp(203.5f, 200f, y);
+                    if (a <= 0f) continue;
+                    w[i] = a;
+                    HashSet<int> set;
+                    if (!near.TryGetValue(i, out set)) near[i] = set = new HashSet<int>();
+                    set.Add(tris[t + (k + 1) % 3]);
+                    set.Add(tris[t + (k + 2) % 3]);
+                }
+            for (var pass = 0; pass < LipPasses; pass++)
+            {
+                var old = (Vector3[])n.Clone();
+                foreach (var kv in w)
+                {
+                    var sum = Vector3.zero;
+                    foreach (var j in near[kv.Key]) if (Vector3.Angle(old[j], old[kv.Key]) < Rim) sum += old[j];
+                    if (sum.sqrMagnitude < 1e-8f) continue;
+                    n[kv.Key] = Vector3.Slerp(old[kv.Key], sum.normalized, kv.Value * 0.7f).normalized;
+                }
+            }
+        }
+
+        /// <summary>鼻の下の法線を均す回数</summary>
+        const int LipPasses = 5;
 
         [MenuItem("HalfAware/Rocketbox/Fix the head normals")]
         public static void FixAll()
