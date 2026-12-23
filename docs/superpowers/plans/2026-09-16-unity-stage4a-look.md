@@ -431,6 +431,7 @@ var a = add("Daze", daze, UnityEngine.Rendering.Universal.FullScreenPassRenderer
 var b = add("Ps1", ps1, UnityEngine.Rendering.Universal.FullScreenPassRendererFeature.InjectionPoint.AfterRenderingPostProcessing);
 
 // 環境遮蔽は PS1 風には合わず、3 分の 1 の解像度ではほとんど見えないので止める。戻すのは Inspector の印 1 つ
+// （後に半径 0.4 m・濃さ 0.5〜1.2 で検証し直し、家具の下と隅に効くと分かったので使っている。場面ごとの濃さは Scripts/Fx/ContactShade.cs）
 var ssao = "no ssao";
 foreach (var obj in AssetDatabase.LoadAllAssetsAtPath(rendererPath))
 {
