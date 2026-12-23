@@ -484,7 +484,7 @@ namespace HalfAware.EditorTools
             Neon(night, "NeonBar", new Vector3(-1.85f, 2.7f, 5.6f), 0.8f, 1.6f, new Color(0.45f, 0.6f, 1.00f));
             Neon(night, "NeonHotel", new Vector3(1.9f, 3.4f, 8.8f), 0.85f, 1.7f, new Color(1.00f, 0.24f, 0.24f));
             Lamp(night, "Street", new Vector3(0f, 5f, 16f), Hex(0x9fb4ff), 26f, 20f);
-            Lamp(s.alleyDusk.transform, "Mouth", new Vector3(0f, 5f, 15f), Hex(0xffb48a), 26f, 18f);
+            Lamp(s.alleyDusk.transform, "Mouth", new Vector3(0f, 5f, 16.5f), Hex(0xffb48a), 20f, 14f);
         }
 
         static void Neon(Transform parent, string tex, Vector3 at, float wide, float high, Color c, float power = 7f)

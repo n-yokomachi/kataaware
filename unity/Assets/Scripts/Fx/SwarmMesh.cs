@@ -71,6 +71,7 @@ namespace HalfAware
             Ready();
             var right = transform.InverseTransformDirection(eye.right);
             var up = transform.InverseTransformDirection(eye.up);
+            var from = transform.InverseTransformPoint(eye.position);
             var goal = spec.into != null ? transform.InverseTransformPoint(spec.into.TransformPoint(spec.to)) : spec.to;
             for (var i = 0; i < spec.count; i++)
             {
@@ -82,6 +83,8 @@ namespace HalfAware
                 }
                 var s = Mathf.Lerp(spec.size.x, spec.size.y, d * d);
                 var p = spec.shape == Shape.Bank ? Drift(i, a, b, c, t) : Pull(i, a, b, c, t, goal, ref s);
+                // 目の前へ来た大きな板は縮める。寄ると点描の一画素が大きな四角に見える
+                if (spec.shape == Shape.Bank) s = Mathf.Min(s, Vector3.Distance(p, from) * 0.45f);
                 var spin = (d * 360f + t * (a - 0.5f) * 90f) * Mathf.Deg2Rad;
                 var x = (right * Mathf.Cos(spin) + up * Mathf.Sin(spin)) * (s * 0.5f);
                 var y = (up * Mathf.Cos(spin) - right * Mathf.Sin(spin)) * (s * 0.5f);

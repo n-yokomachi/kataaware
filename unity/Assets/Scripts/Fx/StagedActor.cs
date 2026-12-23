@@ -401,7 +401,7 @@ namespace HalfAware
             var side = left ? -1f : 1f;
             // 首の付け根の後ろへ手のひらを当て、肘は横の上へ開く
             var at = neck.position + rig.body.rotation * new Vector3(side * 0.075f, 0.02f, -0.075f);
-            var pole = rig.body.rotation * new Vector3(side * 1f, 0.35f, 0.35f);
+            var pole = rig.body.rotation * new Vector3(side * 0.75f, 0.25f, 0.85f);
             Reach(left, at, rig.body.rotation * new Vector3(-side, 0.35f, -0.15f), rig.body.rotation * new Vector3(0.1f * side, 0.15f, -1f), pole, 0.45f, 0.3f, w);
         }
 
