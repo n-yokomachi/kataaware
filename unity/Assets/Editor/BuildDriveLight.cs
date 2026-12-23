@@ -38,7 +38,7 @@ namespace HalfAware.EditorTools
         // 高速は街灯のほかに車内を照らす物が無いので、街より強くして、過ぎるたびに車内が浮かんで沈むようにする
         const float MotorSweep = 104f;
         const float CitySweep = 36f;
-        const float NeonSweep = 17f;
+        const float NeonSweep = 14f;
         const float OncomingSweep = 48f;
 
         /// <summary>道の灯りの強さ。街灯の真下の路面で 0.8 ほど</summary>
@@ -92,9 +92,10 @@ namespace HalfAware.EditorTools
                 var t = Lantern(slice, "Lantern" + k, new Vector3(at, CityLampHigh - 0.14f, z), CityLampHue, 0, CitySweep, 18f);
                 Down(t, CityShine, 12f, 150f, 60f);
             });
-            Along(slices, 30f, (slice, z, k) => Sides("NeonLantern" + k, CityFace - 0.75f, (at, side, name) =>
+            // 正面の看板の灯りは、板から 1.4 m 離して下げる。板の真ん中のすぐ前に置くと、暗く抜いた字が灯りの色に光って読めない
+            Along(slices, 30f, (slice, z, k) => Sides("NeonLantern" + k, CityFace - 1.5f, (at, side, name) =>
             {
-                var t = Lantern(slice, name, new Vector3(at, 3.2f, z), NeonHues[(k + side) % NeonHues.Length], 1 + side, NeonSweep, 9f);
+                var t = Lantern(slice, name, new Vector3(at, 2.6f, z), NeonHues[(k + side) % NeonHues.Length], 1 + side, NeonSweep, 9f);
                 Round(t, NeonShine, 7f);
             }));
             Along(slices, 30f, (slice, z, k) => Sides("BladeLantern" + k, CityFace - 0.95f, (at, side, name) =>
