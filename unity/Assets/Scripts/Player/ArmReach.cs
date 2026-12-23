@@ -244,10 +244,11 @@ namespace HalfAware
             var total = Mathf.DeltaAngle(0f, forearm + wrist);
             var move = total * share - forearm;
             if (Mathf.Abs(move) < 1e-3f) return;
-            var keep = hand.rotation;
-            var axis = (hand.position - lower.position).normalized;
-            lower.rotation = Quaternion.AngleAxis(move, axis) * lower.rotation;
-            hand.rotation = keep;
+            // 親から見た向きで回す。世界の向きで回すと、根の x を裏返した模型（片割れ）では回る向きが逆になり、
+            // 移すはずのひねりが増えて手首が点まで絞られる
+            var axis = hand.localPosition.normalized;
+            lower.localRotation = lower.localRotation * Quaternion.AngleAxis(move, axis);
+            hand.localRotation = Quaternion.AngleAxis(-move, axis) * hand.localRotation;
         }
 
         /// <summary>
