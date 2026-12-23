@@ -75,6 +75,8 @@ namespace HalfAware
         public const float History = 9f;
         /// <summary>前もって流すときの一こまの秒</summary>
         const float Step = 1f / 20f;
+        /// <summary>出始めるまでに流しておくこま数</summary>
+        public static readonly int Lead = Mathf.CeilToInt(History / Step);
 
         // ---- 手の揺れ（わずか）。脇に持っている間だけ。唇に当てている間は当てたまま
         /// <summary>上腕を体の上下の軸まわりに振る角（度、片側）と速さ（周/秒）</summary>
@@ -158,6 +160,7 @@ namespace HalfAware
         MaterialPropertyBlock block;
         float clock;
         bool playing;
+        int ahead;
 
         /// <summary>一巡りの中の、手と火と息の具合</summary>
         public struct Beat
@@ -216,15 +219,32 @@ namespace HalfAware
         /// <summary>映り込みが出始めた。前の一巡りの煙がもう漂っている形から、吸い始める手前の所で始める</summary>
         public void Begin()
         {
-            Rehearse(StartAt);
+            Warm(int.MaxValue);
+            Settle(StartAt);
             foreach (var ps in Systems()) if (ps != null) ps.Play();
             playing = true;
+            ahead = 0;
         }
+
+        /// <summary>
+        /// 出始めた時の煙を、steps こまだけ前もって流す。<see cref="Begin"/> で <see cref="History"/> 秒を一度に流すと、
+        /// 映り込みが出る瞬間に画面が止まるので、独白の前のページを読んでいる間に分けて流しておく。残りは Begin が流す
+        /// </summary>
+        public void Warm(int steps)
+        {
+            if (playing || ahead >= Lead) return;
+            var systems = ahead == 0 ? Restart() : Systems();
+            for (; steps > 0 && ahead < Lead; steps--, ahead++) March(systems, StartAt - History + ahead * Step);
+        }
+
+        /// <summary>前もって流し終えたこま数（動作確認から読む）</summary>
+        public int Ahead => ahead;
 
         /// <summary>映り込みが消えた。煙を止めて消す（次に出る時はまた始めから）</summary>
         public void End()
         {
             playing = false;
+            ahead = 0;
             foreach (var ps in Systems())
                 if (ps != null) ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         }
@@ -245,18 +265,34 @@ namespace HalfAware
         /// </summary>
         public void Rehearse(float t)
         {
+            var systems = Restart();
+            var from = Mathf.Min(t, StartAt) - History;
+            var n = Mathf.CeilToInt((t - from) / Step);
+            for (var i = 0; i < n; i++) March(systems, from + i * Step);
+            Settle(t);
+            ahead = 0;
+        }
+
+        /// <summary>煙を粒の無い所からやり直す</summary>
+        ParticleSystem[] Restart()
+        {
             Ensure();
             var systems = Systems();
             foreach (var ps in systems) ps.Simulate(0f, true, true);
-            var from = Mathf.Min(t, StartAt) - History;
-            var n = Mathf.CeilToInt((t - from) / Step);
-            for (var i = 0; i < n; i++)
-            {
-                var at = from + i * Step;
-                Pose(at);
-                Feed(at);
-                foreach (var ps in systems) ps.Simulate(Step, true, false, false);
-            }
+            return systems;
+        }
+
+        /// <summary>時刻 at の形にして、煙を一こま流す</summary>
+        void March(ParticleSystem[] systems, float at)
+        {
+            Pose(at);
+            Feed(at);
+            foreach (var ps in systems) ps.Simulate(Step, true, false, false);
+        }
+
+        /// <summary>時刻を t に置く</summary>
+        void Settle(float t)
+        {
             clock = t;
             Pose(t);
             Feed(t);
@@ -365,6 +401,7 @@ namespace HalfAware
                 }
             wisp = breath = haze = halo = null;
             playing = false;
+            ahead = 0;
         }
 
         ParticleSystem[] Systems()

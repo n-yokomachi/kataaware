@@ -272,9 +272,42 @@ namespace HalfAware
             var seconds = want > 0f ? leanSeconds.x : leanSeconds.y;
             lean = Mathf.MoveTowards(lean, want, seconds > 0f ? Time.deltaTime / seconds : 1f);
             Look();
-            if (level <= 0f) return;
+            if (level <= 0f)
+            {
+                Ready();
+                return;
+            }
             var eye = flow.Player != null && flow.Player.Eye != null ? flow.Player.Eye.position : Camera.main.transform.position;
             Aim(eye, level);
+        }
+
+        /// <summary>場面が始まってから何こま目に、一度だけ撮っておくか。黒のまま呼吸を聞かせている間に済む</summary>
+        const int FirstShot = 3;
+        /// <summary>前の独白を読んでいる間に、煙を一こまの描画ごとに流しておくこま数。0.5 秒ほどで流し終える</summary>
+        const int WarmSteps = 6;
+        int frames;
+
+        /// <summary>
+        /// 映り込みが出る瞬間に画面が止まらないように、先に済ませておく。
+        /// 初めて使うシェーダーは描く時に組み上がるので、場面の頭の黒い間に、写しと煙を一度だけ撮る。
+        /// 煙は、座って端末の独白を読み始めてから流す（場面の頭は背を預けた形で、頭の位置が違う）
+        /// </summary>
+        void Ready()
+        {
+            if (frames <= FirstShot)
+            {
+                frames++;
+                if (frames == FirstShot)
+                {
+                    if (smoking != null) smoking.Rehearse(MirrorSmoking.StartAt);
+                    Aim(Camera.main != null ? Camera.main.transform.position : transform.position, 0f);
+                    foreach (var p in panes)
+                        if (p != null && p.camera != null) p.camera.enabled = true;
+                }
+                else if (frames > FirstShot && smoking != null) smoking.End();
+                return;
+            }
+            if (smoking != null && Showing(source.Lines, flow.CurrentLine, 0)) smoking.Warm(WarmSteps);
         }
 
         /// <summary>寄っている度合いのとおりに、目のカメラの視野を狭める。戻りきったら元の値にして手を離す</summary>
