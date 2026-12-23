@@ -91,7 +91,8 @@ namespace HalfAware.EditorTools
         {
             var near = root.GetComponent<NearLights>();
             if (near == null) near = root.gameObject.AddComponent<NearLights>();
-            near.Take(lamps.ToArray(), full, gone);
+            var sky = GameObject.Find("Directional Light");
+            near.Take(lamps.ToArray(), full, gone, sky != null ? sky.GetComponent<Light>() : null);
             EditorUtility.SetDirty(near);
         }
 

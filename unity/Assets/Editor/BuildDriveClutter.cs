@@ -204,7 +204,7 @@ namespace HalfAware.EditorTools
             var leaks = new System.Collections.Generic.List<BuildAlley.Leak>();
             BuildAlley.Lend(junk, room, leaks, () => GarageGoods(junk));
             // 通路の突き当たりの床と袋と木箱を照らす。天井の管は白いので、ここだけ色が付く
-            for (var i = 0; i < leaks.Count; i++) BuildAlley.Shine(parent, "VendingLight" + i, leaks[i], 3.2f);
+            for (var i = 0; i < leaks.Count; i++) BuildAlley.Shine(parent, "VendingLight" + i, leaks[i], 5.5f);
             junk.Emit(parent, "GarageJunk", BuildAlley.JunkMat(), false, Generated);
             room.Emit(parent, "GarageGlow", BuildAlley.ShopMat(), false, Generated);
 

@@ -17,8 +17,19 @@ namespace HalfAware
         [SerializeField] float full = 20f;
         [Tooltip("ここで消す（m）")]
         [SerializeField] float gone = 28f;
+        [Tooltip("場面の平行光。白い絵を掛けたままにする")]
+        [SerializeField] Light sky;
 
         Transform eye;
+
+        /// <summary>
+        /// 店の光は窓の形の絵（Cookie）を掛けてある。画面に Cookie の付いた灯りが一つも無くなると、
+        /// 場面のマテリアルが全部、別のシェーダーの組に切り替わって画面が止まる。平行光にも白い絵を掛け、組を一つに保つ
+        /// </summary>
+        void OnEnable()
+        {
+            if (sky != null && sky.cookie == null) sky.cookie = Texture2D.whiteTexture;
+        }
 
         void LateUpdate()
         {
@@ -31,8 +42,9 @@ namespace HalfAware
         }
 
         /// <summary>受け持つ灯りを渡す。いまの強さを、近くで見るときの強さとして覚える。組み立てから呼ぶ</summary>
-        public void Take(Light[] lights, float whole, float none)
+        public void Take(Light[] lights, float whole, float none, Light steady = null)
         {
+            sky = steady;
             lamps = lights;
             power = new float[lights.Length];
             for (var i = 0; i < lights.Length; i++) power[i] = lights[i].intensity;

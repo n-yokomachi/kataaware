@@ -51,7 +51,7 @@ namespace HalfAware.EditorTools
             foreach (var c in Claims) Occupy(c.x, c.y, c.z * 0.5f);
             junk.Emit(parent, "Junk", JunkMat(), false, Generated);
             shops.Emit(parent, "Shops", ShopMat(), false, Generated);
-            for (var i = 0; i < leaks.Count; i++) Shine(parent, LeakName + i, leaks[i], leaks[i].tall ? 2.4f : 7f);
+            for (var i = 0; i < leaks.Count; i++) Shine(parent, LeakName + i, leaks[i], leaks[i].tall ? 5f : 32f);
         }
 
         /// <summary>灯りを受ける小物のマテリアル。場面 8 の市街とガレージも同じ物を使う</summary>
@@ -86,13 +86,17 @@ namespace HalfAware.EditorTools
 
         // ---- こぼれる光 ------------------------------------------------------------------
 
-        /// <summary>光る面から外へこぼれる光ひとつ。at は光の出る所、n は外の向き、tall は自動販売機</summary>
+        /// <summary>
+        /// 光る面から外へこぼれる光ひとつ。at は光の出る所、n は外の向き、tall は自動販売機。
+        /// panes は店の窓の硝子（x・y は at から測った z の端、z・w は高さの端）
+        /// </summary>
         internal struct Leak
         {
             public Vector3 at;
             public Vector3 n;
             public Color hue;
             public bool tall;
+            public Vector4[] panes;
         }
 
         /// <summary>灯りの名の頭。<see cref="Lighting"/> と路面の映り込み（<see cref="BuildAlleyWet"/>）が名で拾う</summary>
@@ -106,12 +110,21 @@ namespace HalfAware.EditorTools
 
         /// <summary>
         /// 店の窓からこぼれる光。灯りは窓より奥の、部屋の中の高い所に置く。壁の面は裏から照らされるので明るくならず、
-        /// 窓の前の路面・荷・通る人だけに店の色が乗る。wall は壁の面の、間口の真ん中の足元
+        /// 窓の前の路面・荷・通る人だけに店の色が乗る。wall は壁の面の、間口の真ん中の足元。
+        /// panes は硝子の抜け（x・y は z の端、z・w は高さの端）で、路面に落ちる光の形になる（<see cref="PaneCookie"/>）
         /// </summary>
-        internal static Leak ShopLeak(Vector3 wall, int inward, int kind)
+        internal static Leak ShopLeak(Vector3 wall, int inward, int kind, List<Vector4> panes)
         {
-            return new Leak { at = wall + new Vector3(-inward * 0.80f, 2.20f, 0f), n = new Vector3(inward, 0f, 0f), hue = Hue(ShopWall(kind)) };
+            var open = new Vector4[panes.Count];
+            for (var i = 0; i < open.Length; i++) open[i] = panes[i] - new Vector4(wall.z, wall.z, 0f, 0f);
+            return new Leak
+            {
+                at = wall + new Vector3(-inward * PaneDeep, PaneLampY, 0f), n = new Vector3(inward, 0f, 0f), hue = Hue(ShopWall(kind)), panes = open,
+            };
         }
+
+        /// <summary>灯りの向き。外と、下</summary>
+        static Quaternion Aim(Leak leak) { return Quaternion.LookRotation(leak.n + Vector3.down * (leak.tall ? 0.45f : 0.60f), Vector3.up); }
 
         /// <summary>
         /// こぼれる光の灯り。外と下へ向けた影の無いスポットライト。
@@ -122,20 +135,22 @@ namespace HalfAware.EditorTools
             var t = new GameObject(name).transform;
             t.SetParent(parent, false);
             t.localPosition = leak.at;
-            t.localRotation = Quaternion.LookRotation(leak.n + Vector3.down * (leak.tall ? 0.45f : 0.75f), Vector3.up);
+            t.localRotation = Aim(leak);
             var l = t.gameObject.AddComponent<Light>();
             l.GetUniversalAdditionalLightData();
             l.type = LightType.Spot;
             l.color = leak.hue;
             l.intensity = power;
-            l.range = leak.tall ? VendReach : 6f;
-            l.spotAngle = 150f;
-            l.innerSpotAngle = 60f;
+            l.range = leak.tall ? VendReach : 9f;
+            l.spotAngle = leak.tall ? 150f : PaneSpread;
+            // 店の光の形は窓の絵が決めるので、開きの端までは弱めない
+            l.innerSpotAngle = leak.tall ? 60f : PaneSpread - 6f;
+            if (!leak.tall) l.cookie = PaneCookie(leak);
             l.shadows = LightShadows.None;
             return l;
         }
 
-        /// <summary>升の絵の平均の色。いちばん強い色を 1 に揃え、白を三割混ぜる。混ぜないと暖色の店の前が赤一色に染まる</summary>
+        /// <summary>升の絵の平均の色。いちばん強い色を 1 に揃え、白を二割混ぜる。混ぜないと暖色の店の前が赤一色に染まる</summary>
         static Color Hue(Rect uv)
         {
             var path = "Assets/Textures/" + ShopSkin + ".png";
@@ -150,7 +165,7 @@ namespace HalfAware.EditorTools
             }
             Object.DestroyImmediate(read);
             sum /= Mathf.Max(0.001f, Mathf.Max(sum.x, Mathf.Max(sum.y, sum.z)));
-            sum = Vector3.Lerp(sum, Vector3.one, 0.3f);
+            sum = Vector3.Lerp(sum, Vector3.one, 0.2f);
             return new Color(sum.x, sum.y, sum.z).gamma;
         }
 
@@ -369,7 +384,7 @@ namespace HalfAware.EditorTools
             var kind = (shopSeen * 3 + (inward > 0 ? 1 : 5)) % 8;
             shopSeen++;
             ShopRoom(0, wx, inward, gz0, gz1, y0, y1, deep, kind);
-            leaks.Add(ShopLeak(new Vector3(wx, 0f, (gz0 + gz1) * 0.5f), inward, kind));
+            leaks.Add(ShopLeak(new Vector3(wx, 0f, (gz0 + gz1) * 0.5f), inward, kind, Glazed(gz0, gz1, y0 + 0.06f, y1, 1.2f)));
 
             // 日除けの布。鉄の庇の下から張り、縁を垂らす
             if (kind != 1 && kind != 6)

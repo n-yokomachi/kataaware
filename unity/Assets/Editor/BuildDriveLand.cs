@@ -1133,13 +1133,15 @@ namespace HalfAware.EditorTools
                 var head = 2.75f;
                 var run = (wide - 1.6f - 0.8f) / 3f;
                 var pane = shop ? (rnd.NextDouble() < CityCool ? c.Cool : c.Warm) : c.Dark;
+                var glass = new List<Vector4>();
                 for (var p = 0; p < 3 && run > 0.4f; p++)
                 {
                     var b0 = z0 + 0.8f + p * (run + 0.40f);
+                    glass.Add(new Vector4(b0, b0 + run, WalkY + 0.35f, head));
                     if (shop) ShopPane(c, face, look, b0, b0 + run, WalkY + 0.35f, head, (int)(z0 * 3f + from) & 7, p);
                     else ShutPane(c, shut, face, look, b0, b0 + run, WalkY + 0.10f, head);
                 }
-                if (shop) c.Leaks.Add(BuildAlley.ShopLeak(new Vector3(xIn, 0f, cz), look, (int)(z0 * 3f + from) & 7));
+                if (shop && glass.Count > 0) c.Leaks.Add(BuildAlley.ShopLeak(new Vector3(xIn, 0f, cz), look, (int)(z0 * 3f + from) & 7, glass));
                 if (shop) Lettering(pane, new System.Random((int)(z0 * 11f)), face - side * 0.012f, look, z0 + 0.8f, z1 - 0.8f, head + 0.20f, head + 0.56f);
                 // 看板の地。**点いた硝子の帯をここで切る。**
                 // 店先を一階ぶんそのまま立ち上げると、隣り合う二軒が点いただけで
