@@ -111,9 +111,14 @@ namespace HalfAware.EditorTools
         /// <summary>板の向き。車を降りた目の方へ振る</summary>
         const float SignYaw = 112f;
 
-        /// <summary>窓の開いた家。家 B（漆喰の壁の一階半）の正面の東の窓。窓の西の縁を丁番に、板を外へ開く</summary>
-        static readonly Vector3 OpenWindowAt = new Vector3(-15.4f, 1.32f, 6.2f);
-        const float OpenWindowWide = 1.1f, OpenWindowLow = 0.8f, OpenWindowTop = 1.85f;
+        /// <summary>
+        /// 窓の開いた家。家 A の東の翼（玄関の脇の窓。WingA の FrontWindows と同じ寸法）。窓の西の縁を丁番に、板を外へ開く。
+        /// 家 B の窓に置いていた時は、看板から次に読む物まで 56 m（歩いて 40 秒）空いた。ここなら 40 m で、次のパラソルまでも空き過ぎない
+        /// </summary>
+        static readonly Vector3 OpenWindowAt = new Vector3(-31.9f, 1.42f, 8.4f);
+        const float OpenWindowWide = 1.0f, OpenWindowLow = 0.9f, OpenWindowTop = 1.95f;
+        /// <summary>狙える遠さ。窓は路地の真ん中から 8 m 奥にある</summary>
+        const float OpenWindowReach = 11.0f;
 
         /// <summary>パラソルを調べる対象の点（傘の芯の少し下）と、狙える遠さ（路地の真ん中から届く）</summary>
         static Vector3 ParasolPoint { get { return TableAt + new Vector3(0f, 2.6f, 0f); } }
@@ -131,9 +136,9 @@ namespace HalfAware.EditorTools
         public static Vector3 TablePoint { get { return TableAt + new Vector3(0f, 0.74f, 0f); } }
         public const float TableReach = 2.4f;
 
-        /// <summary>鐘が鳴る所（片割れの家の前庭の手前の路地）と、犬が吠える所（路地の半ば）</summary>
+        /// <summary>鐘が鳴る所（片割れの家の前庭の手前の路地）と、犬が吠える所（フットパスの口を過ぎた所。家並みの文を読む所と重ねない）</summary>
         static readonly Vector3 BellCue = new Vector3(-9.5f, 0f, 0.5f);
-        static readonly Vector3 DogCue = new Vector3(-31.0f, 0f, 0.5f);
+        static readonly Vector3 DogCue = new Vector3(-22.5f, 0f, 0.5f);
         /// <summary>犬のいる庭（家 D の裏）</summary>
         static readonly Vector3 DogAt = new Vector3(-11.5f, 0.5f, -15.5f);
 
@@ -169,7 +174,7 @@ namespace HalfAware.EditorTools
             ParasolYew(sights);
             var items = new List<Interactable>();
             if (HasLines(SignId)) items.Add(Item(sights, "SignItem", SignId, SignAt + Vector3.up * SignHigh, 4.2f, script));
-            if (HasLines(HousesId)) items.Add(Item(sights, "HousesItem", HousesId, OpenWindowAt, 9.0f, script));
+            if (HasLines(HousesId)) items.Add(Item(sights, "HousesItem", HousesId, OpenWindowAt, OpenWindowReach, script));
             if (HasLines(ParasolId)) items.Add(Item(sights, "ParasolItem", ParasolId, ParasolPoint, ParasolReach, script));
 
             var bell = Sound(sights, "Bell", ChurchAt + Vector3.up * 14f, BellClip, note);
@@ -339,8 +344,8 @@ namespace HalfAware.EditorTools
             kitchen.loop = true;
             kitchen.spatialBlend = 1f;
             kitchen.rolloffMode = AudioRolloffMode.Logarithmic;
-            kitchen.minDistance = 1.5f;
-            kitchen.maxDistance = 14f;
+            kitchen.minDistance = 2.0f;
+            kitchen.maxDistance = 16f;
             kitchen.volume = 0.6f;
 
             var smoke = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Room/Smoke.mat");

@@ -168,11 +168,12 @@ namespace HalfAware.EditorTools
         /// <summary>
         /// 次の一行が出ているあいだ、目を相手でなく what（Take の下の名前）へ向ける印（<see cref="Said.look"/>）。
         /// 記憶 2・3 の「見て！　鳩がいっせいに飛んだ」は、飛び立つ鳩の群れ（Doves）を見上げて追う。
-        /// 話している間は相手の顔に目が留まるので、印が無いと鳩が空へ散る所を見られない（2026-09-27）
+        /// 話している間は相手の顔に目が留まるので、印が無いと鳩が空へ散る所を見られない（2026-09-27）。
+        /// hold は、もう読んだ行として流れる時に少なくとも出しておく秒（<see cref="Said.hold"/>）
         /// </summary>
-        static string Glance(string what)
+        static string Glance(string what, float hold = 0f)
         {
-            return GlanceMark + what;
+            return GlanceMark + what + GlanceMark + hold.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
         /// <summary>
@@ -198,14 +199,22 @@ namespace HalfAware.EditorTools
             var partner = "";
             var cut = false;
             var look = "";
+            var hold = 0f;
             foreach (var t in talk)
             {
                 if (t == Cut) { cut = true; continue; }
                 if (t.StartsWith(PartnerMark)) { partner = t.Substring(PartnerMark.Length); continue; }
-                if (t.StartsWith(GlanceMark)) { look = t.Substring(GlanceMark.Length); continue; }
-                said.Add(new Said { line = t, partner = said.Count == 0 ? "" : partner, cut = cut, look = look });
+                if (t.StartsWith(GlanceMark)) 
+                {
+                    var mark = t.Split(new[] { GlanceMark }, System.StringSplitOptions.RemoveEmptyEntries);
+                    look = mark[0];
+                    hold = float.Parse(mark[1], System.Globalization.CultureInfo.InvariantCulture);
+                    continue;
+                }
+                said.Add(new Said { line = t, partner = said.Count == 0 ? "" : partner, cut = cut, look = look, hold = hold });
                 cut = false;
                 look = "";
+                hold = 0f;
             }
             return said.ToArray();
         }
@@ -250,6 +259,7 @@ namespace HalfAware.EditorTools
                 "ハンナ「おはようございます。冷えますね」",
                 "ジョルジョ「三月とは思えないね。今日は遅いんだね」",
                 "ハンナ「今日は十時からなんです」",
+                Glance("Daughter", 3.9f),  // 階段を駆け上がってくる娘の方を見る。そばに着くまでが 3.9 秒
                 "ジョルジョ「おや。誰か上がってくるぞ」",
                 With("Daughter"),  // メイ
                 "メイ「ママ！」",
@@ -643,6 +653,7 @@ namespace HalfAware.EditorTools
                 p.FindPropertyRelative("partner").stringValue = said[i].partner ?? "";
                 p.FindPropertyRelative("cut").boolValue = said[i].cut;
                 p.FindPropertyRelative("look").stringValue = said[i].look ?? "";
+                p.FindPropertyRelative("hold").floatValue = said[i].hold;
             }
         }
 

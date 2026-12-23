@@ -67,6 +67,8 @@ namespace HalfAware.EditorTools
             if (at < 0 || at + 1 >= args.Length) throw new ArgumentException("-shots <フォルダ> が要る");
             var dir = args[at + 1];
             Directory.CreateDirectory(dir);
+            // 組み上がる前のシェーダーで撮るとモニターがマゼンタになる
+            ShaderUtil.allowAsyncCompilation = false;
             var log = new System.Text.StringBuilder();
             var room = AssetDatabase.LoadAssetAtPath<RoomScript>(RoomScenario.ScriptPath).Find(RoomIds.Terminal).choice.AfterYes;
             EditorSceneManager.OpenScene(PlaceProtagonist.RoomPath, OpenSceneMode.Single);
@@ -84,7 +86,7 @@ namespace HalfAware.EditorTools
             EditorSceneManager.OpenScene(BuildRest.ScenePath, OpenSceneMode.Single);
             var pages = AssetDatabase.LoadAssetAtPath<RoomScript>("Assets/Data/RestScript.asset").Find(ConnectIds.Dive).Lines;
             var all = ListEdit.Seconds(pages[0], pages[1]);
-            foreach (var share in new[] { 0.3f, 0.85f })
+            foreach (var share in new[] { 0.2f, 0.34f, 0.6f, 0.8f })
                 log.AppendLine(Shoot(Path.Combine(dir, "n3_period_" + Mathf.RoundToInt(share * 100f) + ".png"), h =>
                 {
                     h.SetSubtitle(pages[0], SubtitleKind.Line, false);

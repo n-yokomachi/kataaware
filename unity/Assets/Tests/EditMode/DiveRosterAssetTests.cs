@@ -62,20 +62,26 @@ namespace HalfAware.Tests
             Assert.That(roster[0].approach, Is.False);
         }
 
-        // 「見て！　鳩がいっせいに飛んだ」の行だけ、目を相手でなく鳩の群れ（Doves）へ向ける（記憶 2・3）
+        // 目を相手でなくほかへ向ける行。「見て！　鳩がいっせいに飛んだ」は鳩の群れ（Doves、記憶 2・3）、
+        // 「おや。誰か上がってくるぞ」は階段を駆け上がってくる娘（記憶 1）。娘の行は、着くまで流さずに残す
         [Test]
-        public void OnlyTheDoveLinesLookAtTheFlock()
+        public void OnlyTheDovesAndTheRunningDaughterTurnTheEyes()
         {
             var roster = Load();
             var found = 0;
+            var ran = 0;
             for (var i = 0; i < roster.Count; i++)
                 foreach (var s in roster[i].said)
                 {
                     var doves = s.line == "ソフィア「見て！　鳩がいっせいに飛んだ」";
-                    Assert.That(s.look ?? "", Is.EqualTo(doves ? "Doves" : ""), "記憶 " + i + " の " + s.line);
+                    var runs = i == 1 && s.line == "ジョルジョ「おや。誰か上がってくるぞ」";
+                    Assert.That(s.look ?? "", Is.EqualTo(doves ? "Doves" : runs ? "Daughter" : ""), "記憶 " + i + " の " + s.line);
+                    Assert.That(s.hold, Is.EqualTo(runs ? 3.9f : 0f).Within(1e-4f), "記憶 " + i + " の " + s.line);
+                    if (runs) ran++;
                     if (doves) { found++; Assert.That(i == 2 || i == 3, Is.True); }
                 }
             Assert.That(found, Is.EqualTo(2));
+            Assert.That(ran, Is.EqualTo(1));
         }
 
         // 最初の会話を相手のそばまで歩いてからにするのは、記憶 8（ジョルジョは居間まで入ってから、設計書 7 節）だけ
@@ -207,7 +213,7 @@ namespace HalfAware.Tests
         }
 
         // ハンナは隣の老人と四行、次に娘と十行。娘は老人とのやりとりの終わり際
-        // （四行目、ハンナ「今日は十時からなんです」）が出たら階段を上がり始める（Mover の合図 4）。
+        // （五行目、ジョルジョ「おや。誰か上がってくるぞ」）が出たら階段を上がり始める（Mover の合図 5）。
         // 並びが入れ替わると、まだ上がってきていない娘に話しかけることになる
         [Test]
         public void HannaTalksToTheNeighbourAndThenToTheDaughter()

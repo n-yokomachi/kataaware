@@ -176,6 +176,9 @@ namespace HalfAware
         [Header("目線")]
         [Tooltip("相手をしている人。主の目の方へ首と頭を向ける")]
         [SerializeField] bool attends;
+        [Tooltip("首と頭で見上げる上限と、これより上なら見るのをやめる度。大人は GazeUp と GazeUpRelease。そばの大人と話す子どもは大きくする")]
+        [SerializeField] float gazeUp = GazeUp;
+        [SerializeField] float gazeUpRelease = GazeUpRelease;
         [SerializeField] Transform neck;
         [SerializeField] Transform head;
         [Tooltip("頭の骨から見た、顔の向く向き（立った形で体の前を向く向き）")]
@@ -504,10 +507,10 @@ namespace HalfAware
         /// 首と頭を向ける先。target は主の目の向き、rest は姿勢のままの顔の向きで、どちらも体から見た度
         /// （x は横で右が正、y は縦で下が正）。上限で止め、主が後ろ寄りや真上に近ければ見るのをやめて rest を返す
         /// </summary>
-        public static Vector2 GazeAt(Vector2 target, Vector2 rest)
+        public static Vector2 GazeAt(Vector2 target, Vector2 rest, float up = GazeUp, float release = GazeUpRelease)
         {
-            if (Mathf.Abs(target.x) > GazeSideRelease || target.y < -GazeUpRelease) return rest;
-            return new Vector2(Mathf.Clamp(target.x, -GazeSide, GazeSide), Mathf.Clamp(target.y, -GazeUp, GazeDown));
+            if (Mathf.Abs(target.x) > GazeSideRelease || target.y < -release) return rest;
+            return new Vector2(Mathf.Clamp(target.x, -GazeSide, GazeSide), Mathf.Clamp(target.y, -up, GazeDown));
         }
 
         /// <summary>歩幅の度合いでの一周期の進み。段のあいだは直線で繋ぐ</summary>
@@ -956,7 +959,7 @@ namespace HalfAware
             if (!attends || gaze == null || body == null || head == null) return;
             var eye = head.position + body.up * (EyeAbove * body.lossyScale.y);
             var rest = AnglesOf(head.rotation * headAim);
-            var want = GazeAt(AnglesOf(gaze.position - eye), rest) - rest;
+            var want = GazeAt(AnglesOf(gaze.position - eye), rest, gazeUp, gazeUpRelease) - rest;
             want.x = Mathf.DeltaAngle(0f, want.x);
             var before = look;
             look = Vector2.MoveTowards(look, want, budget);

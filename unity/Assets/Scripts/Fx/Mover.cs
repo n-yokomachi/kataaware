@@ -20,6 +20,7 @@ namespace HalfAware
     /// </summary>
     public sealed class Mover : MonoBehaviour
     {
+        // 線はふつう真っすぐ。角を曲がって駆ける人（記憶 1 の娘）だけ、途中で通る点を持つ
         [Tooltip("開始位置。Take からのローカル")]
         [SerializeField] Vector3 from;
         [Tooltip("終了位置。Take からのローカル")]
@@ -30,6 +31,12 @@ namespace HalfAware
         [SerializeField] float span = 1f;
         [Tooltip("端を滑らかに繋ぐ。鳩の飛び立ちのように弾けるものは切る")]
         [SerializeField] bool ease = true;
+        [Tooltip("端の短いあいだだけで速さを上げ下げし、途中は同じ速さで進む。駆ける人のため。入れると ease は見ない")]
+        [SerializeField] bool brisk;
+        [Tooltip("一本目の途中で通る所。並びの順。Take からのローカル。角は丸めて通る。空なら真っすぐ")]
+        [SerializeField] Vector3[] through = new Vector3[0];
+        [Tooltip("二本目の途中で通る所")]
+        [SerializeField] Vector3[] nextThrough = new Vector3[0];
         [Tooltip("足元を床へ下ろす。飛ぶものは切る")]
         [SerializeField] bool ground = true;
         [Tooltip("何行目の台詞が出たら動き出すか。-1 なら記憶の時計で動く")]
@@ -179,15 +186,15 @@ namespace HalfAware
         /// <summary>t 秒の位置。始まる前は開始位置、終わった後は終了位置（二本目があればその先）</summary>
         public Vector3 Where(float t)
         {
-            if (Returns && t >= nextAt) return Leg(to, next, t, nextAt, nextSpan);
-            return Leg(from, to, t, at, span);
+            if (Returns && t >= nextAt) return Leg(to, nextThrough, next, t, nextAt, nextSpan);
+            return Leg(from, through, to, t, at, span);
         }
 
         /// <summary>二本目を別の合図で数えるときの位置。合図の前（after が負）は一本目の線の上</summary>
         public Vector3 Where(float t, float after)
         {
-            if (Returns && after >= 0f) return Leg(to, next, after, nextAt, nextSpan);
-            return Leg(from, to, t, at, span);
+            if (Returns && after >= 0f) return Leg(to, nextThrough, next, after, nextAt, nextSpan);
+            return Leg(from, through, to, t, at, span);
         }
 
         /// <summary>
@@ -202,11 +209,58 @@ namespace HalfAware
             return second >= nextAt && second < nextAt + nextSpan;
         }
 
-        Vector3 Leg(Vector3 a, Vector3 b, float t, float start, float length)
+        Vector3 Leg(Vector3 a, Vector3[] by, Vector3 b, float t, float start, float length)
         {
             if (length <= 0f) return t < start ? a : b;
             var k = Mathf.Clamp01((t - start) / length);
-            return Vector3.Lerp(a, b, ease ? Mathf.SmoothStep(0f, 1f, k) : k);
+            k = brisk ? Brisk(k, BriskSeconds / length) : ease ? Mathf.SmoothStep(0f, 1f, k) : k;
+            return by == null || by.Length == 0 ? Vector3.Lerp(a, b, k) : Along(a, by, b, k);
+        }
+
+        /// <summary>駆け出してから同じ速さになるまでと、止まるまでの秒</summary>
+        public const float BriskSeconds = 0.3f;
+
+        /// <summary>途中の角を丸める長さ。m。角の前後これだけの道のりを均す</summary>
+        public const float CornerReach = 0.35f;
+
+        /// <summary>0〜1 の進み。両端の edge（全体に対する割合）だけで速さを上げ下げし、途中は同じ速さ</summary>
+        public static float Brisk(float k, float edge)
+        {
+            edge = Mathf.Clamp(edge, 1e-4f, 0.5f);
+            k = Mathf.Clamp01(k);
+            var top = 1f / (1f - edge);
+            if (k < edge) return top * k * k / (2f * edge);
+            if (k > 1f - edge) return 1f - top * (1f - k) * (1f - k) / (2f * edge);
+            return top * (k - edge * 0.5f);
+        }
+
+        /// <summary>
+        /// 途中の点を通る折れ線の、道のりの割合 k の所。角の前後の道のりを均して丸める。
+        /// 端へ近づくほど均す幅を詰めるので、始まりと終わりは点の上に来る
+        /// </summary>
+        public static Vector3 Along(Vector3 a, Vector3[] by, Vector3 b, float k)
+        {
+            var whole = 0f;
+            for (var i = 0; i <= by.Length; i++) whole += Vector3.Distance(i == 0 ? a : by[i - 1], i == by.Length ? b : by[i]);
+            var s = Mathf.Clamp01(k) * whole;
+            var reach = Mathf.Min(CornerReach, Mathf.Min(s, whole - s));
+            var sum = Vector3.zero;
+            const int samples = 8;
+            for (var i = 0; i <= samples; i++) sum += OnLine(a, by, b, s + reach * (2f * i / samples - 1f));
+            return sum / (samples + 1);
+        }
+
+        /// <summary>折れ線の、始まりから道のり s の所</summary>
+        static Vector3 OnLine(Vector3 a, Vector3[] by, Vector3 b, float s)
+        {
+            for (var i = 0; i <= by.Length; i++)
+            {
+                Vector3 p = i == 0 ? a : by[i - 1], q = i == by.Length ? b : by[i];
+                var d = Vector3.Distance(p, q);
+                if (s <= d && d > 0f) return Vector3.Lerp(p, q, s / d);
+                s -= d;
+            }
+            return b;
         }
     }
 }

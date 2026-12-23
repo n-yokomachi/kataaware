@@ -38,7 +38,7 @@ namespace HalfAware
         /// <summary>空いた名の欄。粗い画面で中のカーソルが鉤括弧に付かない広さにする</summary>
         const string OpenBlank = "『<space=1.4em>』";
 
-        /// <summary>1行の値を打ち直している途中か（<see cref="ListEdit"/>）。この間はページを送らせない</summary>
+        /// <summary>行の値を打ち直している途中か（<see cref="ListEdit"/>）。この間はページを送らせない</summary>
         public bool Editing { get { return editFrom != null; } }
 
         /// <summary>板。HUD の Canvas の子</summary>
@@ -95,9 +95,8 @@ namespace HalfAware
             if (text == null) return;
             if (text != laid)
             {
-                int row, keep;
-                // 開いている枠の中で1行の値だけが替わる時は、打ち直して見せる。エディタで撮る時はすぐ替える
-                if (Application.isPlaying && Visible && ListEdit.Between(laid, text, out row, out keep)) Rewrite(text, Time.time);
+                // 開いている枠の中で行の値だけが替わる時は、打ち直して見せる。エディタで撮る時はすぐ替える
+                if (Application.isPlaying && Visible && ListEdit.Rows(laid, text) != null) Rewrite(text, Time.time);
                 else
                 {
                     editFrom = null;
@@ -121,10 +120,8 @@ namespace HalfAware
         void Edit(float t)
         {
             var row = -1;
-            int keep;
             if (t >= ListEdit.Seconds(editFrom, laid)) editFrom = null;
-            else ListEdit.Between(editFrom, laid, out row, out keep);
-            var now = editFrom == null ? laid : ListEdit.At(editFrom, laid, t);
+            var now = editFrom == null ? laid : ListEdit.At(editFrom, laid, t, out row);
             // 打ち終えた後の最後の一回は、字が同じでもカーソルを名の欄へ戻す
             if (now == editShown && editFrom != null) return;
             editShown = now;
