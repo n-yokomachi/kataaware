@@ -46,6 +46,15 @@ namespace HalfAware
     [DisallowMultipleComponent]
     public sealed class PersonMotion : MonoBehaviour
     {
+        /// <summary>歩きと走りを混ぜて移るこま数。一こまで替えると腕が90度前後跳ぶ</summary>
+        public const int RunBlendTicks = 4;
+
+        /// <summary>
+        /// 走りの動きを歩きより先に進めておく周期。両足の前後の差が最も大きい所は、歩きが0.03、走りが0.39。
+        /// 揃えずに混ぜると、前へ出した足と後ろの足が入れ替わる
+        /// </summary>
+        public const float RunLead = 0.36f;
+
         public enum Gait { Stand, Walk, Run }
 
         /// <summary>一秒のこま数</summary>
@@ -226,6 +235,8 @@ namespace HalfAware
         float phase;
         Gait gait;
         float reach = 1f;
+        /// <summary>走りへどれだけ移ったか。0で歩きか立ち、1で走り</summary>
+        float running;
         Vector3 last;
         Vector3 moved;
         float travelled;
@@ -322,6 +333,8 @@ namespace HalfAware
         public float[] Strides { get { return strides; } }
         public float RunStride { get { return runStride; } }
         public Gait Current { get { return gait; } }
+        /// <summary>走りへどれだけ移ったか。0で歩きか立ち、1で走り</summary>
+        public float Running { get { return running; } }
         public float Phase { get { return phase; } }
         public float Reach { get { return reach; } }
         public float IdleTime { get { return idleTime; } }
@@ -618,6 +631,7 @@ namespace HalfAware
             phase = 0f;
             gait = Gait.Stand;
             reach = 1f;
+            running = 0f;
             clock = lag * Tick;
             travelled = 0f;
             moved = Vector3.zero;
@@ -686,16 +700,17 @@ namespace HalfAware
             var speed = seated ? 0f : travelled / span;
             var natural = Natural;
             gait = walk == null || seated ? Gait.Stand : Choose(speed, natural, gait, run != null);
+            running = Mathf.MoveTowards(running, gait == Gait.Run ? 1f : 0f, n / (float)RunBlendTicks);
             switch (gait)
             {
                 case Gait.Walk:
                     reach = ReachOf(speed, natural);
-                    phase = Mathf.Repeat(phase + travelled / Mathf.Max(0.05f, StrideAt(strides, reach)), 1f);
+                    phase = Mathf.Repeat(phase + travelled / Mathf.Max(0.05f, Mathf.Lerp(StrideAt(strides, reach), runStride, running)), 1f);
                     idleTime += span;
                     break;
                 case Gait.Run:
                     reach = 1f;
-                    phase = Mathf.Repeat(phase + travelled / Mathf.Max(0.05f, runStride), 1f);
+                    phase = Mathf.Repeat(phase + travelled / Mathf.Max(0.05f, Mathf.Lerp(StrideAt(strides, reach), runStride, running)), 1f);
                     break;
                 default:
                     reach = 1f;
@@ -741,7 +756,7 @@ namespace HalfAware
             if (gait == Gait.Stand) return;
             for (var i = 0; i < laden.Length && i * 3 + 2 < ladenArms.Length; i++)
             {
-                var keep = (gait == Gait.Run ? LadenKeepRun : LadenKeep) * laden[i] * (letsGo ? letGo : 1f);
+                var keep = Mathf.Lerp(LadenKeep, LadenKeepRun, running) * laden[i] * (letsGo ? letGo : 1f);
                 if (keep <= 0f) continue;
                 Transform upper = ladenArms[i * 3], lower = ladenArms[i * 3 + 1], hand = ladenArms[i * 3 + 2];
                 if (upper == null || lower == null || hand == null) continue;
@@ -785,18 +800,12 @@ namespace HalfAware
         void Evaluate()
         {
             if (!graph.IsValid()) return;
-            var wIdle = 0f;
-            var wWalk = 0f;
-            var wRun = 0f;
-            switch (gait)
-            {
-                case Gait.Walk: wWalk = reach; wIdle = 1f - reach; break;
-                case Gait.Run: wRun = 1f; break;
-                default: wIdle = 1f; break;
-            }
+            var wRun = run != null ? running : 0f;
+            var wWalk = gait == Gait.Stand ? 0f : reach * (1f - wRun);
+            var wIdle = 1f - wRun - wWalk;
             Set(0, idle, wIdle, idle != null ? Mathf.Repeat(idleTime, idle.length) : 0f);
             Set(1, walk, wWalk, walk != null ? phase * walk.length : 0f);
-            Set(2, run, wRun, run != null ? phase * run.length : 0f);
+            Set(2, run, wRun, run != null ? Mathf.Repeat(phase + RunLead, 1f) * run.length : 0f);
             graph.Evaluate(0f);
             Settle();
             ticks++;

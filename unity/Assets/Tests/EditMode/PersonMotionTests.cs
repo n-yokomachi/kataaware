@@ -169,6 +169,47 @@ namespace HalfAware.Tests
             return motion;
         }
 
+        // 走りへも歩きへも一こまでは替わらず、三こま以上かけて混ざる
+        [Test]
+        public void RunningComesAndGoesOverSeveralTicks()
+        {
+            GameObject go;
+            var motion = Walker(out go);
+            var so = new SerializedObject(motion);
+            so.FindProperty("run").objectReferenceValue = Clip(0.8f);
+            so.FindProperty("runStride").floatValue = 2.4f;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            try
+            {
+                motion.Restart();
+                motion.Late();
+                System.Func<float, float> tick = speed =>
+                {
+                    var was = motion.Phase;
+                    go.transform.position += Vector3.forward * (speed * PersonMotion.Tick);
+                    motion.Step(PersonMotion.Tick);
+                    motion.Late();
+                    // 足の運びは、混ぜる間も歩きと走りの歩幅の間で進む
+                    Assert.That(Mathf.Repeat(motion.Phase - was, 1f),
+                        Is.InRange(speed * PersonMotion.Tick / 2.4f - 1e-3f, speed * PersonMotion.Tick / 1.5f + 1e-3f));
+                    return motion.Running;
+                };
+                Assert.That(PersonMotion.RunBlendTicks, Is.GreaterThanOrEqualTo(3));
+                for (var i = 0; i < 3; i++) Assert.That(tick(1f), Is.EqualTo(0f));
+                for (var i = 1; i <= PersonMotion.RunBlendTicks + 2; i++)
+                    Assert.That(tick(3f), Is.EqualTo(Mathf.Min(1f, i / (float)PersonMotion.RunBlendTicks)).Within(1e-4f), "走り出して" + i + "こま");
+                Assert.That(motion.Current, Is.EqualTo(PersonMotion.Gait.Run));
+                for (var i = 1; i <= PersonMotion.RunBlendTicks + 2; i++)
+                    Assert.That(tick(1f), Is.EqualTo(Mathf.Max(0f, 1f - i / (float)PersonMotion.RunBlendTicks)).Within(1e-4f), "歩きに戻って" + i + "こま");
+                Assert.That(motion.Current, Is.EqualTo(PersonMotion.Gait.Walk));
+            }
+            finally
+            {
+                motion.Close();
+                Object.DestroyImmediate(go);
+            }
+        }
+
         // 足の運びは時計でなく進んだ距離で進む。一周期の進みぶん歩けば周期がちょうど一回りする
         [Test]
         public void TheCycleFollowsTheDistanceWalked()
