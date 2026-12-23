@@ -198,13 +198,16 @@ namespace HalfAware.Tests
             Assert.AreEqual("こうして画面の反射で自分の顔が見られるからだ。", monitor.lines[TerminalReflection.FromPage],
                 "2 ページ目と同時に顔が映る（原稿の注記）");
             Assert.AreEqual("スリープを解除する", monitor.choice.question);
-            Assert.AreEqual(3, monitor.choice.afterYes.Length);
-            Assert.AreEqual(6, SubtitleBox.LineCount(monitor.choice.afterYes[1]));
+            Assert.AreEqual(4, monitor.choice.afterYes.Length);
+            // 空いた名の欄だけのページを先に見せてから、走査条件を全部出す
+            Assert.IsTrue(ListFormat.OnlyBlankName(monitor.choice.afterYes[1]));
+            Assert.IsFalse(ListFormat.OnlyBlankName(monitor.choice.afterYes[2]));
+            Assert.AreEqual(6, SubtitleBox.LineCount(monitor.choice.afterYes[2]));
             // 利用者の名は空の鉤括弧。主人公は自分の名を知らない（場面 10 で初めて入る）
-            StringAssert.StartsWith(ListFormat.Mark + "利用者: 『 』\n条件: 名前を呼ばれた時刻\n", monitor.choice.afterYes[1]);
+            StringAssert.StartsWith(ListFormat.Mark + "利用者: 『 』\n条件: 名前を呼ばれた時刻\n", monitor.choice.afterYes[2]);
             // 「条件: 名前を呼ばれた時刻」は半角の空白 1 つなので 1 列。それでもリストの印で画面の真ん中の枠に出す
-            Assert.AreEqual(1, ListFormat.Most(monitor.choice.afterYes[1]));
-            Assert.IsTrue(ListFormat.IsList(monitor.choice.afterYes[1]));
+            Assert.AreEqual(1, ListFormat.Most(monitor.choice.afterYes[2]));
+            Assert.IsTrue(ListFormat.IsList(monitor.choice.afterYes[2]));
             Assert.IsFalse(ListFormat.IsList(monitor.choice.afterYes[0]), "リストの前の 1 ページは字幕の窓");
         }
 
@@ -212,7 +215,7 @@ namespace HalfAware.Tests
         public void TheListMarkNeverShows()
         {
             // 印は表に組むかを決めるだけ。組んだ物・ログ・親字だけの形には出ない
-            var page = Room().Find(RoomIds.Terminal).choice.afterYes[1];
+            var page = Room().Find(RoomIds.Terminal).choice.afterYes[2];
             Assert.AreEqual(-1, ListFormat.Compose(page, ListLayout.RoomEm, false).IndexOf(ListFormat.Mark));
             Assert.AreEqual(-1, Ruby.Expand(page).IndexOf(ListFormat.Mark));
             Assert.AreEqual(-1, Ruby.Plain(page).IndexOf(ListFormat.Mark));

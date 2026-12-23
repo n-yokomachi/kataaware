@@ -69,7 +69,7 @@ namespace HalfAware.EditorTools
             var leaking = new List<Light>();
             foreach (var l in roadsides.GetChild(0).GetComponentsInChildren<Light>(true))
                 if (l.name.StartsWith(BuildAlley.LeakName)) leaking.Add(l);
-            BuildAlley.Nearby(root, leaking, 45f, 65f);
+            BuildAlley.Nearby(root, leaking, 45f, 65f, 22);
             Layers(root, car);
             Shadows(root);
             Sweep(root, car);

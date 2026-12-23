@@ -158,6 +158,9 @@ namespace HalfAware
         /// <summary>リストの枠。まだ一度もリストのページを出していなければ null。動作確認から読む</summary>
         public ListView List => listView;
 
+        /// <summary>リストの枠で1行の値を打ち直している途中か。この間はページを送らせない</summary>
+        public bool Rewriting => listOn && listView != null && listView.Editing;
+
         /// <summary>
         /// 二択の札を出す。null で下げる。字幕の枠には出さず、画面の真ん中に浮かべる（<see cref="ChoiceView"/>）。
         /// 札は初めて出すときに HUD の Canvas の中に作る。毎フレーム呼んでよく、選びが変わった時だけ塗り直す

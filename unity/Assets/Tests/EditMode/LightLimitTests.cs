@@ -32,7 +32,12 @@ namespace HalfAware.Tests
                 if (!scene.enabled) continue;
                 var lights = 0;
                 foreach (var block in Regex.Split(File.ReadAllText(scene.path), @"^--- ", RegexOptions.Multiline))
+                {
                     if (block.StartsWith("!u!108 ") && block.Contains("\n  m_Enabled: 1")) lights++;
+                    // NearLights の受け持つ灯りは消した形で保存され、再生中に most 個まで点く
+                    var near = Regex.Match(block, @"\n  gone: [^\n]*\n  most: (\d+)");
+                    if (near.Success) lights += int.Parse(near.Groups[1].Value);
+                }
                 Assert.LessOrEqual(lights, limit, scene.path + " の灯り");
             }
         }

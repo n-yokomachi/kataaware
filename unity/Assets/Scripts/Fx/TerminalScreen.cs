@@ -64,7 +64,7 @@ namespace HalfAware
         [Tooltip("画面から机と人へ届く光。画面が消えている間は灯りごと消す")]
         [SerializeField] Light spill;
         [Tooltip("灯りきった時の spill の強さ")]
-        [SerializeField] float spillPower = 0.6f;
+        [SerializeField] float spillPower = 1.1f;
 
         /// <summary>文字が流れる間の spill の揺れの幅。強さに対する割合</summary>
         const float SpillWaver = 0.07f;
