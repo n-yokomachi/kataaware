@@ -574,7 +574,18 @@ namespace HalfAware.EditorTools
             // 玄関のまわりのバラ。戸の両脇から庇の上へ
             WallRose(f, new Vector3(FrontDoorX, 0f, HouseFront - 0.07f), Vector3.right, 1f, Kind.Roses);
             // 裏口のまわりのバラ
-            WallRose(f, new Vector3(BackDoorX, 0f, HouseRear + 0.07f), Vector3.left, 1f, Kind.Roses);
+            WallRose(f, new Vector3(BackDoorX, 0f, HouseRear + 0.07f), Vector3.left, 1f, Kind.Roses, false);
+            // ポーチの東の柱を登るバラ。西の柱は、卓の側から片割れの顔が見えるように空ける
+            var porch = new Vector3(BackDoorX + PorchHalf + 0.05f, TerraceTop, HouseRear + PorchDeep);
+            for (var k = 0; k < 3; k++)
+            {
+                Flat(f, Kind.Roses, porch + new Vector3(0f, k * 0.72f, 0.06f), new Vector3(0.20f, 0f, 0f), Vector3.up * 0.80f);
+                Flat(f, Kind.Roses, porch + new Vector3(0.05f, k * 0.72f, 0f), new Vector3(0f, 0f, 0.20f), Vector3.up * 0.80f);
+            }
+            // 場面 6 の座った目の右、ラベンダーの向こうのバラの株
+            foreach (var at in new[] { new Vector3(-1.25f, 0f, 19.75f), new Vector3(-0.45f, 0f, 19.70f), new Vector3(0.40f, 0f, 19.72f) })
+                foreach (var yaw in new[] { 20f, 80f, 140f })
+                    Flat(f, Kind.Roses, at + Vector3.up * 0.02f, Quaternion.Euler(0f, yaw, 0f) * new Vector3(0.36f, 0f, 0f), Vector3.up * (0.88f + 0.12f * Hash(219, (int)(at.x * 10f))));
             // 西の妻のクレマチスと、裏の壁の西寄りのハニーサックル
             for (var i = 0; i < 3; i++)
                 Flat(f, Kind.Clematis, new Vector3(HouseWest - 0.07f, 0.1f + i * 0.9f, 14.0f - i * 0.25f), new Vector3(0f, 0f, 0.55f), Vector3.up * 1.0f);
@@ -618,12 +629,12 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>戸のまわりに這わせるバラ。戸の両脇に二段ずつと、上に一枚。along は壁に沿った横の向き</summary>
-        static void WallRose(Bank f, Vector3 door, Vector3 along, float scale, Kind kind)
+        static void WallRose(Bank f, Vector3 door, Vector3 along, float scale, Kind kind, bool over = true)
         {
             foreach (var s in new[] { -1f, 1f })
                 for (var k = 0; k < 2; k++)
                     Flat(f, kind, door + along * (s * 0.82f) + Vector3.up * (0.05f + k * 1.0f), along * 0.30f, Vector3.up * 1.05f * scale);
-            Flat(f, kind, door + Vector3.up * 2.05f, along * 0.95f, Vector3.up * 0.7f);
+            if (over) Flat(f, kind, door + Vector3.up * 2.05f, along * 0.95f, Vector3.up * 0.7f);
         }
 
         /// <summary>

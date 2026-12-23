@@ -14,7 +14,7 @@ Alley alley_kerb_e 1.2 1.6 12 60 10
 Alley alley_back 0 1.65 22 240 0
 Alley alley_lane 0 1.65 35.5 240 0
 Alley alley_yard -23 1.65 35.5 165 0
-Alley alley_yard2 -23 1.65 35.5 285 2
+Alley alley_yard2 -24.5 1.65 37.2 285 2
 Alley alley_stall -28 1.65 41 150 0
 Alley alley_stall2 -30 1.65 37 60 6
 Village v_arrive -76.08 1.6 0.07 97 3
@@ -38,7 +38,7 @@ Village v_seated_e -1.66 1.25 17.95 18 2 e
 Village v_left_e -1.66 1.25 17.95 -50 6 e
 Village v_right_e -1.66 1.25 17.95 75 4 e
 Drive d_garage 4.1 1.7 -6.8 345 6
-Drive d_garage_w 0 1.7 0 270 4
+Drive d_garage_w 4.5 1.7 -4.6 270 4
 Drive d_garage_e 0 1.7 4 80 4
 Village v_peek -12.5 1.6 1.6 34 -2
 Village v_seat6 -1.66 1.25 17.95 -58 -6 e
@@ -50,3 +50,9 @@ Drive d_city_l 0 1.6 28 310 -4
 Drive d_city_r 0 1.6 40 50 -4
 Drive d_garage_n 3.5 1.7 -4 20 0
 Drive d_garage_s 2.5 1.7 -3 190 4
+Village v_porch -0.95 1.66 17.95 114 -2
+Village v_porch_n 2.6 1.66 18.4 158 -2
+Village v_iron_gate -4.2 1.6 9.6 0 4
+Village v_table -0.9 1.6 18.4 210 22
+Village v_seat6_r -1.66 1.25 17.95 55 22 e
+Village v_seat6_d -1.66 1.25 17.95 40 38 e

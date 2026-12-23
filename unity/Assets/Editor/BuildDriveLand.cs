@@ -964,7 +964,7 @@ namespace HalfAware.EditorTools
             // 手前を温かく明るく、奥を冷たく暗くして、色の側からも遠近を読ませる
             var brick = CityMat("CityBrick", new Color(0.560f, 0.492f, 0.424f), 0.10f, "CityBrickWall");
             var stucco = CityMat("CityStucco", new Color(0.390f, 0.396f, 0.424f), 0.08f, "CityStuccoWall");
-            var deep = CityMat("CityDeep", new Color(0.250f, 0.262f, 0.310f), 0.06f);
+            var deep = CityMat("CityDeep", new Color(0.310f, 0.324f, 0.380f), 0.06f, "CityStuccoWall");
             // 消えている窓。壁より暗く、艶だけ高くする。映り込みは切ってあるので
             // 何も映らないが、暗い面が格子に並ぶだけで壁の絵柄になる
             var glass = CityMat("CityPane", new Color(0.055f, 0.060f, 0.082f), 0.70f);
@@ -1117,16 +1117,16 @@ namespace HalfAware.EditorTools
             var foot = row == 0 ? 3.45f : 5.0f;
             var face = xIn - side * CityProud;
             var look = side < 0f ? 1 : -1;
-            Panes(c, rnd, true, face, look, z0, z1, foot, high, pitch, floor, lit, row == 0);
+            Panes(c, rnd, true, face, look, z0, z1, foot, high, pitch, floor, lit, row < 2);
             if (row == 0) Relief(c, new System.Random((int)(z0 * 37f) + pick), cap, face, look, z0, z1, foot, high, pitch, floor);
-            Panes(c, rnd, false, z0 - CityProud, -1, x0, x1, foot, high, pitch, floor, lit);
+            Panes(c, rnd, false, z0 - CityProud, -1, x0, x1, foot, high, pitch, floor, lit, row < 2);
 
             if (row == 0)
             {
                 // 一階の店先。**ここが点くと建物の足元が読める。**
                 // 上の窓と同じ大きさで刻むと店に見えないので、間口いっぱいの硝子を
                 // 方立てで三枚に割る。消えている店は同じ形の暗い面になる
-                var sill = WalkY + 0.85f;
+                var shut = new System.Random((int)(z0 * 13f) + 5);
                 var head = 2.75f;
                 var run = (wide - 1.6f - 0.8f) / 3f;
                 var pane = shop ? (rnd.NextDouble() < CityCool ? c.Cool : c.Warm) : c.Dark;
@@ -1134,7 +1134,7 @@ namespace HalfAware.EditorTools
                 {
                     var b0 = z0 + 0.8f + p * (run + 0.40f);
                     if (shop) ShopPane(c, face, look, b0, b0 + run, WalkY + 0.35f, head, (int)(z0 * 3f + from) & 7, p);
-                    else pane.FaceX(face, b0, b0 + run, sill, head, look);
+                    else ShutPane(c, shut, face, look, b0, b0 + run, WalkY + 0.10f, head);
                 }
                 if (shop) Lettering(pane, new System.Random((int)(z0 * 11f)), face - side * 0.012f, look, z0 + 0.8f, z1 - 0.8f, head + 0.20f, head + 0.56f);
                 // 看板の地。**点いた硝子の帯をここで切る。**
@@ -1219,8 +1219,10 @@ namespace HalfAware.EditorTools
                     var bank = c.Dark;
                     if (!dark && rnd.NextDouble() < lit)
                         bank = rnd.NextDouble() < CityCool ? c.Cool : c.Warm;
-                    // 手前の列の道向きの窓は、点いていれば中の見える絵を貼る
-                    if (near && bank != c.Dark) RoomPane(c, plane, sign, b0, b0 + wide, y0, y0 + tall, (int)(Mathf.Abs(plane) * 7f) + r * 5 + k * 3 + (bank == c.Cool ? 3 : 0));
+                    // 手前の二列の窓は、点いていれば中の見える絵を貼る
+                    var kind = (int)(Mathf.Abs(plane) * 7f) + r * 5 + k * 3 + (bank == c.Cool ? 3 : 0);
+                    if (near && wallX && bank != c.Dark) RoomPane(c, plane, sign, b0, b0 + wide, y0, y0 + tall, kind);
+                    else if (near && bank != c.Dark) RoomPaneZ(c, plane, b0, b0 + wide, y0, y0 + tall, kind);
                     else if (wallX) bank.FaceX(plane, b0, b0 + wide, y0, y0 + tall, sign);
                     else bank.FaceZ(plane, b0, b0 + wide, y0, y0 + tall, sign);
                 }

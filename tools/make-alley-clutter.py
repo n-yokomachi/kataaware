@@ -502,9 +502,9 @@ def graffiti(seed):
         ([[(8, 34), (30, 26), (54, 38), (80, 22), (120, 30)], [(26, 14), (30, 50)], [(62, 12), (58, 52)], [(92, 10), (96, 50)]], (168, 164, 150), (120, 50, 50), 4),
     ]
     for n, (lines, c, hi, w) in enumerate(tags):
-        k = Cell(128, 64, (33, 34, 37), seed + n)
+        k = Cell(128, 64, (17, 17, 19), seed + n)
         for y in range(0, 64, 6):
-            k.rect(0, y, 128, 1, (18, 18, 20))
+            k.rect(0, y, 128, 1, (9, 9, 10))
         for pts in lines:
             if w > 5:
                 k.d.line(pts, fill=(12, 12, 15), width=w + 5, joint='curve')

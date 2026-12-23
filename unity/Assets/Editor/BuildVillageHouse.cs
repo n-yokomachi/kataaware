@@ -353,7 +353,7 @@ namespace HalfAware.EditorTools
 
         /// <summary>
         /// 裏口。場面 10 で開く。戸の子（BackDoor）は丁番を原点にしてあり、y を回すと内へ開く。
-        /// 上に石版の小さな庇
+        /// 上に白い小さなポーチ（<see cref="Porch"/>）
         /// </summary>
         static void BackDoor(Transform parent, Banks b)
         {
@@ -362,10 +362,65 @@ namespace HalfAware.EditorTools
             Doorway(b, HouseRear, 1, BackDoorX, wide, high);
             // 裏の壁の外は +z。子の -z を外へ向けるので 180 度回し、丁番を東の縁に置く
             Leaf(parent, "BackDoor", new Vector3(BackDoorX + wide * 0.5f - 0.02f, 0.01f, HouseRear - 0.14f), 180f, wide - 0.04f, high - 0.02f);
-            var t = Quaternion.Euler(-18f, 0f, 0f);
-            b.Slate.Box(new Vector3(BackDoorX, high + 0.40f, HouseRear + 0.32f), new Vector3(wide + 0.7f, 0.08f, 0.72f), t);
-            foreach (var dx in new[] { -0.5f, 0.5f })
-                b.Iron.Box(new Vector3(BackDoorX + dx, high + 0.22f, HouseRear + 0.18f), new Vector3(0.05f, 0.05f, 0.40f), Quaternion.Euler(-40f, 0f, 0f));
+            Porch(b);
+        }
+
+        /// <summary>裏口のポーチの、柱の芯の戸の芯からの隔たりと、壁からの奥行き。卓の側から戸口の片割れの顔を柱が横切らない所に立てる</summary>
+        const float PorchHalf = 1.15f;
+        const float PorchDeep = 1.65f;
+
+        /// <summary>
+        /// 裏口の白い小さなポーチ。細い柱二本と壁の半柱に梁を渡し、白い石版の切妻の屋根を載せる。
+        /// 棟は二階の窓の台（3.2 m）の下で止める。庭を向いた妻に板と縁の飾り
+        /// </summary>
+        static void Porch(Banks b)
+        {
+            const float eave = 2.42f;
+            const float rise = 0.60f;
+            const float over = 0.16f;
+            const float post = 0.085f;
+            var z0 = HouseRear;
+            var z1 = HouseRear + PorchDeep;
+            foreach (var s in new[] { -1f, 1f })
+            {
+                var x = BackDoorX + s * PorchHalf;
+                // 柱。石の台と、頭と足の輪
+                b.Dressed.Box(new Vector3(x, TerraceTop + 0.06f, z1), new Vector3(0.20f, 0.12f, 0.20f));
+                b.Paint.Box(new Vector3(x, (TerraceTop + eave) * 0.5f, z1), new Vector3(post, eave - TerraceTop, post));
+                b.Paint.Box(new Vector3(x, TerraceTop + 0.18f, z1), new Vector3(post + 0.05f, 0.12f, post + 0.05f));
+                b.Paint.Box(new Vector3(x, eave - 0.20f, z1), new Vector3(post + 0.05f, 0.05f, post + 0.05f));
+                b.Paint.Box(new Vector3(x, (TerraceTop + eave) * 0.5f, z0 + 0.03f), new Vector3(post, eave - TerraceTop, 0.06f));
+                // 桁と、柱から桁へ渡す方杖
+                b.Paint.Box(new Vector3(x, eave - 0.06f, (z0 + z1) * 0.5f), new Vector3(0.09f, 0.12f, PorchDeep + 0.1f));
+                Beam(b.Paint, new Vector3(x, eave - 0.46f, z1), new Vector3(x - s * 0.36f, eave - 0.10f, z1), 0.05f, 0.045f);
+                Beam(b.Paint, new Vector3(x, eave - 0.46f, z1), new Vector3(x, eave - 0.10f, z1 - 0.36f), 0.05f, 0.045f);
+
+                // 屋根の片流れ。上は白い石版、裏は白い板
+                var run = PorchHalf + over;
+                var ridge = eave + rise;
+                var low = eave - 0.02f;
+                var len = new Vector2(run, ridge - low).magnitude;
+                var tilt = Quaternion.Euler(0f, 0f, -s * Mathf.Atan2(ridge - low, run) * Mathf.Rad2Deg);
+                var mid = new Vector3(BackDoorX + s * run * 0.5f, (ridge + low) * 0.5f, (z0 + z1 + over) * 0.5f);
+                var up = tilt * Vector3.up;
+                b.Slate.Box(mid + up * 0.045f, new Vector3(len + 0.03f, 0.045f, z1 + over - z0), tilt);
+                b.Paint.Box(mid, new Vector3(len, 0.03f, z1 + over - z0 - 0.02f), tilt);
+                // 妻の縁の板
+                b.Paint.Box(new Vector3(mid.x, mid.y - 0.03f, z1 + over), new Vector3(len + 0.04f, 0.14f, 0.035f), tilt);
+            }
+            // 庭の側の梁と、その上の妻の板
+            b.Paint.Box(new Vector3(BackDoorX, eave - 0.06f, z1), new Vector3(PorchHalf * 2f + 0.16f, 0.13f, 0.09f));
+            const int slats = 13;
+            for (var i = 0; i < slats; i++)
+            {
+                var t = (i + 0.5f) / slats * 2f - 1f;
+                var high = rise * (1f - Mathf.Abs(t)) - 0.03f;
+                if (high < 0.05f) continue;
+                b.Paint.Box(new Vector3(BackDoorX + t * PorchHalf, eave + high * 0.5f, z1), new Vector3(PorchHalf * 2f / slats - 0.025f, high, 0.03f));
+            }
+            // 棟の飾り
+            b.Paint.Box(new Vector3(BackDoorX, eave + rise + 0.05f, z1 + over), new Vector3(0.06f, 0.30f, 0.06f));
+            b.Slate.Box(new Vector3(BackDoorX, eave + rise + 0.075f, (z0 + z1 + over) * 0.5f), new Vector3(0.12f, 0.05f, z1 + over - z0));
         }
 
         // ---- 前庭 -----------------------------------------------------------------------
@@ -426,7 +481,7 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>
-        /// 格子戸。脇の小路を仕切る石の塀と、白く塗った木の門。上に格子の欄間を渡す。
+        /// 格子戸。脇の小路を仕切る石の塀と、白く塗った鉄の門。上に鉄の弧を渡す。
         ///
         /// 戸の板は子（SideGate）にしてあり、東の柱の丁番を原点に、y を回すと開く（庭の側へ）。
         /// **いまは閉じた形で置き、通れる扱いにして当たりを入れない**（設計書 4 節）
@@ -450,19 +505,18 @@ namespace HalfAware.EditorTools
             b.Stone.Box(new Vector3((HouseEast + PlotEast + 0.35f) * 0.5f, wall * 0.5f, GateZ), new Vector3(PlotEast + 0.35f - HouseEast, wall, thick));
             b.Dressed.Box(new Vector3((HouseEast + PlotEast + 0.35f) * 0.5f, wall + 0.05f, GateZ), new Vector3(PlotEast + 0.39f - HouseEast, 0.10f, thick + 0.08f));
 
-            // 柱と欄間
-            const float postHigh = 2.35f;
+            // 鉄の柱と、頭の玉
+            const float postHigh = 1.98f;
             var pw = GatePostWest - GatePost * 0.5f;
             var pe = GatePostEast + GatePost * 0.5f;
             foreach (var x in new[] { pw, pe })
             {
-                b.Paint.Box(new Vector3(x, postHigh * 0.5f, GateZ), new Vector3(GatePost, postHigh, GatePost));
-                b.Paint.Box(new Vector3(x, postHigh + 0.04f, GateZ), new Vector3(GatePost + 0.05f, 0.08f, GatePost + 0.05f));
+                b.WhiteIron.Box(new Vector3(x, postHigh * 0.5f, GateZ), new Vector3(GatePost - 0.03f, postHigh, GatePost - 0.03f));
+                b.WhiteIron.Box(new Vector3(x, 0.10f, GateZ), new Vector3(GatePost + 0.03f, 0.20f, GatePost + 0.03f));
+                b.WhiteIron.Box(new Vector3(x, postHigh, GateZ), new Vector3(GatePost + 0.04f, 0.05f, GatePost + 0.04f));
             }
-            // 欄間の梁。両端を柱の外へ伸ばして、上から見て門の形を立てる
-            b.Paint.Box(new Vector3((pw + pe) * 0.5f, postHigh - 0.06f, GateZ), new Vector3(pe - pw + 0.7f, 0.10f, 0.08f));
-            b.Paint.Box(new Vector3((pw + pe) * 0.5f, postHigh - 0.42f, GateZ), new Vector3(pe - pw, 0.05f, 0.05f));
-            Lattice(b.Paint, new Vector3(pw + 0.06f, postHigh - 0.40f, GateZ), new Vector3(pe - 0.06f, postHigh - 0.40f, GateZ), 0.30f, 0.16f);
+            // 上に渡す二重の弧と、間の渦の輪。頂は木の欄間だった時の梁と同じ 2.35 m ほど
+            Overthrow(b.WhiteIron, new Vector3(pw, postHigh, GateZ), new Vector3(pe, postHigh, GateZ));
 
             // 戸の板。丁番は東の柱の内の縁
             var leafWide = GatePostEast - GatePostWest - 0.03f;
@@ -473,7 +527,7 @@ namespace HalfAware.EditorTools
             var paint = new Bank { Texel = 0.5f };
             var iron = new Bank { Texel = 0.5f };
             GateLeaf(paint, iron, leafWide);
-            Emit(pivot, "SideGatePaint", paint, PaintMat(), false);
+            Emit(pivot, "SideGatePaint", paint, WhiteIronMat(), false);
             Emit(pivot, "SideGateIron", iron, IronMat(), false);
             GateLatch(parent, pivot);
         }
@@ -540,38 +594,83 @@ namespace HalfAware.EditorTools
             return WriteVillageScript();
         }
 
+        /// <summary>門の上の鉄の弧。外と内の二本の間に輪を並べる</summary>
+        static void Overthrow(Bank b, Vector3 a, Vector3 c)
+        {
+            const int seg = 10;
+            var span = c.x - a.x;
+            System.Func<float, float, Vector3> on = (t, high) => new Vector3(Mathf.Lerp(a.x, c.x, t), a.y + Mathf.Sin(Mathf.PI * t) * high, a.z);
+            for (var i = 0; i < seg; i++)
+            {
+                Beam(b, on(i / (float)seg, 0.42f), on((i + 1) / (float)seg, 0.42f), 0.035f, 0.035f);
+                Beam(b, on(i / (float)seg, 0.16f), on((i + 1) / (float)seg, 0.16f), 0.028f, 0.028f);
+            }
+            foreach (var t in new[] { 0.27f, 0.5f, 0.73f })
+            {
+                var lo = on(t, 0.16f);
+                var hi = on(t, 0.42f);
+                IronRing(b, (lo + hi) * 0.5f, Vector3.right, Vector3.up, Vector3.Distance(lo, hi) * 0.5f - 0.02f, 0.022f, 8);
+            }
+            // 頂の槍の穂
+            Spear(b, on(0.5f, 0.42f), 0.16f, 0.030f);
+            Beam(b, a + Vector3.right * span * 0.12f, on(0.12f, 0.42f), 0.02f, 0.02f);
+            Beam(b, a + Vector3.right * span * 0.88f, on(0.88f, 0.42f), 0.02f, 0.02f);
+        }
+
+        /// <summary>鉄の棒を曲げた輪。u と v の張る面に、角材を繋ぐ</summary>
+        static void IronRing(Bank b, Vector3 centre, Vector3 u, Vector3 v, float r, float thick, int seg)
+        {
+            for (var i = 0; i < seg; i++)
+            {
+                var a0 = Mathf.PI * 2f * i / seg;
+                var a1 = Mathf.PI * 2f * (i + 1) / seg;
+                Beam(b, centre + (u * Mathf.Cos(a0) + v * Mathf.Sin(a0)) * r, centre + (u * Mathf.Cos(a1) + v * Mathf.Sin(a1)) * r, thick, thick);
+            }
+        }
+
+        /// <summary>縦の棒の頭の槍の穂。下がふくらみ、先が細い</summary>
+        static void Spear(Bank b, Vector3 foot, float high, float r)
+        {
+            Prism(b, foot, r * 0.5f, high * 0.35f, 4, r);
+            Prism(b, foot + Vector3.up * high * 0.35f, r, high * 0.65f, 4, 0.003f);
+        }
+
         /// <summary>
-        /// 格子戸の板。原点は丁番（東）で、板は -x へ伸びる。
-        /// 下は縦の羽目、上は斜めの格子、頭の桟はゆるい弧
+        /// 格子戸の板。原点は丁番（東）で、板は -x へ伸びる。白く塗った鉄。
+        /// 縦の丸棒を並べ、下の半分は間にもう一列入れて目を詰める。横の桟三本、下の帯に輪、棒の頭は槍の穂で、真ん中へ向けて高くする
         /// </summary>
         static void GateLeaf(Bank paint, Bank iron, float wide)
         {
             const float foot = 0.08f;
             const float mid = 0.92f;
-            const float top = 1.52f;
-            const float rise = 0.12f;
-            // 框
-            paint.Box(new Vector3(-0.035f, (foot + top) * 0.5f, 0f), new Vector3(0.07f, top - foot, 0.05f));
-            paint.Box(new Vector3(-wide + 0.035f, (foot + top) * 0.5f, 0f), new Vector3(0.07f, top - foot, 0.05f));
-            paint.Box(new Vector3(-wide * 0.5f, foot + 0.04f, 0f), new Vector3(wide, 0.08f, 0.05f));
-            paint.Box(new Vector3(-wide * 0.5f, mid, 0f), new Vector3(wide, 0.07f, 0.05f));
-            // 頭の弧。三つの桟で
-            var pts = new[]
+            const float top = 1.42f;
+            // 框と横の桟
+            foreach (var x in new[] { -0.022f, -wide + 0.022f })
+                paint.Box(new Vector3(x, (foot + top + 0.06f) * 0.5f, 0f), new Vector3(0.044f, top + 0.06f - foot, 0.040f));
+            foreach (var y in new[] { foot + 0.02f, foot + 0.24f, mid, top })
+                paint.Box(new Vector3(-wide * 0.5f, y, 0f), new Vector3(wide, 0.036f, 0.032f));
+            // 縦の棒
+            const int bars = 8;
+            for (var i = 1; i < bars; i++)
             {
-                new Vector3(-wide, top, 0f), new Vector3(-wide * 0.72f, top + rise * 0.8f, 0f),
-                new Vector3(-wide * 0.28f, top + rise * 0.8f, 0f), new Vector3(0f, top, 0f),
-            };
-            for (var i = 0; i + 1 < pts.Length; i++) Beam(paint, pts[i], pts[i + 1], 0.07f, 0.05f);
-            // 下の羽目。縦の細板を隙間を空けて
-            var n = Mathf.RoundToInt(wide / 0.11f);
-            for (var i = 1; i < n; i++)
-                paint.Box(new Vector3(-wide * i / n, (foot + mid) * 0.5f, 0.01f), new Vector3(0.07f, mid - foot, 0.025f));
-            // 上の格子
-            Lattice(paint, new Vector3(-wide + 0.07f, mid + 0.04f, 0f), new Vector3(-0.07f, mid + 0.04f, 0f), top - mid - 0.02f, 0.15f);
+                var x = -wide * i / bars;
+                var high = top + 0.05f + 0.13f * Mathf.Sin(Mathf.PI * i / bars);
+                paint.Box(new Vector3(x, (foot + high) * 0.5f, 0f), new Vector3(0.022f, high - foot, 0.022f));
+                Spear(paint, new Vector3(x, high, 0f), 0.13f, 0.026f);
+            }
+            for (var i = 0; i < bars; i++)
+            {
+                var x = -wide * (i + 0.5f) / bars;
+                paint.Box(new Vector3(x, (foot + 0.24f + mid + 0.10f) * 0.5f, 0f), new Vector3(0.016f, mid + 0.10f - foot - 0.24f, 0.016f));
+                Spear(paint, new Vector3(x, mid + 0.10f, 0f), 0.09f, 0.020f);
+                // 下の帯の輪
+                IronRing(paint, new Vector3(x, foot + 0.13f, 0f), Vector3.right, Vector3.up, 0.055f, 0.014f, 6);
+            }
             // 掛け金と丁番
             iron.Box(new Vector3(-wide + 0.10f, 1.02f, -0.04f), new Vector3(0.16f, 0.04f, 0.03f));
-            iron.Box(new Vector3(-0.12f, 0.30f, -0.035f), new Vector3(0.24f, 0.03f, 0.02f));
-            iron.Box(new Vector3(-0.12f, 1.30f, -0.035f), new Vector3(0.24f, 0.03f, 0.02f));
+            iron.Box(new Vector3(-wide + 0.05f, 0.98f, 0f), new Vector3(0.09f, 0.20f, 0.05f));
+            iron.Box(new Vector3(-0.03f, 0.30f, 0f), new Vector3(0.07f, 0.09f, 0.055f));
+            iron.Box(new Vector3(-0.03f, 1.30f, 0f), new Vector3(0.07f, 0.09f, 0.055f));
         }
 
         /// <summary>
@@ -703,6 +802,8 @@ namespace HalfAware.EditorTools
         {
             Block(parent, "House", new Vector3((HouseWest + HouseEast) * 0.5f, 3f, (HouseFront + HouseRear) * 0.5f),
                 new Vector3(HouseEast - HouseWest, 6f, HouseRear - HouseFront));
+            foreach (var s in new[] { -1f, 1f })
+                Block(parent, s < 0f ? "PorchPostW" : "PorchPostE", new Vector3(BackDoorX + s * PorchHalf, 1.1f, HouseRear + PorchDeep), new Vector3(0.14f, 2.2f, 0.14f));
             var zc = NorthEdge + FrontWallThick * 0.5f;
             Wall(parent, "FrontWallW", new Vector3(PlotWest - 0.3f, 0f, zc), new Vector3(SidePathX - PathWide * 0.5f - 0.2f, 0f, zc), 1.2f, FrontWallThick);
             Wall(parent, "FrontWallM", new Vector3(SidePathX + PathWide * 0.5f + 0.2f, 0f, zc), new Vector3(FrontDoorX - PathWide * 0.5f - 0.2f, 0f, zc), 1.2f, FrontWallThick);

@@ -1214,6 +1214,53 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>
+        /// 立っている人を、歩く人の道筋から 0.85 m の外へずらす。人の順は変えない（歩く人は順の番号で選ぶため）。
+        /// 物にもほかの人にも重ならない所が 1.2 m の内に無ければ、そのまま立たせる
+        /// </summary>
+        static void StepAside(List<BuildAlleyCrowd.Place> places, List<BuildAlleyCrowd.Walk> walks)
+        {
+            const float gap = 0.85f;
+            for (var i = 0; i < places.Count; i++)
+            {
+                var p = places[i];
+                if (p.pose == BuildAlleyCrowd.Pose.Sit || p.pose == BuildAlleyCrowd.Pose.SitChair) continue;
+                if (walks.FindIndex(w => w.place == i) >= 0 || OffPaths(p.at, walks) >= gap) continue;
+                var found = false;
+                for (var far = 0.2f; far <= 1.2f && !found; far += 0.2f)
+                    for (var k = 0; k < 16 && !found; k++)
+                    {
+                        var at = p.at + Quaternion.Euler(0f, k * 22.5f, 0f) * new Vector3(0f, 0f, far);
+                        if (OffPaths(at, walks) < gap) continue;
+                        var clear = true;
+                        foreach (var t in Taken)
+                        {
+                            // 自分の場所取りは見ない
+                            if (new Vector2(t.x - p.at.x, t.y - p.at.z).magnitude < 0.05f) continue;
+                            if (new Vector2(t.x - at.x, t.y - at.z).magnitude < t.z + 0.28f) { clear = false; break; }
+                        }
+                        for (var j = 0; j < places.Count && clear; j++)
+                            if (j != i && new Vector2(places[j].at.x - at.x, places[j].at.z - at.z).magnitude < 0.6f) clear = false;
+                        if (!clear || Physics.CheckSphere(at + Vector3.up * 0.9f, 0.28f)) continue;
+                        p.at = at;
+                        places[i] = p;
+                        found = true;
+                    }
+            }
+        }
+
+        static float OffPaths(Vector3 at, List<BuildAlleyCrowd.Walk> walks)
+        {
+            var best = float.MaxValue;
+            var one = new List<Vector3> { at };
+            foreach (var w in walks)
+            {
+                Vector3 near;
+                best = Mathf.Min(best, BuildAlleyCrowd.Clearance(w, one, out near));
+            }
+            return best;
+        }
+
+        /// <summary>
         /// 置き場所を Rocketbox の人の置き方へ移して、群衆を組む（<see cref="BuildAlleyCrowd.Build"/>）。
         /// 姿勢の番号は近い形へ移す。壁にもたれる形は無いので、壁ぎわでは手首の端末を見るか腕を組むか片脚に預ける。
         /// 「手を後ろ」（3）も手首の端末を見る形にする（手を後ろで組む形は外した。<see cref="BuildAlleyCrowd.Pose.Wrist"/>）。
@@ -1250,6 +1297,7 @@ namespace HalfAware.EditorTools
             var sb = new System.Text.StringBuilder();
             var walks = Walks();
             // 道筋が、焼いた形のまま立っている人にどれだけ寄るか（歩く人に替えた人の元の置き場は見ない）
+            StepAside(places, walks);
             var standing = new List<Vector3>();
             for (var i = 0; i < places.Count; i++)
                 if (walks.FindIndex(w => w.place == i) < 0) standing.Add(places[i].at);

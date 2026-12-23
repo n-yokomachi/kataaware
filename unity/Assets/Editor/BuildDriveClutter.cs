@@ -24,6 +24,12 @@ namespace HalfAware.EditorTools
             CityPicture(c.Room, x, look, z0, z1, y0, y1, BuildAlley.ShopWindow(((kind % 8) + 8) % 8));
         }
 
+        /// <summary>手前（-z）を向いた壁の、中の見える窓</summary>
+        static void RoomPaneZ(CityBanks c, float z, float x0, float x1, float y0, float y1, int kind)
+        {
+            BuildAlley.Pane(c.Room, new Vector3(x0, y0, z), new Vector3(x1, y0, z), new Vector3(x1, y1, z), new Vector3(x0, y1, z), BuildAlley.ShopWindow(((kind % 8) + 8) % 8));
+        }
+
         /// <summary>店先の硝子一枚。店の奥の絵を、硝子の縦横に合わせて切り出す</summary>
         static void ShopPane(CityBanks c, float x, int look, float z0, float z1, float y0, float y1, int kind, int part)
         {
@@ -34,27 +40,70 @@ namespace HalfAware.EditorTools
             CityPicture(c.Room, x, look, z0, z1, y0, y1, uv);
         }
 
-        /// <summary>看板の字。読ませずに、画の太さと隙間だけで字の並びに見せる</summary>
+        /// <summary>3×5 の升の字。上の段から順に、左・中・右を 4・2・1 で持つ</summary>
+        static readonly System.Collections.Generic.Dictionary<char, int[]> Letters = new System.Collections.Generic.Dictionary<char, int[]>
+        {
+            { 'A', new[] { 2, 5, 7, 5, 5 } }, { 'B', new[] { 6, 5, 6, 5, 6 } }, { 'C', new[] { 7, 4, 4, 4, 7 } }, { 'D', new[] { 6, 5, 5, 5, 6 } },
+            { 'E', new[] { 7, 4, 6, 4, 7 } }, { 'F', new[] { 7, 4, 6, 4, 4 } }, { 'G', new[] { 7, 4, 5, 5, 7 } }, { 'H', new[] { 5, 5, 7, 5, 5 } },
+            { 'I', new[] { 7, 2, 2, 2, 7 } }, { 'K', new[] { 5, 5, 6, 5, 5 } }, { 'L', new[] { 4, 4, 4, 4, 7 } }, { 'N', new[] { 7, 5, 5, 5, 5 } },
+            { 'O', new[] { 7, 5, 5, 5, 7 } }, { 'P', new[] { 7, 5, 7, 4, 4 } }, { 'R', new[] { 7, 5, 6, 5, 5 } }, { 'S', new[] { 7, 4, 7, 1, 7 } },
+            { 'T', new[] { 7, 2, 2, 2, 2 } }, { 'U', new[] { 5, 5, 5, 5, 7 } }, { 'V', new[] { 5, 5, 5, 5, 2 } }, { 'X', new[] { 5, 5, 2, 5, 5 } },
+            { '2', new[] { 7, 1, 7, 4, 7 } }, { '4', new[] { 5, 5, 7, 1, 1 } }, { '7', new[] { 7, 1, 1, 2, 2 } },
+        };
+
+        static readonly string[] BoardWords = { "CAFE", "CHIP", "TAXI", "BOOK", "NOOK", "DELI", "PAGE", "SPUD" };
+        static readonly string[] ShopWords = { "OPEN LATE", "TEA AND PIE", "FISH BAR", "RADIO REPAIR", "CORNER SHOP", "PAPER GOODS", "HOT FOOD", "NIGHT CHEF" };
+        static readonly string[] SideWords = { "24", "TV", "IN", "GO" };
+
+        /// <summary>店先の看板の字。間口の真ん中に、見る人の左から並べる</summary>
         static void Lettering(Bank b, System.Random rnd, float x, int look, float z0, float z1, float y0, float y1)
         {
-            var run = Mathf.Min(z1 - z0, 3.2f + (float)rnd.NextDouble() * 2f);
-            var z = (z0 + z1 - run) * 0.5f;
-            var end = z + run;
-            while (z < end - 0.3f)
+            var word = ShopWords[rnd.Next(ShopWords.Length)];
+            var step = Mathf.Min(0.42f, (z1 - z0) / word.Length);
+            var run = step * word.Length;
+            var left = (z0 + z1 - look * run) * 0.5f;
+            Word(word, step, step * 0.72f, (u0, u1, q0, q1) =>
             {
-                var w = 0.18f + (float)rnd.NextDouble() * 0.14f;
-                Glyph(rnd, (p0, p1, q0, q1) => b.FaceX(x, z + p0 * w, z + p1 * w, Mathf.Lerp(y0, y1, q0), Mathf.Lerp(y0, y1, q1), look));
-                z += w + (rnd.NextDouble() < 0.2 ? 0.28f : 0.08f);
+                var a = left + look * u0;
+                var e = left + look * u1;
+                b.FaceX(x, Mathf.Min(a, e), Mathf.Max(a, e), Mathf.Lerp(y0, y1, q0), Mathf.Lerp(y0, y1, q1), look);
+            });
+        }
+
+        /// <summary>字の並び。stroke へは左端からの長さ（m）と、下からの高さ（0..1）で渡す</summary>
+        static void Word(string word, float step, float wide, System.Action<float, float, float, float> stroke)
+        {
+            for (var i = 0; i < word.Length; i++)
+            {
+                int[] rows;
+                if (!Letters.TryGetValue(word[i], out rows)) continue;
+                for (var r = 0; r < 5; r++)
+                    for (var k = 0; k < 3; k++)
+                    {
+                        if ((rows[r] >> (2 - k) & 1) == 0) continue;
+                        // 横に続く升は一枚にまとめる
+                        var e = k;
+                        while (e < 2 && (rows[r] >> (1 - e) & 1) == 1) e++;
+                        stroke(i * step + k / 3f * wide, i * step + (e + 1) / 3f * wide, 1f - (r + 1) * 0.2f, 1f - r * 0.2f);
+                        k = e;
+                    }
             }
         }
 
-        /// <summary>字ひとつ。縦の画二本までと横の画三本までを抜き差しする。0..1 の升で返す</summary>
-        static void Glyph(System.Random rnd, System.Action<float, float, float, float> stroke)
+        /// <summary>閉まっている店。桟の並ぶシャッターを下ろし、所々に落書きと貼り紙</summary>
+        static void ShutPane(CityBanks c, System.Random rnd, float x, int look, float z0, float z1, float y0, float y1)
         {
-            stroke(0f, 0.26f, 0f, 1f);
-            if (rnd.NextDouble() < 0.6) stroke(0.74f, 1f, rnd.NextDouble() < 0.5 ? 0f : 0.45f, 1f);
-            foreach (var q in new[] { 0f, 0.41f, 0.82f })
-                if (rnd.NextDouble() < 0.6) stroke(0.26f, 1f, q, q + 0.18f);
+            CityPicture(c.Junk, x, look, z0, z1, y0, y1, BuildAlley.Uv(BuildAlley.Junk.SlatsBlue));
+            var roll = rnd.NextDouble();
+            var mid = (z0 + z1) * 0.5f;
+            var n = new Vector3(look, 0f, 0f);
+            if (roll < 0.35)
+            {
+                var wide = Mathf.Min(z1 - z0 - 0.1f, 2.0f);
+                BuildAlley.Stuck(c.Junk, new Vector3(x + look * 0.012f, y0 + 0.95f, mid), n, Vector3.up, wide, wide * 0.5f, BuildAlley.Tag(rnd.Next(4)));
+            }
+            else if (roll < 0.60)
+                BuildAlley.Lend(c.Junk, c.Room, () => BuildAlley.Posters(new Vector3(x, y0 + 1.1f, mid), n, Mathf.Min(z1 - z0, 1.8f), rnd));
         }
 
         /// <summary>手前の列の道向きの壁の凹凸。階ごとの蛇腹、窓の台とまぐさ、縦樋、室外機</summary>
@@ -103,22 +152,21 @@ namespace HalfAware.EditorTools
                     Put(banks, k * 30f, (c, z) =>
                     {
                         var x = Lane((CityFace - 0.195f) * side);
-                        for (var i = 0; i < 4; i++)
+                        var left = z - look * 1.03f;
+                        Word(BoardWords[rnd.Next(BoardWords.Length)], 0.54f, 0.44f, (u0, u1, q0, q1) =>
                         {
-                            var at = z - 1.02f + i * 0.54f;
-                            Glyph(rnd, (p0, p1, q0, q1) => c.Dark.FaceX(x, at + p0 * 0.40f, at + p1 * 0.40f, 2.90f + q0 * 0.62f, 2.90f + q1 * 0.62f, look));
-                        }
+                            var a = left + look * u0;
+                            var e = left + look * u1;
+                            c.Dark.FaceX(x, Mathf.Min(a, e), Mathf.Max(a, e), 2.88f + q0 * 0.66f, 2.88f + q1 * 0.66f, look);
+                        });
                         foreach (var y in new[] { 2.73f, 3.63f }) c.Dark.FaceX(x, z - 1.22f, z + 1.22f, y, y + 0.05f, look);
                     });
                     // 袖の板。近づいてくる側にだけ
                     Put(banks, k * 30f + 15f, (c, z) =>
                     {
                         var x = Lane((CityFace - 0.40f) * side);
-                        for (var i = 0; i < 2; i++)
-                        {
-                            var at = x - 0.31f + i * 0.34f;
-                            Glyph(rnd, (p0, p1, q0, q1) => c.Dark.FaceZ(z - 0.056f, at + p0 * 0.27f, at + p1 * 0.27f, 4.12f + q0 * 0.56f, 4.12f + q1 * 0.56f, -1));
-                        }
+                        Word(SideWords[rnd.Next(SideWords.Length)], 0.34f, 0.27f, (u0, u1, q0, q1) =>
+                            c.Dark.FaceZ(z - 0.056f, x - 0.31f + u0, x - 0.31f + u1, 4.12f + q0 * 0.56f, 4.12f + q1 * 0.56f, -1));
                     });
                 }
                 for (var ring = 3f; ring < Span - 1f; ring += 4.5f + (float)rnd.NextDouble() * 4f)

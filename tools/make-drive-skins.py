@@ -118,9 +118,9 @@ def stucco(d):
 
 def main():
     r = random.Random
-    paint('DriveGarageFloor', (30, 30, 30), r(11), 0.95, floor)
-    paint('DriveGarageWall', (22, 22, 24), r(12), 0.95, wall, 0.08, 0.25)
-    paint('DriveConcrete', (40, 40, 42), r(13), 0.95, ceiling, 0.08, 0.25)
+    paint('DriveGarageFloor', (30, 30, 30), r(11), 1.7, floor)
+    paint('DriveGarageWall', (22, 22, 24), r(12), 1.4, wall, 0.08, 0.25)
+    paint('DriveConcrete', (40, 40, 42), r(13), 1.25, ceiling, 0.08, 0.25)
     paint('CityBrickWall', (132, 122, 114), r(14), 1.0, brick, 0.06, 0.18)
     paint('CityStuccoWall', (150, 150, 150), r(15), 1.0, stucco, 0.05, 0.18)
 

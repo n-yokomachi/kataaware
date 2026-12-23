@@ -400,7 +400,7 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>
-        /// 白いパラソルと黒い鉄の卓と椅子三脚。傘は八角の円錐に、縁の垂れ。
+        /// 白いパラソルと、白く塗った鉄の卓と二脚の椅子。傘は八角の円錐に、縁の垂れ。
         /// 下調べ 4 節の一つ目: 白い円錐と、その下の黒い鉄の脚の対比が遠目にも立つ。
         /// 傘の縁は 2.35 m、頂は 2.9 m。路地の目の高さから、格子戸の脇の塀の上に傘の上半分が覗く高さ（前の 2.12 m・2.62 m では頂の先しか覗かなかった）
         /// </summary>
@@ -458,27 +458,44 @@ namespace HalfAware.EditorTools
             b.Paint.Box(at + Vector3.up * (apex * 0.5f), new Vector3(0.04f, apex, 0.04f));
 
             // 卓。**白く塗った鉄**（設計書 7 節）。丸い天板を八角で、三本の脚は外へ反らせる
-            Prism(b.Paint, at + Vector3.up * 0.70f, 0.46f, 0.03f, 10);
-            Prism(b.Paint, at + Vector3.up * 0.62f, 0.10f, 0.08f, 6);
+            // 天板は、鉄の輪の中に細い板を並べて間を透かす。盆の載る面の高さは前のまま（0.73 m）
+            var iron = b.WhiteIron;
+            IronRing(iron, at + Vector3.up * 0.715f, Vector3.right, Vector3.forward, 0.45f, 0.034f, 14);
+            IronRing(iron, at + Vector3.up * 0.60f, Vector3.right, Vector3.forward, 0.20f, 0.022f, 8);
+            for (var i = -5; i <= 5; i++)
+            {
+                var x = i * 0.08f;
+                var half = Mathf.Sqrt(0.45f * 0.45f - x * x);
+                iron.Box(at + new Vector3(x, 0.720f, 0f), new Vector3(0.056f, 0.014f, half * 2f));
+            }
+            foreach (var z in new[] { -0.22f, 0.22f })
+                iron.Box(at + new Vector3(0f, 0.706f, z), new Vector3(0.78f, 0.016f, 0.03f));
+            Prism(iron, at + Vector3.up * 0.58f, 0.045f, 0.15f, 6);
             for (var i = 0; i < 3; i++)
             {
                 var a = Mathf.PI * 2f * i / 3f + 0.3f;
                 var o = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
-                Beam(b.Paint, at + Vector3.up * 0.64f + o * 0.06f, at + Vector3.up * 0.30f + o * 0.22f, 0.03f, 0.03f);
-                Beam(b.Paint, at + Vector3.up * 0.30f + o * 0.22f, at + o * 0.34f, 0.03f, 0.03f);
+                // 外へふくらんで内へ締まり、足先で反る脚
+                var bend = new[]
+                {
+                    at + Vector3.up * 0.70f + o * 0.32f, at + Vector3.up * 0.54f + o * 0.28f, at + Vector3.up * 0.34f + o * 0.12f,
+                    at + Vector3.up * 0.16f + o * 0.18f, at + Vector3.up * 0.02f + o * 0.36f,
+                };
+                for (var k = 0; k + 1 < bend.Length; k++) Beam(iron, bend[k], bend[k + 1], 0.028f, 0.028f);
+                IronRing(iron, at + Vector3.up * 0.44f + o * 0.30f, o, Vector3.up, 0.065f, 0.016f, 7);
             }
-            // 椅子。卓を囲んで三脚、卓へ向ける。白。
+            // 椅子。卓を挟んで二脚、卓へ向ける。白く塗った鉄。
             // 北の一脚（TurnedChairDeg）だけは形を分け、足元を原点にした子（TurnedChairName）にする。y を回せば向きが変わる。
             // 場面 6 の間だけ、演出（GardenMemoryDirector）が西北西の夕日の方（TurnedChairYaw）へ回し、主（片割れ）がここに座って
-            // 夕日を背にして水を撒く女性を見る（BuildVillageMemory）。朝の村（場面 9・10）では、ほかの二脚と同じく卓へ向いたまま
-            foreach (var deg in new[] { 200f, 320f, TurnedChairDeg })
+            // 夕日を背にして水を撒く女性を見る（BuildVillageMemory）。朝の村（場面 9・10）では、もう一脚と同じく卓へ向いたまま
+            foreach (var deg in new[] { 250f, TurnedChairDeg })
             {
                 var a = deg * Mathf.Deg2Rad;
                 var foot = at + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 0.82f;
                 var face = Quaternion.LookRotation(at - foot, Vector3.up);
                 if (deg != TurnedChairDeg)
                 {
-                    Chair(b.Paint, foot, face);
+                    Chair(iron, foot, face);
                     continue;
                 }
                 var pivot = new GameObject(TurnedChairName).transform;
@@ -487,7 +504,7 @@ namespace HalfAware.EditorTools
                 pivot.rotation = face;
                 var paint = new Bank { Texel = 0.5f };
                 Chair(paint, Vector3.zero, Quaternion.identity);
-                Emit(pivot, TurnedChairName + "Paint", paint, PaintMat(), false);
+                Emit(pivot, TurnedChairName + "Paint", paint, WhiteIronMat(), false);
             }
         }
 
