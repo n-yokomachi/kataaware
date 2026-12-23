@@ -37,6 +37,10 @@ namespace HalfAware
     /// 首と頭の上下と左右を、こまの頭ごとに <see cref="GazePerTick"/> ずつ主の目の方へ寄せる。
     /// 首が折れて見えないよう、向ける角に上限（<see cref="GazeSide"/>・<see cref="GazeDown"/>・<see cref="GazeUp"/>）を置き、
     /// 主が真後ろや真上に近い所にいるときは見るのをやめて、姿勢の頭の向きへ戻す（<see cref="GazeAt"/>）
+    ///
+    /// **瞼のボーンを持つ人は瞬きをする。** 瞼は有効になるたびに名前で探すので（<see cref="FindLids"/>）、組み立てで繋がなくてよい。
+    /// 間隔は人ごとに決まった乱数の列から取り、時計はこまで数える（<see cref="TickBlink"/>）。演出は <see cref="Blinks"/> で止め、
+    /// <see cref="Blink"/> で今すぐ瞬かせる
     /// </summary>
     [ExecuteAlways]
     [DisallowMultipleComponent]
@@ -87,6 +91,31 @@ namespace HalfAware
         /// 一こまで解くと、身を乗り出した形から立った形へ跳ねて見える
         /// </summary>
         public const float LetGoSeconds = 0.5f;
+
+        /// <summary>
+        /// 瞬きで閉じる幅。撮った絵で合わせる値。上瞼と下瞼のボーンの間に対する比で、上瞼は下へ、下瞼は上へ寄せる。
+        /// 皮のウェイトは 1 に届かないので、二つの和が 1 に近くても瞼の縁はほぼ合うだけになる
+        /// </summary>
+        public const float LidTopShare = 0.85f, LidBottomShare = 0.12f;
+        /// <summary>下瞼のボーンが無い側で、上瞼を下げる幅。m（瞼の親のローカル。モデルの縮尺が掛かる）</summary>
+        public const float LidFallback = 0.012f;
+        /// <summary>次の瞬きまでの秒の幅</summary>
+        public const float BlinkGapLeast = 2.4f, BlinkGapMost = 5.6f;
+        /// <summary>有効になってから最初の瞬きまでの秒の幅</summary>
+        public const float BlinkFirstLeast = 0.5f, BlinkFirstMost = 4f;
+        /// <summary>続けてもう一回瞬く割合と、その二回の始まりの間のこま数</summary>
+        public const float BlinkTwiceShare = 0.15f;
+        public const int BlinkTwiceTicks = 4;
+        /// <summary>表情の効きが変わってから、新しい瞬きを始めない秒</summary>
+        public const float BlinkQuiet = 0.75f;
+        /// <summary>首と頭の向けが一こまでこれより大きく変わったら瞬く。度</summary>
+        public const float BlinkTurn = 12f;
+        /// <summary>まだ瞬いていない時の、瞬きの始まりのこま</summary>
+        const int NoBlink = -1000;
+        /// <summary>
+        /// 瞼のボーンの名前の終わり。上の左右、下の左右の順。頭の「Bip01」は子どものモデルだけ「Bip02」なので、終わりで見る
+        /// </summary>
+        static readonly string[] LidNames = { " LEyeBlinkTop", " REyeBlinkTop", " LEyeBlinkBottom", " REyeBlinkBottom" };
 
         [SerializeField] Animator animator;
         [Tooltip("模型の根。こまの頭でだけ根の位置へ追いつかせる")]
@@ -148,6 +177,10 @@ namespace HalfAware
         [Tooltip("顎の骨の素の向き（親から見た向き）")]
         [SerializeField] Quaternion jawRest = Quaternion.identity;
 
+        [Header("瞬き")]
+        [Tooltip("瞬きをする。瞼のボーンは再生時に名前で探すので、繋がなくてよい")]
+        [SerializeField] bool blinks = true;
+
         [Header("もう一つの構え")]
         [Tooltip("演出が移らせる構え（座る・立つ）で向きを据える骨。親から順（場面 4 の、居間で座る夫と電車で立つ乗客）")]
         [SerializeField] Transform[] shifted = new Transform[0];
@@ -200,6 +233,32 @@ namespace HalfAware
         float leanBow;
         /// <summary>顎の開き。度</summary>
         float jawOpen;
+
+        /// <summary>瞼のボーン（<see cref="LidNames"/> の並び。無い所は null）。瞬かない人は空</summary>
+        Transform[] lids = new Transform[0];
+        /// <summary>瞼の素の位置と、閉じ切るまでのずらし（どちらも親のローカル）</summary>
+        Vector3[] lidRest = new Vector3[0];
+        Vector3[] lidShut = new Vector3[0];
+        /// <summary>その瞼を表情（<see cref="faced"/>）も動かすか</summary>
+        bool[] lidFaced = new bool[0];
+        /// <summary>瞬きの乱数の今の値</summary>
+        uint blinkState;
+        /// <summary>瞬きの時計。こま。<see cref="ticks"/> は <see cref="Refresh"/> でも増えるので分けて数える</summary>
+        int blinkClock;
+        /// <summary>今の瞬きの始まり、次の瞬きの予定、控えの明ける時。どれも <see cref="blinkClock"/> のこま</summary>
+        int blinkStart = NoBlink;
+        int blinkNext;
+        int blinkHush;
+        /// <summary>次の瞬きは、続けてもう一回瞬く</summary>
+        bool blinkTwice;
+        /// <summary>演出が今すぐ瞬くよう頼んだ（<see cref="Blink"/>）</summary>
+        bool blinkAsked;
+        /// <summary>今のこまの瞬きの効き</summary>
+        float blinkWeight;
+        /// <summary>次の上書きまでに進んだこま数。首と頭の向けの変わりを一こまあたりで見るのに使う</summary>
+        int turnTicks;
+        /// <summary>前のこまも、首と頭が瞬くほど大きく回っていた</summary>
+        bool turning;
 
         public Transform Body { get { return body; } }
         public AnimationClip Idle { get { return idle; } }
@@ -286,7 +345,33 @@ namespace HalfAware
         {
             if (index < 0) return;
             if (moods.Length <= index) System.Array.Resize(ref moods, index + 1);
-            moods[index] = Mathf.Clamp01(weight);
+            var now = Mathf.Clamp01(weight);
+            // 表情が動いている間は瞬きを控える。こまの途中で呼ばれるので、端のぶん一こま足す
+            if (Mathf.Abs(now - moods[index]) > 1e-4f) blinkHush = blinkClock + Mathf.CeilToInt(BlinkQuiet * Fps) + 1;
+            moods[index] = now;
+        }
+
+        /// <summary>
+        /// 自分から瞬くか。演出が瞬きを止めたい間だけ false にする。閉じかけていれば次のこまの頭で開く。
+        /// false の間も <see cref="Blink"/> で頼めば瞬く
+        /// </summary>
+        public bool Blinks
+        {
+            get { return blinks; }
+            set
+            {
+                blinks = value;
+                if (!value) blinkStart = NoBlink;
+            }
+        }
+
+        /// <summary>今の瞬きの効き。0 で開いたまま、1 で閉じ切る。こまの頭でだけ変わる</summary>
+        public float Blinking { get { return blinkWeight; } }
+
+        /// <summary>演出が今すぐ一回瞬かせる。次のこまの頭で閉じる。表情の控えや <see cref="Blinks"/> より優先する</summary>
+        public void Blink()
+        {
+            blinkAsked = true;
         }
 
         /// <summary>頭を傾ける（roll、度。顔の向きを軸に、正で本人の右の耳が下がる）と、伏せる（bow、度。正で下を向く）。主の目へ向けた後に重ねる</summary>
@@ -367,6 +452,49 @@ namespace HalfAware
             return clock < Tick ? 0 : Mathf.FloorToInt(clock / Tick + 1e-4f);
         }
 
+        /// <summary>瞬きの始まりから数えたこまでの効き。始まりで閉じ、次で半分、その次で開く</summary>
+        public static float BlinkWeight(int ticksSinceStart)
+        {
+            return ticksSinceStart == 0 ? 1f : ticksSinceStart == 1 ? 0.45f : 0f;
+        }
+
+        /// <summary>瞬きの乱数の種。名前とこまの頭のずらしから決めるので、同じ人はいつも同じ列になる。0 にはならない</summary>
+        public static uint BlinkSeed(string name, float lag)
+        {
+            unchecked
+            {
+                var h = 2166136261u;
+                if (name != null)
+                    for (var i = 0; i < name.Length; i++) h = (h ^ name[i]) * 16777619u;
+                h = (h ^ (uint)Mathf.RoundToInt(lag * 65536f)) * 16777619u;
+                // 似た名前（末尾の番号だけ違う人）でも列の頭から離れるよう、ビットを混ぜる
+                h ^= h >> 16;
+                h *= 0x85ebca6bu;
+                h ^= h >> 13;
+                h *= 0xc2b2ae35u;
+                h ^= h >> 16;
+                return h != 0u ? h : 1u;
+            }
+        }
+
+        /// <summary>次の瞬きまでの秒。twice はその瞬きに続けてもう一回瞬くか。state は乱数の今の値で、呼ぶたびに進む</summary>
+        public static float BlinkGap(ref uint state, out bool twice)
+        {
+            var gap = Mathf.Lerp(BlinkGapLeast, BlinkGapMost, Roll(ref state));
+            twice = Roll(ref state) < BlinkTwiceShare;
+            return gap;
+        }
+
+        /// <summary>0 以上 1 未満の乱数（xorshift）</summary>
+        static float Roll(ref uint state)
+        {
+            if (state == 0u) state = 1u;
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            return (state >> 8) / 16777216f;
+        }
+
         // ---- 流れ -----------------------------------------------------------------
 
         /// <summary>
@@ -398,6 +526,7 @@ namespace HalfAware
         /// <summary>エディタで見せる形。立ちの動きの頭の一こまに、年齢と体つきと座り方を重ねたもの</summary>
         public void Still()
         {
+            DropLids();
             if (body != null && idle != null) Sample(idle, 0f);
         }
 
@@ -407,6 +536,7 @@ namespace HalfAware
         /// </summary>
         public void Unpose()
         {
+            DropLids();
 #if UNITY_EDITOR
             if (body == null) return;
             foreach (var t in body.GetComponentsInChildren<Transform>(true))
@@ -436,6 +566,8 @@ namespace HalfAware
         {
             look = Vector2.zero;
             letGo = 0f;
+            DropLids();
+            FindLids();
             Open();
             idleTime = idle != null ? lag * idle.length : 0f;
             phase = 0f;
@@ -455,6 +587,7 @@ namespace HalfAware
         {
             if (graph.IsValid()) graph.Destroy();
             inputs = new AnimationClipPlayable[0];
+            DropLids();
         }
 
         /// <summary>一フレーム分。dt 秒ぶん時計を進め、こまの頭が来たら骨を置き直す</summary>
@@ -533,6 +666,8 @@ namespace HalfAware
             heldYaw = Mathf.MoveTowardsAngle(heldYaw, toward, TurnPerTick * n);
             heldAt = transform.TransformPoint(SeatNow);
             gazeBudget = GazePerTick * n;
+            turnTicks = n;
+            TickBlink(n);
             // 歩き出したら、据えた形をこまごとに少しずつ解く
             if (LetGo()) letGo = Mathf.Min(1f, letGo + span / LetGoSeconds);
             travelled = 0f;
@@ -700,13 +835,18 @@ namespace HalfAware
         void Gaze()
         {
             var budget = gazeBudget;
+            var span = turnTicks;
             gazeBudget = 0f;
+            turnTicks = 0;
             if (!attends || gaze == null || body == null || head == null) return;
             var eye = head.position + body.up * (EyeAbove * body.lossyScale.y);
             var rest = AnglesOf(head.rotation * headAim);
             var want = GazeAt(AnglesOf(gaze.position - eye), rest) - rest;
             want.x = Mathf.DeltaAngle(0f, want.x);
+            var before = look;
             look = Vector2.MoveTowards(look, want, budget);
+            // こまを進めない置き直し（起こした直後の向け切り、Refresh）では瞬かない
+            if (span > 0) Glance((look - before).magnitude / span);
             if (look.sqrMagnitude < 1e-6f) return;
             var aim = DirectionOf(rest + look);
             if (neck != null)
@@ -720,7 +860,7 @@ namespace HalfAware
         /// <summary>
         /// 演出が掛けた表情を置く。頭の傾けと伏せは主の目へ向けた後の頭に重ねる。
         /// 顔の骨は素の位置にずらしの和を足した所へ、顎は素の向きから開けた向きへ、どちらも絶対の値で書く（何度重ねても同じ形）。
-        /// 顔の骨を持たない人（組み立てで繋いでいない人）は何もしない
+        /// 表情のボーンを持たない人（組み立てで繋いでいない人）は、瞬きの瞼だけを置く
         /// </summary>
         void Face()
         {
@@ -729,6 +869,13 @@ namespace HalfAware
                 var aim = head.rotation * headAim;
                 head.rotation = Quaternion.AngleAxis(-leanRoll, aim) * Quaternion.AngleAxis(leanBow, body.right) * head.rotation;
             }
+            Features();
+            if (jaw != null) jaw.localRotation = jawRest * Quaternion.Euler(0f, 0f, jawOpen);
+        }
+
+        /// <summary>表情のボーンと瞼を置く。瞼は素の位置（表情が動かす人は、表情を掛けた位置）から、瞬きの効きの分だけ閉じる</summary>
+        void Features()
+        {
             var n = faced.Length;
             if (n > 0 && faceRest.Length == n)
             {
@@ -744,7 +891,134 @@ namespace HalfAware
                     faced[i].localPosition = at;
                 }
             }
-            if (jaw != null) jaw.localRotation = jawRest * Quaternion.Euler(0f, 0f, jawOpen);
+            for (var i = 0; i < lids.Length; i++)
+            {
+                if (lids[i] == null) continue;
+                // 表情が動かす瞼は、すぐ上で絶対の値を書いたところ。そこから閉じるので、何度重ねても同じ形になる
+                var open = lidFaced[i] ? lids[i].localPosition : lidRest[i];
+                lids[i].localPosition = open + lidShut[i] * blinkWeight;
+            }
+        }
+
+        // ---- 瞬き -----------------------------------------------------------------
+
+        /// <summary>瞼のボーンを名前で探し、素の位置と閉じるずらしを読んで、瞬きを頭から数え直す。上瞼が左右とも無ければ瞬かない</summary>
+        void FindLids()
+        {
+            blinkClock = 0;
+            blinkHush = 0;
+            blinkState = BlinkSeed(name, lag);
+            blinkTwice = false;
+            blinkNext = Mathf.RoundToInt(Mathf.Lerp(BlinkFirstLeast, BlinkFirstMost, Roll(ref blinkState)) * Fps);
+
+            var root = head;
+            if (root == null && animator != null && animator.isHuman) root = animator.GetBoneTransform(HumanBodyBones.Head);
+            if (root == null) root = body;
+            if (root == null) return;
+            var found = new Transform[LidNames.Length];
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+            {
+                var called = t.name;
+                for (var i = 0; i < found.Length; i++)
+                    if (found[i] == null && called.EndsWith(LidNames[i], System.StringComparison.Ordinal)) found[i] = t;
+            }
+            if (found[0] == null && found[1] == null) return;
+
+            lids = found;
+            lidRest = new Vector3[found.Length];
+            lidShut = new Vector3[found.Length];
+            lidFaced = new bool[found.Length];
+            for (var i = 0; i < found.Length; i++)
+            {
+                if (found[i] == null) continue;
+                // 表情が動かす瞼は、今の位置に表情が掛かっているかもしれないので、組み立てで読んだ素の位置を使う
+                var k = faceRest.Length == faced.Length ? System.Array.IndexOf(faced, found[i]) : -1;
+                lidFaced[i] = k >= 0;
+                lidRest[i] = k >= 0 ? faceRest[k] : found[i].localPosition;
+            }
+            for (var i = 0; i < 2; i++)
+            {
+                var top = found[i];
+                var bottom = found[i + 2];
+                if (top == null) continue;
+                if (bottom != null && bottom.parent == top.parent)
+                {
+                    var across = lidRest[i + 2] - lidRest[i];
+                    lidShut[i] = across * LidTopShare;
+                    lidShut[i + 2] = -across * LidBottomShare;
+                }
+                else
+                {
+                    // 瞼の親は頭で、頭のローカルの軸は上下を向いていない。頭の付け根へ向かう向きから顔の前後を除いて下とする
+                    lidShut[i] = Vector3.ProjectOnPlane(-lidRest[i], headAim).normalized * LidFallback;
+                }
+            }
+        }
+
+        /// <summary>瞬きの途中なら瞼を開いた位置へ戻し、瞼を手放す。伏せた人の瞼が閉じたまま残らない</summary>
+        void DropLids()
+        {
+            var shut = blinkWeight > 0f;
+            blinkWeight = 0f;
+            blinkStart = NoBlink;
+            blinkAsked = false;
+            turnTicks = 0;
+            turning = false;
+            if (shut) Features();
+            lids = new Transform[0];
+        }
+
+        /// <summary>
+        /// 瞬きの時計を n こま進め、このこまの効きを決める。予定の時が来ても表情の控えの間なら、明けるまで待つ。
+        /// こまが何こまか飛んでも、閉じた所は必ず一度見せる（始まりは飛んだ先のこまにする）
+        /// </summary>
+        void TickBlink(int n)
+        {
+            blinkClock += n;
+            if (lids.Length == 0) return;
+            if (blinkAsked)
+            {
+                blinkAsked = false;
+                StartBlink(false);
+            }
+            else if (blinkClock >= blinkNext)
+            {
+                // 止められている間に過ぎた予定は次へ送る。戻した途端に全員が揃って瞬かない
+                if (!blinks) PlanBlink();
+                else if (blinkClock >= blinkHush) StartBlink(blinkTwice);
+            }
+            blinkWeight = BlinkWeight(blinkClock - blinkStart);
+        }
+
+        /// <summary>このこまで瞬きを始め、次の予定を立てる。twice なら次はすぐ続けて瞬く</summary>
+        void StartBlink(bool twice)
+        {
+            blinkStart = blinkClock;
+            if (twice)
+            {
+                blinkTwice = false;
+                blinkNext = blinkClock + BlinkTwiceTicks;
+            }
+            else PlanBlink();
+        }
+
+        void PlanBlink()
+        {
+            blinkNext = blinkClock + Mathf.RoundToInt(BlinkGap(ref blinkState, out blinkTwice) * Fps);
+        }
+
+        /// <summary>
+        /// 首と頭が一こまに degrees 度回った。大きく回り始めたこまで一回瞬く（人は視線を大きく動かす時に瞬く）。
+        /// 何こまも続けて回る間は、初めの一回だけ
+        /// </summary>
+        void Glance(float degrees)
+        {
+            var wide = degrees > BlinkTurn;
+            var starts = wide && !turning;
+            turning = wide;
+            if (!starts || lids.Length == 0 || !blinks || blinkClock < blinkHush || blinkWeight > 0f) return;
+            StartBlink(false);
+            blinkWeight = BlinkWeight(0);
         }
 
         /// <summary>世界の向きを、体から見た横と縦の度へ（x は右が正、y は下が正）</summary>
@@ -796,6 +1070,8 @@ namespace HalfAware
             gazeBudget = 360f;
             // 据えた形も、解き始めていれば解き切った形で置く（確かめの道具が歩き終えた所に置いて撮る）
             letGo = LetGo() ? 1f : 0f;
+            // 瞬きの途中でも、目を開いた形で置く
+            blinkWeight = 0f;
             Settle();
         }
     }
