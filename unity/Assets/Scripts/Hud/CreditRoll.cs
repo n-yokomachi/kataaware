@@ -27,7 +27,7 @@ namespace HalfAware
     /// 列を左へ広げる（<see cref="Fit"/>）。
     ///
     /// **明るい空や麦の前でも読めるように字に影を付ける。** 列の暗がりを濃くすると景色が見えなくなる。
-    /// 字の縁に下敷きの影（<see cref="Haloed"/>）を付けて行の後ろに行の幅に沿った薄い影（<see cref="CreditPlate"/>）を敷く。
+    /// 字の縁に下敷きの影（<see cref="Haloed"/>）を付けて行の後ろに字のある幅だけの薄い影の帯（<see cref="CreditPlate"/>）を敷く。
     /// どちらも字を最初に出す時に付ける（<see cref="Dress"/>）。シーンのファイルには入れない
     ///
     /// 並べるのは組み立て（BuildEnding）で、<see cref="Compose"/> が本文（<see cref="CreditsText"/>）から字を置く。
@@ -50,7 +50,7 @@ namespace HalfAware
         [Tooltip("薄い暗がり")]
         [SerializeField] Graphic shade;
         [Tooltip("暗がりの濃さの上限（α）")]
-        [SerializeField, Range(0f, 1f)] float shadeAlpha = 0.5f;
+        [SerializeField, Range(0f, 1f)] float shadeAlpha = 0.25f;
         [Tooltip("最後の行の真ん中の、中身の頭からの深さ（粗い画面の画素）。並べるたびに書く")]
         [SerializeField] float lastCentre;
         [Tooltip("列の左右の余白。それぞれの Canvas の画素")]
@@ -79,8 +79,8 @@ namespace HalfAware
 
         /// <summary>行の後ろの影。字を最初に出す時に作る</summary>
         CreditPlate plate;
-        /// <summary>行の箱（並べるたびに書く）。行の後ろの影の形になる</summary>
-        readonly List<CreditPlate.Line> boxes = new List<CreditPlate.Line>();
+        /// <summary>最初の行の頭と最後の行の尻の深さといちばん広い行の幅の半分（並べるたびに書く）。行の後ろの影の形になる。粗い画面の画素</summary>
+        float inkTop, inkBottom, inkHalf;
 
         /// <summary>流す所の左右（画面の横の割合）</summary>
         public Vector2 Column { get { return new Vector2(columnFrom, columnTo); } }
@@ -156,7 +156,7 @@ namespace HalfAware
             var y = 0f;
             var last = 0f;
             var lastHigh = 0f;
-            boxes.Clear();
+            inkTop = inkBottom = inkHalf = 0f;
             for (var i = 0; i < lines.Count; i++)
             {
                 var t = lines[i];
@@ -173,12 +173,17 @@ namespace HalfAware
                 rt.sizeDelta = new Vector2(w, high);
                 rt.anchoredPosition = new Vector2(0f, -(sharp ? y * ratio : y));
                 var inBody = sharp ? high / ratio : high;
-                if (size.x > 0f) boxes.Add(new CreditPlate.Line(y, y + inBody, (sharp ? size.x / ratio : size.x) * 0.5f));
+                if (size.x > 0f)
+                {
+                    if (inkHalf <= 0f) inkTop = y;
+                    inkBottom = y + inBody;
+                    inkHalf = Mathf.Max(inkHalf, (sharp ? size.x / ratio : size.x) * 0.5f);
+                }
                 last = y;
                 lastHigh = inBody;
                 y += inBody;
             }
-            if (plate != null) plate.Show(boxes);
+            if (plate != null) plate.Show(inkTop, inkBottom, inkHalf);
             lastCentre = last + lastHigh * 0.5f;
             if (content != null) Size(content, y);
             if (crispContent != null) Size(crispContent, y * ratio);
@@ -249,7 +254,7 @@ namespace HalfAware
             foreach (var t in lines)
                 if (t != null) t.fontSharedMaterial = Haloed(t.fontSharedMaterial);
             plate = CreditPlate.Under(content);
-            plate.Show(boxes);
+            plate.Show(inkTop, inkBottom, inkHalf);
         }
 
         /// <summary>from の写しに字の縁の影（TMP の下敷き）を付けた物。字体ごとに1つ作って使い回す</summary>
