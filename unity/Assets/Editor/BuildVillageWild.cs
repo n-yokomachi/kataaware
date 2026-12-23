@@ -555,8 +555,8 @@ namespace HalfAware.EditorTools
                     TintPrism(b.Swatch, at + Vector3.up * y, 0.298f, 0.035f, 10, Quaternion.identity, SwBlack, -1f, false);
             }
 
-            // 卵と瓶詰めの売り台。家 B の木戸の西の路肩に。お金は缶へ入れる
-            var stall = new Vector3(-20.4f, 0f, 2.98f);
+            // 卵と瓶詰めの売り台。家 B の木戸の西の路肩に、生け垣へ寄せて置く。お金は缶へ入れる
+            var stall = new Vector3(-20.4f, 0f, 3.12f);
             Tint(b.Swatch, stall + Vector3.up * 0.72f, new Vector3(1.05f, 0.05f, 0.46f), Quaternion.identity, SwSilver);
             foreach (var dx in new[] { -0.46f, 0.46f })
                 foreach (var dz in new[] { -0.18f, 0.18f })
@@ -564,7 +564,7 @@ namespace HalfAware.EditorTools
             Tint(b.Swatch, stall + Vector3.up * 0.24f, new Vector3(0.95f, 0.04f, 0.38f), Quaternion.identity, SwSilver);
             foreach (var dx in new[] { -0.5f, 0.5f })
                 Tint(b.Swatch, stall + new Vector3(dx, 1.02f, 0.2f), new Vector3(0.05f, 0.6f, 0.05f), Quaternion.identity, SwSilver);
-            Tint(b.Swatch, stall + new Vector3(0f, 1.36f, 0.02f), new Vector3(1.2f, 0.04f, 0.62f), Quaternion.Euler(-14f, 0f, 0f), SwOxblood);
+            Awning(b, stall + new Vector3(0f, 1.32f, 0.22f), 1.2f, 0.44f);
             Tint(b.Swatch, stall + new Vector3(0f, 1.12f, 0.2f), new Vector3(0.74f, 0.2f, 0.025f), Quaternion.identity, SwCanvas);
             for (var i = 0; i < 3; i++)
                 Tint(b.Swatch, stall + new Vector3(-0.32f + i * 0.02f, 0.785f + i * 0.07f, 0f), new Vector3(0.30f, 0.065f, 0.12f), Quaternion.Euler(0f, i * 9f, 0f), i == 1 ? SwPink : SwBlueGrey);
@@ -585,6 +585,40 @@ namespace HalfAware.EditorTools
             Tint(b.Swatch, grit + Vector3.up * 0.30f, new Vector3(0.95f, 0.60f, 0.55f), Quaternion.identity, SwBarrow);
             Tint(b.Swatch, grit + new Vector3(0f, 0.66f, 0f), new Vector3(1.02f, 0.10f, 0.64f), Quaternion.Euler(7f, 0f, 0f), SwBarrow);
             Tint(b.Swatch, grit + new Vector3(0f, 0.03f, 0f), new Vector3(0.99f, 0.06f, 0.59f), Quaternion.identity, SwBlack);
+        }
+
+        /// <summary>
+        /// 売り台の縞の日除け。at は奥の縁の真ん中で、道（南）へ下がる。真ん中をたるませ、手前の縁に三角の垂れを並べる。
+        /// 目の高さより低く、道から見下ろされるので、無地の一枚の板では赤い四角にしか見えない
+        /// </summary>
+        static void Awning(Banks b, Vector3 at, float wide, float deep)
+        {
+            const int stripes = 7;
+            const int rows = 3;
+            var step = wide / stripes;
+            // 奥の縁から手前の縁までの高さ。まっすぐ下がる線から、真ん中を 5 cm 沈める
+            System.Func<int, int, Vector3> p = (i, j) =>
+            {
+                var t = j / (float)rows;
+                var side = Mathf.Abs(i / (float)stripes * 2f - 1f);
+                var sag = 0.05f * Mathf.Sin(t * Mathf.PI) + 0.03f * t * (1f - side * side);
+                return at + new Vector3(i * step - wide * 0.5f, -0.16f * t - sag, -deep * t);
+            };
+            for (var i = 0; i < stripes; i++)
+            {
+                var colour = i % 2 == 0 ? SwOxblood : SwCanvas;
+                for (var j = 0; j < rows; j++)
+                    foreach (var up in new[] { Vector3.up, Vector3.down })
+                        TintFace(b.Swatch, p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1), up, colour);
+                var l = p(i, rows);
+                var r = p(i + 1, rows);
+                var tip = (l + r) * 0.5f + Vector3.down * 0.13f;
+                foreach (var way in new[] { Vector3.back, Vector3.forward })
+                    TintFace(b.Swatch, l, r, tip, tip, way, colour);
+            }
+            // 手前の縁を支える細い棒と、奥の柱へ渡す腕
+            foreach (var s in new[] { -1f, 1f })
+                Beam(b.Boards, at + new Vector3(s * 0.5f, -0.30f, 0f), at + new Vector3(s * 0.5f, -0.20f, -deep + 0.03f), 0.035f, 0.035f);
         }
 
         static void Boots(Banks b, Vector3 at, float yaw, int colour)
