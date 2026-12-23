@@ -131,37 +131,11 @@ namespace HalfAware.EditorTools
                 ms[0] = Coat(sister ? "SisterCoat" : "MyCoat", ms[0], sister ? Blue : Yellow);
                 smr.sharedMaterials = ms;
             }
-            if (sister) Face(SkinPoint.BodyOf(her.transform));
             var rig = BuildAlleyCrowd.Measure(root, her, an, new[] { SkinPoint.BodyOf(her.transform) }, true);
             rig.mirrored = sister;
             her.name = sister ? "SisterFigure" : "MyFigure";
             if (!sister) PlaceProtagonist.SplitHead(her);
             return new Body { root = root.gameObject, rig = rig, skins = her.GetComponentsInChildren<SkinnedMeshRenderer>(true) };
-        }
-
-        /// <summary>頭のマテリアルのテクスチャが外れていると、頭が白く写る。外れていれば、名の同じ元の絵を張った写しに替える</summary>
-        static void Face(SkinnedMeshRenderer smr)
-        {
-            var ms = smr.sharedMaterials;
-            for (var i = 0; i < ms.Length; i++)
-            {
-                if (!PlaceProtagonist.IsHead(ms[i]) || ms[i].GetTexture("_BaseMap") != null) continue;
-                var from = AssetDatabase.GetAssetPath(ms[i]);
-                var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(Path.ChangeExtension(from, ".png"));
-                if (tex == null) throw new System.InvalidOperationException("頭のテクスチャが無い: " + from);
-                var name = "Sister" + ms[i].name;
-                var m = AssetDatabase.LoadAssetAtPath<Material>(Materials + name + ".mat");
-                if (m == null)
-                {
-                    m = new Material(ms[i]) { name = name };
-                    AssetDatabase.CreateAsset(m, Materials + name + ".mat");
-                }
-                m.CopyPropertiesFromMaterial(ms[i]);
-                m.SetTexture("_BaseMap", tex);
-                EditorUtility.SetDirty(m);
-                ms[i] = m;
-            }
-            smr.sharedMaterials = ms;
         }
 
         /// <summary>革の上着のテクスチャの濃淡だけを残して色を替える</summary>
