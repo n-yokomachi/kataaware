@@ -46,10 +46,12 @@ namespace HalfAware.EditorTools
         static readonly Color SunHue = new Color(1f, 0.37f, 0.24f);
 
         /// <summary>天井の明かりの強さの合計。場面 1 は日が入る分だけ下げる</summary>
-        const float LampDusk = 8f;
+        const float LampDusk = 10f;
         const float LampNight = 11.5f;
         /// <summary>そのうち影を落とす側の割合</summary>
         const float LampDown = 0.56f;
+        /// <summary>灯りきった画面から机と手へ届く光の強さ</summary>
+        const float ScreenPower = 1.1f;
 
         static readonly string[] RoomScenes =
         {
@@ -151,7 +153,7 @@ namespace HalfAware.EditorTools
                 bounce.type = LightType.Spot;
                 bounce.transform.localRotation = Quaternion.LookRotation(new Vector3(1.4f, 1.2f, 2.5f) - bounce.transform.localPosition);
                 bounce.color = new Color(1f, 0.66f, 0.60f);
-                bounce.intensity = 4.6f;
+                bounce.intensity = 9f;
                 bounce.range = 8f;
                 bounce.spotAngle = 96f;
                 bounce.innerSpotAngle = 40f;
@@ -164,9 +166,9 @@ namespace HalfAware.EditorTools
             // ---- 環境の光 ----
             // 一色の環境の光では、影の中の物の面がどれも同じ暗さになる。上・横・下で色を変えて、向きで見分けられるようにする
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = dusk ? new Color(0.115f, 0.100f, 0.150f) : new Color(0.088f, 0.092f, 0.128f);
-            RenderSettings.ambientEquatorColor = dusk ? new Color(0.098f, 0.078f, 0.108f) : new Color(0.070f, 0.074f, 0.100f);
-            RenderSettings.ambientGroundColor = dusk ? new Color(0.066f, 0.050f, 0.058f) : new Color(0.046f, 0.046f, 0.056f);
+            RenderSettings.ambientSkyColor = dusk ? new Color(0.170f, 0.148f, 0.215f) : new Color(0.112f, 0.118f, 0.162f);
+            RenderSettings.ambientEquatorColor = dusk ? new Color(0.150f, 0.120f, 0.160f) : new Color(0.092f, 0.098f, 0.130f);
+            RenderSettings.ambientGroundColor = dusk ? new Color(0.095f, 0.074f, 0.084f) : new Color(0.060f, 0.060f, 0.072f);
 
             // ---- 机のまわり ----
             notes.Add(Desk(view, room, dusk));
@@ -248,21 +250,26 @@ namespace HalfAware.EditorTools
             if (face == null || screen == null) return "モニターが無い。机のまわりの灯りを置けない";
             var at = view.InverseTransformPoint(face.position);
 
-            // 上の段の両脇と、棚との間。夕暮れの桃色と反対の青緑。青と青緑はロンドンの場面でも薄れない（LostColor）
+            // 上の段の両脇と、棚との間。夕暮れの桃色と反対の青緑。青と青緑はロンドンの場面でも薄れない（LostColor）。
+            // 壁の方だけを向ける。点の灯りでは、モニターを抜けて机の手前の縁に青い照り返しが浮いた
             var spots = new[] { new Vector3(-0.86f, 0.60f, 0.12f), new Vector3(0.86f, 0.60f, 0.12f), new Vector3(0f, 0.90f, 0.12f) };
             for (var i = 0; i < spots.Length; i++)
             {
                 var back = Lamp(view, BackName + i, at + spots[i], true);
-                back.type = LightType.Point;
+                back.type = LightType.Spot;
+                back.transform.localRotation = Quaternion.identity;
+                back.spotAngle = 165f;
+                back.innerSpotAngle = 120f;
                 back.color = new Color(0.34f, 0.66f, 1f);
-                back.intensity = dusk ? 0.10f : 0.085f;
+                back.intensity = dusk ? 0.34f : 0.26f;
                 back.range = 1.8f;
                 back.shadows = LightShadows.None;
             }
 
-            var spill = Lamp(view, ScreenName, at + new Vector3(0f, 0.22f, -0.10f), true);
+            // 上の段の高さから見下ろす。下の段の高さに入れると、座って机を見下ろした時に、灯りの丸い照り返しが手前の縁に映る
+            var spill = Lamp(view, ScreenName, at + new Vector3(0f, 0.78f, -0.12f), true);
             spill.type = LightType.Spot;
-            spill.transform.localRotation = Quaternion.Euler(20f, 180f, 0f);
+            spill.transform.localRotation = Quaternion.Euler(38f, 180f, 0f);
             spill.color = new Color(0.44f, 0.96f, 0.66f);
             spill.range = 4f;
             spill.spotAngle = 150f;
@@ -274,9 +281,10 @@ namespace HalfAware.EditorTools
             var so = new SerializedObject(screen);
             var lit = so.FindProperty("startLit").boolValue;
             so.FindProperty("spill").objectReferenceValue = spill;
+            so.FindProperty("spillPower").floatValue = ScreenPower;
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(screen);
-            spill.intensity = so.FindProperty("spillPower").floatValue;
+            spill.intensity = ScreenPower;
             spill.enabled = lit;
             return "モニターの裏の灯りと画面の光";
         }
