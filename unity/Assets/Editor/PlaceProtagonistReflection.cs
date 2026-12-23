@@ -330,6 +330,10 @@ namespace HalfAware.EditorTools
             ss.FindProperty("chair").objectReferenceValue = chair;
             ss.FindProperty("chairSeated").vector3Value = chair != null ? chair.position : Vector3.zero;
             ss.FindProperty("chairBlocker").objectReferenceValue = blocker;
+            // 付け直すと空に戻るので、ここで繋ぐ。空のままだと「はい」を選んでも画面が点かない
+            var screen = Object.FindFirstObjectByType<TerminalScreen>(FindObjectsInactive.Include);
+            if (screen == null) Debug.LogWarning("TerminalScreen が無い。「HalfAware/Put the screens in the room」を走らせる");
+            ss.FindProperty("screen").objectReferenceValue = screen;
             ss.ApplyModifiedPropertiesWithoutUndo();
 
             note.AppendFormat("モニターの映り込み: 正面の画面（{0}）だけ、座った正面の見下ろし {1:0.0} 度、写す範囲 {2}、写しの右腕のボーン {3} 本",
