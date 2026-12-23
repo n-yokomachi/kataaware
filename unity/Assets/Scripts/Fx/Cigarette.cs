@@ -40,8 +40,8 @@ namespace HalfAware
         /// <summary>向き直す手前で時刻表を止めておくか</summary>
         bool held;
 
-        /// <summary>押している間だけ吸う一服の段。無し、吸っている、肺に留めている、吐いている、次を吸えるまでの間</summary>
-        enum Breath { None, In, Keep, Out, Gap }
+        /// <summary>押している間だけ吸う一服の段。無し、手を口元へ運んでいる、吸っている、肺に留めている、吐いている、次を吸えるまでの間</summary>
+        enum Breath { None, Lift, In, Keep, Out, Gap }
 
         /// <summary>押している間だけ吸う操作を受けているか</summary>
         bool open;
@@ -79,14 +79,14 @@ namespace HalfAware
         /// <summary>いま <see cref="DrawIn"/> で吸い始められるか</summary>
         public bool CanDraw { get { return open && elapsed < 0f && breath == Breath.None; } }
 
-        /// <summary><see cref="DrawIn"/> の一口の途中か。吸い始めてから吐き終わるまで</summary>
-        public bool Breathing { get { return breath == Breath.In || breath == Breath.Keep || breath == Breath.Out; } }
+        /// <summary><see cref="DrawIn"/> の一口の途中か。煙草を口元へ運び始めてから吐き終わるまで</summary>
+        public bool Breathing { get { return Drawing || breath == Breath.Keep || breath == Breath.Out; } }
 
         /// <summary>吐いている間か吐き終わって次をまだ吸えない間か</summary>
         public bool Exhaling { get { return breath == Breath.Out || breath == Breath.Gap; } }
 
-        /// <summary><see cref="DrawIn"/> で吸っている最中か。肺に留めている間と吐いている間は含めない。煙草を口元へ運ぶ手（<see cref="SmokeArm"/>）が読む</summary>
-        public bool Drawing { get { return breath == Breath.In; } }
+        /// <summary><see cref="DrawIn"/> で煙草を口元へ運んでから吸い終わるまでの間か。肺に留めている間と吐いている間は含めない。煙草を口元へ運ぶ手（<see cref="SmokeArm"/>）が読む</summary>
+        public bool Drawing { get { return breath == Breath.Lift || breath == Breath.In; } }
 
         /// <summary><see cref="OpenHold"/> の後に <see cref="DrawIn"/> で吸った秒の合計</summary>
         public float Drawn { get; private set; }
@@ -178,13 +178,9 @@ namespace HalfAware
         public void DrawIn()
         {
             if (!CanDraw) return;
-            breath = Breath.In;
-            since = 0f;
+            Enter(Breath.Lift);
             taken = 0f;
             letGo = false;
-            fading = -1f;
-            if (drawVoice == null) drawVoice = Copy(voice);
-            PlayFrom(drawVoice, drag);
         }
 
         /// <summary>
@@ -192,7 +188,7 @@ namespace HalfAware
         /// </summary>
         public void LetOut()
         {
-            if (breath == Breath.In) letGo = true;
+            if (Drawing) letGo = true;
         }
 
         /// <summary>押している間だけ吸う一服を1フレーム進める。操作を受けておらず何も残っていなければ何もしない</summary>
@@ -215,6 +211,13 @@ namespace HalfAware
             since += dt;
             switch (breath)
             {
+                case Breath.Lift:
+                    if (since < SmokeHold.Lift) break;
+                    Enter(Breath.In);
+                    fading = -1f;
+                    if (drawVoice == null) drawVoice = Copy(voice);
+                    PlayFrom(drawVoice, drag);
+                    break;
                 case Breath.In:
                     var now = Mathf.Min(since, SmokeHold.LongestDrag);
                     Drawn += now - taken;

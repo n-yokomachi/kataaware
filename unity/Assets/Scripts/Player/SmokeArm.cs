@@ -28,8 +28,8 @@ namespace HalfAware
         /// <summary>肘を向ける所。右の上腕の付け根から見た体の右・上・前（m）</summary>
         public static readonly Vector3 ElbowPole = new Vector3(0.22f, -0.35f, 0.12f);
         /// <summary>上げる時と下ろす時に動きをならす秒。値の2倍ほどの秒で9割まで動く</summary>
-        public const float RaiseTime = 0.11f;
-        public const float LowerTime = 0.24f;
+        public const float RaiseTime = 0.19f;
+        public const float LowerTime = 0.34f;
         /// <summary>端に着いたとみなす残り。手の道のりは0.6mほどなので着く時の動きは0.3mmに収まる</summary>
         public const float Settle = 0.0005f;
         /// <summary>煙草を持ち替え終える所。上がり具合がここに届くまでに指の形と煙草の位置を替え終える</summary>

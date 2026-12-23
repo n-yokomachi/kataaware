@@ -9,6 +9,8 @@ namespace HalfAware
     /// </summary>
     public static class SmokeHold
     {
+        /// <summary>押してから吸い始めるまで。秒。右手が煙草を口元へ運ぶ間（<see cref="SmokeArm.RaiseTime"/>）で、9割ほど上がった所で吸う音が始まる</summary>
+        public const float Lift = 0.35f;
         /// <summary>一口の最短。秒。これより早く離してもここまでは吸い続ける</summary>
         public const float ShortestDrag = 0.8f;
         /// <summary>一口の最長。秒。吸う音の長さと同じ</summary>
@@ -75,7 +77,7 @@ namespace HalfAware
         public static float Span(float puffs)
         {
             var n = Mathf.Max(1, Mathf.CeilToInt(puffs - 0.001f));
-            return n * (LongestDrag + SmokeBeats.HoldSeconds + SmokeBeats.BlowSeconds) + (n - 1) * Gap;
+            return n * (Lift + LongestDrag + SmokeBeats.HoldSeconds + SmokeBeats.BlowSeconds) + (n - 1) * Gap;
         }
     }
 }

@@ -20,7 +20,7 @@ namespace HalfAware.Tests
         public void TheHandArrivesWithinTheShortestDrag()
         {
             float speed;
-            var weight = Run(0f, true, SmokeHold.ShortestDrag, out speed);
+            var weight = Run(0f, true, SmokeHold.Lift + SmokeHold.ShortestDrag, out speed);
             Assert.AreEqual(1f, weight, "最短の一口の間に口元へ着く");
             Assert.AreEqual(0f, speed, "着いた所で止まる");
         }

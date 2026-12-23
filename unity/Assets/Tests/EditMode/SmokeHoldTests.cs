@@ -66,7 +66,7 @@ namespace HalfAware.Tests
         [Test]
         public void HoldingOnTakesWholeDragsWithAGapBetween()
         {
-            var one = SmokeBeats.DragSeconds + SmokeBeats.HoldSeconds + SmokeBeats.BlowSeconds;
+            var one = SmokeHold.Lift + SmokeBeats.DragSeconds + SmokeBeats.HoldSeconds + SmokeBeats.BlowSeconds;
             Assert.AreEqual(one, SmokeHold.Span(1f), 1e-4f);
             Assert.AreEqual(one * 2f + SmokeHold.Gap, SmokeHold.Span(2f), 1e-4f);
             Assert.AreEqual(SmokeHold.Span(2f), SmokeHold.Span(1.5f), 1e-4f, "途中で足りても最後の一口は最長まで吸う");
