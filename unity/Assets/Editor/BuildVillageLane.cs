@@ -993,6 +993,8 @@ namespace HalfAware.EditorTools
                 new[] { "CarGap", "CarGap", "DoorGap" }, new[] { "CarGlass", "CarGlass", "DoorGlass" },
                 new[] { "CarTyre", "CarTyre" },
                 new[] { "CarLamp", "CarLamp" }, new[] { "CarSeat", "CarSeat" },
+                // 荷室の木箱と、布を掛けた荷。後ろの窓から見える
+                new[] { "CarCrate", "CarCrate" }, new[] { "CarCanvas", "CarCanvas" },
             };
             var made = 0;
             foreach (var part in parts)
