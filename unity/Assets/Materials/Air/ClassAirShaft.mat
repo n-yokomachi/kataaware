@@ -25,7 +25,7 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _Density: 0.009
+    - _Density: 0.014
     - _Drift: 0.35
     - _Edge: 0.08
     - _Forward: 0.35
