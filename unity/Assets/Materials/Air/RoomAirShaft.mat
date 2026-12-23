@@ -25,10 +25,10 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _Density: 0.075
+    - _Density: 0.0045
     - _Drift: 0.35
     - _Edge: 0.1
-    - _Forward: 0.45
+    - _Forward: 0.55
     m_Colors:
     - _Tint: {r: 1, g: 1, b: 1, a: 1}
   m_BuildTextureStacks: []
