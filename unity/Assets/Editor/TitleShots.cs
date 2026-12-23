@@ -289,16 +289,19 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>記憶 0 の場所と記憶を起こし、その場所の空と記憶の色味で撮る。抜けるときに全部戻す</summary>
-        internal static Texture2D Dive(CheckVillage.View v)
+        internal static Texture2D Dive(CheckVillage.View v) { return Dive(v, DiveTake); }
+
+        /// <summary>take 番の記憶の場所で撮る。目の位置は場所のローカル</summary>
+        internal static Texture2D Dive(CheckVillage.View v, int take)
         {
             var roster = AssetDatabase.LoadAssetAtPath<DiveRoster>(BuildDive.RosterPath);
             if (roster == null) return null;
-            var entry = roster[DiveTake];
+            var entry = roster[take];
             var main = Main();
             if (main == null) return null;
             GameObject eye = null, vol = null;
             VolumeProfile profile = null;
-            using (var stage = new CheckDiveSky.Stage(entry.place, DiveTake))
+            using (var stage = new CheckDiveSky.Stage(entry.place, take))
             {
                 try
                 {

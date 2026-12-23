@@ -574,12 +574,18 @@ namespace HalfAware.EditorTools
             // 玄関のまわりのバラ。戸の両脇から庇の上へ
             WallRose(f, new Vector3(FrontDoorX, 0f, HouseFront - 0.07f), Vector3.right, 1f, Kind.Roses);
             // 裏口のまわりのバラ
-            WallRose(f, new Vector3(BackDoorX, 0f, HouseRear + 0.07f), Vector3.left, 1f, Kind.Roses);
+            WallRose(f, new Vector3(BackDoorX, 0f, HouseRear + 0.07f), Vector3.left, 1f, Kind.Roses, false);
+            // ポーチの東の柱を登るバラ。西の柱は、卓の側から片割れの顔が見えるように空ける
+            var porch = new Vector3(BackDoorX + PorchHalf + 0.05f, TerraceTop, HouseRear + PorchDeep);
+            Vine(f, Kind.Roses, porch + Vector3.forward * 0.04f, 2.2f, new Vector3(0.17f, 0f, 0f), Vector3.forward, 229);
+            Vine(f, Kind.Roses, porch + Vector3.right * 0.03f, 2.2f, new Vector3(0f, 0f, 0.17f), Vector3.right, 233);
+            // 場面 6 の座った目の右、ラベンダーの向こうのバラの株
+            foreach (var at in new[] { new Vector3(-1.25f, 0f, 19.75f), new Vector3(-0.45f, 0f, 19.70f), new Vector3(0.40f, 0f, 19.72f) })
+                foreach (var yaw in new[] { 20f, 80f, 140f })
+                    Flat(f, Kind.Roses, at + Vector3.up * 0.02f, Quaternion.Euler(0f, yaw, 0f) * new Vector3(0.36f, 0f, 0f), Vector3.up * (0.88f + 0.12f * Hash(219, (int)(at.x * 10f))));
             // 西の妻のクレマチスと、裏の壁の西寄りのハニーサックル
-            for (var i = 0; i < 3; i++)
-                Flat(f, Kind.Clematis, new Vector3(HouseWest - 0.07f, 0.1f + i * 0.9f, 14.0f - i * 0.25f), new Vector3(0f, 0f, 0.55f), Vector3.up * 1.0f);
-            for (var i = 0; i < 3; i++)
-                Flat(f, Kind.Honeysuckle, new Vector3(0.9f + i * 0.2f, TerraceTop + i * 0.85f, HouseRear + 0.07f), new Vector3(0.5f, 0f, 0f), Vector3.up * 0.95f);
+            Vine(f, Kind.Clematis, WestVine, 2.9f, new Vector3(0f, 0f, 0.46f), Vector3.left, 223);
+            Vine(f, Kind.Honeysuckle, RearVine, 2.9f, new Vector3(0.36f, 0f, 0f), Vector3.forward, 227);
 
             // 東屋の南の二本の柱と軒にハニーサックルとバラ
             var c = GazeboAt;
@@ -604,8 +610,8 @@ namespace HalfAware.EditorTools
                 var wide = 0.7f + Hash(213, i) * 0.7f;
                 Flat(f, Kind.Ivy, new Vector3(PlotEast - 0.02f, 0f, z), new Vector3(0f, 0f, wide), Vector3.up * (0.9f + Hash(215, i) * 0.8f));
             }
-            Flat(f, Kind.Ivy, new Vector3(-6.2f, 0f, GateZ - 0.2f), new Vector3(0.7f, 0f, 0f), Vector3.up * 1.6f);
-            Flat(f, Kind.Ivy, new Vector3(-2.3f, 0f, GateZ + 0.2f), new Vector3(0.6f, 0f, 0f), Vector3.up * 1.5f);
+            Flat(f, Kind.Ivy, new Vector3(-6.2f, 0f, GateZ - 0.2f), new Vector3(0.7f, 0f, 0f), Vector3.up * 1.15f, 0f, 0.72f);
+            Flat(f, Kind.Ivy, new Vector3(-2.3f, 0f, GateZ + 0.2f), new Vector3(0.6f, 0f, 0f), Vector3.up * 1.1f, 0f, 0.72f);
 
             // スイートピー。奥の畝の支柱の列に
             var far = VegBeds[1];
@@ -617,13 +623,63 @@ namespace HalfAware.EditorTools
             Emit(parent, "FloraClimbers", f, mat, false);
         }
 
-        /// <summary>戸のまわりに這わせるバラ。戸の両脇に二段ずつと、上に一枚。along は壁に沿った横の向き</summary>
-        static void WallRose(Bank f, Vector3 door, Vector3 along, float scale, Kind kind)
+        /// <summary>西の妻のクレマチスと、裏の壁のハニーサックルの根元。茎は <see cref="VineStems"/> が引く</summary>
+        static readonly Vector3 WestVine = new Vector3(HouseWest - 0.06f, 0.05f, 13.7f);
+        static readonly Vector3 RearVine = new Vector3(0.93f, TerraceTop, HouseRear + 0.06f);
+
+        /// <summary>
+        /// 壁や柱を登るつる。札を半分ずつ重ね、左右に振って一続きの葉の帯にする。離して置くと、丸い葉の塊が宙に浮いて見える。
+        /// half は札の横の半分、outward は壁の外。上へ行くほど少し細くする
+        /// </summary>
+        static void Vine(Bank f, Kind kind, Vector3 foot, float high, Vector3 half, Vector3 outward, int seed)
+        {
+            const float card = 0.72f;
+            const float step = 0.34f;
+            var n = Mathf.Max(1, Mathf.RoundToInt((high - card) / step));
+            for (var i = 0; i <= n; i++)
+            {
+                var t = i / (float)n;
+                var side = half * ((Hash(seed, i) - 0.5f) * 0.7f);
+                var wide = Mathf.Lerp(1.05f, 0.80f, t) * (0.88f + 0.24f * Hash(seed + 1, i));
+                Flat(f, kind, foot + side + outward * (0.012f * (i % 3)) + Vector3.up * (t * (high - card)), half * wide, Vector3.up * card);
+            }
+        }
+
+        /// <summary>つるの茎。根元から二本、葉の帯の中を縫って上がる</summary>
+        static void VineStems(Bank b)
+        {
+            Stem(b, WestVine, 2.5f, Vector3.forward);
+            Stem(b, RearVine, 2.5f, Vector3.right);
+            foreach (var s in new[] { -1f, 1f })
+            {
+                Stem(b, new Vector3(BackDoorX + s * 0.84f, TerraceTop, HouseRear + 0.05f), 1.8f, Vector3.right);
+                Stem(b, new Vector3(FrontDoorX + s * 0.84f, 0f, HouseFront - 0.05f), 1.8f, Vector3.right);
+            }
+        }
+
+        static void Stem(Bank b, Vector3 foot, float high, Vector3 along)
         {
             foreach (var s in new[] { -1f, 1f })
-                for (var k = 0; k < 2; k++)
-                    Flat(f, kind, door + along * (s * 0.82f) + Vector3.up * (0.05f + k * 1.0f), along * 0.30f, Vector3.up * 1.05f * scale);
-            Flat(f, kind, door + Vector3.up * 2.05f, along * 0.95f, Vector3.up * 0.7f);
+            {
+                var from = foot + along * (s * 0.03f);
+                const int seg = 5;
+                for (var i = 1; i <= seg; i++)
+                {
+                    var t = i / (float)seg;
+                    var to = foot + along * (s * 0.09f * Mathf.Sin(t * 7f + s)) + Vector3.up * (high * t);
+                    var thick = Mathf.Lerp(0.035f, 0.014f, t);
+                    Beam(b, from, to, thick, thick);
+                    from = to;
+                }
+            }
+        }
+
+        /// <summary>戸のまわりに這わせるバラ。戸の両脇に二段ずつと、上に一枚。along は壁に沿った横の向き</summary>
+        static void WallRose(Bank f, Vector3 door, Vector3 along, float scale, Kind kind, bool over = true)
+        {
+            foreach (var s in new[] { -1f, 1f })
+                Vine(f, kind, door + along * (s * 0.84f) + Vector3.up * 0.05f, 2.05f * scale, along * 0.26f, Vector3.Cross(Vector3.up, along), 235 + (int)s);
+            if (over) Flat(f, kind, door + Vector3.up * 2.05f, along * 0.95f, Vector3.up * 0.7f);
         }
 
         /// <summary>

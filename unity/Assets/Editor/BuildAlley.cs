@@ -66,7 +66,8 @@ namespace HalfAware.EditorTools
 
             var root = Root("Alley");
             // 前の作りで残っている束を落とす
-            Prune(root, new[] { "Shell", "Fixtures", "Lamps", "Puddles", "Neon", "Market", "Boards", "Litter", "Crowd", "Backdrop", "Sky", "Bounds", "Roofs", "Items", "Wet" });
+            Prune(root, new[] { "Shell", "Fixtures", "Lamps", "Puddles", "Neon", "Market", "Boards", "Litter", "Crowd", "Backdrop", "Sky", "Bounds", "Roofs", "Items", "Wet", "Clutter" });
+            BeginClutter();
             Shell(Child(root, "Shell"));
             Fixtures(Child(root, "Fixtures"));
             Lamps(Child(root, "Lamps"));
@@ -75,6 +76,7 @@ namespace HalfAware.EditorTools
             Market(Child(root, "Market"));
             Boards(Child(root, "Boards"));
             Litter(Child(root, "Litter"));
+            Dress(Child(root, "Clutter"));
             Crowd(Child(root, "Crowd"));
             Backdrop(Child(root, "Backdrop"));
             Sky(Child(root, "Sky"));
@@ -352,7 +354,9 @@ namespace HalfAware.EditorTools
             foreach (var o in openings)
             {
                 Reveal(stone, wx, back, o);
-                glow.Pick(rng, 0.40).FaceX(back, o.x, o.y, o.z, o.w, inward);
+                var pane = glow.Pick(rng, 0.40);
+                pane.FaceX(back, o.x, o.y, o.z, o.w, inward);
+                if (pane != glass) UpperRoom(0, back, inward, o);
                 stone.Box(new Vector3(wx + inward * 0.06f, o.z - 0.07f, (o.x + o.y) * 0.5f),
                     new Vector3(0.13f, 0.09f, o.y - o.x + 0.24f));
                 stone.Box(new Vector3(wx + inward * 0.04f, o.w + 0.09f, (o.x + o.y) * 0.5f),
@@ -365,8 +369,16 @@ namespace HalfAware.EditorTools
                 // 店の戸口。ここを塞がないと壁に穴が空いたままになる
                 Doorway(stone, metal, wx, back, new Vector4(z1 - 1.25f, z1 - 0.35f, 0f, shopY1 - 0.15f), inward);
             }
-            else if (u.ground == 1) Shutter(metal, wx, z0, z1, inward);
-            else Doorway(stone, metal, wx, back, holes[0], inward);
+            else if (u.ground == 1)
+            {
+                Shutter(metal, wx, z0, z1, inward);
+                ShutterArt(wx, z0, z1, inward);
+            }
+            else
+            {
+                Doorway(stone, metal, wx, back, holes[0], inward);
+                BlankFront(wx, z0, z1, inward);
+            }
 
             stone.Box(new Vector3(wx + inward * 0.11f, u.height * 0.5f, u.z0 + pil * 0.5f),
                 new Vector3(0.22f, u.height, pil));
@@ -464,8 +476,11 @@ namespace HalfAware.EditorTools
             var gz0 = z0 + 0.35f;
             var gz1 = z1 - 1.55f;
             Reveal(stone, wx, back, new Vector4(gz0, gz1, y0, y1));
-            warm.FaceX(back, gz0, gz1, y0, y1, inward);
-            Behind(dark, 0, back, inward, gz0 + 0.2f, gz1 - 0.2f, y0, y1, rng);
+            // 灯りの面は部屋の奥へ下げる。路面の映り込みがこの面を拾う
+            const float deep = 0.86f;
+            warm.FaceX(wx - inward * deep, gz0, gz1, y0, y1, inward);
+            Behind(spare, 0, back, inward, gz0 + 0.2f, gz1 - 0.2f, y0, y1, rng);
+            ShopStreet(wx, z0, z1, gz0, gz1, y0, y1, inward, deep);
             for (var z = gz0 + 1.2f; z < gz1 - 0.2f; z += 1.2f)
                 metal.Box(new Vector3(wx + inward * 0.12f, (y0 + y1) * 0.5f, z), new Vector3(0.12f, y1 - y0, 0.07f));
             metal.Box(new Vector3(wx + inward * 0.12f, y0, (gz0 + gz1) * 0.5f), new Vector3(0.16f, 0.12f, gz1 - gz0));
@@ -677,10 +692,14 @@ namespace HalfAware.EditorTools
                     for (var i = 0; i < pile; i++)
                     {
                         var w = (float)(0.42 + rng.NextDouble() * 0.28);
-                        b.Box(new Vector3(wx - side * (float)(rng.NextDouble() * 0.3), KerbRise + w * 0.5f + i * w * 0.9f,
+                        spare.Box(new Vector3(wx - side * (float)(rng.NextDouble() * 0.3), KerbRise + w * 0.5f + i * w * 0.9f,
                                 z + (float)(rng.NextDouble() - 0.5) * 0.8f),
                             new Vector3(w, w, w));
                     }
+                    var heap = new Vector3(wx, KerbRise, z);
+                    if (Claimed(heap, 0.4f)) continue;
+                    Prop(heap, -side, Local(heap));
+                    Claim(heap, 0.35f);
                 }
             }
         }
@@ -1195,6 +1214,53 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>
+        /// 立っている人を、歩く人の道筋から 0.85 m の外へずらす。人の順は変えない（歩く人は順の番号で選ぶため）。
+        /// 物にもほかの人にも重ならない所が 1.2 m の内に無ければ、そのまま立たせる
+        /// </summary>
+        static void StepAside(List<BuildAlleyCrowd.Place> places, List<BuildAlleyCrowd.Walk> walks)
+        {
+            const float gap = 0.85f;
+            for (var i = 0; i < places.Count; i++)
+            {
+                var p = places[i];
+                if (p.pose == BuildAlleyCrowd.Pose.Sit || p.pose == BuildAlleyCrowd.Pose.SitChair) continue;
+                if (walks.FindIndex(w => w.place == i) >= 0 || OffPaths(p.at, walks) >= gap) continue;
+                var found = false;
+                for (var far = 0.2f; far <= 1.2f && !found; far += 0.2f)
+                    for (var k = 0; k < 16 && !found; k++)
+                    {
+                        var at = p.at + Quaternion.Euler(0f, k * 22.5f, 0f) * new Vector3(0f, 0f, far);
+                        if (OffPaths(at, walks) < gap) continue;
+                        var clear = true;
+                        foreach (var t in Taken)
+                        {
+                            // 自分の場所取りは見ない
+                            if (new Vector2(t.x - p.at.x, t.y - p.at.z).magnitude < 0.05f) continue;
+                            if (new Vector2(t.x - at.x, t.y - at.z).magnitude < t.z + 0.28f) { clear = false; break; }
+                        }
+                        for (var j = 0; j < places.Count && clear; j++)
+                            if (j != i && new Vector2(places[j].at.x - at.x, places[j].at.z - at.z).magnitude < 0.6f) clear = false;
+                        if (!clear || Physics.CheckSphere(at + Vector3.up * 0.9f, 0.28f)) continue;
+                        p.at = at;
+                        places[i] = p;
+                        found = true;
+                    }
+            }
+        }
+
+        static float OffPaths(Vector3 at, List<BuildAlleyCrowd.Walk> walks)
+        {
+            var best = float.MaxValue;
+            var one = new List<Vector3> { at };
+            foreach (var w in walks)
+            {
+                Vector3 near;
+                best = Mathf.Min(best, BuildAlleyCrowd.Clearance(w, one, out near));
+            }
+            return best;
+        }
+
+        /// <summary>
         /// 置き場所を Rocketbox の人の置き方へ移して、群衆を組む（<see cref="BuildAlleyCrowd.Build"/>）。
         /// 姿勢の番号は近い形へ移す。壁にもたれる形は無いので、壁ぎわでは手首の端末を見るか腕を組むか片脚に預ける。
         /// 「手を後ろ」（3）も手首の端末を見る形にする（手を後ろで組む形は外した。<see cref="BuildAlleyCrowd.Pose.Wrist"/>）。
@@ -1231,6 +1297,7 @@ namespace HalfAware.EditorTools
             var sb = new System.Text.StringBuilder();
             var walks = Walks();
             // 道筋が、焼いた形のまま立っている人にどれだけ寄るか（歩く人に替えた人の元の置き場は見ない）
+            StepAside(places, walks);
             var standing = new List<Vector3>();
             for (var i = 0; i < places.Count; i++)
                 if (walks.FindIndex(w => w.place == i) < 0) standing.Add(places[i].at);
@@ -1569,10 +1636,10 @@ namespace HalfAware.EditorTools
                     if (side < 0 && z > LaneZ - 2.2f && z < LaneZ + 2.2f) continue;
                     var roll = rng.NextDouble();
                     var x = wall - side * (float)(rng.NextDouble() * 0.7);
-                    if (roll < 0.30) { Sacks(sack, new Vector3(x, KerbRise, z), rng); Occupy(x, z, 0.75f); }
-                    else if (roll < 0.46) { Carton(board, new Vector3(x, KerbRise, z), side, rng); Occupy(x, z, 0.55f); }
-                    else if (roll < 0.60) { Pallets(board, new Vector3(x, KerbRise, z), rng); Occupy(x, z, 0.6f); }
-                    else if (roll < 0.72) { Bin(metal, sack, new Vector3(x, KerbRise, z), rng); Occupy(x, z, 0.85f); }
+                    if (roll < 0.30) { LitterSacks(new Vector3(x, KerbRise, z), rng); Occupy(x, z, 0.75f); }
+                    else if (roll < 0.46) { LitterCartons(new Vector3(x, KerbRise, z), side, rng); Occupy(x, z, 0.55f); }
+                    else if (roll < 0.60) { LitterPallets(new Vector3(x, KerbRise, z), rng); Occupy(x, z, 0.6f); }
+                    else if (roll < 0.72) { LitterBin(new Vector3(x, KerbRise, z), rng); Occupy(x, z, 0.85f); }
                     else if (roll < 0.86) Scatter(board, new Vector3(x, KerbRise, z), 1.5f, rng);
                     else { Pipes(metal, new Vector3(x, KerbRise, z), side, rng); Occupy(x, z, 0.45f); }
                 }
@@ -1599,8 +1666,8 @@ namespace HalfAware.EditorTools
                     if (Mathf.Abs(z - LaneZ) < AisleHalf + 0.30f) continue;
                     if (AtDoor(x, z, DoorClear)) continue;
                     var roll = rng.NextDouble();
-                    if (roll < 0.34) { Sacks(sack, new Vector3(x, 0.02f, z), rng); Occupy(x, z, 0.7f); }
-                    else if (roll < 0.62) { Pallets(board, new Vector3(x, 0.02f, z), rng); Occupy(x, z, 0.6f); }
+                    if (roll < 0.34) { LitterSacks(new Vector3(x, 0.02f, z), rng); Occupy(x, z, 0.7f); }
+                    else if (roll < 0.62) { LitterPallets(new Vector3(x, 0.02f, z), rng); Occupy(x, z, 0.6f); }
                     else Scatter(board, new Vector3(x, 0.02f, z), 1.3f, rng);
                 }
             }
@@ -2924,7 +2991,9 @@ namespace HalfAware.EditorTools
             foreach (var o in holes)
             {
                 Reveal(stone, wx, back, o);
-                glow.Pick(rng, 0.34).FaceX(back, o.x, o.y, o.z, o.w, inward);
+                var pane = glow.Pick(rng, 0.34);
+                pane.FaceX(back, o.x, o.y, o.z, o.w, inward);
+                if (pane != glass) UpperRoom(0, back, inward, o);
                 stone.Box(new Vector3(wx + inward * 0.07f, o.z - 0.08f, (o.x + o.y) * 0.5f),
                     new Vector3(0.16f, 0.10f, o.y - o.x + 0.26f));
                 // 物干し。窓から窓へ渡した紐と布
@@ -2975,7 +3044,9 @@ namespace HalfAware.EditorTools
                 stone.FaceX(o.y, y0, y1, o.z, o.w, 1);
                 stone.FaceY(o.w, o.x, o.y, y0, y1, -1);
                 stone.FaceY(o.z, o.x, o.y, y0, y1, 1);
-                glow.Pick(rng, 0.34).FaceZ(back, o.x, o.y, o.z, o.w, inward);
+                var pane = glow.Pick(rng, 0.34);
+                pane.FaceZ(back, o.x, o.y, o.z, o.w, inward);
+                if (pane != glass) UpperRoom(2, back, inward, o);
                 stone.Box(new Vector3((o.x + o.y) * 0.5f, o.z - 0.08f, wz + inward * 0.07f),
                     new Vector3(o.y - o.x + 0.26f, 0.10f, 0.16f));
             }
@@ -3004,6 +3075,7 @@ namespace HalfAware.EditorTools
             var banks = new Bank[GoodsTint.Length];
             for (var i = 0; i < banks.Length; i++) banks[i] = new Bank { Texel = 6f };
             var rng = new System.Random(8899);
+            var dressed = 0;
             var market = GameObject.Find("Alley/Market");
             if (market == null) return;
             foreach (Transform stall in market.transform)
@@ -3012,6 +3084,8 @@ namespace HalfAware.EditorTools
                 if (body == null) continue;
                 // 自分の露店の卓は他より広い。同じ密度になるよう数を増やす
                 var mine = stall.name == "MyStall";
+                // ほかの露店は絵の付いた品で組む。自分の露店の品は、卓の上の対象との間合いを詰めてあるので触らない
+                if (!mine) StallWares(body, dressed++);
                 var rot = Quaternion.Euler(0f, body.localEulerAngles.y, 0f);
                 var at = body.localPosition;
                 var top = 0.81f;
@@ -3019,6 +3093,7 @@ namespace HalfAware.EditorTools
                 for (var i = 0; i < n; i++)
                 {
                     var b = banks[rng.Next(banks.Length)];
+                    if (!mine) b = spare;
                     var local = mine
                         ? new Vector3((float)(rng.NextDouble() - 0.5) * 2.1f, 0f,
                             (float)(rng.NextDouble() - 0.5) * 0.66f - 0.38f)
@@ -3049,6 +3124,7 @@ namespace HalfAware.EditorTools
                 for (var i = 0; i < hang; i++)
                 {
                     var b = banks[rng.Next(banks.Length)];
+                    if (!mine) b = spare;
                     var len = (float)(0.28 + rng.NextDouble() * 0.45);
                     var p = at + rot * new Vector3((float)(rng.NextDouble() - 0.5) * 1.8f, 0f, -0.95f);
                     b.Box(p + new Vector3(0f, 2.0f - len * 0.5f, 0f), new Vector3(0.11f, len, 0.11f),
@@ -3204,7 +3280,8 @@ namespace HalfAware.EditorTools
             var inside = new System.Random(4141);
             var bistro = glow.Lit(10);         // ビストロの中はタングステン。面が広いので暗め
             bistro.FaceX(wx + 0.30f, gz0, gz1, 0.55f, 2.85f, 1);
-            Behind(glass, 0, wx + 0.30f, 1, gz0 + 0.25f, gz1 - 0.25f, 0.55f, 2.85f, inside);
+            Behind(spare, 0, wx + 0.30f, 1, gz0 + 0.25f, gz1 - 0.25f, 0.55f, 2.85f, inside);
+            ShopRoom(0, wx + 0.30f, 1, gz0, gz1, 0.55f, 2.85f, 0f, 4);
             // 桟。縦だけだと硝子が一枚板に見えるので、横も入れる
             for (var y = 1.35f; y < 2.8f; y += 0.72f)
                 metal.Box(new Vector3(wx + 0.26f, y, (gz0 + gz1) * 0.5f), new Vector3(0.11f, 0.07f, gz1 - gz0));
@@ -3222,7 +3299,8 @@ namespace HalfAware.EditorTools
             timber.Box(new Vector3(wx + 0.16f, 1.10f, tz1 + 1.35f), new Vector3(0.20f, 2.2f, 1.1f));
             metal.Box(new Vector3(wx + 0.30f, 1.05f, tz1 + 1.05f), new Vector3(0.08f, 0.3f, 0.06f));
             bistro.FaceX(wx + 0.30f, tz1 + 2.1f, tz1 + 2.9f, 0.9f, 2.4f, 1);
-            Behind(glass, 0, wx + 0.30f, 1, tz1 + 2.2f, tz1 + 2.8f, 0.9f, 2.4f, inside);
+            Behind(spare, 0, wx + 0.30f, 1, tz1 + 2.2f, tz1 + 2.8f, 0.9f, 2.4f, inside);
+            ShopRoom(0, wx + 0.30f, 1, tz1 + 2.1f, tz1 + 2.9f, 0.9f, 2.4f, 0f, 7);
             // 品書きの黒板。扉の脇に立てかける
             timber.Box(new Vector3(wx + 0.72f, 0.62f, tz1 + 2.25f), new Vector3(0.09f, 1.2f, 0.7f),
                 Quaternion.Euler(0f, 0f, 9f));
@@ -3241,7 +3319,8 @@ namespace HalfAware.EditorTools
                 for (var i = -1; i <= 1; i += 2)
                     stone.Box(new Vector3(x + i * 1.05f, 1.45f, sz + 0.24f), new Vector3(0.28f, 2.9f, 0.48f));
                 glow.Lit(12).FaceZ(sz + 0.40f, x - 0.85f, x + 0.85f, 0.55f, 2.7f, 1);
-                Behind(glass, 2, sz + 0.40f, 1, x - 0.78f, x + 0.78f, 0.55f, 2.7f, inside);
+                Behind(spare, 2, sz + 0.40f, 1, x - 0.78f, x + 0.78f, 0.55f, 2.7f, inside);
+                ShopRoom(2, sz + 0.40f, 1, x - 0.85f, x + 0.85f, 0.55f, 2.7f, 0f, 4);
                 for (var i = -1; i <= 1; i += 2)
                     metal.Box(new Vector3(x + i * 0.42f, 1.62f, sz + 0.36f), new Vector3(0.09f, 2.15f, 0.13f));
                 metal.Box(new Vector3(x, 1.62f, sz + 0.36f), new Vector3(1.7f, 0.09f, 0.13f));
@@ -3282,7 +3361,8 @@ namespace HalfAware.EditorTools
             var rx1 = RestaurantEast;
             var rc = (rx0 + rx1) * 0.5f;
             inn.FaceZ(nz - 0.34f, rx0 + 0.4f, rx1 - 1.9f, 0.62f, 2.95f, -1);
-            Behind(glass, 2, nz - 0.34f, -1, rx0 + 0.6f, rx1 - 2.1f, 0.62f, 2.95f, inside);
+            Behind(spare, 2, nz - 0.34f, -1, rx0 + 0.6f, rx1 - 2.1f, 0.62f, 2.95f, inside);
+            ShopRoom(2, nz - 0.34f, -1, rx0 + 0.4f, rx1 - 1.9f, 0.62f, 2.95f, 0f, 0);
             // 桟の横木
             for (var y = 1.35f; y < 2.9f; y += 0.74f)
                 metal.Box(new Vector3((rx0 + rx1 - 1.5f) * 0.5f, y, nz - 0.30f),

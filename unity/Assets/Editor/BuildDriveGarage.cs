@@ -107,6 +107,7 @@ namespace HalfAware.EditorTools
             Controls(parent);
             SideDoor(parent);
             Racks(parent);
+            GarageClutter(parent);
             Lamps(parent);
         }
 
@@ -932,19 +933,6 @@ namespace HalfAware.EditorTools
             foreach (var y in new[] { 0.42f, 1.06f, 1.70f })
                 metal.Box(new Vector3((from + to) * 0.5f, y, wall + 0.51f),
                     new Vector3(to - from + 0.10f, 0.035f, 0.500f));
-            // 棚に載っている物。箱を無造作に。大きさをばらけさせるだけで散らかって見える
-            var rnd = new System.Random(4421);
-            for (var i = 0; i < 11; i++)
-            {
-                var x = Mathf.Lerp(from + 0.2f, to - 0.2f, (float)rnd.NextDouble());
-                var shelf = new[] { 0.42f, 1.06f, 1.70f }[rnd.Next(3)];
-                var w = 0.18f + (float)rnd.NextDouble() * 0.22f;
-                var h = 0.14f + (float)rnd.NextDouble() * 0.20f;
-                dark.Box(new Vector3(x, shelf + 0.018f + h * 0.5f, wall + 0.51f + (float)(rnd.NextDouble() - 0.5) * 0.12f),
-                    new Vector3(w, h, 0.26f + (float)rnd.NextDouble() * 0.12f),
-                    Quaternion.Euler(0f, (float)(rnd.NextDouble() - 0.5) * 22f, 0f));
-            }
-
             // 油の缶。二つ並べて立てる
             for (var i = 0; i < 2; i++)
             {

@@ -106,6 +106,7 @@ namespace HalfAware.EditorTools
             Allotment(banks);
             // 家並みの花の縁の下の土を入れ物へ足すので、焼く前に植える
             LanePlants(Child(root, "LanePlants"), banks);
+            Wilds(banks);
             banks.Emit(Child(root, "Built"), "Village");
             Plants(Child(root, "Plants"));
             MergePlants(root);
@@ -297,7 +298,7 @@ namespace HalfAware.EditorTools
         /// <summary>芝の路肩と周りの庭の芝と牧草地。地面の絵の芝と揃えた色</summary>
         static Material VergeMat()
         {
-            return Paint("VillageVerge", new Color(0.27f, 0.34f, 0.15f), 0.03f);
+            return Pictured("VillageVerge", "VillageTurf.png", Color.white, 0.03f);
         }
 
         // ---- 空と時刻 -----------------------------------------------------------------------
@@ -508,6 +509,8 @@ namespace HalfAware.EditorTools
             public readonly Bank Hedge = new Bank { Texel = 1f };
             public readonly Bank Boards = new Bank { Texel = 1f };
             public readonly Bank Paint = new Bank { Texel = 0.5f };
+            /// <summary>白く塗った鉄。格子戸の柱と飾り、卓、椅子</summary>
+            public readonly Bank WhiteIron = new Bank { Texel = 0.5f };
             public readonly Bank Door = new Bank { Texel = 0.5f };
             public readonly Bank Iron = new Bank { Texel = 0.5f };
             public readonly Bank Dark = new Bank { Texel = 0.5f };
@@ -528,6 +531,10 @@ namespace HalfAware.EditorTools
             public readonly Bank Yew = new Bank { Texel = 1f };
             public readonly Bank Beech = new Bank { Texel = 1f };
             public readonly Bank Privet = new Bank { Texel = 1f };
+            /// <summary>野の草と生け垣の葉の札（BuildVillageWild）。細かいので影を落とさない</summary>
+            public readonly Bank Leaf = WildBank();
+            /// <summary>大きな木の枝先の札。路地へ木の影を落とす</summary>
+            public readonly Bank Canopy = WildBank();
 
             /// <summary>
             /// 焼いて置く。**平らな物と窓の奥は影を落とさない。** 影は日の側からもう一度描くので、
@@ -539,11 +546,12 @@ namespace HalfAware.EditorTools
                 BuildVillage.Emit(parent, prefix + "Stone", Stone, StoneMat(), false);
                 BuildVillage.Emit(parent, prefix + "Dressed", Dressed, Paint("VillageDressed", new Color(0.70f, 0.65f, 0.55f), 0.06f), false);
                 BuildVillage.Emit(parent, prefix + "Slate", Slate, Whitened(Pictured("VillageSlate", "VillageSlate.png", Color.white, 0.10f)), false);
-                NoShadow(BuildVillage.Emit(parent, prefix + "Brick", Brick, Pictured("VillageBrick", "VillageBrick.png", Color.white, 0.06f), false));
+                NoShadow(BuildVillage.Emit(parent, prefix + "Brick", Brick, Pictured("VillageBrick", "VillageBrick.png", new Color(1.30f, 1.20f, 1.08f), 0.06f), false));
                 NoShadow(BuildVillage.Emit(parent, prefix + "Flag", Flag, Pictured("VillageFlag", "VillageFlag.png", new Color(1.0f, 0.94f, 0.84f), 0.08f), false));
                 BuildVillage.Emit(parent, prefix + "Hedge", Hedge, Pictured("VillageHedge", "VillageHedge.png", Color.white, 0.04f), false);
                 BuildVillage.Emit(parent, prefix + "Boards", Boards, Pictured("VillageBoards", "VillageBoards.png", Color.white, 0.05f), false);
                 BuildVillage.Emit(parent, prefix + "Paint", Paint, PaintMat(), false);
+                BuildVillage.Emit(parent, prefix + "WhiteIron", WhiteIron, WhiteIronMat(), false);
                 BuildVillage.Emit(parent, prefix + "Door", Door, DoorMat(), false);
                 BuildVillage.Emit(parent, prefix + "Iron", Iron, IronMat(), false);
                 NoShadow(BuildVillage.Emit(parent, prefix + "Dark", Dark, DarkMat(), false));
@@ -558,6 +566,8 @@ namespace HalfAware.EditorTools
                 BuildVillage.Emit(parent, prefix + "Yew", Yew, Pictured("VillageYew", "VillageHedge.png", new Color(0.56f, 0.66f, 0.60f), 0.06f), false);
                 BuildVillage.Emit(parent, prefix + "Beech", Beech, Pictured("VillageBeech", "VillageHedge.png", new Color(1.10f, 1.06f, 0.74f), 0.04f), false);
                 BuildVillage.Emit(parent, prefix + "Privet", Privet, Pictured("VillagePrivet", "VillageHedge.png", new Color(1.02f, 1.14f, 0.88f), 0.08f), false);
+                NoShadow(BuildVillage.Emit(parent, prefix + "Leaf", Leaf, MeadowMat(false), false));
+                BuildVillage.Emit(parent, prefix + "Canopy", Canopy, MeadowMat(true), false);
             }
         }
 
@@ -566,6 +576,8 @@ namespace HalfAware.EditorTools
         /// <summary>白く塗った木と鉄。格子戸・アーチ・東屋・温室の枠・窓枠・パラソル</summary>
         static Material PaintMat() { return Paint("VillagePaint", new Color(0.86f, 0.85f, 0.81f), 0.18f); }
         /// <summary>戸の色。くすんだ緑</summary>
+        /// <summary>白く塗った鉄。木の白より少し冷たく、艶を持たせる</summary>
+        static Material WhiteIronMat() { return Paint("VillageWhiteIron", new Color(0.80f, 0.82f, 0.82f), 0.55f); }
         static Material DoorMat() { return Paint("VillageDoor", new Color(0.30f, 0.39f, 0.33f), 0.22f); }
         static Material IronMat() { return Paint("VillageIron", new Color(0.05f, 0.05f, 0.055f), 0.35f); }
         /// <summary>窓の奥と戸口の奥。室内の暗がり</summary>

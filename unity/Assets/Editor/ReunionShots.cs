@@ -177,6 +177,8 @@ namespace HalfAware.EditorTools
         static string Mirror()
         {
             EditorSceneManager.OpenScene(RoomPath, OpenSceneMode.Single);
+            // 顔が大きく写る絵では、再生中と同じく接地の影を切る（撮影では ContactShade が動かない）
+            ContactShade.Put(0f);
             var reflection = Object.FindFirstObjectByType<TerminalReflection>(FindObjectsInactive.Include);
             var seat = Object.FindFirstObjectByType<TerminalSeat>(FindObjectsInactive.Include);
             var player = Object.FindFirstObjectByType<PlayerController>(FindObjectsInactive.Include);
@@ -249,6 +251,8 @@ namespace HalfAware.EditorTools
         static string Twin()
         {
             EditorSceneManager.OpenScene(BuildVillage.ScenePath, OpenSceneMode.Single);
+            // 顔が大きく写る絵では、再生中と同じく接地の影を切る（撮影では ContactShade が動かない）
+            ContactShade.Put(0f);
             var d = Object.FindFirstObjectByType<ReunionDirector>(FindObjectsInactive.Include);
             if (d == null) return "(b) 村に場面 10 の進行が無い";
             var so = new SerializedObject(d);

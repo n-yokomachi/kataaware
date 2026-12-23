@@ -95,6 +95,9 @@ namespace HalfAware.EditorTools
             sun.shadows = LightShadows.Soft;
             BuildDive.Lamp(parent, "Fill", LightType.Directional, new Vector3(0f, 20f, 0f),
                 new Vector3(40f, 70f, 0f), new Color(0.70f, 0.78f, 0.95f), 0.55f, 10f);
+            // 北の空の照り返し。北を向いた家の裏の壁（場面 10 の片割れの背景）の石の目地と窓を読めるようにする
+            BuildDive.Lamp(parent, "NorthFill", LightType.Directional, new Vector3(0f, 20f, 0f),
+                new Vector3(22f, 190f, 0f), new Color(0.74f, 0.80f, 0.92f), 0.42f, 10f);
         }
 
         static PlaceSky MorningSky(Transform lights)
