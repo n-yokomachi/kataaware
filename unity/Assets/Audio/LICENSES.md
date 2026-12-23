@@ -185,6 +185,10 @@ WebGL 書き出しなので、走行の輪と雨とエンジンは取り込み�
 止まる音が鳴り終わって 0.6 秒おいて `CarDoorShut`、その 2 秒後に村へ切り替える。暗転は挟まない。
 秒数はどれも `DriveDirector` の「村へ」の値で、仮置き。取り込みはイグニッションと同じく単発の既定（Decompress On Load、Vorbis 品質 100%）のまま。
 
+**場面8の仮眠**は新しい素材を使わない。瞼が落ち始めた所から`Breathing`（場面1の冒頭の呼吸と同じ輪）を寝息として鳴らす。朝の道へ入れ替えた所から`VillageMorning`（場面9の朝の村と同じ輪）を鳥の声として鳴らす。
+どちらも`Resources`の`SoundCue`（`DriveBreath`と`DriveDawn`）から読む。音源は`DriveSound`が実行時に作る。
+仮眠の前に車を停める所は`CarStopHandbrake`の6.6秒から先を鳴らす（`DriveSound.Handbrake`）。覚めた後にエンジンを掛け直す所は`Ignition`の3.85秒から先を鳴らす（`DriveSound.Restart`）。
+
 **どの景色で未舗装を鳴らすかは `DriveBand.gravel`、雨は `DriveBand.rain` が決める。** `rough`（揺れ幅）から
 割り出さない。明け方の丘陵は所々荒れていて `rough` が 1.6 あるが、道そのものは舗装されている。
 - 雨は `RainLoop`。プレイヤーの頭上で輪にして流し、`RainCover` が屋根の下で音量を 35% まで絞る
