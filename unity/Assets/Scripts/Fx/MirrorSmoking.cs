@@ -99,13 +99,14 @@ namespace HalfAware
         const float DragGlow = 2.2f;
 
         // ---- 煙草の先から立つ一筋
-        const float WispRate = 30f;
+        /// <summary>粒を出す数。毎秒。隣の粒と重なって切れ目の無い筋に見えるだけ出す（<see cref="SmokePuffs"/> の一筋と同じ考え）</summary>
+        const float WispRate = 60f;
         const float WispRise = 0.11f;
         const float WispLife = 2.8f;
         /// <summary>出る所の粒の大きさ（m）と、寿命の終わりの太り方（倍）</summary>
         const float WispSize = 0.015f;
         const float WispSpread = 6f;
-        const float WispAlpha = 0.85f;
+        const float WispAlpha = 0.61f;
         /// <summary>流れ（体の右・前へ。m/秒）。顔の前を、体の左（ほくろの側）へゆっくり寄る</summary>
         static readonly Vector2 WispDrift = new Vector2(-0.018f, 0.004f);
 
@@ -388,11 +389,11 @@ namespace HalfAware
             wisp = Make("MirrorWisp", tip != null ? tip : transform, 41);
             {
                 var main = wisp.main;
-                main.startLifetime = new ParticleSystem.MinMaxCurve(WispLife * 0.85f, WispLife * 1.15f);
-                main.startSize = new ParticleSystem.MinMaxCurve(WispSize * WispSpread * 0.8f, WispSize * WispSpread * 1.2f);
+                main.startLifetime = new ParticleSystem.MinMaxCurve(WispLife * 0.97f, WispLife * 1.03f);
+                main.startSize = new ParticleSystem.MinMaxCurve(WispSize * WispSpread * 0.94f, WispSize * WispSpread * 1.06f);
                 main.startColor = new ParticleSystem.MinMaxGradient(
-                    new Color(0.90f, 0.89f, 0.87f, WispAlpha), new Color(0.84f, 0.83f, 0.81f, WispAlpha * 0.8f));
-                main.maxParticles = 150;
+                    new Color(0.90f, 0.89f, 0.87f, WispAlpha), new Color(0.84f, 0.83f, 0.81f, WispAlpha * 0.9f));
+                main.maxParticles = 240;
                 var emission = wisp.emission;
                 emission.rateOverTime = WispRate;
                 var shape = wisp.shape;
@@ -402,9 +403,9 @@ namespace HalfAware
                 var velocity = wisp.velocityOverLifetime;
                 velocity.enabled = true;
                 velocity.space = ParticleSystemSimulationSpace.World;
-                velocity.x = new ParticleSystem.MinMaxCurve(-0.005f, 0.005f);
-                velocity.y = new ParticleSystem.MinMaxCurve(WispRise * 0.85f, WispRise * 1.15f);
-                velocity.z = new ParticleSystem.MinMaxCurve(-0.005f, 0.005f);
+                velocity.x = new ParticleSystem.MinMaxCurve(-0.002f, 0.002f);
+                velocity.y = new ParticleSystem.MinMaxCurve(WispRise, WispRise);
+                velocity.z = new ParticleSystem.MinMaxCurve(-0.002f, 0.002f);
                 var noise = wisp.noise;
                 noise.enabled = true;
                 noise.strength = new ParticleSystem.MinMaxCurve(0.05f, AnimationCurve.EaseInOut(0f, 0.05f, 1f, 1f));
