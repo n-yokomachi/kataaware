@@ -27,7 +27,14 @@ namespace HalfAware
 
         readonly List<IInteractable> items = new List<IInteractable>();
         readonly List<GameObject> pins = new List<GameObject>();
+        readonly List<Material> coats = new List<Material>();
         Camera eye;
+
+        /// <summary>
+        /// ピンを描く順。接地の影（<see cref="ContactShade"/>）は不透明な物（2500 まで）を描き終えた画面に掛かるので、
+        /// その後に描く。影の前に描くと、印のはずのピンの縁が黒ずむ
+        /// </summary>
+        const int AfterShade = 2501;
 
         void Start()
         {
@@ -37,6 +44,13 @@ namespace HalfAware
                 return;
             }
             pin.SetActive(false);
+            foreach (var r in pin.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r.sharedMaterial == null) continue;
+                var coat = new Material(r.sharedMaterial) { renderQueue = AfterShade };
+                r.sharedMaterial = coat;
+                coats.Add(coat);
+            }
             foreach (var item in FindObjectsByType<Interactable>(FindObjectsInactive.Include, FindObjectsSortMode.InstanceID))
             {
                 items.Add(item);
@@ -46,6 +60,11 @@ namespace HalfAware
                 pins.Add(made);
             }
             eye = Camera.main;
+        }
+
+        void OnDestroy()
+        {
+            foreach (var coat in coats) Destroy(coat);
         }
 
         void LateUpdate()

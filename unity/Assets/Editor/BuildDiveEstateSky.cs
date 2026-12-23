@@ -48,6 +48,10 @@ namespace HalfAware.EditorTools
 
         /// <summary>地面の照り返しの色。乾いたコンクリートと土。sRGB</summary>
         static readonly Color EstateBounce = new Color(0.52f, 0.44f, 0.34f);
+        /// <summary>
+        /// 環境光の倍率。1 では、デッキの下と日陰の外壁が真っ黒につぶれて、煉瓦も窓枠も見えない
+        /// </summary>
+        const float EstateAmbientGain = 1.9f;
 
         /// <summary>
         /// 団地の空の見え方。<paramref name="sun"/> は日へ向かう向き（影を落とす灯りの逆）。
@@ -98,7 +102,7 @@ namespace HalfAware.EditorTools
         static PlaceSky EstatePlaceSky(Transform place)
         {
             return PaintedSky(place, "Morning", EstateSkyLook(EstateSunward(place)), EstateHorizon, EstateHazeDensity,
-                EstateBounce, 1f, EstateSkyPath, EstateSkyMatPath);
+                EstateBounce, EstateAmbientGain, EstateSkyPath, EstateSkyMatPath);
         }
     }
 }

@@ -3801,10 +3801,12 @@ namespace HalfAware.EditorTools
             Board(parent, "SignYardName.Lane", "SignYardName",
                 new Vector3(LaneWest + 0.7f, 2.9f, LaneZ - LaneHalf + 0.06f), Vector3.forward, new Vector2(1.9f, 0.6f));
             // 露店の看板。1.6 くらいに下げると、売り手の側に回ったときに
-            // 板の背が目の高さに来て、買い手も卓も見えなくなる。頭の上へ吊る
+            // 板の背が目の高さに来て、買い手も卓も見えなくなる。頭の上へ吊る。
+            // 売り手の目（1.6 m）から下の縁をかすめる線は、買い手の立つ所で縁より 2 cm ほど上を通る。
+            // 下の縁が 1.77 m だと背の高い買い手（1.82 m）の髪から上が切れるので、1.90 m まで上げる
             var front = Quaternion.Euler(0f, MyStallYaw, 0f) * new Vector3(0f, 0f, -1f);
             Board(parent, "SignMemories", "SignMemories",
-                new Vector3(MyStallX, 2.14f, MyStallZ) + front * 1.12f, front, new Vector2(1.5f, 0.75f), back: "SignBack");
+                new Vector3(MyStallX, 2.275f, MyStallZ) + front * 1.12f, front, new Vector2(1.5f, 0.75f), back: "SignBack");
 
             StreetSigns(parent);
         }
