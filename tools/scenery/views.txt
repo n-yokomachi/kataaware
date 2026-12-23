@@ -1,0 +1,42 @@
+# 背景と小物を撮る目の位置。SceneryShots が読む。場面 名前 x y z 向き 俯き [e は村の夕方]
+Room room_back 1.5 1.6 -0.9 -12 4
+Room room_work 1.2 1.6 0.2 60 8
+Room room_east -1.5 1.6 0.8 95 4
+Room room_living -0.4 1.6 0.4 300 6
+Room room_kitchen -1.0 1.6 1.4 215 8
+Room room_south -2.6 1.6 2.4 150 6
+Room room_hall 0 1.6 -1.8 180 6
+Room room_hall_in 0 1.6 -4.5 0 4
+Alley alley_wide 0 1.7 -2.9 0 -14
+Alley alley_start 0 1.65 -2.9 0 4
+Alley alley_kerb_w -1.2 1.6 6 300 10
+Alley alley_kerb_e 1.2 1.6 12 60 10
+Alley alley_back 0 1.65 22 240 0
+Alley alley_lane 0 1.65 35.5 240 0
+Alley alley_yard -23 1.65 35.5 165 0
+Alley alley_yard2 -23 1.65 35.5 285 2
+Alley alley_stall -28 1.65 41 150 0
+Alley alley_stall2 -30 1.65 37 60 6
+Village v_arrive -76.08 1.6 0.07 97 3
+Village v_back -69.5 1.6 -0.6 262 3
+Village v_west -62 1.6 0.2 85 1
+Village v_lane -44 1.6 0.4 80 2
+Village v_mid -30 1.6 0.3 88 -4
+Village v_houseb -24 1.6 -1.2 40 0
+Village v_housed -20 1.6 1.0 140 2
+Village v_south -28.7 1.6 -1.2 190 1
+Village v_north -58 1.6 1.6 330 1
+Village v_front -3 1.6 -1.5 10 0
+Village v_church 2.5 1.6 1.6 90 -8
+Village v_gate -4.2 1.6 12.9 356 3
+Village v_terrace 1.2 1.7 17.8 352 6
+Village v_whole 3.4 1.7 19.6 325 6
+Village v_gazebo -1.3 1.6 27.4 322 5
+Village v_lawn 1.9 1.6 25.2 190 7
+Village v_east 0.5 1.6 26 60 5
+Village v_seated_e -1.66 1.25 17.95 18 2 e
+Village v_left_e -1.66 1.25 17.95 -50 6 e
+Village v_right_e -1.66 1.25 17.95 75 4 e
+Drive d_garage 4.1 1.7 -6.8 345 6
+Drive d_garage_w 0 1.7 0 270 4
+Drive d_garage_e 0 1.7 4 80 4
