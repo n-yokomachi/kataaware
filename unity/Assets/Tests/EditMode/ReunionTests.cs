@@ -371,11 +371,10 @@ namespace HalfAware.Tests
                 Assert.AreEqual(0, d.Page);
                 d.Step(0.6f, false);
                 Assert.IsTrue(d.CanAsk);
-                Assert.AreEqual(string.Empty, caption.text, "1度目の呼びかけでは出さない");
+                Assert.AreEqual(RowType.Named(Reunion.Row, 0), caption.text, "1度目の呼びかけでは名の所だけが空いている");
                 d.Step(0.1f, true);
                 d.Step(0.75f, false);
-                StringAssert.Contains(RowDrain.Hide, caption.text);
-                Assert.AreEqual(Reunion.Row, caption.text.Replace(RowDrain.Hide, string.Empty));
+                Assert.AreEqual(Reunion.Row, caption.text.Replace(RowDrain.Hide, string.Empty).Replace(RowDrain.Show, string.Empty));
                 d.Step(d.AskSeconds, false);
                 Assert.AreEqual(Reunion.Row, caption.text);
             }

@@ -1082,8 +1082,8 @@ namespace HalfAware
                 // 聞き返す時はこの字幕をEで送れないので送りの印を出さない
                 if (hud != null) hud.SetSubtitle(line, SubtitleKind.Line, !askAgain);
                 ConsoleLog.Said(line);
-                // 初めて呼ばれた時は名の入る鉤括弧だけを出す。場面 5・7 で最後に残る鉤括弧と、場面 1 の「利用者: 『 』」と同じ、空の名
-                if (caption != null) caption.text = askAgain ? RowType.Frame(Reunion.Row) : Reunion.Row;
+                // 初めて呼ばれた時は名の所だけが空いた行を出す。場面 5・7 で最後に残る鉤括弧と、場面 1 の「利用者: 『 』」と同じ、空の名
+                if (caption != null) caption.text = askAgain ? RowType.Named(Reunion.Row, 0) : Reunion.Row;
                 return;
             }
             if (CanClose)
@@ -1128,7 +1128,7 @@ namespace HalfAware
                 ConsoleLog.Said(Reunion.TwinSays);
             }
             var row = Reunion.Row;
-            var n = RowType.Shown(t, mouthSeconds, RowType.Letters(row));
+            var n = RowType.Shown(t, mouthSeconds, RowType.NameLength(row));
             if (n != rowShown)
             {
                 rowShown = n;
