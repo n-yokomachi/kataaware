@@ -26,6 +26,8 @@ namespace HalfAware.EditorTools
         static readonly List<Vector3> Claims = new List<Vector3>();
         /// <summary>店の窓と自動販売機から外へこぼれる光の置き場。灯りは <see cref="Shine"/> が付ける</summary>
         static List<Leak> leaks = new List<Leak>();
+        /// <summary>壁の貼り紙。看板の場所が決まった後の <see cref="Dress"/> で、看板に掛からない物だけを貼る。null の間はその場で貼る</summary>
+        static List<Paper> papers;
         static int shopSeen;
         static int shutterSeen;
 
@@ -36,6 +38,7 @@ namespace HalfAware.EditorTools
             spare = new Bank();
             Claims.Clear();
             leaks = new List<Leak>();
+            papers = new List<Paper>();
             shopSeen = 0;
             shutterSeen = 0;
         }
@@ -47,6 +50,7 @@ namespace HalfAware.EditorTools
             LaneWalls();
             YardWalls();
             YardLines();
+            Paste(parent.parent.Find("Boards"));
             // 荷は壁に寄せてあるので、人を遠ざける半径は荷の半分でよい。広く取ると通りの人が減る
             foreach (var c in Claims) Occupy(c.x, c.y, c.z * 0.5f);
             junk.Emit(parent, "Junk", JunkMat(), false, Generated);
@@ -71,15 +75,18 @@ namespace HalfAware.EditorTools
             var keep = junk;
             var keepShops = shops;
             var keepLeaks = leaks;
+            var keepPapers = papers;
             junk = lit;
             shops = glowing;
             leaks = spilt;
+            papers = null;
             try { draw(); }
             finally
             {
                 junk = keep;
                 shops = keepShops;
                 leaks = keepLeaks;
+                papers = keepPapers;
                 Claims.Clear();
             }
         }
@@ -527,10 +534,56 @@ namespace HalfAware.EditorTools
                 {
                     if (rng.NextDouble() < 0.28) continue;
                     var high = F(rng, 0.52f, 0.78f);
-                    Stuck(junk, at + along * a + Vector3.up * ((row - 0.5f) * 0.74f + F(rng, -0.07f, 0.07f)) + n * lift, n, Vector3.up,
-                        high * 0.74f, high, Uv(Junk.Poster0 + rng.Next(8)), F(rng, -4f, 4f));
+                    var paper = new Paper
+                    {
+                        at = at + along * a + Vector3.up * ((row - 0.5f) * 0.74f + F(rng, -0.07f, 0.07f)) + n * lift,
+                        n = n, high = high, uv = Uv(Junk.Poster0 + rng.Next(8)), roll = F(rng, -4f, 4f),
+                    };
+                    if (papers == null) paper.Draw(junk); else papers.Add(paper);
                     lift += 0.0015f;
                 }
+        }
+
+        /// <summary>貼り紙 1 枚。at は真ん中、n は表の向き</summary>
+        struct Paper
+        {
+            public Vector3 at;
+            public Vector3 n;
+            public float high;
+            public Rect uv;
+            public float roll;
+
+            public float Wide { get { return high * 0.74f; } }
+
+            public void Draw(Bank b) { Stuck(b, at, n, Vector3.up, Wide, high, uv, roll); }
+
+            /// <summary>紙の隅が板の厚みの中に入るか。見直し（CheckAlley の Buried）より少し厚く取る</summary>
+            public bool Bites(Transform board)
+            {
+                var up = Quaternion.AngleAxis(roll, n) * Vector3.up;
+                var right = Vector3.Cross(n, up) * (Wide * 0.5f);
+                up *= high * 0.5f;
+                foreach (var corner in new[] { at - right - up, at + right - up, at + right + up, at - right + up })
+                {
+                    var p = board.InverseTransformPoint(corner);
+                    if (Mathf.Abs(p.x) <= 0.5f && Mathf.Abs(p.y) <= 0.5f && Mathf.Abs(p.z * board.localScale.z) <= 0.08f) return true;
+                }
+                return false;
+            }
+        }
+
+        /// <summary>溜めた貼り紙を貼る。看板に食い込む紙は貼らない</summary>
+        static void Paste(Transform boards)
+        {
+            foreach (var paper in papers)
+            {
+                var bites = false;
+                if (boards != null)
+                    foreach (Transform board in boards)
+                        if (board.GetComponent<MeshRenderer>() != null && paper.Bites(board)) { bites = true; break; }
+                if (!bites) paper.Draw(junk);
+            }
+            papers = null;
         }
 
         internal static void Vending(Vector3 at, int inward, int which)

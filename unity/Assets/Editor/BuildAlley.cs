@@ -1215,7 +1215,7 @@ namespace HalfAware.EditorTools
 
         /// <summary>
         /// 立っている人を、歩く人の道筋から 0.85 m の外へずらす。人の順は変えない（歩く人は順の番号で選ぶため）。
-        /// 物にもほかの人にも重ならない所が 1.2 m の内に無ければ、そのまま立たせる
+        /// 物にもほかの人にも重ならない所が 2.4 m の内に無ければ、そのまま立たせる
         /// </summary>
         static void StepAside(List<BuildAlleyCrowd.Place> places, List<BuildAlleyCrowd.Walk> walks)
         {
@@ -1226,7 +1226,7 @@ namespace HalfAware.EditorTools
                 if (p.pose == BuildAlleyCrowd.Pose.Sit || p.pose == BuildAlleyCrowd.Pose.SitChair) continue;
                 if (walks.FindIndex(w => w.place == i) >= 0 || OffPaths(p.at, walks) >= gap) continue;
                 var found = false;
-                for (var far = 0.2f; far <= 1.2f && !found; far += 0.2f)
+                for (var far = 0.2f; far <= 2.41f && !found; far += 0.2f)
                     for (var k = 0; k < 16 && !found; k++)
                     {
                         var at = p.at + Quaternion.Euler(0f, k * 22.5f, 0f) * new Vector3(0f, 0f, far);
@@ -2605,13 +2605,14 @@ namespace HalfAware.EditorTools
 
             if (p.blade)
             {
-                // 突き出した看板は両面から読まれる。裏にもう 1 枚、左右を返して貼る
+                // 突き出した看板は両面から読まれる。裏にもう 1 枚、半回転させて貼る。
+                // 回すだけで裏からも正しく読める。さらに左右を返すと鏡文字になる
                 var back = GameObject.CreatePrimitive(PrimitiveType.Quad);
                 back.name = name + ".Back";
                 back.transform.SetParent(parent, false);
                 back.transform.localPosition = new Vector3(x, y, z - 0.03f);
                 back.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
-                back.transform.localScale = new Vector3(-wide, high, 1f);
+                back.transform.localScale = new Vector3(wide, high, 1f);
                 back.GetComponent<MeshRenderer>().sharedMaterial = NeonMat(p.texture, tex);
                 Object.DestroyImmediate(back.GetComponent<Collider>());
             }
@@ -2634,7 +2635,7 @@ namespace HalfAware.EditorTools
 
         /// <summary>
         /// 自分で光る看板のマテリアル。足し算で重ねるので、滲みが背景へそのまま乗る。
-        /// 裏からも見えるように面の切り落としは切ってある
+        /// 表の側だけを描く。両面を描くと、突き出した看板の裏の絵が透けて鏡文字に重なる
         /// </summary>
         static Material NeonMat(string texture, Texture2D tex)
         {
@@ -2656,7 +2657,7 @@ namespace HalfAware.EditorTools
             m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
             m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
             m.SetFloat("_ZWrite", 0f);
-            m.SetFloat("_Cull", (float)UnityEngine.Rendering.CullMode.Off);
+            m.SetFloat("_Cull", (float)UnityEngine.Rendering.CullMode.Back);
             m.SetFloat("_AlphaClip", 0f);
             m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             m.DisableKeyword("_ALPHATEST_ON");
