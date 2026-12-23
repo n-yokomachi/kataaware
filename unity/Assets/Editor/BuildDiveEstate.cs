@@ -322,6 +322,7 @@ namespace HalfAware.EditorTools
             EstateRoom(b);
             EstateYard(b);
             EstateBlockWall(place, b);
+            EstateClutter(place, b);
 
             EstateEmit(place, "EstateFloor", b.Slab, crete, true);
             EstateEmit(place, "EstateWall", b.Wall, skin, true);

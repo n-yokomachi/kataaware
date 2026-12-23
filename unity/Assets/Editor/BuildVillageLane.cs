@@ -616,13 +616,11 @@ namespace HalfAware.EditorTools
             FrontHedge(b, bounds, "FrontD", Shrub.Beech, PlotDWest, PlotDEast, zs, 1.05f, 0.75f, dDoor, false, 0.45f);
             b.Flag.FaceY(0.03f, dDoor - 0.55f, dDoor + 0.55f, -6.6f - 1.1f + 0.2f, zs1, 1);
             Clipped(b, bounds, "HedgeDE", Shrub.Yew, new Vector3(PlotDEast, 0f, zs1), new Vector3(PlotDEast, 0f, SouthHedge), 1.9f, 0.9f, 45);
-            // 家 D の東から路地の東の端の先（教会の墓地の塀）まで。放牧地との生け垣。路地の東の端より先は粗く
-            Clipped(b, bounds, "HedgeSE", Shrub.Thorn, new Vector3(PlotDEast, 0f, zs - 0.1f), new Vector3(LaneEast + 1f, 0f, zs - 0.1f), 1.5f, 0.9f, 47);
-            // 路地の東の端から教会の墓地の塀までは低く刈る。墓地の塀と墓石を路地から見せる
-            FieldHedge(b, new Vector3(LaneEast + 1f, 0f, zs - 0.1f), new Vector3(ChurchYardWest, 0f, zs - 0.1f), 1.0f, 0.9f, 147);
-            // 片割れの敷地の東から路地の東の端の先まで。北の放牧地の生け垣
-            Clipped(b, bounds, "HedgeNE", Shrub.Thorn, new Vector3(PlotEast + 0.4f, 0f, zn + 0.1f), new Vector3(LaneEast + 1f, 0f, zn + 0.1f), 1.5f, 0.9f, 49);
-            FieldHedge(b, new Vector3(LaneEast + 1f, 0f, zn + 0.1f), new Vector3(ChurchYardWest, 0f, zn + 0.1f), 1.0f, 0.9f, 149);
+            // 家 D の東から路地の東の端の先（教会の墓地の塀）まで。放牧地との境
+            // **生け垣ではなく低い野石の塀にする**（2026-12-23）。1.5 m の垣が両側に続くと東の路地が緑の壁の廊下になり、放牧地も羊も見えなかった
+            FieldWall(b, bounds, "HedgeSE", new Vector3(PlotDEast, 0f, zs - 0.1f), new Vector3(ChurchYardWest, 0f, zs - 0.1f), PastureWallHigh);
+            // 片割れの敷地の東から路地の東の端の先まで。北の放牧地との境
+            FieldWall(b, bounds, "HedgeNE", new Vector3(PlotEast + 0.4f, 0f, zn + 0.1f), new Vector3(ChurchYardWest, 0f, zn + 0.1f), PastureWallHigh);
 
             // 南の家の裏の生け垣
             FieldHedge(b, new Vector3(PlotCWest, 0f, SouthHedge), new Vector3(PlotCEast, 0f, SouthHedge), 1.7f, 0.9f, 51);
@@ -632,6 +630,9 @@ namespace HalfAware.EditorTools
             FieldHedge(b, new Vector3(PlotAWest, 0f, BackHedge), new Vector3(PlotAEast, 0f, BackHedge), 1.9f, 1.0f, 55);
             FieldHedge(b, new Vector3(PlotBWest, 0f, BackHedge), new Vector3(PlotBEast, 0f, BackHedge), 1.9f, 1.0f, 57);
         }
+
+        /// <summary>放牧地の塀の高さ。目の高さから羊と牧草地が見える低さ</summary>
+        const float PastureWallHigh = 0.85f;
 
         /// <summary>生け垣の樹種。刈り込んだ家の囲いに使う物</summary>
         enum Shrub { Thorn, Yew, Beech, Privet }
@@ -669,6 +670,7 @@ namespace HalfAware.EditorTools
                 var bump = 0.05f + Hash(seed, i) * 0.12f;
                 bank.Box(new Vector3(at.x, from.y + high + bump * 0.5f - 0.02f, at.z), new Vector3(thick * 0.86f, bump, len / n * 0.92f), rot);
             }
+            Leafage(b, ShrubLeaf(s), from, to, y0, high, thick, seed, s == Shrub.Thorn ? 0.35f : 0.85f);
             if (bounds != null) Wall(bounds, name, new Vector3(from.x, 0f, from.z), new Vector3(to.x, 0f, to.z), 2.2f, thick + (footing > 0f ? 0.12f : 0f));
         }
 
@@ -718,6 +720,7 @@ namespace HalfAware.EditorTools
             // 路地に沿う塀は 0.36 m ごと、奥へ伸びる敷地の横の塀は 0.45 m ごと
             var along = Mathf.Abs(run.x) > Mathf.Abs(run.z);
             Coping(b, from + Vector3.up * high, to + Vector3.up * high, thick - 0.1f, along ? 0.36f : 0.45f);
+            Creep(b, from, to, high, thick);
             Wall(bounds, name, from, to, 2.2f, thick);
         }
 

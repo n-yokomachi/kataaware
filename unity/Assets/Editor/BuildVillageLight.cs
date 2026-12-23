@@ -23,7 +23,7 @@ namespace HalfAware.EditorTools
         public static void LightArchMenu()
         {
             if (EditorApplication.isPlaying) { Debug.LogError("再生中は置き直さない。止めてからもう一度"); return; }
-            var root = GameObject.Find("Village");
+            var root = GameObject.Find("/Village");
             var hours = root != null ? root.transform.Find("Hours") : null;
             if (hours == null) { Debug.LogError("Village.unity を開いてから"); return; }
             Debug.Log(ArchLight(root.transform, hours));

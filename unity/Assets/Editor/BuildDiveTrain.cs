@@ -105,6 +105,8 @@ namespace HalfAware.EditorTools
         /// <summary>素材ごとの入れ物。教室・台所と同じく束ねて持ち回る</summary>
         sealed class TrainBanks
         {
+            /// <summary>広告と貼り紙と置き忘れの物の絵</summary>
+            public readonly Clutter Loose = new Clutter();
             // 当たりを入れる面
             /// <summary>床。滑り止めの粒の絵を貼る</summary>
             public readonly Bank Deck = new Bank { Texel = 1f / TrainFloorTile };
@@ -148,6 +150,8 @@ namespace HalfAware.EditorTools
             TrainDoors(b);
             TrainNotices(b);
             TrainGangway(b);
+            TrainClutter(b);
+            b.Loose.Emit(place, "Train");
 
             var skin = TrainSkinMat();
             EstateEmit(place, "TrainFloor", b.Deck, TrainDeckMat(), true);
@@ -318,30 +322,12 @@ namespace HalfAware.EditorTools
             bank.Quad(c + right - u, c - right - u, c - right + u, c + right + u);
         }
 
-        /// <summary>広告の額を一枚。灰色の枠、地の色、写真の四角、字の線</summary>
+        /// <summary>広告の額を一枚。灰色の枠に、広告の絵（<see cref="TrainAdBits"/>）</summary>
         static void TrainAd(TrainBanks b, float side, float z, float wide, System.Random rnd)
         {
             var h = wide * 0.5f;
             CoveRect(b.Dark, side, 0.004f, z - h, z + h, 0.10f, 0.92f);
-            var kind = rnd.Next(0, 4);
-            var ground = kind == 0 ? b.Red : kind == 1 ? b.Blue : kind == 2 ? b.Moss : b.Paper;
-            CoveRect(ground, side, 0.007f, z - h + 0.02f, z + h - 0.02f, 0.16f, 0.86f);
-            // 写真の四角。地と違う色で、片側に寄せる
-            var photo = kind == 3 ? b.Blue : b.Paper;
-            var left = rnd.NextDouble() < 0.5;
-            var pz0 = left ? z - h + 0.05f : z + h * 0.1f;
-            var pz1 = left ? z - h * 0.1f : z + h - 0.05f;
-            CoveRect(photo, side, 0.010f, pz0, pz1, 0.24f, 0.78f);
-            // 字の線。写真の反対側に三本
-            var tz0 = left ? z + h * 0.02f : z - h + 0.06f;
-            var tz1 = left ? z + h - 0.06f : z - h * 0.02f;
-            var ink = kind == 3 ? b.Dark : b.Paper;
-            for (var k = 0; k < 3; k++)
-            {
-                var s = 0.62f - k * 0.14f;
-                var cut = k == 2 ? 0.5f : 1f;
-                CoveRect(ink, side, 0.010f, tz0, Mathf.Lerp(tz0, tz1, cut), s, s + 0.06f);
-            }
+            CovePrint(b.Loose.Print, side, 0.008f, z - h + 0.02f, z + h - 0.02f, 0.14f, 0.88f, TrainAdBits[rnd.Next(TrainAdBits.Length)]);
         }
 
         /// <summary>

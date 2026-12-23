@@ -250,6 +250,7 @@ namespace HalfAware.EditorTools
             KitchenSideUnit(b);
             KitchenWindow(b);
             KitchenShadowShell(b);
+            KitchenClutter(place, b);
 
             // 地の色。台所にしか無い色だけ新しく持ち、白い木部・陶器・差し色は公営住宅の住戸と分け合う
             var lino = EstatePaint("KitchenLino", new Color(0.500f, 0.490f, 0.440f), 0.30f);

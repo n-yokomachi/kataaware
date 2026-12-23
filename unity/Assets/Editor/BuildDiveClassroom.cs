@@ -164,6 +164,7 @@ namespace HalfAware.EditorTools
             ClassShelf(b);
             ClassBins(b);
             ClassShadowShell(b);
+            ClassClutter(place, b);
 
             // 地の色。教室にしか無い色（床・壁・腰・机の天板）だけ新しく持ち、あとは公営住宅と台所と分け合う
             var lino = EstatePaint("ClassLino", new Color(0.440f, 0.455f, 0.440f), 0.30f);

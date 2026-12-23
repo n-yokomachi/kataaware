@@ -32,7 +32,7 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// 三つの所。椅子は北西（318 度）を向き、正面に女性がいる。空はその左の西、花は右のラベンダーの列とバラのトンネル、足元は正面の下。
+        /// 三つの所。椅子は北西（318 度）を向き、正面に女性がいる。空はその左の西で、板塀の上に出る高さ。花は右のラベンダーの列とバラのトンネル、足元は正面の下。
         /// 女性の板（12 度）と重ならないよう、どれも女性から 40 度より離してある
         /// </summary>
         public static GardenSight[] All()
@@ -40,7 +40,7 @@ namespace HalfAware
             return new[]
             {
                 new GardenSight(GardenMemory.FeetLabel, GardenMemory.FeetLines, 318f, 48f, 16f),
-                new GardenSight(GardenMemory.SkyLabel, GardenMemory.SkyLines, 266f, -8f, 20f, true),
+                new GardenSight(GardenMemory.SkyLabel, GardenMemory.SkyLines, 272f, -22f, 16f, true),
                 new GardenSight(GardenMemory.FlowersLabel, GardenMemory.FlowersLines, 18f, 18f, 24f),
             };
         }
