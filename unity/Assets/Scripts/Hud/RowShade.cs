@@ -16,8 +16,10 @@ namespace HalfAware
         const float Depth = 0.7f;
         /// <summary>行が出てから影が濃くなりきるまで。秒</summary>
         const float RiseSeconds = 0.4f;
-        /// <summary>行の左と下へ影を伸ばす長さ。HUDの単位</summary>
+        /// <summary>行の左と下へ影を伸ばす長さ。HUDの単位。下は行の高さに合わせて伸ばす（<see cref="Reach"/>）</summary>
         const float Left = 260f, Below = 46f;
+        /// <summary>行の高さに対して下へ伸ばす割合。3行の時に最後の行の後ろでも濃さが8割を超える</summary>
+        const float BelowShare = 0.8f;
         const int Wide = 64, High = 32;
 
         static Texture2D fall;
@@ -37,6 +39,15 @@ namespace HalfAware
         public static float Fall(float u, float v)
         {
             return Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(u * 3.6f)) * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(v * 1.6f));
+        }
+
+        /// <summary>
+        /// 字の高さがhighの行の下へ影を伸ばす長さ。影は下の縁へ向けて消えるので、行が増えるほど長く伸ばして最後の行の後ろを濃く保つ。
+        /// 1行は<see cref="Below"/>のまま
+        /// </summary>
+        public static float Reach(float high)
+        {
+            return Mathf.Max(Below, high * BelowShare);
         }
 
         void Build(TMP_Text row)
@@ -64,7 +75,8 @@ namespace HalfAware
             if (!on) return;
             shade.color = new Color(0f, 0f, 0f, Depth * shown * row.alpha);
             var edge = -row.rectTransform.anchoredPosition;
-            shade.rectTransform.sizeDelta = new Vector2(row.preferredWidth + edge.x + Left, row.preferredHeight + edge.y + Below);
+            var high = row.preferredHeight;
+            shade.rectTransform.sizeDelta = new Vector2(row.preferredWidth + edge.x + Left, high + edge.y + Reach(high));
         }
 
         void OnDisable()
