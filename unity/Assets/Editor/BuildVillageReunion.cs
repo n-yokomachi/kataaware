@@ -457,7 +457,7 @@ namespace HalfAware.EditorTools
                 var fingers = MouthFingers.normalized;
                 var wrist = mouth + MouthAhead - fingers * HandToPalm;
                 BodyPoser.Arm(an, true, wrist, shoulder + MouthElbow, fingers, MirrorPalm(MouthPalm));
-                RelaxFingers(an);
+                ShapeFingers(an, MouthCurl.x, -1f, MouthCurl.y, MouthCurl.z);
                 for (var i = 0; i < n; i++) all[i] = inverse * an.GetBoneTransform(ReachBones[i]).rotation;
                 note.AppendFormat("片割れの目 {0}、口元の手首 {1}", eyes.ToString("F3"), wrist.ToString("F3")).AppendLine();
 
@@ -486,12 +486,14 @@ namespace HalfAware.EditorTools
         const float HandToPalm = 0.075f;
 
         /// <summary>口元（両目の真ん中から）と、手のひらを置く所（口元の前）</summary>
-        static readonly Vector3 MouthBelowEyes = new Vector3(0f, -0.06f, 0.03f);
-        static readonly Vector3 MouthAhead = new Vector3(0.01f, 0f, 0.06f);
-        /// <summary>口元を覆う指の向き（上へ、少し本人の左へ）と、手のひらの向き（顔の方）と、肘を寄せる所（肩から）</summary>
-        static readonly Vector3 MouthFingers = new Vector3(-0.35f, 0.94f, 0f);
-        static readonly Vector3 MouthPalm = new Vector3(0f, 0f, -1f);
-        static readonly Vector3 MouthElbow = new Vector3(0.18f, -0.35f, 0.15f);
+        static readonly Vector3 MouthBelowEyes = new Vector3(0f, -0.084f, 0.03f);
+        static readonly Vector3 MouthAhead = new Vector3(0.01f, 0f, 0.034f);
+        /// <summary>口元を覆う指の向き（口の前を横切り、頬に沿って少し後ろへ）と、手のひらの向き（顔の方）と、肘を寄せる所（肩から）</summary>
+        static readonly Vector3 MouthFingers = new Vector3(-0.88f, 0.42f, -0.35f);
+        static readonly Vector3 MouthPalm = new Vector3(-0.35f, 0f, -1f);
+        static readonly Vector3 MouthElbow = new Vector3(0.22f, -0.32f, 0.15f);
+        /// <summary>口元を覆う指の形（四本の指の伸ばし、親指の伸ばし、親指の開き。<see cref="ShapeFingers"/>）</summary>
+        static readonly Vector3 MouthCurl = new Vector3(0.5f, 0.2f, -1f);
 
         /// <summary>
         /// プレイヤーの目から、手のひらの真ん中を寄せる所（プレイヤーの左の頬の脇、片割れの右）。目の 20 cm 外、13 cm 下、6 cm 後ろ。
