@@ -211,6 +211,13 @@ namespace HalfAware.EditorTools
                 var across = rot * (i == 0 ? Vector3.right * size.x : Vector3.forward * size.z) * 0.52f;
                 b.AtlasCard(centre + Vector3.up * (size.y * 0.72f), across, Vector3.up * (size.y * 0.28f + 0.20f), uv.min, uv.max);
             }
+            // 頭の面。上から見下ろした時に箱の面が出ないよう、向きを変えて二枚伏せる
+            for (var i = 0; i < 2; i++)
+            {
+                var turn = rot * Quaternion.Euler(0f, i * 180f, 0f);
+                b.AtlasCard(centre + turn * new Vector3(0f, size.y + 0.075f + i * 0.02f, -size.z * 0.58f),
+                    turn * Vector3.right * (size.x * 0.58f), turn * new Vector3(0f, 0.03f, size.z * 1.16f), uv.min, uv.max);
+            }
         }
 
         /// <summary>鉢。胴と、少し張り出した口。返すのは土の面の真ん中</summary>
@@ -280,7 +287,7 @@ namespace HalfAware.EditorTools
                 edge = Mathf.Min(edge, Mathf.Min(p.y - ParkSouth, GateZ - p.y));
                 foreach (var t in ParkTreeFeet) edge = Mathf.Min(edge, (p - t).magnitude - 0.35f);
                 var near = Mathf.Clamp01(1f - edge / 0.7f);
-                if (rnd.NextDouble() > 0.16 + 0.84 * near) continue;
+                if (rnd.NextDouble() > 0.30 + 0.70 * near) continue;
                 var tall = rnd.NextDouble() < near * 0.55;
                 Sprig(c, tall ? Bit.Grass : Bit.GrassShort, new Vector3(p.x, 0f, p.y), Roll(rnd, 0.13f, 0.20f) + near * Roll(rnd, 0f, 0.12f), Roll(rnd, 0f, 180f));
             }
@@ -295,14 +302,14 @@ namespace HalfAware.EditorTools
                 Drift(c, i % 2 == 0 ? Bit.DaffodilsFew : Bit.Daffodils, new Vector3(-3.0f - i * 1.4f, 0f, GateZ - 0.65f), 0.6f, 7, 0.36f, rnd, free);
             }
             // クロッカス。芝の広い所に色ごとの群れ
-            Drift(c, Bit.Crocus, new Vector3(4.4f, 0f, 3.4f), 1.7f, 46, 0.15f, rnd, free);
-            Drift(c, Bit.CrocusGold, new Vector3(6.6f, 0f, 5.6f), 1.5f, 34, 0.15f, rnd, free);
-            Drift(c, Bit.Crocus, new Vector3(8.8f, 0f, 2.6f), 1.6f, 36, 0.15f, rnd, free);
-            Drift(c, Bit.CrocusGold, new Vector3(-1.9f, 0f, 1.5f), 0.8f, 18, 0.15f, rnd, free);
-            Drift(c, Bit.Crocus, new Vector3(-6.4f, 0f, 1.5f), 1.4f, 32, 0.15f, rnd, free);
-            Drift(c, Bit.CrocusGold, new Vector3(-8.4f, 0f, 4.6f), 1.2f, 26, 0.15f, rnd, free);
-            Drift(c, Bit.Crocus, new Vector3(2.6f, 0f, -4.0f), 2.0f, 42, 0.15f, rnd, free);
-            Drift(c, Bit.CrocusGold, new Vector3(-6.0f, 0f, -3.4f), 1.6f, 30, 0.15f, rnd, free);
+            Drift(c, Bit.Crocus, new Vector3(4.4f, 0f, 3.4f), 1.36f, 82, 0.17f, rnd, free);
+            Drift(c, Bit.CrocusGold, new Vector3(6.6f, 0f, 5.6f), 1.20f, 61, 0.17f, rnd, free);
+            Drift(c, Bit.Crocus, new Vector3(8.8f, 0f, 2.6f), 1.28f, 64, 0.17f, rnd, free);
+            Drift(c, Bit.CrocusGold, new Vector3(-1.9f, 0f, 1.5f), 0.64f, 32, 0.17f, rnd, free);
+            Drift(c, Bit.Crocus, new Vector3(-6.4f, 0f, 1.5f), 1.12f, 57, 0.17f, rnd, free);
+            Drift(c, Bit.CrocusGold, new Vector3(-8.4f, 0f, 4.6f), 0.96f, 46, 0.17f, rnd, free);
+            Drift(c, Bit.Crocus, new Vector3(2.6f, 0f, -4.0f), 1.60f, 75, 0.17f, rnd, free);
+            Drift(c, Bit.CrocusGold, new Vector3(-6.0f, 0f, -3.4f), 1.28f, 54, 0.17f, rnd, free);
 
             // 植え込みの葉の外皮と、足元のスノードロップ
             ParkHedgeLeaves(c, new Vector3(-0.6f, 0f, -1.5f), new Vector3(6.7f, 0f, -1.5f), rnd);
@@ -414,8 +421,8 @@ namespace HalfAware.EditorTools
             for (var i = 0; i < 9; i++)
                 Drift(c, i % 2 == 0 ? Bit.Daffodils : Bit.DaffodilsFew, new Vector3(4.0f + i * 1.05f, 0.01f, YardEdge - 1.75f), 0.6f, 6, 0.36f, rnd, free);
             Drift(c, Bit.Daffodils, new Vector3(11.2f, 0.01f, -6.3f), 0.8f, 14, 0.36f, rnd, free);
-            Drift(c, Bit.Crocus, new Vector3(5.4f, 0.01f, -5.2f), 1.2f, 30, 0.14f, rnd, free);
-            Drift(c, Bit.CrocusGold, new Vector3(8.2f, 0.01f, -7.8f), 1.3f, 30, 0.14f, rnd, free);
+            Drift(c, Bit.Crocus, new Vector3(5.4f, 0.01f, -5.2f), 0.96f, 54, 0.17f, rnd, free);
+            Drift(c, Bit.CrocusGold, new Vector3(8.2f, 0.01f, -7.8f), 1.04f, 54, 0.17f, rnd, free);
             foreach (var x in new[] { -6.0f, 8.6f, 23.0f })
                 for (var i = 0; i < 10; i++)
                 {
@@ -543,8 +550,10 @@ namespace HalfAware.EditorTools
             foreach (var z in new[] { -2.05f, 1.35f })
             {
                 b.White.Box(new Vector3((ClassWest + ClassEast) * 0.5f, 2.50f, z), new Vector3(ClassEast - ClassWest, 0.008f, 0.008f));
+                // 同じ絵が隣に並ばないよう順に掛ける
+                var turn = z < 0f ? 0 : 2;
                 for (var x = ClassWest + 0.6f; x < ClassEast - 0.4f; x += 0.62f)
-                    Pin(c, arts[rnd.Next(4)], new Vector3(x + Roll(rnd, -0.06f, 0.06f), 2.325f, z), z < 0f ? Vector3.back : Vector3.forward, 0.36f, 0.35f, Roll(rnd, -3f, 3f));
+                    Pin(c, arts[turn++ % 4], new Vector3(x + Roll(rnd, -0.06f, 0.06f), 2.325f, z), z < 0f ? Vector3.back : Vector3.forward, 0.36f, 0.35f, Roll(rnd, -3f, 3f));
             }
 
             // 窓台の鉢
@@ -702,7 +711,7 @@ namespace HalfAware.EditorTools
             }
             // 置き忘れの新聞と、床の切符。人の座る真ん中の席は空ける
             Lay(c, Bit.Paper, new Vector3(SeatX - 0.06f, SeatY + 0.056f, 3.05f), 0.36f, 24f);
-            Lay(c, Bit.Paper, new Vector3(-SeatX + 0.05f, SeatY + 0.056f, -3.15f), 0.34f, -52f);
+            Lay(c, Bit.Paper, new Vector3(-SeatX + 0.05f, SeatY + 0.056f, -1.72f), 0.34f, -52f);
             Lay(c, Bit.Litter, new Vector3(0.62f, 0.008f, 2.35f), 0.42f, 15f);
             Lay(c, Bit.Litter, new Vector3(-0.58f, 0.008f, -2.75f), 0.38f, 130f);
         }
