@@ -26,6 +26,10 @@ namespace HalfAware
     /// 列の左右には余白（<see cref="margin"/>）を取り、どの行も画面の内に収める。題が一行に収まらない細い画面（4:3 など）では、
     /// 列を左へ広げる（<see cref="Fit"/>）。
     ///
+    /// **明るい空や麦の前でも読めるように字に影を付ける。** 列の暗がりを濃くすると景色が見えなくなる。
+    /// 字の縁に下敷きの影（<see cref="Haloed"/>）を付けて行の後ろに行の幅に沿った薄い影（<see cref="CreditPlate"/>）を敷く。
+    /// どちらも字を最初に出す時に付ける（<see cref="Dress"/>）。シーンのファイルには入れない
+    ///
     /// 並べるのは組み立て（BuildEnding）で、<see cref="Compose"/> が本文（<see cref="CreditsText"/>）から字を置く。
     /// 流すのは EndingDirector で、曲の秒から出した割合を <see cref="Set"/> へ渡す
     /// </summary>
@@ -64,6 +68,19 @@ namespace HalfAware
 
         /// <summary>最後に並べた時の二つの Canvas の大きさ。変わったら並べ直す</summary>
         Vector2 laidBody = new Vector2(-1f, -1f), laidCrisp = new Vector2(-1f, -1f);
+
+        /// <summary>字の縁の影の色と濃さ</summary>
+        static readonly Color HaloColor = new Color(0f, 0f, 0f, 0.9f);
+        /// <summary>字の縁の影のぼかしと太さ（TMP の下敷きの値。0〜1）</summary>
+        const float HaloSoftness = 0.45f, HaloDilate = 0.75f;
+
+        /// <summary>字のマテリアルごとに作る影を付けた写し。同じ字体の行で使い回す</summary>
+        static readonly Dictionary<Material, Material> haloed = new Dictionary<Material, Material>();
+
+        /// <summary>行の後ろの影。字を最初に出す時に作る</summary>
+        CreditPlate plate;
+        /// <summary>行の箱（並べるたびに書く）。行の後ろの影の形になる</summary>
+        readonly List<CreditPlate.Line> boxes = new List<CreditPlate.Line>();
 
         /// <summary>流す所の左右（画面の横の割合）</summary>
         public Vector2 Column { get { return new Vector2(columnFrom, columnTo); } }
@@ -139,6 +156,7 @@ namespace HalfAware
             var y = 0f;
             var last = 0f;
             var lastHigh = 0f;
+            boxes.Clear();
             for (var i = 0; i < lines.Count; i++)
             {
                 var t = lines[i];
@@ -146,7 +164,8 @@ namespace HalfAware
                 y += i < before.Count ? before[i] : 0f;
                 var sharp = crispContent != null && t.transform.parent == crispContent;
                 var w = sharp ? wc : wb;
-                var high = t.text.Length > 0 ? t.GetPreferredValues(t.text, w, 0f).y : t.fontSize;
+                var size = t.text.Length > 0 ? t.GetPreferredValues(t.text, w, 0f) : new Vector2(0f, t.fontSize);
+                var high = size.y;
                 var rt = t.rectTransform;
                 rt.anchorMin = new Vector2(0.5f, 1f);
                 rt.anchorMax = new Vector2(0.5f, 1f);
@@ -154,10 +173,12 @@ namespace HalfAware
                 rt.sizeDelta = new Vector2(w, high);
                 rt.anchoredPosition = new Vector2(0f, -(sharp ? y * ratio : y));
                 var inBody = sharp ? high / ratio : high;
+                if (size.x > 0f) boxes.Add(new CreditPlate.Line(y, y + inBody, (sharp ? size.x / ratio : size.x) * 0.5f));
                 last = y;
                 lastHigh = inBody;
                 y += inBody;
             }
+            if (plate != null) plate.Show(boxes);
             lastCentre = last + lastHigh * 0.5f;
             if (content != null) Size(content, y);
             if (crispContent != null) Size(crispContent, y * ratio);
@@ -195,6 +216,7 @@ namespace HalfAware
                 crispContent.gameObject.SetActive(visible);
                 crispContent.anchoredPosition = new Vector2(0f, y * ratio);
             }
+            if (visible) Dress();
             if (shade != null)
             {
                 shade.gameObject.SetActive(visible && dim > 0f);
@@ -213,6 +235,32 @@ namespace HalfAware
             var from = -high;
             var to = centre - high * 0.5f;
             return Mathf.Lerp(from, to, Mathf.Clamp01(progress));
+        }
+
+        // ---- 字の影 ------------------------------------------------------------
+
+        /// <summary>
+        /// 字の縁に影を付けて行の後ろに影を敷く。行の後ろの影が無い時だけ行う（字を最初に出す時と並べ直した後に出す時）。
+        /// 組み立てがシーンを保存する時は字を伏せているのでここは通らない
+        /// </summary>
+        void Dress()
+        {
+            if (plate != null || content == null) return;
+            foreach (var t in lines)
+                if (t != null) t.fontSharedMaterial = Haloed(t.fontSharedMaterial);
+            plate = CreditPlate.Under(content);
+            plate.Show(boxes);
+        }
+
+        /// <summary>from の写しに字の縁の影（TMP の下敷き）を付けた物。字体ごとに1つ作って使い回す</summary>
+        static Material Haloed(Material from)
+        {
+            if (from == null) return null;
+            Material made;
+            if (haloed.TryGetValue(from, out made) && made != null) return made;
+            made = TextUnderlay.Copy(from, from.name + " CreditHalo", HaloColor, HaloSoftness, HaloDilate, 0f, true);
+            haloed[from] = made;
+            return made;
         }
 
         // ---- 並べる（組み立てから） ------------------------------------------------

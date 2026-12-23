@@ -48,6 +48,20 @@ namespace HalfAware.Tests
             Assert.That(DiveDirector.RiseSeconds, Is.EqualTo(0.8f).Within(1e-4f));
         }
 
+        // 記憶に入ると、目は主人公の高さから主の高さへ動く。座って始まる記憶には座った高さから入る
+        [Test]
+        public void TheEyeMovesFromHerOwnHeightToTheHosts()
+        {
+            var child = new DiveEntry { eyeHeight = 1.0f };
+            Assert.That(DiveDirector.WearHeight(child, 0f), Is.EqualTo(PlayerController.StandingEyeHeight).Within(1e-4f));
+            Assert.That(DiveDirector.WearHeight(child, DiveDirector.WearSeconds), Is.EqualTo(1.0f).Within(1e-4f));
+            var mid = DiveDirector.WearHeight(child, DiveDirector.WearSeconds * 0.5f);
+            Assert.That(mid, Is.GreaterThan(1.0f).And.LessThan(PlayerController.StandingEyeHeight));
+            var seated = new DiveEntry { eyeHeight = 1.2f, standHeight = 1.75f };
+            Assert.That(DiveDirector.WearHeight(seated, 0f), Is.EqualTo(DiveDirector.OwnSeatedHeight).Within(1e-4f));
+            Assert.That(DiveDirector.WearHeight(seated, 9f), Is.EqualTo(1.2f).Within(1e-4f));
+        }
+
         // 仕草は合図から at 秒で動き出し、rise 秒で掛かりきり、hold の後に戻る。hold が 0 なら戻らない
         [Test]
         public void AGestureRisesHoldsAndFalls()

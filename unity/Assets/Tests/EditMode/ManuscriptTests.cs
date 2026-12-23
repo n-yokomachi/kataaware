@@ -198,9 +198,10 @@ namespace HalfAware.Tests
             Assert.AreEqual("こうして画面の反射で自分の顔が見られるからだ。", monitor.lines[TerminalReflection.FromPage],
                 "2 ページ目と同時に顔が映る（原稿の注記）");
             Assert.AreEqual("スリープを解除する", monitor.choice.question);
-            Assert.AreEqual(2, monitor.choice.afterYes.Length);
-            Assert.AreEqual(5, SubtitleBox.LineCount(monitor.choice.afterYes[1]));
-            StringAssert.StartsWith(ListFormat.Mark + "条件: 名前を呼ばれた時刻\n", monitor.choice.afterYes[1]);
+            Assert.AreEqual(3, monitor.choice.afterYes.Length);
+            Assert.AreEqual(6, SubtitleBox.LineCount(monitor.choice.afterYes[1]));
+            // 利用者の名は空の鉤括弧。主人公は自分の名を知らない（場面 10 で初めて入る）
+            StringAssert.StartsWith(ListFormat.Mark + "利用者: 『 』\n条件: 名前を呼ばれた時刻\n", monitor.choice.afterYes[1]);
             // 「条件: 名前を呼ばれた時刻」は半角の空白 1 つなので 1 列。それでもリストの印で画面の真ん中の枠に出す
             Assert.AreEqual(1, ListFormat.Most(monitor.choice.afterYes[1]));
             Assert.IsTrue(ListFormat.IsList(monitor.choice.afterYes[1]));
@@ -215,7 +216,7 @@ namespace HalfAware.Tests
             Assert.AreEqual(-1, ListFormat.Compose(page, ListLayout.RoomEm, false).IndexOf(ListFormat.Mark));
             Assert.AreEqual(-1, Ruby.Expand(page).IndexOf(ListFormat.Mark));
             Assert.AreEqual(-1, Ruby.Plain(page).IndexOf(ListFormat.Mark));
-            StringAssert.StartsWith("条件: 名前を呼ばれた時刻", ListFormat.Compose(page, ListLayout.RoomEm, false));
+            StringAssert.StartsWith("利用者: 『 』\n条件: 名前を呼ばれた時刻", ListFormat.Compose(page, ListLayout.RoomEm, false));
         }
 
         [Test]
@@ -394,7 +395,7 @@ namespace HalfAware.Tests
             var table = text.Find(AlleyIds.Table);
             Assert.AreEqual("チップを置く", table.label);
             Assert.AreEqual("メモリーチップを置く", table.choice.question);
-            Assert.AreEqual(1, table.lines.Length);
+            Assert.AreEqual(2, table.lines.Length);
         }
 
         [Test]

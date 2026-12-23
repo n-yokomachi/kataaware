@@ -5,6 +5,17 @@ namespace HalfAware.Tests
     /// <summary>場面10で右上の行を頭から1字ずつ出す文字列（RowType）</summary>
     public class RowTypeTests
     {
+        // 名を呼ばれるまでは鉤括弧の中だけが空いていて、もう一度呼ばれると名が入る
+        [Test]
+        public void TheNameFillsTheEmptyBrackets()
+        {
+            const string row = "女　32　『ローズ』　2166";
+            Assert.AreEqual(3, RowType.NameLength(row));
+            Assert.AreEqual("女　32　『<alpha=#00>ローズ<alpha=#FF>』　2166", RowType.Named(row, 0));
+            Assert.AreEqual("女　32　『ロ<alpha=#00>ーズ<alpha=#FF>』　2166", RowType.Named(row, 1));
+            Assert.AreEqual(row, RowType.Named(row, 3), "入れ終えたらタグは残らない");
+        }
+
         [Test]
         public void TheRestOfTheRowStaysTransparent()
         {

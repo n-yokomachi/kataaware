@@ -254,8 +254,11 @@ namespace HalfAware
             band = -1;
             shown = -1;
             flow.Examined += Examined;
+            if (!Application.isPlaying) return;
             // 曲はチップの独白から。Web で展開を待たないよう、先に読み始めておく
-            if (Application.isPlaying) MusicBed.Warm(MusicCue.Drive);
+            MusicBed.Warm(MusicCue.Drive);
+            // ガレージの空気の音は場面の頭の黒のうちから鳴らす（自室の空気の音と同じ扱い）
+            if (sound != null) sound.Air(true);
         }
 
         /// <summary>
@@ -749,6 +752,8 @@ namespace HalfAware
             var quake = Mathf.Min(shakeAt, black);
             yield return Wait(quake);
             world.Idling = idleRough;
+            // エンジンが掛かったらガレージの空気の音を絞り始める。車が出る所で消える
+            if (sound != null) sound.AirOut(black - quake);
             yield return Wait(black - quake);
 
             // 鳴らし終えてから黒へ落ちるまでに間を置きたいときだけ、その間を埋める。
@@ -767,7 +772,7 @@ namespace HalfAware
             world.Rolling = true;
             // 走り出したら揺れは路面が持つ。残すと二重に揺れる
             world.Idling = 0f;
-            if (sound != null) sound.Idle(false);
+            if (sound != null) { sound.Idle(false); sound.Air(false); }
             Dress(0);
             band = 0;
             // 組み直すのは場面の頭でだけ。帯を跨ぐときには呼ばない
@@ -1097,6 +1102,7 @@ namespace HalfAware
             // 走行音と雨は帯の状態なので鳴らしておく（乗り込みの一連の音とは違う）。エディタで当てて撮る時は鳴らさない
             if (sound == null || !Application.isPlaying) return;
             sound.Idle(false);
+            sound.Air(false);
             sound.Road(At(which).gravel);
             sound.Weather(At(which).rain);
         }
