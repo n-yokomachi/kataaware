@@ -44,7 +44,14 @@ namespace HalfAware.EditorTools
             Make("b11", false, 0.015f, -0.085f, 0.14f, 0.35f, 0.18f, 1f, 60f),
             Make("b12", false, 0.015f, -0.095f, 0.18f, 0.35f, 0.18f, 1f, 90f),
             Make("b13", false, 0.015f, -0.095f, 0.18f, 0.35f, 0.18f, 1f, 0f),
+            Make("p14", true, 0.016f, -0.074f, 0.021f, 0.35f, 0.18f, 1f, 60f),
+            Make("p15", true, 0.020f, -0.090f, 0.16f, 0.35f, 0.18f, 1f, 30f),
+            Make("p16", true, 0.020f, -0.090f, 0.16f, 0.35f, 0.18f, 1f, 10f),
+            Make("p17", true, 0.040f, -0.110f, 0.20f, 0.50f, 0.30f, 1f, 40f),
         };
+
+        /// <summary>腕の全体を見るために下を向く角。度</summary>
+        const float DownPitch = 30f;
 
         static Try Make(string name, bool pinch, float x, float y, float z, float ox, float oy, float oz, float tilt)
         {
@@ -149,6 +156,11 @@ namespace HalfAware.EditorTools
             var rest = ArmReach.RestOf(SkinPoint.BodyOf(an), upper, lower, hand);
             var cig = held != null ? held.transform : null;
             var cables = UnityEngine.Object.FindObjectsByType<Cable>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            // エディタでは一度描いた後にボーンを動かしても肌が描き直されない。描くたびにボーンから組み直させる
+            foreach (var smr in body.GetComponentsInChildren<SkinnedMeshRenderer>(true)) smr.forceMatrixRecalculationPerRender = true;
+            // 頭は影だけを落とす写しで持っている。外から見る時だけ頭として描く
+            var shadow = body.Find("HeadShadow");
+            var headSkin = shadow != null ? shadow.GetComponent<SkinnedMeshRenderer>() : null;
             var points = body.GetComponentsInChildren<SkinPoint>(true);
 
             // 座った形のボーンと煙草の置き方を覚える。候補ごとにここへ戻す
@@ -227,7 +239,7 @@ namespace HalfAware.EditorTools
                 go.hideFlags = HideFlags.DontSave;
                 UnityEngine.Object.DestroyImmediate(go.GetComponent<Collider>());
                 go.transform.position = at;
-                go.transform.localScale = Vector3.one * 0.012f;
+                go.transform.localScale = Vector3.one * 0.016f;
                 marks.Add(go);
                 return go;
             };
@@ -237,6 +249,8 @@ namespace HalfAware.EditorTools
             {
                 lamp.SetActive(on);
                 foreach (var m in marks) m.SetActive(on);
+                if (headSkin != null)
+                    headSkin.shadowCastingMode = on ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
             };
             outside(false);
             Camera probe = null;
@@ -247,7 +261,7 @@ namespace HalfAware.EditorTools
                 if (cam != null) probe.CopyFrom(cam);
                 probe.enabled = false;
                 probe.nearClipPlane = 0.03f;
-                probe.fieldOfView = 45f;
+                probe.fieldOfView = 50f;
 
                 // 場面を開いて最初の1枚はモニターが違う色で写る事があるので撮って捨てる
                 var first = Path.Combine(dir, "first.png");
@@ -269,30 +283,33 @@ namespace HalfAware.EditorTools
                 player.PlaceAt(foot, 0f, limit, packYaw, packPitch, seatEye);
                 log.AppendLine(CheckRoom.Shoot(Path.Combine(dir, "rest_pack.png"), null));
                 player.PlaceAt(foot, 0f, limit, 0f, 0f, seatEye);
-                log.AppendLine(Outside(probe, body, head, outside, Path.Combine(dir, "rest_out.png")));
+                log.AppendLine(Outside(probe, body, head, outside, Path.Combine(dir, "rest")));
 
                 // 映り込みと同じ唇に当てた形をそのまま当てた絵
                 restore();
                 for (var i = 0; i < chain.Count; i++) if (chain[i] != null) chain[i].localRotation = arm.lips[i];
                 Seat(cig, hand, arm);
                 settle();
-                log.AppendLine("映り込みの形: 手首 " + E(hand.position) + (cig != null ? " 煙草の挟む所 " + E(cig.position) : ""));
+                float trueForearm, trueWrist;
+                ArmReach.Twists(lower, hand, rest, out trueForearm, out trueWrist);
+                log.AppendLine("映り込みの形: 手首 " + E(hand.position) + (cig != null ? " 煙草の挟む所 " + E(cig.position) : "")
+                    + " 手首の曲がり " + ArmReach.WristBend(lower, hand, rest).ToString("F0") + " 度 ひねり 前腕 " + trueForearm.ToString("F0") + " 手首 " + trueWrist.ToString("F0"));
                 log.AppendLine(CheckRoom.Shoot(Path.Combine(dir, "true_front.png"), null));
-                log.AppendLine(Outside(probe, body, head, outside, Path.Combine(dir, "true_out.png")));
+                log.AppendLine(Outside(probe, body, head, outside, Path.Combine(dir, "true")));
 
                 foreach (var t in tries)
                 {
-                    foreach (var view in new[] { "front", "pack" })
+                    foreach (var view in new[] { "front", "pack", "down" })
                     {
                         restore();
                         var yaw = view == "pack" ? packYaw : 0f;
-                        var pitch = view == "pack" ? packPitch : 0f;
+                        var pitch = view == "pack" ? packPitch : view == "down" ? DownPitch : 0f;
                         player.PlaceAt(foot, 0f, limit, yaw, pitch, seatEye);
                         var line = Reach(t, eye, body, an, upper, lower, hand, rest, cig, arm, chain);
                         settle();
                         log.AppendLine(t.name + " " + view + ": " + line);
                         log.AppendLine(CheckRoom.Shoot(Path.Combine(dir, t.name + "_" + view + ".png"), null));
-                        if (view == "front") log.AppendLine(Outside(probe, body, head, outside, Path.Combine(dir, t.name + "_out.png")));
+                        if (view == "front") log.AppendLine(Outside(probe, body, head, outside, Path.Combine(dir, t.name)));
                     }
                 }
             }
@@ -354,25 +371,40 @@ namespace HalfAware.EditorTools
             cig.SetPositionAndRotation(hand.TransformPoint(arm.holdLocal), hand.rotation * arm.holdTurn);
         }
 
-        /// <summary>体の右前の上から頭の辺りを見て撮る。明かりと印はこの間だけ点ける</summary>
+        /// <summary>
+        /// 体の右前と真横の2か所から頭と胸の辺りを見て撮る。明かりと印と頭はこの間だけ点ける。
+        /// 絵はpathに_out.pngと_side.pngを付けた名前で書く
+        /// </summary>
         static string Outside(Camera probe, Transform body, Transform head, Action<bool> outside, string path)
         {
-            var at = head != null ? head.position : body.position + body.up * 1.1f;
-            var from = at + body.right * 0.55f + body.forward * 0.6f + body.up * 0.12f;
-            probe.transform.SetPositionAndRotation(from, Quaternion.LookRotation(at - body.up * 0.12f - from, Vector3.up));
-            Texture2D shot = null;
+            var at = (head != null ? head.position : body.position + body.up * 1.1f) - body.up * 0.1f + body.forward * 0.08f;
+            var note = "";
             outside(true);
             try
             {
-                shot = CheckDiveSky.Grab(probe, 640, 360);
-                File.WriteAllBytes(path, shot.EncodeToPNG());
-                return "撮った " + path;
+                foreach (var view in new[] { "out", "side" })
+                {
+                    var from = view == "out"
+                        ? at + body.right * 0.38f + body.forward * 0.62f + body.up * 0.1f
+                        : at + body.right * 0.85f + body.forward * 0.05f;
+                    probe.transform.SetPositionAndRotation(from, Quaternion.LookRotation(at - from, Vector3.up));
+                    var shot = CheckDiveSky.Grab(probe, 640, 360);
+                    try
+                    {
+                        File.WriteAllBytes(path + "_" + view + ".png", shot.EncodeToPNG());
+                        note += "撮った " + path + "_" + view + ".png ";
+                    }
+                    finally
+                    {
+                        UnityEngine.Object.DestroyImmediate(shot);
+                    }
+                }
             }
             finally
             {
                 outside(false);
-                if (shot != null) UnityEngine.Object.DestroyImmediate(shot);
             }
+            return note;
         }
 
         static Transform Item(string id)
