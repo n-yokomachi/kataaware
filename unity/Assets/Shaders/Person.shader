@@ -151,7 +151,6 @@ Shader "HalfAware/Person"
                 float3 normalWS : TEXCOORD1;
                 float2 uv : TEXCOORD2;
                 half fogFactor : TEXCOORD3;
-                // 瞼の伸びを測る位置。原点から遠い場所でも、画素の間の差が粗くならないように頂点でカメラから測る
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
