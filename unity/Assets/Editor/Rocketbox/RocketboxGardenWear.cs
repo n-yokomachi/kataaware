@@ -1152,10 +1152,10 @@ namespace HalfAware.EditorTools.Rocketbox
 
         /// <summary>
         /// シャツとスカートの絵を描く（n×n）。組み合わせたメッシュの服の面の組（一番後ろ）を UV に並べ、画素ごとの束ねた姿勢の位置から描く。
-        /// 320×180 で潰れないよう、線は太め・明暗ははっきりめ:
+        /// 320×180 と 32 段の量子化で消えないよう、線は太く、明暗の差は量子化の 2 段より大きくする:
         /// - 布の地: 画素ごとの細かい粒と、糸のむら、大きなむら（綿の平織り）
-        /// - シャツ: 脇と肩の縫い目、襟ぐりの縁の見返し、前の短い前立てと三つのボタン（前は開けない）、裾の縫い線、袖の付け根の縫い目と袖口の折り返し
-        /// - スカート: 腰のギャザーの縦の筋と陰（シャツの裾の陰）、縦のひだの陰、脇の縫い目、裾の縫い線
+        /// - シャツ: 前立てとボタン、ウエストバンドから斜めに上がるしわ、腰のたるみの陰、胸の下と脇の下の陰、襟の落とす陰、縫い目、袖口の折り返しとしわ
+        /// - スカート: ウエストバンドとボタン、バンドの下のギャザー、形と同じひだの陰（<see cref="PleatAt"/>）、裾の縫い線
         /// </summary>
         public static Color[] Paint(RocketboxPerson who, int n, out string note)
         {
@@ -1167,14 +1167,15 @@ namespace HalfAware.EditorTools.Rocketbox
             var lv = mesh.vertices;
             var wv = new Vector3[lv.Length];
             for (var i = 0; i < lv.Length; i++) wv[i] = M.MultiplyPoint3x4(lv[i]);
-            var s = RocketboxPaint.Surface.Of(wv, mesh.uv, mesh.GetTriangles(mesh.subMeshCount - 1), n);
+            var uv = mesh.uv;
+            var tris = mesh.GetTriangles(mesh.subMeshCount - 1);
+            var s = RocketboxPaint.Surface.Of(wv, uv, tris, n);
+            var collarEdge = CollarEdge(wv, uv, tris);
             var px = new Color[n * n];
-            var yTop = f.waistY + 0.012f;
             Func<Color, Vector3> lin = c => new Vector3(Mathf.GammaToLinearSpace(c.r), Mathf.GammaToLinearSpace(c.g), Mathf.GammaToLinearSpace(c.b));
             var shirt = lin(Shirt);
             var skirt = lin(Skirt);
             var k512 = 512f / n;
-            var placketEnd = f.waistY;
             int onCount = 0;
             for (var y = 0; y < n; y++)
                 for (var x = 0; x < n; x++)
@@ -1182,11 +1183,9 @@ namespace HalfAware.EditorTools.Rocketbox
                     var i = y * n + x;
                     var u = (x + 0.5f) / n;
                     var v = (y + 0.5f) / n;
-                    var isSkirt = v < 0.5f;
-                    var isBand = !isSkirt && v < (BandV1 + ShirtV) * 0.5f;
-                    var isSleeve = !isSkirt && !isBand && u >= (ShirtU + RightU) * 0.5f + 0.01f;
-                    var shade = 1f;
+                    var part = PartAt(u, v);
                     // 布の地（平織り: 縦横の糸のむら）
+                    var shade = 1f;
                     shade += (Hash(x, y) - 0.5f) * 0.05f;
                     shade += (Noise(x * 0.5f * k512, y * 0.05f * k512) - 0.5f) * 0.05f;
                     shade += (Noise(x * 0.05f * k512 + 50f, y * 0.5f * k512) - 0.5f) * 0.04f;
@@ -1195,75 +1194,241 @@ namespace HalfAware.EditorTools.Rocketbox
                     {
                         onCount++;
                         var p = s.P[i];
-                        var th = Mathf.Atan2(p.x, p.z - f.zc);
-                        var r = new Vector2(p.x, p.z - f.zc).magnitude;
-                        var front = Mathf.Cos(th);
-                        if (isSkirt)
+                        switch (part)
                         {
-                            var sk = Mathf.Clamp01((yTop - p.y) / (yTop - HemY));
-                            // 縦のひだの陰（形の波に合わせる）
-                            float pt, pd;
-                            shade *= Mathf.Lerp(1f, Mathf.Lerp(0.8f, 1.15f, PleatAt(th, out pt, out pd)), Mathf.Pow(sk, 0.7f));
-                            // 腰のギャザー（シャツの裾の下に隠れる所も描いておく）と、シャツの裾の落とす陰
-                            var dT = yTop - p.y;
-                            shade *= 1f - 0.08f * RocketboxPaint.Smooth(0.12f, 0f, dT) * (0.5f + 0.5f * Mathf.Sin(th * 48f));
-                            // 脇の縫い目
-                            var sideDist = Mathf.Min(Mathf.Abs(Wrap(th - Mathf.PI * 0.5f)), Mathf.Abs(Wrap(th + Mathf.PI * 0.5f))) * r;
-                            shade *= 1f - 0.12f * RocketboxPaint.Smooth(0.004f, 0.001f, sideDist);
-                            // 裾: 縁の陰と、2.5 cm 上の縫い線
-                            var dH = p.y - HemY;
-                            shade *= 1f - 0.16f * RocketboxPaint.Smooth(0.008f, 0f, dH);
-                            shade *= 1f - 0.14f * RocketboxPaint.Smooth(0.0022f, 0.0006f, Mathf.Abs(dH - 0.025f)) * Dash(th * r, 0.008f);
-                        }
-                        else if (isBand) shade *= 0.8f;
-                        else if (!isSleeve)
-                        {
-                            // 脇の縫い目
-                            var sideDist = Mathf.Min(Mathf.Abs(Wrap(th - Mathf.PI * 0.5f)), Mathf.Abs(Wrap(th + Mathf.PI * 0.5f))) * r;
-                            shade *= 1f - 0.14f * RocketboxPaint.Smooth(0.004f, 0.001f, sideDist);
-                            // 襟ぐりの縁の見返し（縁から 1 cm の帯と縫い線）
-                            var dN = Neck(f, p);
-                            shade *= 1f - 0.20f * RocketboxPaint.Smooth(0.004f, 0f, dN);
-                            shade *= 1f - 0.14f * RocketboxPaint.Smooth(0.0018f, 0.0005f, Mathf.Abs(dN - 0.010f)) * Dash(Mathf.Atan2(p.x, p.z - f.neckZ) * 0.07f, 0.007f);
-                            // 前の短い前立て（左右 1.1 cm の縫い線）と三つのボタン。前は開けない
-                            if (front > 0.8f && p.y > placketEnd && dN > 0f)
-                            {
-                                var ax = Mathf.Abs(p.x);
-                                shade *= 1f - 0.20f * RocketboxPaint.Smooth(0.0024f, 0.0007f, Mathf.Abs(ax - 0.011f));
-                                shade *= 1f - 0.20f * RocketboxPaint.Smooth(0.003f, 0f, Mathf.Abs(p.y - placketEnd));
-                                for (var b = 0; b < 3; b++)
-                                {
-                                    var cy = f.neckY - NeckDropFront - 0.02f - b * 0.035f;
-                                    var db = new Vector2(p.x, p.y - cy).magnitude;
-                                    shade *= 1f - 0.45f * RocketboxPaint.Smooth(0.0045f, 0.0034f, db) * RocketboxPaint.Smooth(0.0020f, 0.0030f, db);
-                                    shade *= 1f + 0.12f * RocketboxPaint.Smooth(0.0030f, 0f, db);
-                                }
-                            }
-                            // 肩の縫い目
-                            if (Mathf.Abs(p.x) > 0.06f && p.y > f.neckY - 0.10f)
-                                shade *= 1f - 0.14f * RocketboxPaint.Smooth(0.004f, 0.001f, Mathf.Abs(p.z - (f.neckZ + 0.012f)));
-                        }
-                        else
-                        {
-                            // 袖: 付け根の縫い目、袖口の折り返しの縁と、その上の縫い線
-                            var sideIdx = p.x < 0f ? 0 : 1;
-                            float t, perp;
-                            f.Arm(p, sideIdx, out t, out perp);
-                            var len = f.UpperArmLength(sideIdx);
-                            var dA = (t - SleeveT0) * len;
-                            var dC = (SleeveT1 - t) * len;
-                            var cuffLen = SleeveCuff * (SleeveT1 - SleeveT0) * len;
-                            shade *= 1f - 0.16f * RocketboxPaint.Smooth(0.006f, 0f, dA);
-                            shade *= 1f - 0.18f * RocketboxPaint.Smooth(0.004f, 0f, Mathf.Abs(dC - cuffLen));
-                            shade *= 1f - 0.16f * RocketboxPaint.Smooth(0.004f, 0f, dC);
-                            shade *= 1f + 0.05f * RocketboxPaint.Smooth(cuffLen, 0f, dC);
+                            case Part.Skirt: shade *= SkirtShade(f, p); break;
+                            case Part.Band: shade *= BandShade(f, p, v); break;
+                            case Part.Body: shade *= BodyShade(f, p, collarEdge); break;
+                            case Part.Sleeve: shade *= SleeveShade(f, p, u); break;
+                            default: shade *= CollarShade(u, v); break;
                         }
                     }
-                    var col = (isSkirt || isBand ? skirt : shirt) * shade;
+                    var col = (part == Part.Skirt || part == Part.Band ? skirt : shirt) * shade;
                     px[i] = new Color(Mathf.LinearToGammaSpace(Mathf.Clamp01(col.x)), Mathf.LinearToGammaSpace(Mathf.Clamp01(col.y)), Mathf.LinearToGammaSpace(Mathf.Clamp01(col.z)), 1f);
                 }
             note = string.Format(CultureInfo.InvariantCulture, "シャツとスカートの絵: {0}×{0}、布の画素 {1}、シャツ {2}、スカート {3}", n, onCount, Shirt, Skirt);
             return px;
+        }
+
+        enum Part { Skirt, Band, Body, Sleeve, Collar }
+
+        static Part PartAt(float u, float v)
+        {
+            if (v < 0.5f) return Part.Skirt;
+            if (v < (BandV1 + ShirtV) * 0.5f) return Part.Band;
+            if (u < (ShirtU + RightU) * 0.5f + 0.01f) return Part.Body;
+            return v < (CollarV1 + SleeveV) * 0.5f ? Part.Collar : Part.Sleeve;
+        }
+
+        /// <summary>芯から width までを depth だけ暗くする線</summary>
+        static float Line(float distance, float width, float depth)
+        {
+            return 1f - depth * RocketboxPaint.Smooth(width, width * 0.3f, Mathf.Abs(distance));
+        }
+
+        static float SkirtShade(RocketboxDress.Frame f, Vector3 p)
+        {
+            var th = Mathf.Atan2(p.x, p.z - f.zc);
+            var r = new Vector2(p.x, p.z - f.zc).magnitude;
+            var down = f.waistY + BandTop - BandHeight - p.y;
+            var u = Mathf.Clamp01(down / (f.waistY + BandTop - BandHeight - HemY));
+            // 形と同じひだ。谷は狭く暗く、山は広く明るい。裾へ向けて強く
+            float t, deep;
+            var ridge = PleatAt(th, out t, out deep);
+            var fold = Mathf.Lerp(0.60f, 1.5f, RocketboxPaint.Smooth(0.15f, 1f, ridge)) * Mathf.Lerp(1.08f, 0.92f, t);
+            var shade = Mathf.Lerp(1f, fold, Mathf.Lerp(0.55f, 1f, Mathf.Pow(u, 0.6f)) * Mathf.Clamp(deep, 0.8f, 1.1f));
+            // ウエストバンドの下のギャザー。10 cm で消える
+            var gather = Mathf.Sin(th * 41f + 1.3f * Mathf.Sin(th * 7f)) * 0.7f + Mathf.Sin(th * 67f + 0.7f) * 0.3f;
+            shade *= 1f + 0.18f * gather * RocketboxPaint.Smooth(0.10f, 0.02f, down);
+            shade *= 1f - 0.30f * RocketboxPaint.Smooth(0.012f, 0f, down);
+            // 裾: 縁の陰と、2.5 cm 上の縫い線
+            var hem = p.y - HemY - HemWave * (ridge * 2f - 1f);
+            shade *= 1f - 0.30f * RocketboxPaint.Smooth(0.012f, 0.002f, hem);
+            shade *= 1f - 0.25f * RocketboxPaint.Smooth(0.004f, 0.0012f, Mathf.Abs(hem - 0.025f)) * Dash(th * r, 0.010f);
+            return shade;
+        }
+
+        static float BandShade(RocketboxDress.Frame f, Vector3 p, float v)
+        {
+            var at = Mathf.InverseLerp(BandV0, BandV1, v);
+            var shade = 0.80f * Line(at - 0.14f, 0.10f, 0.35f) * Line(at - 0.86f, 0.10f, 0.25f);
+            shade *= 1f + 0.25f * RocketboxPaint.Smooth(0.25f, 0f, Mathf.Abs(at - 0.55f));
+            // 前の左寄りのボタン（模型は裏返して使うので、x の正の側が本人の左になる）
+            if (p.z > f.zc)
+            {
+                var d = new Vector2(p.x - 0.035f, p.y - (f.waistY + BandTop - BandHeight * 0.5f)).magnitude;
+                shade *= 1f - 0.5f * RocketboxPaint.Smooth(0.010f, 0.008f, d);
+                shade *= 1f + 5f * RocketboxPaint.Smooth(0.0075f, 0.0055f, d);
+            }
+            return shade;
+        }
+
+        static float BodyShade(RocketboxDress.Frame f, Vector3 p, List<Vector3> collarEdge)
+        {
+            var th = Mathf.Atan2(p.x, p.z - f.zc);
+            var r = new Vector2(p.x, p.z - f.zc).magnitude;
+            var c = Mathf.Cos(th);
+            var up = p.y - f.waistY;
+            var under = f.neckY - p.y;
+            var shade = 1f;
+            // 胸の下の柔らかい陰（前だけ）と、胸の上の明るい所
+            var chest = RocketboxPaint.Smooth(0.45f, 0.85f, c);
+            shade *= 1f - 0.15f * chest * Bell(under - 0.245f, 0.045f);
+            shade *= 1f + 0.06f * chest * Bell(under - 0.16f, 0.04f);
+            // 脇の下の陰
+            shade *= 1f - 0.22f * RocketboxPaint.Smooth(0.55f, 0.15f, Mathf.Abs(c)) * RocketboxPaint.Smooth(0.30f, 0.19f, under) * RocketboxPaint.Smooth(0.10f, 0.17f, under);
+            // 腰のたるみ: バンドのすぐ上は暗く、膨らみの上は明るい。細かいギャザーは 5 cm で消える
+            var fromBand = up - BandTop;
+            shade *= 1f - 0.30f * RocketboxPaint.Smooth(0.015f, 0.003f, fromBand);
+            shade *= 1f + 0.08f * Bell(fromBand - 0.024f, 0.010f);
+            shade *= 1f + 0.09f * (Mathf.Sin(th * 33f + 1.7f * Mathf.Sin(th * 5f)) * 0.7f + Mathf.Sin(th * 53f) * 0.3f) * RocketboxPaint.Smooth(0.055f, 0.012f, fromBand);
+            // バンドから斜めに上がる引きつれのしわ
+            foreach (var w in Creases()) shade *= w.Shade(th, fromBand - 0.004f, r);
+            // 前立てとボタン
+            var low = f.neckY - NeckDropFront;
+            if (p.z > f.zc && c > 0.8f && p.y < low + 0.015f)
+            {
+                var ax = Mathf.Abs(p.x);
+                shade *= Line(ax - 0.012f, 0.0042f, 0.42f);
+                shade *= 1f + 0.05f * RocketboxPaint.Smooth(0.011f, 0.009f, ax);
+                for (var b = 0; b < Buttons; b++)
+                {
+                    var cy = Mathf.Lerp(low - 0.022f, f.waistY + 0.048f, b / (float)(Buttons - 1));
+                    var d = new Vector2(p.x, p.y - cy).magnitude;
+                    shade *= 1f - 0.45f * RocketboxPaint.Smooth(0.0085f, 0.0065f, d);
+                    shade *= 1f + 1.2f * RocketboxPaint.Smooth(0.0058f, 0.0042f, d);
+                }
+            }
+            // 縫い目: 脇と肩
+            var side = Mathf.Min(Mathf.Abs(Wrap(th - Mathf.PI * 0.5f)), Mathf.Abs(Wrap(th + Mathf.PI * 0.5f))) * r;
+            shade *= Line(side, 0.004f, 0.18f);
+            if (Mathf.Abs(p.x) > 0.06f && under < 0.10f) shade *= Line(p.z - (f.neckZ + 0.012f), 0.004f, 0.18f);
+            // 襟の外の縁が落とす陰
+            if (under < NeckDropFront + 0.08f)
+            {
+                var d = float.MaxValue;
+                for (var k = 0; k + 1 < collarEdge.Count; k++)
+                {
+                    var a = collarEdge[k];
+                    var ab = collarEdge[k + 1] - a;
+                    var t = ab.sqrMagnitude < 1e-12f ? 0f : Mathf.Clamp01(Vector3.Dot(p - a, ab) / ab.sqrMagnitude);
+                    d = Mathf.Min(d, (p - a - ab * t).magnitude);
+                }
+                shade *= 1f - 0.34f * RocketboxPaint.Smooth(0.011f, 0.004f, d);
+            }
+            return shade;
+        }
+
+        static float SleeveShade(RocketboxDress.Frame f, Vector3 p, float u)
+        {
+            var side = p.x < 0f ? 0 : 1;
+            float t, perp;
+            f.Arm(p, side, out t, out perp);
+            var len = f.UpperArmLength(side);
+            var root = (t - SleeveT0) * len;
+            var hem = (SleeveT1 - t) * len;
+            var cuff = SleeveCuff * (SleeveT1 - SleeveT0) * len;
+            // 付け根の縫い目、袖口の折り返しの縁とその上の陰
+            var shade = Line(root, 0.006f, 0.18f);
+            shade *= Line(hem - cuff, 0.004f, 0.28f);
+            shade *= 1f + 0.07f * RocketboxPaint.Smooth(cuff, cuff * 0.6f, hem);
+            shade *= 1f - 0.22f * RocketboxPaint.Smooth(0.005f, 0.001f, hem);
+            // 腕のまわりの向き。0 と 1 が体の側、0.5 が外の側
+            var turn = Mathf.InverseLerp(RightU, 1f, u);
+            shade *= 1f - 0.12f * RocketboxPaint.Smooth(0.22f, 0.05f, Mathf.Min(turn, 1f - turn));
+            // 袖口の折り返しから斜めに上がるしわ
+            foreach (var w in SleeveCreases) shade *= w.Shade(turn * 2f * Mathf.PI - Mathf.PI, hem - cuff - 0.003f, 0.055f);
+            return shade;
+        }
+
+        static float CollarShade(float u, float v)
+        {
+            var at = Mathf.InverseLerp(CollarV0, CollarV1, v);
+            // 立ち上がりの内は陰、折り返しの上の面は少し明るい。外の縁の近くに縫い線
+            var shade = Mathf.Lerp(0.72f, 1.10f, RocketboxPaint.Smooth(0.12f, 0.32f, at));
+            shade *= Line(at - 0.86f, 0.05f, 0.14f);
+            var end = Mathf.Min(u - RightU, 1f - u) / (1f - RightU);
+            shade *= Line(end - 0.012f, 0.008f, 0.14f);
+            return shade;
+        }
+
+        const int Buttons = 5;
+
+        /// <summary>0 を中心に、width で消える山</summary>
+        static float Bell(float x, float width) { return RocketboxPaint.Smooth(width, 0f, Mathf.Abs(x)); }
+
+        /// <summary>
+        /// 布のしわの一本。下の端（向き at）から高さ rise まで、向きを lean だけずらしながら上がる。
+        /// 芯は暗く、片側の縁は明るい。上の端へ向けて消える
+        /// </summary>
+        struct Crease
+        {
+            public float at, rise, lean, bend, width;
+
+            public float Shade(float th, float h, float r)
+            {
+                if (h < -0.004f || h > rise) return 1f;
+                var q = Mathf.Clamp01(h / rise);
+                var d = Wrap(th - at - lean * q - bend * Mathf.Sin(Mathf.PI * q)) * r;
+                if (Mathf.Abs(d) > width * 3f) return 1f;
+                var strength = RocketboxPaint.Smooth(1f, 0.35f, q);
+                var lit = d - Mathf.Sign(lean) * width * 1.4f;
+                return Line(d, width, 0.36f * strength) * (1f + 0.16f * strength * RocketboxPaint.Smooth(width, 0f, Mathf.Abs(lit)));
+            }
+        }
+
+        static Crease[] creases;
+
+        /// <summary>胴のしわ。前と後ろに 6 本ずつ。左右の対称を崩した決まった並び</summary>
+        static Crease[] Creases()
+        {
+            if (creases != null) return creases;
+            var o = new List<Crease>();
+            for (var back = 0; back < 2; back++)
+                for (var k = 0; k < 6; k++)
+                {
+                    var h0 = Hash(k * 3 + back * 17 + 1, 41);
+                    var h1 = Hash(k * 5 + back * 23 + 2, 43);
+                    var h2 = Hash(k * 7 + back * 29 + 3, 47);
+                    // -62〜62 度に散らし、真ん中（前立て）は空ける
+                    var side = k < 3 ? -1f : 1f;
+                    var from = side * (16f + 21f * (k < 3 ? 2 - k : k - 3) + 12f * (h0 - 0.5f));
+                    o.Add(new Crease
+                    {
+                        at = Wrap((from + back * 180f) * Mathf.Deg2Rad),
+                        rise = Mathf.Lerp(0.08f, 0.17f, h1),
+                        // 脇へ開く。逆へ傾けると、となりと組んで山形の模様に見える
+                        lean = side * Mathf.Lerp(8f, 30f, h0) * Mathf.Deg2Rad,
+                        bend = (h2 - 0.5f) * 10f * Mathf.Deg2Rad,
+                        width = Mathf.Lerp(0.0055f, 0.0080f, h1),
+                    });
+                }
+            return creases = o.ToArray();
+        }
+
+        static readonly Crease[] SleeveCreases =
+        {
+            new Crease { at = -1.2f, rise = 0.060f, lean = 0.75f, bend = 0.10f, width = 0.0055f },
+            new Crease { at = 1.3f, rise = 0.048f, lean = 0.55f, bend = -0.08f, width = 0.0050f },
+        };
+
+        /// <summary>襟の外の縁の点の並び（前の端も含む）。縁の下の胴に陰を描くのに使う</summary>
+        static List<Vector3> CollarEdge(Vector3[] at, Vector2[] uv, int[] tris)
+        {
+            var points = new SortedDictionary<float, Vector3>();
+            // 襟の格子の縁を一筆で並べる: 前の端を上から下へ、外の縁を端から端へ、反対の前の端を下から上へ
+            for (var t = 0; t < tris.Length / 2; t++)
+            {
+                var i = tris[t];
+                var q = uv[i];
+                if (PartAt(Mathf.Min(q.x, 0.999f), q.y) != Part.Collar) continue;
+                var u = Mathf.InverseLerp(RightU, 1f, q.x);
+                var v = Mathf.InverseLerp(CollarV0, CollarV1, q.y);
+                if (v > 0.999f) points[1f + u] = at[i];
+                else if (u < 0.001f) points[v] = at[i];
+                else if (u > 0.999f) points[3f - v] = at[i];
+            }
+            return new List<Vector3>(points.Values);
         }
 
         /// <summary>1024 で描いて 512 へ縮めた絵</summary>
