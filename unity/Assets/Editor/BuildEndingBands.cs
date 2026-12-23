@@ -249,9 +249,9 @@ namespace HalfAware.EditorTools
         /// <summary>月。前の右の低い所に、平らな円（原点を向く）</summary>
         static void Moon(Paint glow)
         {
-            // 風防の右寄りに見える所（前の右 22 度、11 度の高さ）。38 度では右の柱の陰に入った。
+            // 右の窓の、柱のすぐ右に見える所（前の右 37 度、13 度の高さ）。運転席の既定の向きでは、22 度は柱（17〜31 度）の陰に入った。
             // 湖に伸びる光の道は、水の面のシェーダー（HalfAware/Sea）が月の明かりの向きから描く
-            const float azimuth = 22f, elevation = 11f, dist = 200f, radius = 3.4f;
+            const float azimuth = 37f, elevation = 13f, dist = 200f, radius = 3.4f;
             var dir = Quaternion.Euler(-elevation, azimuth, 0f) * Vector3.forward;
             var centre = dir * dist;
             var right = Vector3.Cross(Vector3.up, dir).normalized;

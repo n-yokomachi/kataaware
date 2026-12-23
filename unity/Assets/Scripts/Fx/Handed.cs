@@ -18,6 +18,8 @@ namespace HalfAware
         [SerializeField] int cue = 1;
         [Tooltip("合図で現れる（受け取る側）。切れば合図で消える（渡す側）")]
         [SerializeField] bool arrives = true;
+        [Tooltip("手を出す仕草。あれば、合図の後に手を出しきってから替わる")]
+        [SerializeField] Gesture reach;
 
         public int Cue { get { return cue; } }
         public bool Arrives { get { return arrives; } }
@@ -31,7 +33,8 @@ namespace HalfAware
         /// <summary>出た行数 spoken を渡して、見せるかを替える</summary>
         public void Show(int spoken)
         {
-            var on = spoken >= cue ? arrives : !arrives;
+            var given = spoken >= cue && (reach == null || reach.Reached);
+            var on = given ? arrives : !arrives;
             foreach (var r in GetComponentsInChildren<Renderer>(true)) r.enabled = on;
         }
     }

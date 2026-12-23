@@ -87,6 +87,59 @@ namespace HalfAware.EditorTools
             });
         }
 
+        /// <summary>
+        /// 餌の袋（<see cref="FeedBag"/>）を受け取る人の手の袋を、口をつまんで提げる形に替え、合図で手を出す仕草を付ける。
+        /// 箱のままだと指が袋の中へ 2 cm 入り、下げた手に袋がいきなり現れた
+        /// </summary>
+        static void HoldFeedBags(Transform takes, DiveRoster roster)
+        {
+            for (var i = 0; i < takes.childCount && i < roster.Count; i++)
+            {
+                var take = takes.GetChild(i);
+                var found = false;
+                foreach (var handed in take.GetComponentsInChildren<Handed>(true))
+                {
+                    if (handed.name != "FeedBag" || !handed.Arrives) continue;
+                    found = true;
+                    var who = handed.transform.parent;
+                    // 袋を骨に付けた時と同じ、立った形で測る
+                    who.GetComponent<PersonMotion>().Still();
+                    handed.GetComponentInChildren<MeshFilter>(true).sharedMesh = PinchedBag(who);
+                    casting = roster[i];
+                    var so = new SerializedObject(handed);
+                    so.FindProperty("reach").objectReferenceValue = ArmGesture(who, Arm.Take, handed.Cue, 0f, 0.4f, 0.6f);
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                }
+                if (found) UnposeFigures(take);
+            }
+        }
+
+        /// <summary>
+        /// 口をつまんで提げた紙袋（人の根の座）。口は折って平たくした紙で、親指と人差し指のあいだを通る。
+        /// 胴はいちばん下の指先より下から始める
+        /// </summary>
+        static Mesh PinchedBag(Transform who)
+        {
+            var k = FigureSpan(who);
+            var an = who.GetComponentInChildren<Animator>(true);
+            var thumb = who.InverseTransformPoint(BodyPoser.BoneTip(an, HumanBodyBones.RightThumbDistal));
+            var index = who.InverseTransformPoint(BodyPoser.BoneTip(an, HumanBodyBones.RightIndexDistal));
+            var middle = who.InverseTransformPoint(BodyPoser.BoneTip(an, HumanBodyBones.RightMiddleDistal));
+            var ring = who.InverseTransformPoint(BodyPoser.BoneTip(an, HumanBodyBones.RightRingDistal));
+            var palm = who.InverseTransformDirection(BodyPoser.PalmDir(an, false));
+            palm.y = 0f;
+            var turn = palm.sqrMagnitude > 0.04f ? Quaternion.LookRotation(palm.normalized, Vector3.up) : Quaternion.identity;
+            var grip = (thumb + index) * 0.5f;
+            var low = Mathf.Min(Mathf.Min(thumb.y, index.y), Mathf.Min(middle.y, ring.y)) - 0.006f;
+            var high = grip.y + 0.012f * k;
+            return Shape("FeedPinch" + Stamp(grip) + Mathf.RoundToInt(k * 100f), 0.5f, b =>
+            {
+                // 折った口。紙の厚みだけの板
+                b.Box(new Vector3(grip.x, (high + low) * 0.5f, grip.z), new Vector3(0.085f * k, high - low, 0.006f), turn);
+                b.Box(new Vector3(grip.x, low - 0.065f * k, grip.z), new Vector3(0.09f, 0.13f, 0.065f) * k, turn);
+            });
+        }
+
         /// <summary>白い石。手のひらに載せる（記憶 3 の孫娘。祖父の手へ渡すと消える）</summary>
         static void Stone(Transform who, int cue)
         {
@@ -179,11 +232,11 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>腕の形の種類</summary>
-        enum Arm { Ear, Knock }
+        enum Arm { Ear, Knock, Take }
 
         /// <summary>
         /// 腕の形を一つ作って持たせ、合図の行数 cue で掛ける仕草を付ける。
-        /// 耳（イヤホンを押し込む）は手首を右の耳の下へ、戸（叩く）は手首を胸の高さで前へ出す
+        /// 耳（イヤホンを押し込む）は手首を右の耳の下へ、戸（叩く）は手首を胸の高さで前へ、受け取る手は腰の前へ出す
         /// </summary>
         static Gesture ArmGesture(Transform who, Arm reach, int cue, float at, float rise, float hold, float notBefore = 0f)
         {
@@ -267,6 +320,14 @@ namespace HalfAware.EditorTools
                     wrist = ear + new Vector3(0.02f, -0.10f, 0.01f) * (arm / 0.55f);
                     pole = shoulder + new Vector3(0.30f, -0.20f, 0.05f);
                     fingers = new Vector3(-0.15f, 1f, 0.1f);
+                    palm = Vector3.left;
+                }
+                else if (reach == Arm.Take)
+                {
+                    // 提げる物を受け取る。手首を腰の前へ出し、つまんだ袋がほぼ真下へ下がるように指を下へ向ける
+                    wrist = shoulder + new Vector3(-0.03f, -0.62f * arm, 0.62f * arm);
+                    pole = shoulder + new Vector3(0.20f, -0.60f, -0.15f);
+                    fingers = new Vector3(0f, -1f, 0.45f);
                     palm = Vector3.left;
                 }
                 else

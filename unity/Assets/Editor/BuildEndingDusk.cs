@@ -180,6 +180,7 @@ namespace HalfAware.EditorTools
                     Swatch.RockDark, Swatch.RockDark, s.rnd, 0.4f);
             }
             if (s.index == 5) Jetty(s, 9f);
+            LakeMarks(s);
             // 湖の上の薄い靄。岸と平行な、水の上の低い帯（加算）
             for (var i = 0; i < 4; i++)
             {
@@ -242,7 +243,7 @@ namespace HalfAware.EditorTools
 
         /// <summary>
         /// 帯 7 の遠景。向こう岸の丘の影を三重に重ね（近いほど暗く、遠いほど月明かりの靄で淡い）、近い丘の裾に家の窓の灯りと、
-        /// 水に映った灯りの縦の筋。月と、湖に伸びる月の光の道、星。丘は月（前の右 22 度・11 度の高さ）より低く抑える
+        /// 水に映った灯りの縦の筋。月と、湖に伸びる月の光の道、星。丘は月（前の右 37 度・13 度の高さ）より低く抑える
         /// </summary>
         static void LakeBackdrop(Paint p, Paint glow, System.Random rnd)
         {
@@ -270,6 +271,7 @@ namespace HalfAware.EditorTools
                     Face4(glow, p0 - side, p0 + side, p1 + side, p1 - side, Vector3.up, Swatch.LampDim);
                 }
             }
+            LakeShoreLights(p, glow, rnd);
             Moon(glow);
             Stars(glow, rnd);
             // 左の林の奥の丘。無いと、幹の間に地平の空の明るみが点々と覗く

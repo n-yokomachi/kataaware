@@ -83,6 +83,7 @@ namespace HalfAware.EditorTools
             Prune(root, new[] { "Places", "Takes", "HoloPanel" });
             var places = Places(root);
             var takes = Takes(root, roster);
+            HoldFeedBags(takes, roster);
             Panel(root);
             Wire(root, roster, places, takes);
             Register();

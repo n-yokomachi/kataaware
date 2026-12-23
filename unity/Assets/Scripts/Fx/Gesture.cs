@@ -52,6 +52,9 @@ namespace HalfAware
         public bool Shifts { get { return shifts; } }
         public AudioClip Sound { get { return sound; } }
 
+        /// <summary>移りきった所を過ぎたか。手を出しきってから物を手に現す（<see cref="Handed"/>）</summary>
+        public bool Reached { get { return started >= 0f && last >= at + rise; } }
+
         void OnEnable()
         {
             started = -1f;

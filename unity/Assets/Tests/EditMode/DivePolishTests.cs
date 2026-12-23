@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 
 namespace HalfAware.Tests
@@ -63,6 +64,46 @@ namespace HalfAware.Tests
         }
 
         // 仕草は合図から at 秒で動き出し、rise 秒で掛かりきり、hold の後に戻る。hold が 0 なら戻らない
+        // 受け取る物は、合図の行が出ても、手を出しきるまで手に現れない
+        [Test]
+        public void AThingArrivesOnlyAfterTheHandIsOut()
+        {
+            var go = new GameObject("taker");
+            try
+            {
+                var gesture = go.AddComponent<Gesture>();
+                var so = new SerializedObject(gesture);
+                so.FindProperty("cue").intValue = 7;
+                so.FindProperty("at").floatValue = 0f;
+                so.FindProperty("rise").floatValue = 0.4f;
+                so.FindProperty("hold").floatValue = 0.6f;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                var bag = new GameObject("bag").AddComponent<MeshRenderer>();
+                bag.transform.SetParent(go.transform, false);
+                var handed = bag.gameObject.AddComponent<Handed>();
+                so = new SerializedObject(handed);
+                so.FindProperty("cue").intValue = 7;
+                so.FindProperty("arrives").boolValue = true;
+                so.FindProperty("reach").objectReferenceValue = gesture;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                System.Func<int, float, bool> seen = (spoken, clock) =>
+                {
+                    gesture.Show(spoken, clock, true);
+                    handed.Show(spoken);
+                    return bag.enabled;
+                };
+                Assert.IsFalse(seen(6, 10f));
+                Assert.IsFalse(seen(7, 11f), "合図の行と同時に現れた");
+                Assert.IsFalse(seen(7, 11.3f), "手を出しきる前に現れた");
+                Assert.IsTrue(seen(7, 11.5f));
+                Assert.IsTrue(seen(8, 20f), "手を戻した後に消えた");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
         [Test]
         public void AGestureRisesHoldsAndFalls()
         {
