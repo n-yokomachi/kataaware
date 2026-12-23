@@ -59,7 +59,7 @@ namespace HalfAware.EditorTools
                 // 東の窓（x 2.5、z 0.7〜1.9）から西の壁まで。日の高さは 27 度で、卓の手前で床に届く
                 SunAirKit.Place(kitchen, "KitchenAir", new Vector3(0.35f, 1.2f, 1.45f), Quaternion.identity, new Vector3(4.6f, 2.5f, 3.3f), new SunAirKit.Look
                 {
-                    tint = Color.white, density = 0.014f, forward = 0.45f, edge = 0.10f, motes = 240, gain = 0.8f, dot = 0.0024f,
+                    tint = Color.white, density = 0.021f, forward = 0.45f, edge = 0.10f, motes = 240, gain = 0.8f, dot = 0.0024f,
                 });
             }
             var room = places.Find(DiveIds.Classroom);
@@ -67,7 +67,7 @@ namespace HalfAware.EditorTools
             {
                 SunAirKit.Place(room, "ClassAir", new Vector3(-1.2f, ClassHigh * 0.5f, 0.5f), Quaternion.identity, new Vector3(5.8f, ClassHigh + 0.2f, 9.2f), new SunAirKit.Look
                 {
-                    tint = Color.white, density = 0.009f, forward = 0.35f, edge = 0.08f, motes = 420, gain = 0.65f, dot = 0.0026f,
+                    tint = Color.white, density = 0.014f, forward = 0.35f, edge = 0.08f, motes = 420, gain = 0.65f, dot = 0.0026f,
                 });
             }
             var park = places.Find(DiveIds.Park);
@@ -75,7 +75,7 @@ namespace HalfAware.EditorTools
             {
                 SunAirKit.Place(park, "ParkAir", new Vector3(0f, 2.1f, 2f), Quaternion.identity, new Vector3(18f, 4.6f, 18f), new SunAirKit.Look
                 {
-                    tint = Color.white, density = 0.0035f, forward = 0.9f, edge = 0.30f, motes = 0,
+                    tint = Color.white, density = 0.0022f, forward = 0.9f, edge = 0.30f, motes = 0,
                 });
             }
         }
