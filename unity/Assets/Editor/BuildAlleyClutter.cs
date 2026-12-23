@@ -51,7 +51,7 @@ namespace HalfAware.EditorTools
             foreach (var c in Claims) Occupy(c.x, c.y, c.z * 0.5f);
             junk.Emit(parent, "Junk", JunkMat(), false, Generated);
             shops.Emit(parent, "Shops", ShopMat(), false, Generated);
-            for (var i = 0; i < leaks.Count; i++) Shine(parent, LeakName + i, leaks[i], leaks[i].tall ? 5f : 32f);
+            for (var i = 0; i < leaks.Count; i++) Shine(parent, LeakName + i, leaks[i], leaks[i].tall ? 5f : 50f);
         }
 
         /// <summary>灯りを受ける小物のマテリアル。場面 8 の市街とガレージも同じ物を使う</summary>

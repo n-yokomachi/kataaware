@@ -114,7 +114,7 @@ namespace HalfAware.EditorTools
         static void CityLeaks(Transform slice, List<BuildAlley.Leak> leaks)
         {
             for (var i = 0; i < leaks.Count; i++)
-                BuildAlley.Shine(slice, BuildAlley.LeakName + i, leaks[i], leaks[i].tall ? 5f : 24f).GetUniversalAdditionalLightData().renderingLayers = StreetLayer;
+                BuildAlley.Shine(slice, BuildAlley.LeakName + i, leaks[i], leaks[i].tall ? 5f : 50f).GetUniversalAdditionalLightData().renderingLayers = StreetLayer;
         }
 
         /// <summary>対向車の前照灯。こちら（-z）を向く。すれ違うと車の後ろへ回るので急に消える</summary>

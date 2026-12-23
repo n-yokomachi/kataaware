@@ -48,7 +48,7 @@ namespace HalfAware.EditorTools
         static string Lighting(Transform root)
         {
             var shaded = new List<Light>();
-            Hoods(root.Find("Lamps"), "Lamp", 38f, 14f, 146f, 100f, 0f, shaded);
+            Hoods(root.Find("Lamps"), "Lamp", 30f, 14f, 146f, 100f, 0f, shaded);
             // 裸電球は 3 m の高さに吊ってあり、頭まで 1.4 m しかない。玉の所から照らすと、頭と肩は床の 5 倍の光を受けて白く飛ぶ。
             // 1.6 m 上から照らすと 2.5 倍に収まる。真下の床は暗くなるが、離れた床と壁へは同じくらい届く
             Hoods(root.Find("Market/Bulbs"), "Bulb", 30f, 10.5f, 150f, 114f, 1.6f, shaded);
