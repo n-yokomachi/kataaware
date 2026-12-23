@@ -666,7 +666,7 @@ namespace HalfAware.EditorTools
             Turn(player, an.GetBoneTransform(HumanBodyBones.LeftHand).position, limit);
             FromEye("B1_room_left_hand");
 
-            // ジャケットを着た後の見下ろし
+            // ジャケットを着た後の見下ろし。座って見下ろす限りでは袖口が画面の下へ外れるので、手の方を向いた絵も撮る
             var intro = One<RoomIntroDirector>();
             var garment = Wired<Garment>(intro, "garment");
             var folded = Wired<GameObject>(intro, "folded");
@@ -674,6 +674,11 @@ namespace HalfAware.EditorTools
             if (folded != null) folded.SetActive(false);
             face(PlayerController.PitchDownLimit);
             FromEye("B1_room_down_jacket");
+            Turn(player, an.GetBoneTransform(HumanBodyBones.RightHand).position, limit);
+            FromEye("B1_room_right_hand_jacket");
+            face(0f);
+            Turn(player, an.GetBoneTransform(HumanBodyBones.LeftHand).position, limit);
+            FromEye("B1_room_left_hand_jacket");
             garment.Worn = false;
             if (folded != null) folded.SetActive(true);
 
