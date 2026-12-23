@@ -211,6 +211,8 @@ namespace HalfAware.EditorTools
                 Frame(pane.camera, mouth, Quaternion.Euler(0f, player.transform.eulerAngles.y, 0f) * Vector3.forward);
                 foreach (var p in reflection.Panes) if (p != null && p != pane && p.camera != null) p.camera.enabled = false;
                 pane.camera.targetTexture = rt;
+                // コンパイルの直後は、一度目の描画に不透明の物が写らず真っ黒になることがある。一度空描きしてから撮る
+                reflection.RenderNow(false);
                 reflection.RenderNow(false);
                 // 鏡に映った形にする（左右を返す）。ほくろは画面の左に来る
                 shot = Save(Read(rt, true, MirrorGain), BuildVillage.MirrorShotPath);
