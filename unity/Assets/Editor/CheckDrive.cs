@@ -324,6 +324,8 @@ namespace HalfAware.EditorTools
                 if (mf.sharedMesh == null) continue;
                 // 絵を持たない形は隠さない
                 if (mf.GetComponent<MeshRenderer>() == null) continue;
+                // 日の筋と埃の箱は、中を透かして見る空気なので隠さない
+                if (mf.GetComponentInParent<SunAir>(true) != null) continue;
                 var flowing = false;
                 for (var i = 0; i < flows.Length; i++)
                     if (flows[i] != null && mf.transform.IsChildOf(flows[i])) { flowing = true; break; }
