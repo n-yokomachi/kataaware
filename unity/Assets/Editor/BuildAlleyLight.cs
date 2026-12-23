@@ -82,17 +82,20 @@ namespace HalfAware.EditorTools
             if (clutter != null)
                 foreach (Transform t in clutter)
                     if (t.name.StartsWith(LeakName)) leaking.Add(t.GetComponent<Light>());
-            Nearby(root, leaking, 20f, 28f);
+            Nearby(root, leaking, 20f, 28f, LeakMost);
             return "路地裏の光: 下へ向けた灯り " + shaded.Count + "、店と自動販売機からこぼれる光 " + leaking.Count + "、影を落とす物 " + casters + "、色を抑えた人 " + dimmed;
         }
 
-        /// <summary>届く距離の短い灯りを、近い時だけ点ける</summary>
-        internal static void Nearby(Transform root, List<Light> lamps, float full, float gone)
+        /// <summary>同時に点ける店の光の数。街灯・看板・電球・平行光で 57 あり、合わせて 64 に収める</summary>
+        const int LeakMost = 7;
+
+        /// <summary>届く距離の短い灯りを、近い時だけ点ける。most は同時に点ける数の上限</summary>
+        internal static void Nearby(Transform root, List<Light> lamps, float full, float gone, int most)
         {
             var near = root.GetComponent<NearLights>();
             if (near == null) near = root.gameObject.AddComponent<NearLights>();
             var sky = GameObject.Find("Directional Light");
-            near.Take(lamps.ToArray(), full, gone, sky != null ? sky.GetComponent<Light>() : null);
+            near.Take(lamps.ToArray(), full, gone, sky != null ? sky.GetComponent<Light>() : null, most);
             EditorUtility.SetDirty(near);
         }
 
