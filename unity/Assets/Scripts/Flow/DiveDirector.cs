@@ -36,8 +36,8 @@ namespace HalfAware
     /// 板の `潜る` と `切断`。一度の押下はこのうち一つにしか使わない。
     /// `E 次へ` は無い（設計書 2 節）。案内の書式は <see cref="HudView.Prompt"/>。
     ///
-    /// **話しているあいだは、相手の顔へ目を向けて見回しと歩きを封じる。** `話す` で始めたら目を相手の顔へ 1 秒かけて回し、
-    /// 動けば追う（<see cref="PlayerController.Follow"/>）。会話を閉じたら見回しと歩きを返す。
+    /// **話しているあいだは、相手の顔へ目を向けて見回しと歩きを封じる。** `話す` で始めたら目を相手の顔へ 1 秒かけて回し
+    /// （回る角度が大きい時は <see cref="turnRate"/> を超えないように秒を延ばす）、動けば追う（<see cref="PlayerController.Follow"/>）。会話を閉じたら見回しと歩きを返す。
     ///
     /// **記憶の頭は流す。** 記憶に入ると同時に、名を呼ぶ声を E で送る帯に出し、目を声の主（<see cref="DiveEntry.Caller"/>）へ回して追う。
     /// 記憶 0（メイ）で入れた形で（母は三階の手すりから呼ぶので、庭からは行き先が読めない）、全部の記憶へ広げた。
@@ -115,6 +115,12 @@ namespace HalfAware
         [SerializeField] float reach = 1.6f;
         [Tooltip("行き先と主の足元の高さの差がこれを超えたら、横が近くても着いていない。m。階の違う真上と真下を分ける")]
         [SerializeField] float reachHigh = 1.2f;
+
+        [Header("振り向き")]
+        [Tooltip("記憶の頭で声の主がこの角度より外にいれば、体の向きをこの角度の所まで近づけてから始める。度。声の主が画面の外に残る大きさにする")]
+        [SerializeField] float leadTurn = 62f;
+        [Tooltip("目を回す速さの上限。度/秒。回る角度が大きい時は回る秒を延ばし、相手が動いてもこの速さを超えて回さない")]
+        [SerializeField] float turnRate = 130f;
 
         [Header("眩暈")]
         [Tooltip("`切断` が押せるようになってから、さらに cutAfter 人渡ったときの眩暈の濃さ")]
@@ -647,6 +653,7 @@ namespace HalfAware
             spoken = 1;
             ConsoleLog.Said(entry.said[0].line);
             if (hud != null) hud.SetSubtitle(entry.said[0].line, SubtitleKind.Line, true);
+            Settle(who);
             // 見回しと歩きは頭から封じる。目を回し始めるのは暗転が明けてから（Step）
             player.HoldLook(this);
             player.HoldMove(this);
@@ -704,19 +711,37 @@ namespace HalfAware
 
         /// <summary>
         /// who の顔へ seconds 秒かけて目を回し、そのあとも追う。見回しと歩きは封じる。
-        /// 同じ相手をもう追っていれば、そのまま追い続ける
+        /// 目の回る速さは <see cref="turnRate"/> までで、回る角度が大きい時は秒が延びる。回るのにかける秒を返す。
+        /// 同じ相手をもう追っていれば、そのまま追い続けて0を返す
         /// </summary>
-        void Attend(Transform who, float seconds)
+        float Attend(Transform who, float seconds)
         {
-            if (who == null) return;
+            if (who == null) return 0f;
             player.HoldLook(this);
             player.HoldMove(this);
-            if (attending == who && player.Facing) return;
+            if (attending == who && player.Facing) return 0f;
             attending = who;
             // 群れの真ん中を追う点は、顔ではなくその点そのものへ向ける
             var offset = Vector3.zero;
             var aim = who == flockPoint ? who : FaceAnchor(who, out offset);
-            player.Follow(aim, offset, seconds);
+            // 大きく回る時は秒が延びる。1秒のままだと途中の絵が目で追えない
+            return player.Follow(aim, offset, seconds, turnRate);
+        }
+
+        /// <summary>
+        /// 記憶の頭の体の向きを、声の主 who から <see cref="leadTurn"/> 度の所まで近づける。
+        ///
+        /// 鍵打ちの先頭の向きのまま始めると、声の主まで150〜170度を回る記憶がある。回る角度が大きいと、
+        /// 速さの上限（<see cref="turnRate"/>）で秒を延ばしても途中の絵を目で追いにくい。
+        /// 声の主は画面の外に残したまま（声は画面の外から来る）、回る角度を減らす
+        /// </summary>
+        void Settle(Transform who)
+        {
+            Vector3 offset;
+            var aim = FaceAnchor(who, out offset);
+            // 左右の向きは主の足元から測る
+            var toward = Gaze.Angles(player.transform.position, aim.position + offset).x;
+            player.Yaw = Gaze.Near(player.Yaw, toward, leadTurn);
         }
 
         /// <summary>相手を追うのをやめ、見回しと歩きを返す（封じを解くだけ。切断の間のように CanMove を下げていればそのまま）</summary>
