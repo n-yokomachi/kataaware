@@ -245,7 +245,7 @@ namespace HalfAware.EditorTools
 
         /// <summary>
         /// (b) 目の前の片割れの口元。(a) の映り込みと同じ構図（鼻の下から胸の上を、口元とほくろが画面の同じ所に来るように）。
-        /// 村の朝のテラスに立たせ、顔を起こす灯りを点け、頭を傾けて目を伏せた顔（場面 10 の頬の段と同じ表情）で撮る。
+        /// 村の朝のテラスに立たせ、顔を起こす灯りを点け、場面 10 の頬に触れる段と同じ表情で撮る。
         /// 片割れは模型ごと裏返した鏡像なので、正面から撮るとほくろは (a) の映り込みと同じ側（画面の左）に来る
         /// </summary>
         static string Twin()
@@ -269,10 +269,13 @@ namespace HalfAware.EditorTools
                 twin.transform.SetPositionAndRotation(new Vector3(0.9f, 0.1f, 16.4f), Quaternion.Euler(0f, 270f, 0f));
                 twin.Watch(null);
                 twin.Pose(ReunionDirector.CheekPose, 0f);
-                twin.Mood(ReunionDirector.MovedMood, 1f);
                 twin.Lean(0f, 0f);
+                // 置き方は表情を掛ける前の口で決める。口角を上げた後の口で決めると、その分だけ絵が下がって (a) のほくろとずれる
                 twin.Sample(twin.Idle, 0.3f);
                 var an = twin.GetComponentInChildren<Animator>();
+                var mouth = Mouth(an);
+                twin.Mood(ReunionDirector.TouchMood, 1f);
+                twin.Sample(twin.Idle, 0.3f);
                 var main = TitleShots.Main();
                 if (main == null) return "(b) カメラが無い";
                 GameObject go = null;
@@ -284,7 +287,7 @@ namespace HalfAware.EditorTools
                     cam.enabled = false;
                     cam.CopyFrom(main);
                     UnityEngine.Rendering.Universal.CameraExtensions.GetUniversalAdditionalCameraData(cam).renderPostProcessing = true;
-                    Frame(cam, Mouth(an), twin.transform.forward);
+                    Frame(cam, mouth, twin.transform.forward);
                     cam.targetTexture = rt;
                     cam.Render();
                     return "(b) " + Save(Read(rt, false, 1f), BuildVillage.TwinShotPath);
