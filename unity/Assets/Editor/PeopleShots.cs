@@ -112,13 +112,21 @@ namespace HalfAware.EditorTools
             yield return Job("B4_dive", Dive);
             yield return Job("B5_rest", () => Smoke("rest", BuildRest.ScenePath, typeof(RestDirector)));
             yield return Job("B5_notice", () => Smoke("notice", BuildNotice.ScenePath, typeof(NoticeDirector)));
-            yield return Job("B6_garden", Garden);
+            yield return Job("B6_garden", () => Garden(false));
             yield return Job("B7_drive", Drive);
-            yield return Job("B8_reunion", Reunion);
+            yield return Job("B8_reunion", () => Reunion(false));
             yield return Job("B9_ending", Ending);
             yield return Job("C_protagonist", ProtagonistMotion);
             yield return Job("C_dive", DiveMotion);
             yield return Job("D_stats", Stats);
+            yield return Job("E_blink_twin", () => Reunion(true));
+            yield return Job("E_blink_woman", () => Garden(true));
+            foreach (var id in new[] { "Mei", "Emily" })
+            {
+                var want = id;
+                yield return Job("E_blink_" + want, () => BlinkSheet(want, () => DiveMember(want)));
+            }
+            yield return Job("E_blink_buyerA", () => BlinkSheet("buyerA", () => Buyer(0)));
         }
 
         static KeyValuePair<string, Action> Job(string name, Action act) { return new KeyValuePair<string, Action>(name, act); }
@@ -1023,7 +1031,8 @@ namespace HalfAware.EditorTools
             return Crop(Look(t.position, t.rotation, false), w);
         }
 
-        static void Garden()
+        /// <summary>庭の記憶。blink なら同じ道のりで口元の寄りの瞬きだけを撮る</summary>
+        static void Garden(bool blink)
         {
             EditorSceneManager.OpenScene(BuildVillage.ScenePath, OpenSceneMode.Single);
             try
@@ -1043,21 +1052,22 @@ namespace HalfAware.EditorTools
                     if (!d.Spraying) spray.Clear(true);
                 };
                 var row = new List<Texture2D>();
-                Action frame = () => { look(); water(); row.Add(Strip(540)); };
+                Action frame = () => { look(); water(); if (!blink) row.Add(Strip(540)); };
+                Action<string, float> take = (name, fov) => { if (!blink) FromEye(name, fov, water); };
                 run.Until(() => d.CanAsk, true);
                 frame();
                 run.Call("Step", true);
                 run.Until(() => d.Current == GardenMemoryDirector.Beat.Garden && d.Garden >= 3.5f, true);
                 look();
                 Lamps("庭の記憶", face());
-                FromEye("B6_garden_watering", 0f, water);
-                FromEye("B6_garden_watering_near", 25f, water);
+                take("B6_garden_watering", 0f);
+                take("B6_garden_watering_near", 25f);
                 frame();
                 var down = (float)run.Get<PlayerController>("player").PitchDown;
                 run.Call("Hold", 0f, down, 0.5f);
-                FromEye("B6_garden_down", 0f, water);
+                take("B6_garden_down", 0f);
                 run.Call("Hold", 0f, PlayerController.PitchDownLimit, 0.2f);
-                FromEye("B6_garden_down_40", 0f, water);
+                take("B6_garden_down_40", 0f);
                 run.Call("Hold", -75f, 8f, 2.5f);
                 run.Call("Hold", 70f, 5f, 2f);
                 run.Until(() => d.NoticeAt >= 0f || d.Garden >= 40f, true);
@@ -1066,7 +1076,7 @@ namespace HalfAware.EditorTools
                 frame();
                 run.Until(() => d.Garden >= d.NoticeAt + 1.6f, true);
                 look();
-                FromEye("B6_garden_turned", 0f, water);
+                take("B6_garden_turned", 0f);
                 frame();
                 run.Until(() => d.Apart <= 3.2f || d.Current == GardenMemoryDirector.Beat.Cut, true);
                 frame();
@@ -1075,8 +1085,18 @@ namespace HalfAware.EditorTools
                 run.Until(() => d.Thinning || d.Current == GardenMemoryDirector.Beat.Cut, true);
                 look();
                 Say(string.Format("庭の記憶: 近づいた所の顔まで {0:0.00} m、影 {1:0.00}", d.Apart, d.Shade));
-                FromEye("B6_garden_near", 0f, water);
-                FromEye("B6_garden_mouth", 14f, water);
+                take("B6_garden_near", 0f);
+                take("B6_garden_mouth", 14f);
+                if (blink)
+                {
+                    Blinked("woman", motion, detail =>
+                    {
+                        water();
+                        var t = TitleShots.Main().transform;
+                        return Crop(Look(t.position, t.rotation, detail, 14f), detail ? 1080 : 540);
+                    });
+                    return;
+                }
                 frame();
                 Save(Join(row), "C_woman_game");
             }
@@ -1086,7 +1106,8 @@ namespace HalfAware.EditorTools
             }
         }
 
-        static void Reunion()
+        /// <summary>場面 10。blink なら同じ道のりで、頬に触れる寄りの瞬きだけを撮る</summary>
+        static void Reunion(bool blink)
         {
             EditorSceneManager.OpenScene(BuildVillage.ScenePath, OpenSceneMode.Single);
             Puppet run = null;
@@ -1111,50 +1132,67 @@ namespace HalfAware.EditorTools
                 if (d.Current != ReunionDirector.Beat.Door) throw new InvalidOperationException("場面 10 が始まらない: " + d.Current);
                 var row = new List<Texture2D>();
                 Action look = () => run.Call("Look", d.Face());
+                Action<string> take = name => { if (!blink) FromEye(name); };
+                Action strip = () => { if (!blink) row.Add(Strip(540)); };
                 Action<string> close = name =>
                 {
+                    if (blink) return;
                     var t = TitleShots.Main().transform;
                     Pair(name, t.position, Toward(t.position, d.Face() + Vector3.down * 0.05f), 20f);
                 };
                 run.Until(() => d.Clock >= d.StopAt + 0.1f, true);
                 look();
-                row.Add(Strip(540));
+                strip();
                 Lamps("対面", d.Face());
-                FromEye("B8_reunion_door");
+                take("B8_reunion_door");
                 close("B8_reunion_door_face");
                 run.Until(() => d.Clock >= d.GaspAt + 0.4f, true);
                 look();
-                row.Add(Strip(540));
+                strip();
                 run.Until(() => d.Clock >= d.GaspAt + 0.8f, true);
                 look();
-                row.Add(Strip(540));
-                FromEye("B8_reunion_gasp");
+                strip();
+                take("B8_reunion_gasp");
                 run.Until(() => d.Current == ReunionDirector.Beat.Approach, true);
                 var start = d.Apart;
                 run.Until(() => d.Apart <= (start + 1f) * 0.5f || d.Current != ReunionDirector.Beat.Approach, true);
                 look();
-                row.Add(Strip(540));
-                FromEye("B8_reunion_approach");
+                strip();
+                take("B8_reunion_approach");
                 run.Until(() => d.Current != ReunionDirector.Beat.Approach, true);
                 look();
-                row.Add(Strip(540));
-                FromEye("B8_reunion_talk");
+                strip();
+                take("B8_reunion_talk");
                 run.Until(() => d.BeatClock >= 0.6f || d.Current == ReunionDirector.Beat.Montage, true);
                 look();
-                row.Add(Strip(540));
+                strip();
                 Say(string.Format("対面: 腕を伸ばす途中 段 {0} {1:0.00} 秒、顔まで {2:0.00} m", d.Current, d.BeatClock, d.Apart));
-                FromEye("B8_reunion_reach");
+                take("B8_reunion_reach");
                 run.Until(() => d.Current == ReunionDirector.Beat.Montage, true);
                 look();
-                row.Add(Strip(540));
-                FromEye("B8_reunion_touch");
+                strip();
+                take("B8_reunion_touch");
                 close("B8_reunion_touch_face");
+                if (blink)
+                {
+                    var twin = run.Get<PersonMotion>("twin");
+                    Func<bool, Texture2D> shoot = detail =>
+                    {
+                        var t = TitleShots.Main().transform;
+                        return Crop(Look(t.position, Toward(t.position, d.Face() + Vector3.down * 0.05f), detail, 20f), detail ? 1080 : 540);
+                    };
+                    Blinked("twin_moved", twin, shoot);
+                    twin.Mood(ReunionDirector.MovedMood, 0f);
+                    twin.Mood(ReunionDirector.EaseMood, 0f);
+                    Blinked("twin", twin, shoot);
+                    return;
+                }
                 for (var i = 0; d.Current != ReunionDirector.Beat.Words && i < 3000; i++) run.Call("Step", i % 15 == 14);
                 run.Until(() => d.Page >= 0, true);
                 run.Call("Hold", 0.4f);
                 look();
-                row.Add(Strip(540));
-                FromEye("B8_reunion_words");
+                strip();
+                take("B8_reunion_words");
                 close("B8_reunion_words_face");
                 Save(Join(row), "C_twin_game");
             }
@@ -1238,18 +1276,22 @@ namespace HalfAware.EditorTools
             return Crop(Frame(rig.Camera, false), 400);
         }
 
+        static GameObject DiveMember(string id)
+        {
+            return TakeFrom(BuildDive.ScenePath, () =>
+            {
+                foreach (var m in Object.FindObjectsByType<PersonMotion>(FindObjectsInactive.Include, FindObjectsSortMode.InstanceID))
+                    if (!m.Seated && CheckDivePeople.PersonId(m.transform) == id) return m.gameObject;
+                return null;
+            });
+        }
+
         /// <summary>場面 4 の代表。子ども・大人・年寄りの、立ち 4 コマと歩き 4 コマ</summary>
         static void DiveMotion()
         {
             foreach (var id in new[] { "Mei", "Emily", "Albert" })
             {
-                var want = id;
-                var who = TakeFrom(BuildDive.ScenePath, () =>
-                {
-                    foreach (var m in Object.FindObjectsByType<PersonMotion>(FindObjectsInactive.Include, FindObjectsSortMode.InstanceID))
-                        if (!m.Seated && CheckDivePeople.PersonId(m.transform) == want) return m.gameObject;
-                    return null;
-                });
+                var who = DiveMember(id);
                 var motion = who.GetComponent<PersonMotion>();
                 using (var rig = new FaceStudy.Rig(FaceStudy.Lighting.Soft))
                 {
@@ -1262,6 +1304,93 @@ namespace HalfAware.EditorTools
                             row.Add(Whole(rig, p));
                         }
                     Save(Join(row), "C_dive_" + id + "_game");
+                }
+            }
+        }
+
+        // ---- E. 瞬き ----------------------------------------------------------------
+
+        /// <summary>人の動きだけをこまの頭まで進める。演出の時計は止めておく</summary>
+        static void TickOnce(PersonMotion motion)
+        {
+            var from = motion.Ticks;
+            for (var i = 0; i < 30 && motion.Ticks == from; i++)
+            {
+                motion.Step(Dt);
+                motion.Late();
+            }
+        }
+
+        /// <summary>
+        /// 開いた目、閉じた目、半分の目を左から並べる。shoot は今の形を撮って一枚返す。
+        /// 名前は blink_&lt;name&gt;_game と blink_&lt;name&gt;_detail
+        /// </summary>
+        static void Blinked(string name, PersonMotion motion, Func<bool, Texture2D> shoot)
+        {
+            motion.Blinks = false;
+            TickOnce(motion);
+            var game = new List<Texture2D>();
+            var detail = new List<Texture2D>();
+            var seen = new List<string>();
+            for (var i = 0; i < 3; i++)
+            {
+                if (i == 1) motion.Blink();
+                if (i > 0) TickOnce(motion);
+                seen.Add(motion.Blinking.ToString("0.00"));
+                game.Add(shoot(false));
+                detail.Add(shoot(true));
+            }
+            TickOnce(motion);
+            Say("瞬き " + name + ": 効き " + string.Join("、", seen.ToArray()));
+            if (seen[0] != "0.00" || seen[1] != "1.00") throw new InvalidOperationException(name + " が瞬かない");
+            Save(Join(game), "blink_" + name + "_game");
+            Save(Join(detail), "blink_" + name + "_detail");
+        }
+
+        /// <summary>目の玉のボーンの真ん中。子どものボーンは名前の頭が違うので、終わりで探す</summary>
+        static Vector3 Sight(GameObject who)
+        {
+            var sum = Vector3.zero;
+            var n = 0;
+            foreach (var t in who.GetComponentsInChildren<Transform>(true))
+            {
+                if (!t.name.EndsWith(" LEye", StringComparison.Ordinal) && !t.name.EndsWith(" REye", StringComparison.Ordinal)) continue;
+                sum += t.position;
+                n++;
+            }
+            if (n == 0) throw new InvalidOperationException(who.name + " に目のボーンが無い");
+            return sum / n;
+        }
+
+        /// <summary>撮影台で、顔の正面と斜め前の寄りを上下に並べる</summary>
+        static void BlinkSheet(string name, Func<GameObject> make)
+        {
+            var who = make();
+            var motion = who.GetComponentInChildren<PersonMotion>(true);
+            using (var rig = new FaceStudy.Rig(FaceStudy.Lighting.Soft))
+            {
+                var p = Stand(who, rig);
+                rig.Camera.fieldOfView *= 0.45f;
+                motion.Blinks = false;
+                motion.Restart();
+                motion.Late();
+                try
+                {
+                    Blinked(name, motion, detail =>
+                    {
+                        var nose = Sight(who) + Vector3.down * 0.02f;
+                        var rows = new List<List<Texture2D>>();
+                        foreach (var yaw in new[] { 0f, -40f })
+                        {
+                            rig.Place(nose + Round(p.face, yaw) * 0.32f, nose);
+                            rows.Add(new List<Texture2D> { Crop(Frame(rig.Camera, detail), detail ? 1080 : 540) });
+                        }
+                        return Join(rows.ToArray());
+                    });
+                }
+                finally
+                {
+                    motion.Close();
                 }
             }
         }
