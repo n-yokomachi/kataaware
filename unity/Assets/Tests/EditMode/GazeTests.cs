@@ -1,3 +1,4 @@
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -107,6 +108,102 @@ namespace HalfAware.Tests
         public void TurningTowardSomethingTakesAboutASecond()
         {
             Assert.AreEqual(1f, PlayerController.FaceSeconds, 1e-6f, "0.3 秒は速すぎると差し戻された");
+        }
+
+        [Test]
+        public void EaseIsFastestInTheMiddle()
+        {
+            const float h = 1e-3f;
+            var middle = (Gaze.Ease(0.5f + h) - Gaze.Ease(0.5f - h)) / (2f * h);
+            Assert.AreEqual(Gaze.EasePeak, middle, 1e-3f);
+            for (var k = 0.05f; k < 1f; k += 0.05f)
+                Assert.LessOrEqual((Gaze.Ease(k + h) - Gaze.Ease(k - h)) / (2f * h), Gaze.EasePeak + 1e-3f);
+        }
+
+        [Test]
+        public void AWideTurnTakesLongerSoItNeverSpins()
+        {
+            // 170度を1秒で回ると、いちばん速い所は毎秒319度になる。毎秒130度までに抑える
+            var seconds = Gaze.Seconds(170f, 130f, 1f);
+            Assert.AreEqual(170f * Gaze.EasePeak / 130f, seconds, 1e-4f);
+            Assert.LessOrEqual(170f * Gaze.EasePeak / seconds, 130f + 1e-3f);
+            Assert.AreEqual(seconds, Gaze.Seconds(-170f, 130f, 1f), 1e-4f, "左へ回る時も同じ");
+            Assert.AreEqual(1f, Gaze.Seconds(62f, 130f, 1f), 1e-6f, "小さく回る時は元の秒のまま");
+            Assert.AreEqual(1f, Gaze.Seconds(170f, 0f, 1f), 1e-6f, "上限が無ければ元の秒");
+        }
+
+        [Test]
+        public void TheStartingHeadingComesNoCloserThanTheLimit()
+        {
+            // 声の主が右170度にいる。体の向きを、声の主の左62度の所まで近づける
+            Assert.AreEqual(108f, Gaze.Near(0f, 170f, 62f), 1e-4f);
+            // 声の主の右側にいた時は、右側のまま
+            Assert.AreEqual(-108f, Gaze.Near(0f, -170f, 62f), 1e-4f);
+            // もう内にいれば動かさない（座って始まる記憶の21度）
+            Assert.AreEqual(10f, Gaze.Near(10f, 31f, 62f), 1e-4f);
+            // 360度の境をまたいでも近い方で測る
+            Assert.AreEqual(62f, Mathf.Abs(Mathf.DeltaAngle(Gaze.Near(350f, 120f, 62f), 120f)), 1e-3f);
+            Assert.AreEqual(0f, Mathf.DeltaAngle(Gaze.Near(350f, 20f, 62f), 350f), 1e-4f);
+        }
+
+        [Test]
+        public void ALongFrameMovesTheTurnOnlyByTheLimit()
+        {
+            Assert.AreEqual(1f / 60f, Gaze.Step(1f / 60f), 1e-6f);
+            Assert.AreEqual(Gaze.StepMost, Gaze.Step(0.333f), 1e-6f);
+            Assert.AreEqual(0f, Gaze.Step(-0.1f), 1e-6f);
+        }
+
+        [Test]
+        public void AMovingTargetNeverTurnsTheEyeFasterThanTheLimit()
+        {
+            // 360度の境をまたいで右へ10度の所へ、1フレームに2度まで
+            var now = Gaze.Reach(new Vector2(350f, 0f), new Vector2(0f, 0f), 2f);
+            Assert.AreEqual(0f, Mathf.DeltaAngle(352f, now.x), 1e-4f);
+            Assert.AreEqual(0f, now.y, 1e-4f);
+            // 上限の内なら、そこまで回る
+            Assert.AreEqual(new Vector2(1f, 1f), Gaze.Reach(Vector2.zero, new Vector2(1f, 1f), 2f));
+            // 左右と上下は合わせた角度で測る
+            var slant = Gaze.Reach(Vector2.zero, new Vector2(30f, 40f), 5f);
+            Assert.AreEqual(3f, slant.x, 1e-4f);
+            Assert.AreEqual(4f, slant.y, 1e-4f);
+            Assert.AreEqual(5f, Gaze.Apart(Vector2.zero, slant), 1e-4f);
+            Assert.AreEqual(10f, Gaze.Apart(new Vector2(350f, 0f), new Vector2(0f, 0f)), 1e-4f);
+        }
+
+        [Test]
+        public void FollowingNeverTurnsTheEyeFasterThanItsRate()
+        {
+            var body = new GameObject("GazeTests.Player");
+            var target = new GameObject("GazeTests.Target");
+            try
+            {
+                var player = body.AddComponent<PlayerController>();
+                // 右後ろ108度の、目の高さにいる相手
+                target.transform.position = new Vector3(3f, PlayerController.StandingEyeHeight, -1f);
+                var seconds = player.Follow(target.transform, Vector3.zero, 1f, 130f);
+                Assert.AreEqual(Gaze.Seconds(108.435f, 130f, 1f), seconds, 1e-2f, "大きく回る時は秒が延びる");
+
+                var steer = typeof(PlayerController).GetMethod("Steer", BindingFlags.Instance | BindingFlags.NonPublic);
+                var was = new Vector2(player.Yaw, player.Pitch);
+                for (var i = 0; i < 400; i++)
+                {
+                    // 最初は記憶の舞台を替えた直後の長いフレーム。途中で相手が反対側へ跳ぶ
+                    var dt = i == 0 ? 0.333f : 1f / 60f;
+                    if (i == 40) target.transform.position = new Vector3(-3f, PlayerController.StandingEyeHeight, -1f);
+                    steer.Invoke(player, new object[] { dt });
+                    var now = new Vector2(player.Yaw, player.Pitch);
+                    Assert.LessOrEqual(Gaze.Apart(was, now), 130f * Gaze.Step(dt) + 0.01f, i + "フレーム目");
+                    was = now;
+                }
+                Assert.IsTrue(player.Facing, "向き終えた後も追い続ける");
+                Assert.AreEqual(0f, Mathf.DeltaAngle(player.Yaw, -108.435f), 1f, "最後は相手の方を向く");
+            }
+            finally
+            {
+                Object.DestroyImmediate(body);
+                Object.DestroyImmediate(target);
+            }
         }
     }
 }
