@@ -216,7 +216,7 @@ namespace HalfAware.EditorTools
             {
                 var turn = rot * Quaternion.Euler(0f, i * 180f, 0f);
                 b.AtlasCard(centre + turn * new Vector3(0f, size.y + 0.075f + i * 0.02f, -size.z * 0.58f),
-                    turn * Vector3.right * (size.x * 0.58f), turn * new Vector3(0f, 0.03f, size.z * 1.16f), uv.min, uv.max);
+                    turn * Vector3.left * (size.x * 0.58f), turn * new Vector3(0f, 0.03f, size.z * 1.16f), uv.min, uv.max);
             }
         }
 
