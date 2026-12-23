@@ -188,8 +188,9 @@ namespace HalfAware.EditorTools
             m.SetVector("_Mirror", new Vector4(0.0052f, 0.0082f, 0.0190f, 0.80f));
             m.SetFloat("_Rough", 0.030f);
             m.SetFloat("_Fill", 0.55f);
-            m.SetFloat("_Glint", 3.2f);
-            m.SetFloat("_Sheen", 0.14f);
+            // どちらも月の明かりの強さ（NightLake の power）に掛かる
+            m.SetFloat("_Glint", 1.0f);
+            m.SetFloat("_Sheen", 0.043f);
             m.SetFloat("_Grain", 2.0f);
             m.SetFloat("_Pace", 0.6f);
             EditorUtility.SetDirty(m);

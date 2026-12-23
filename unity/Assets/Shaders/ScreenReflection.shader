@@ -1,7 +1,7 @@
 // 机のモニターの黒い画面に映る、主人公の映り込み（TerminalReflection）。
 //
 // 映り込みのカメラが撮った絵を、画面の面に貼った板へ、明るい所だけを重ねる（加算）。暗い所は画面の黒に溶ける。
-// 鏡に見えるよう左右を返して貼る。色はほぼ抜く（唇の赤みを残さない）。
+// 鏡に見えるよう左右を返して貼る。色は少し抜く。
 // 撮った絵は粗いので少しぼかし、明るい所は寝かせる（腕の照り返しが点の列にならず、灯りの照り返しで白く飛ばない）。
 // 画面の上の縁（鼻から上）と下の縁（胸から下）のきわは、少しずつ暗く沈める。顎と首のまわり（肩）も沈める。
 // 灯りも影も受けない。霧も掛けない（画面の上の映り込みは、画面と同じ近さにある）
@@ -75,10 +75,10 @@ Shader "HalfAware/ScreenReflection"
 
             half4 Frag(Varyings i) : SV_Target
             {
-                // 鏡なので左右を返す。映り込みの絵は粗いので、2 px の幅でぼかしてから重ねる（撮る絵は貼る大きさの 2 倍ほど）
-                // （腕の肌の照り返しが、ところどころの明るい点になって並ばないように）
+                // 鏡なので左右を返す。映り込みの絵は粗いので、1 px の幅でぼかしてから重ねる（撮る絵は貼る大きさの 2 倍ほど。
+                // 肌の明るい所が点になって並ばず、口元のほくろは消えない幅）
                 float2 uv = float2(1.0 - i.uv.x, i.uv.y);
-                float2 e = _Texel.xy * 2.0;
+                float2 e = _Texel.xy;
                 half3 c = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv).rgb * 0.25h;
                 c += SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv + float2(e.x, 0)).rgb * 0.125h;
                 c += SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv - float2(e.x, 0)).rgb * 0.125h;

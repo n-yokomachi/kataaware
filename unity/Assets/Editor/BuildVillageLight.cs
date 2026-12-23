@@ -19,6 +19,9 @@ namespace HalfAware.EditorTools
         /// <summary>アーチの中の木漏れ日を受ける物の Rendering Layer。TagManager に名前のある 0〜7 番だけが使える（ほかの番号は URP が 0 に落とし、何も照らさなくなる）</summary>
         const uint DappleLayer = 1u << 3;
 
+        /// <summary>内側の花と葉に当たる日の、道の斑に対する強さ</summary>
+        const float PetalShare = 0.6f;
+
         [MenuItem("HalfAware/Light the garden arch", false, 293)]
         public static void LightArchMenu()
         {
@@ -93,6 +96,19 @@ namespace HalfAware.EditorTools
             nso.FindProperty("centre").vector3Value = centre + Vector3.up * 1.5f;
             nso.FindProperty("power").floatValue = power;
             nso.ApplyModifiedPropertiesWithoutUndo();
+
+            // 内側の花と葉。花は明るい色が多いので、道より弱くして白く飛ばさない。
+            // 値を入れてから点けるため、いったん消してから付ける
+            l.gameObject.SetActive(false);
+            var petals = l.gameObject.AddComponent<ArchSun>();
+            var pso = new SerializedObject(petals);
+            pso.FindProperty("centre").vector3Value = centre + Vector3.up * 1.5f;
+            pso.FindProperty("yaw").floatValue = TunnelYaw;
+            pso.FindProperty("size").vector3Value = new Vector3(2.1f, 3.2f, 5.7f);
+            pso.FindProperty("hue").colorValue = hue;
+            pso.FindProperty("power").floatValue = power * PetalShare;
+            pso.ApplyModifiedPropertiesWithoutUndo();
+            l.gameObject.SetActive(true);
         }
     }
 }

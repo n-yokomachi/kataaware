@@ -41,6 +41,8 @@ namespace HalfAware
         [SerializeField] Renderer ember;
         [Tooltip("煙草の火の縁（芯と灰の縁のあいだの、暗い赤）")]
         [SerializeField] Renderer emberEdge;
+        [Tooltip("火の光。煙草を挟む指と唇を、吸うたびに照らす。点けるのは映り込みのカメラが撮る間だけ（TerminalReflection の灯り）")]
+        [SerializeField] Light emberLight;
         [Tooltip("火のにじみのマテリアル（煙の粒の絵を足し合わせで重ねる）")]
         [SerializeField] Material glow;
         [Tooltip("煙草の火の先。一筋の煙はここから立つ")]
@@ -73,6 +75,8 @@ namespace HalfAware
         public const float History = 9f;
         /// <summary>前もって流すときの一こまの秒</summary>
         const float Step = 1f / 20f;
+        /// <summary>出始めるまでに流しておくこま数</summary>
+        public static readonly int Lead = Mathf.CeilToInt(History / Step);
 
         // ---- 手の揺れ（わずか）。脇に持っている間だけ。唇に当てている間は当てたまま
         /// <summary>上腕を体の上下の軸まわりに振る角（度、片側）と速さ（周/秒）</summary>
@@ -97,6 +101,15 @@ namespace HalfAware
         static readonly Color HaloHot = new Color(1.00f, 0.45f, 0.12f, 1f);
         /// <summary>吸っている間の、火の明るさの倍</summary>
         const float DragGlow = 2.2f;
+
+        /// <summary>
+        /// 火の光の強さ。吸っていない時は指の先がわずかに染まる程度、吸っていちばん強まった時は指と唇と顎の先が浮かぶ。
+        /// 光は離れの 2 乗で弱まり、火から指まで 3〜4 cm、唇まで 6〜7 cm なので、小さい値で足りる
+        /// </summary>
+        public const float EmberLightDim = 0.0003f;
+        public const float EmberLightHot = 0.0022f;
+        /// <summary>火の光の届く範囲（m）。唇までは届き、手首から先の腕には届かない</summary>
+        public const float EmberLightRange = 0.14f;
 
         // ---- 煙草の先から立つ一筋
         /// <summary>粒を出す数。毎秒。隣の粒と重なって切れ目の無い筋に見えるだけ出す（<see cref="SmokePuffs"/> の一筋と同じ考え）</summary>
@@ -147,6 +160,7 @@ namespace HalfAware
         MaterialPropertyBlock block;
         float clock;
         bool playing;
+        int ahead;
 
         /// <summary>一巡りの中の、手と火と息の具合</summary>
         public struct Beat
@@ -205,15 +219,32 @@ namespace HalfAware
         /// <summary>映り込みが出始めた。前の一巡りの煙がもう漂っている形から、吸い始める手前の所で始める</summary>
         public void Begin()
         {
-            Rehearse(StartAt);
+            Warm(int.MaxValue);
+            Settle(StartAt);
             foreach (var ps in Systems()) if (ps != null) ps.Play();
             playing = true;
+            ahead = 0;
         }
+
+        /// <summary>
+        /// 出始めた時の煙を、steps こまだけ前もって流す。<see cref="Begin"/> で <see cref="History"/> 秒を一度に流すと、
+        /// 映り込みが出る瞬間に画面が止まるので、独白の前のページを読んでいる間に分けて流しておく。残りは Begin が流す
+        /// </summary>
+        public void Warm(int steps)
+        {
+            if (playing || ahead >= Lead) return;
+            var systems = ahead == 0 ? Restart() : Systems();
+            for (; steps > 0 && ahead < Lead; steps--, ahead++) March(systems, StartAt - History + ahead * Step);
+        }
+
+        /// <summary>前もって流し終えたこま数（動作確認から読む）</summary>
+        public int Ahead => ahead;
 
         /// <summary>映り込みが消えた。煙を止めて消す（次に出る時はまた始めから）</summary>
         public void End()
         {
             playing = false;
+            ahead = 0;
             foreach (var ps in Systems())
                 if (ps != null) ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         }
@@ -234,18 +265,34 @@ namespace HalfAware
         /// </summary>
         public void Rehearse(float t)
         {
+            var systems = Restart();
+            var from = Mathf.Min(t, StartAt) - History;
+            var n = Mathf.CeilToInt((t - from) / Step);
+            for (var i = 0; i < n; i++) March(systems, from + i * Step);
+            Settle(t);
+            ahead = 0;
+        }
+
+        /// <summary>煙を粒の無い所からやり直す</summary>
+        ParticleSystem[] Restart()
+        {
             Ensure();
             var systems = Systems();
             foreach (var ps in systems) ps.Simulate(0f, true, true);
-            var from = Mathf.Min(t, StartAt) - History;
-            var n = Mathf.CeilToInt((t - from) / Step);
-            for (var i = 0; i < n; i++)
-            {
-                var at = from + i * Step;
-                Pose(at);
-                Feed(at);
-                foreach (var ps in systems) ps.Simulate(Step, true, false, false);
-            }
+            return systems;
+        }
+
+        /// <summary>時刻 at の形にして、煙を一こま流す</summary>
+        void March(ParticleSystem[] systems, float at)
+        {
+            Pose(at);
+            Feed(at);
+            foreach (var ps in systems) ps.Simulate(Step, true, false, false);
+        }
+
+        /// <summary>時刻を t に置く</summary>
+        void Settle(float t)
+        {
             clock = t;
             Pose(t);
             Feed(t);
@@ -277,6 +324,7 @@ namespace HalfAware
         {
             var beat = At(t);
             var hot = (beat.glow - 1f) / (DragGlow - 1f);
+            if (emberLight != null) emberLight.intensity = Mathf.Lerp(EmberLightDim, EmberLightHot, hot);
             if (block == null) block = new MaterialPropertyBlock();
             if (ember != null)
             {
@@ -353,6 +401,7 @@ namespace HalfAware
                 }
             wisp = breath = haze = halo = null;
             playing = false;
+            ahead = 0;
         }
 
         ParticleSystem[] Systems()

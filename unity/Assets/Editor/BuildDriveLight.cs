@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -38,7 +39,7 @@ namespace HalfAware.EditorTools
         // 高速は街灯のほかに車内を照らす物が無いので、街より強くして、過ぎるたびに車内が浮かんで沈むようにする
         const float MotorSweep = 104f;
         const float CitySweep = 36f;
-        const float NeonSweep = 17f;
+        const float NeonSweep = 14f;
         const float OncomingSweep = 48f;
 
         /// <summary>道の灯りの強さ。街灯の真下の路面で 0.8 ほど</summary>
@@ -48,6 +49,8 @@ namespace HalfAware.EditorTools
         const float NeonShine = 3.6f;
         /// <summary>対向車の前照灯。濡れた路面に筋を引く</summary>
         const float OncomingShine = 34f;
+        /// <summary>同時に点ける店の光の数。ガレージ・街灯・看板・車を照らす灯りと合わせて 64 に収める</summary>
+        const int LeakMost = 16;
 
         /// <summary>
         /// 流れる灯りを足す。沿道・対向車・車・主人公が揃ってから、まとめる（<see cref="Merge"/>）前に呼ぶ
@@ -65,6 +68,10 @@ namespace HalfAware.EditorTools
             CityLanterns(Kids(roadsides.GetChild(0)));
             MotorLanterns(Kids(roadsides.GetChild(1)));
             OncomingLanterns(oncoming.GetChild(1));
+            var leaking = new List<Light>();
+            foreach (var l in roadsides.GetChild(0).GetComponentsInChildren<Light>(true))
+                if (l.name.StartsWith(BuildAlley.LeakName)) leaking.Add(l);
+            BuildAlley.Nearby(root, leaking, 45f, 65f, LeakMost);
             Layers(root, car);
             Shadows(root);
             Sweep(root, car);
@@ -92,9 +99,10 @@ namespace HalfAware.EditorTools
                 var t = Lantern(slice, "Lantern" + k, new Vector3(at, CityLampHigh - 0.14f, z), CityLampHue, 0, CitySweep, 18f);
                 Down(t, CityShine, 12f, 150f, 60f);
             });
-            Along(slices, 30f, (slice, z, k) => Sides("NeonLantern" + k, CityFace - 0.75f, (at, side, name) =>
+            // 正面の看板の灯りは、板から 1.4 m 離して下げる。板の真ん中のすぐ前に置くと、暗く抜いた字が灯りの色に光って読めない
+            Along(slices, 30f, (slice, z, k) => Sides("NeonLantern" + k, CityFace - 1.5f, (at, side, name) =>
             {
-                var t = Lantern(slice, name, new Vector3(at, 3.2f, z), NeonHues[(k + side) % NeonHues.Length], 1 + side, NeonSweep, 9f);
+                var t = Lantern(slice, name, new Vector3(at, 2.6f, z), NeonHues[(k + side) % NeonHues.Length], 1 + side, NeonSweep, 9f);
                 Round(t, NeonShine, 7f);
             }));
             Along(slices, 30f, (slice, z, k) => Sides("BladeLantern" + k, CityFace - 0.95f, (at, side, name) =>
@@ -102,6 +110,13 @@ namespace HalfAware.EditorTools
                 var t = Lantern(slice, name, new Vector3(at, 4.4f, z + 15f), NeonHues[(k + side + 1) % NeonHues.Length], 1 + side, NeonSweep, 9f);
                 Round(t, NeonShine * 0.8f, 6.5f);
             }));
+        }
+
+        /// <summary>市街の店の窓と自動販売機からこぼれる光。歩道・停めた車・荷に店の色を乗せる</summary>
+        static void CityLeaks(Transform slice, List<BuildAlley.Leak> leaks)
+        {
+            for (var i = 0; i < leaks.Count; i++)
+                BuildAlley.Shine(slice, BuildAlley.LeakName + i, leaks[i], leaks[i].tall ? 5f : 50f).GetUniversalAdditionalLightData().renderingLayers = StreetLayer;
         }
 
         /// <summary>対向車の前照灯。こちら（-z）を向く。すれ違うと車の後ろへ回るので急に消える</summary>
@@ -276,7 +291,7 @@ namespace HalfAware.EditorTools
             if (rain == null) return;
             var sheen = rain.GetComponent<RainSheen>();
             if (sheen == null) sheen = rain.gameObject.AddComponent<RainSheen>();
-            var skins = new System.Collections.Generic.List<Renderer>();
+            var skins = new List<Renderer>();
             foreach (var r in car.GetComponentsInChildren<Renderer>(true))
                 if (r.sharedMaterial != null && r.sharedMaterial.name == "CarBody") skins.Add(r);
             var so = new SerializedObject(sheen);

@@ -754,14 +754,23 @@ namespace HalfAware.EditorTools
             // 返事（六行目、ダニエル「分かってる」）が出たら降りてくる。〔区切り〕の後の会話は降り切ってから。
             // 夫が「鞄に入ってる」と返したら（十五行目）玄関へ歩き、靴を履いて戸を開ける
             var sonFrom = new Vector3(StairX, 1.85f, -3.3f);
-            var sonTo = new Vector3(1.75f, 0f, -1.9f);
+            // 降り切って、廊下の床で母と向き合う。(1.75, -1.9) は四段目で、母の目からは手すりが顔に重なり、
+            // 玄関へ歩く線も手すりを抜けていた。親柱（1.35, -0.95）から体の幅だけ離す
+            var sonTo = new Vector3(1.65f, 0f, -0.55f);
             var sonOut = new Vector3(-1.6f, 0f, -1.75f);
             var son = Cast(take, "Son", sonFrom, 180f, 0);
             Move(son, sonFrom, sonTo, 0.5f, 5f, true, true, 6);
             // ランチの紙袋は、リンダ「ダニエルのランチ。今日は残さないで」（九行目）で息子の手に現れる
             Lunch(son, 10, true);
             Then(son, sonOut, 0.5f, 3.5f, 15);
-            Face(son, Toward(sonFrom, sonTo), 321f, Toward(sonTo, sonOut));
+            Face(son, Toward(sonFrom, sonTo), 272f, Toward(sonTo, sonOut));
+            // 階段の灯り（StairGlow）は真上から落ちるので、階段の下に立つ息子の顔は陰になる。
+            // 台所の戸口からこぼれる朝の光を、見上げる側から当てる。母の記憶の間だけ点く
+            var door = new Vector3(0.1f, 1.95f, -0.2f);
+            var spill = Lamp(take, "DoorSpill", LightType.Spot, door, Vector3.zero, new Color(1f, 0.91f, 0.80f), 1.6f, 4.5f);
+            spill.transform.localRotation = Quaternion.LookRotation(sonTo + Vector3.up * 1.55f - door);
+            spill.spotAngle = 75f;
+            spill.innerSpotAngle = 30f;
             // 〔区切り〕の行き先は台所の戸口の前。息子が降りてくるのを待つ
             Stop(0.2f, 0f, -0.5f);
             return new[]
@@ -771,8 +780,8 @@ namespace HalfAware.EditorTools
                 K(7f,  -0.2f,  0f,  0.8f,  335f,  10f, 1.58f),  // 皿を手にした夫が棚を顎で指す
                 K(11f, -0.8f,  0f,  1.6f,  320f, -18f, 1.58f),  // 吊り棚を開けて場所を教える
                 K(15f,  0.6f,  0f, -0.6f,  154f, -30f, 1.58f),  // 二階から足音。廊下へ出て、階段の途中の息子を見上げる
-                K(19f,  0.2f,  0f, -0.5f,  150f,   2f, 1.58f),  // 息子が降りてくる
-                K(22f, -0.1f,  0f, -0.5f,  160f,   8f, 1.58f),  // 昼食の袋を渡す
+                K(19f,  0.2f,  0f, -0.5f,  120f,   0f, 1.58f),  // 息子が降りてくる
+                K(22f,  0.2f,  0f, -0.5f,   92f,   6f, 1.58f),  // 昼食の袋を渡す
                 K(26f, -0.4f,  0f, -1.0f,  235f,   6f, 1.58f),  // ドアが開いて白い光。閉まる
                 K(30f, -0.5f,  0f,  0.9f,  350f,  20f, 1.58f),  // 台所へ戻って蛇口を締める
             };

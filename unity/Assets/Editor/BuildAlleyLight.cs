@@ -15,6 +15,8 @@ namespace HalfAware.EditorTools
     /// <item><term>影</term><description>見ている先に近い灯り三つだけが、人・露店・箱・看板の影を落とす（<see cref="LampShadows"/>）。
     /// 建物の壁と道は影を落とさせない。落とす相手が見えず、mesh が大きくて重い</description></item>
     /// <item><term>月明かり</term><description>強さ 0.16 の明かりの影を、50 m 先まで四段の絵で描いていた。画面では読めないので影だけやめる</description></item>
+    /// <item><term>店と自動販売機</term><description>光る面の前の路面と荷に、その色の光をこぼす（<see cref="Shine"/>）。
+    /// 一度に見える灯りは 64 までなので、近くの物だけを点ける（<see cref="NearLights"/>）</description></item>
     /// <item><term>映り込み</term><description>通り・小路・市で撮った絵を渡す（<see cref="MirrorKit"/>）</description></item>
     /// </list>
     /// </summary>
@@ -46,7 +48,7 @@ namespace HalfAware.EditorTools
         static string Lighting(Transform root)
         {
             var shaded = new List<Light>();
-            Hoods(root.Find("Lamps"), "Lamp", 38f, 14f, 146f, 100f, 0f, shaded);
+            Hoods(root.Find("Lamps"), "Lamp", 30f, 14f, 146f, 100f, 0f, shaded);
             // 裸電球は 3 m の高さに吊ってあり、頭まで 1.4 m しかない。玉の所から照らすと、頭と肩は床の 5 倍の光を受けて白く飛ぶ。
             // 1.6 m 上から照らすと 2.5 倍に収まる。真下の床は暗くなるが、離れた床と壁へは同じくらい届く
             Hoods(root.Find("Market/Bulbs"), "Bulb", 30f, 10.5f, 150f, 114f, 1.6f, shaded);
@@ -75,7 +77,26 @@ namespace HalfAware.EditorTools
             for (var i = 0; i < shaded.Count; i++) row.GetArrayElementAtIndex(i).objectReferenceValue = shaded[i];
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(run);
-            return "路地裏の光: 下へ向けた灯り " + shaded.Count + "、影を落とす物 " + casters + "、色を抑えた人 " + dimmed;
+            var leaking = new List<Light>();
+            var clutter = root.Find("Clutter");
+            if (clutter != null)
+                foreach (Transform t in clutter)
+                    if (t.name.StartsWith(LeakName)) leaking.Add(t.GetComponent<Light>());
+            Nearby(root, leaking, 20f, 28f, LeakMost);
+            return "路地裏の光: 下へ向けた灯り " + shaded.Count + "、店と自動販売機からこぼれる光 " + leaking.Count + "、影を落とす物 " + casters + "、色を抑えた人 " + dimmed;
+        }
+
+        /// <summary>同時に点ける店の光の数。街灯・看板・電球・平行光で 57 あり、合わせて 64 に収める</summary>
+        const int LeakMost = 7;
+
+        /// <summary>届く距離の短い灯りを、近い時だけ点ける。most は同時に点ける数の上限</summary>
+        internal static void Nearby(Transform root, List<Light> lamps, float full, float gone, int most)
+        {
+            var near = root.GetComponent<NearLights>();
+            if (near == null) near = root.gameObject.AddComponent<NearLights>();
+            var sky = GameObject.Find("Directional Light");
+            near.Take(lamps.ToArray(), full, gone, sky != null ? sky.GetComponent<Light>() : null, most);
+            EditorUtility.SetDirty(near);
         }
 
         /// <summary>人の服と肌がいちばん明るい所で返す光の上限。これより上は色が抜け、1 を越えるとにじみ（ブルーム）で周りまで白くなる</summary>

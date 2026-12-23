@@ -116,8 +116,9 @@ namespace HalfAware.EditorTools
         {
             sky = new Color(0.050f, 0.070f, 0.130f), haze = new Color(0.060f, 0.080f, 0.140f), density = 0.0025f, mist = true,
             // 月の明かりは月の円（遠景。前の右 37 度・13 度の高さ）から差す。湖のきらめき（HalfAware/Sea）がこの向きへ伸びて、光の道になる
-            sun = new Color(0.62f, 0.70f, 0.95f), power = 0.40f, aim = new Vector3(13f, 217f, 0f),
-            lift = new Color(0.16f, 0.19f, 0.28f), ground = new Color(0.05f, 0.06f, 0.08f), beam = 0.22f,
+            // 低い月は、ボンネットと窓枠と計器盤の上を薙ぐ角度でしか当たらない。環境光より強くしないと車の中に月の側が出来ない
+            sun = new Color(0.62f, 0.70f, 0.95f), power = 1.3f, aim = new Vector3(13f, 217f, 0f),
+            lift = new Color(0.14f, 0.165f, 0.25f), ground = new Color(0.045f, 0.055f, 0.075f), beam = 0.22f,
         };
 
         /// <summary>

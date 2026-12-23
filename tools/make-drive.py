@@ -410,7 +410,7 @@ def dials():
     """
     メーターの面。Unlit で貼るので、夜はこれだけが自分で光る。
 
-    丸い形も数字も全部ここに描く。低い解像度では、板を並べて丸を作るより
+    動く針のほかは、丸い形も数字も全部ここに描く。低い解像度では、板を並べて丸を作るより
     絵に描いた方が読める。速度計・回転計と、小さい燃料計・水温計。
 
     **針は琥珀色にする。** 夜の車内で唯一の暖色になり、外の青白い光と分かれる
@@ -438,10 +438,11 @@ def dials():
             d.line([cx + r0 * math.cos(a), cy + r0 * math.sin(a),
                     cx + r1 * math.cos(a), cy + r1 * math.sin(a)],
                    fill=col, width=(3 if big else 2) * ss)
-        a = math.radians(135 + 270.0 * needle)
-        d.line([cx - r * 0.18 * math.cos(a), cy - r * 0.18 * math.sin(a),
-                cx + (r - 9 * ss) * math.cos(a), cy + (r - 9 * ss) * math.sin(a)],
-               fill=(252, 160, 56), width=3 * ss)
+        if needle is not None:
+            a = math.radians(135 + 270.0 * needle)
+            d.line([cx - r * 0.18 * math.cos(a), cy - r * 0.18 * math.sin(a),
+                    cx + (r - 9 * ss) * math.cos(a), cy + (r - 9 * ss) * math.sin(a)],
+                   fill=(252, 160, 56), width=3 * ss)
         d.ellipse([cx - 5 * ss, cy - 5 * ss, cx + 5 * ss, cy + 5 * ss], fill=(126, 118, 104))
         if label:
             f = ImageFont.truetype(FONT, int(r * 0.32))
@@ -449,8 +450,9 @@ def dials():
             d.text((cx - (box[2] - box[0]) * 0.5, cy + r * 0.36), label,
                    font=f, fill=(198, 188, 162))
 
-    face(74, 64, 52, 12, 2, 0.46, 'MPH')
-    face(190, 64, 52, 10, 2, 0.34, None)
+    # 速度計と回転計の針は描かない。動かすので別の物（Car/SpeedNeedle と Car/RevNeedle）にある
+    face(74, 64, 52, 12, 2, None, 'MPH')
+    face(190, 64, 52, 10, 2, None, None)
     face(292, 64, 34, 4, 2, 0.62, None)
     face(366, 64, 34, 4, 2, 0.28, None)
     # 警告灯。消えている玉が二つと、点いている玉がひとつ

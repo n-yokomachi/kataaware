@@ -15,6 +15,21 @@
     return connect.call(this, to, ...rest);
   };
 
+  // 頭からではなく途中から鳴らした音を play.log に残す（場面 8 のハンドブレーキの音など）
+  const late = (from, whole) => {
+    if (from > 0.3) console.log(`[PLAY] log 音を途中から鳴らす ${from.toFixed(2)} s（全体 ${(whole || 0).toFixed(2)} s）`);
+  };
+  const begin = AudioBufferSourceNode.prototype.start;
+  AudioBufferSourceNode.prototype.start = function (when, offset, ...rest) {
+    late(offset || 0, this.buffer && this.buffer.duration);
+    return begin.apply(this, [when, offset, ...rest].slice(0, arguments.length));
+  };
+  const play = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function () {
+    late(this.currentTime, this.duration);
+    return play.call(this);
+  };
+
   const base64 = async (blob) => {
     const bytes = new Uint8Array(await blob.arrayBuffer());
     let text = "";

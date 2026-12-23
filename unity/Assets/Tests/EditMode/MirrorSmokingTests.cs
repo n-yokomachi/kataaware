@@ -69,5 +69,30 @@ namespace HalfAware.Tests
             Assert.Greater(MirrorSmoking.History, 6f, "前の一巡りの煙が漂っている形から");
             Assert.Less(MirrorSmoking.Period - MirrorSmoking.StartAt, 2f, "出てから 2 秒以内に唇へ運び始める");
         }
+
+        [Test]
+        public void TheSmokeCanBeRunAheadInSlices()
+        {
+            var go = new GameObject("smoking");
+            try
+            {
+                var smoking = go.AddComponent<MirrorSmoking>();
+                smoking.Warm(6);
+                Assert.AreEqual(6, smoking.Ahead);
+                smoking.Warm(6);
+                Assert.AreEqual(12, smoking.Ahead);
+                smoking.Warm(MirrorSmoking.Lead);
+                Assert.AreEqual(MirrorSmoking.Lead, smoking.Ahead, "流し終えたら止まる");
+                smoking.Begin();
+                Assert.AreEqual(MirrorSmoking.StartAt, smoking.Clock, 1e-5f);
+                smoking.End();
+                Assert.AreEqual(0, smoking.Ahead, "消えたら次に備えて始めから流し直す");
+            }
+            finally
+            {
+                go.GetComponent<MirrorSmoking>().Clear();
+                Object.DestroyImmediate(go);
+            }
+        }
     }
 }

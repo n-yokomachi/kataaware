@@ -67,6 +67,24 @@ namespace HalfAware.Tests
         }
 
         [Test]
+        public void LeaningInKeepsTheEyesAndTheMouthInTheFrame()
+        {
+            var face = TerminalReflection.Span(TerminalReflection.Extent.Face);
+            var close = TerminalReflection.CloseSpan;
+            Assert.Less(close.y - close.x, (face.y - face.x) * 0.8f, "寄ると映る範囲が狭まり、口元が大きくなる");
+            Assert.Less(close.x, -0.04f, "目は枠の中");
+            Assert.Greater(close.y, 0.12f, "口元（目から 7 cm 下）と顎は枠の中");
+        }
+
+        [Test]
+        public void LeaningInLooksBelowTheScreenSoThatTheSubtitlesDoNotCoverIt()
+        {
+            var eye = new Vector3(0f, 1.1f, 0f);
+            Assert.Greater(TerminalReflection.PitchTo(eye, new Vector3(0f, 1.1f, 1f)), 1f, "真正面の画面でも、真ん中より下を見る");
+            Assert.Greater(TerminalReflection.PitchTo(eye, new Vector3(0f, 0.9f, 1f)), TerminalReflection.PitchTo(eye, new Vector3(0f, 1.1f, 1f)), "低い画面ほど見下ろす");
+        }
+
+        [Test]
         public void TheMirrorLayerIsLeftUnnamed()
         {
             // 映り込みのカメラはこの層だけを撮る。名の付いた層（ほかの物が置かれる層）とは重ねない

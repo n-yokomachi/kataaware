@@ -529,6 +529,7 @@ namespace HalfAware.EditorTools
                 r.receiveShadows = false;
                 r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
                 r.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+                r.renderingLayerMask = TerminalReflection.MirrorLight;
                 r.enabled = false;
                 return r;
             };

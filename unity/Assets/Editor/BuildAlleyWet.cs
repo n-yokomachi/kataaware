@@ -99,6 +99,23 @@ namespace HalfAware.EditorTools
                 if (r.name.StartsWith("Window")) Panes(found, mesh, t, tint);
                 else Add(found, Lump(r.bounds, tint));
             }
+            // 自動販売機の面は店の絵と同じ mesh に焼いてあるので、前に置いた灯りから板に戻す
+            var clutter = root.Find("Clutter");
+            if (clutter != null)
+                foreach (Transform t in clutter)
+                {
+                    if (!t.name.StartsWith(BuildAlley.LeakName)) continue;
+                    var l = t.GetComponent<Light>();
+                    if (l == null || l.range > BuildAlley.VendReach) continue;
+                    var n = t.forward;
+                    n.y = 0f;
+                    var hue = l.color.linear;
+                    Add(found, new Glow
+                    {
+                        at = t.position - n.normalized * 0.06f - Vector3.up * 0.30f, right = Vector3.Cross(Vector3.up, n.normalized),
+                        halfWide = BuildAlley.VendWide * 0.5f, halfHigh = BuildAlley.VendHigh * 0.5f, cell = -1, tint = hue * 0.45f,
+                    });
+                }
             return found;
         }
 

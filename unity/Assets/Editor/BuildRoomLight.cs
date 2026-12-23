@@ -19,6 +19,9 @@ namespace HalfAware.EditorTools
     /// 代わりに、下の通りを車が通るときだけ前照灯が天井を横切る（<see cref="PassingBeam"/>）</description></item>
     /// <item><term>天井の明かり</term><description>影の無い点の明かり（RoomLight）一つで照らしていたので、机や椅子や棚の下に影が無く、物が床から浮いて見えた。
     /// 明るさの三分の二を、同じ所から下へ向けた影つきの明かり（RoomLightDown）に分ける。床の明るさの合計は変えない</description></item>
+    /// <item><term>机のまわり</term><description>机は北の壁に付いていて、日にも天井の明かりにも背を向ける。座った目には黒い板が並ぶだけだったので、
+    /// モニターの裏に壁を照らす細い灯り（<see cref="BackName"/>）を入れて輪郭を出し、点いた画面の光（<see cref="ScreenName"/>）を机と手へ届ける。
+    /// 北の窓と壁から返る弱い光（<see cref="FillName"/>）で、背中から照らされる体の手前の面を起こす</description></item>
     /// </list>
     ///
     /// 部屋の形も物も動かさない。何度呼んでも同じになる
@@ -29,6 +32,12 @@ namespace HalfAware.EditorTools
         const string BounceName = "SunBounce";
         const string BeamName = "PassingBeam";
         const string AirName = "RoomAir";
+        /// <summary>モニターの裏から壁を照らす灯り</summary>
+        const string BackName = "MonitorBacklight";
+        /// <summary>点いた画面から机と人へ届く光。明るさは <see cref="TerminalScreen"/> が書く</summary>
+        const string ScreenName = "ScreenSpill";
+        /// <summary>北の窓と壁から体へ返る弱い光</summary>
+        const string FillName = "DeskFill";
 
         /// <summary>沈みかけの日の高さ（度）。低いほど光が部屋の奥まで届く</summary>
         const float SunHigh = 9f;
@@ -40,10 +49,15 @@ namespace HalfAware.EditorTools
         static readonly Color SunHue = new Color(1f, 0.37f, 0.24f);
 
         /// <summary>天井の明かりの強さの合計。場面 1 は日が入る分だけ下げる</summary>
-        const float LampDusk = 8f;
+        const float LampDusk = 10f;
         const float LampNight = 11.5f;
         /// <summary>そのうち影を落とす側の割合</summary>
         const float LampDown = 0.56f;
+        /// <summary>灯りきった画面から机と手へ届く光の強さ</summary>
+        const float ScreenPower = 1.1f;
+        /// <summary>机の側から体へ返る光の強さ</summary>
+        const float FillDusk = 0.6f;
+        const float FillNight = 0.4f;
 
         static readonly string[] RoomScenes =
         {
@@ -136,16 +150,34 @@ namespace HalfAware.EditorTools
             }
 
             // ---- 日の照り返し ----
-            // 南の壁の日だまりから戻る光。影の側の紺を少しだけ起こす
-            var bounce = Lamp(view, BounceName, new Vector3(1.5f, 0.75f, -1.05f), dusk);
+            // 南の壁の日だまりから北の机へ戻る光。点の灯りでは壁の際だけが明るく、机まで届かなかった。
+            // 椅子の背と主人公の体が遮るので、影を落とす（落とさないと腕の裏まで赤く染まる）。
+            // 廊下へ出る時に体が灯りのすぐ前を通らないよう、頭より上から向ける
+            var bounce = Lamp(view, BounceName, new Vector3(0.5f, 2.35f, -1.35f), dusk);
             if (bounce != null)
             {
-                bounce.type = LightType.Point;
-                bounce.color = new Color(1f, 0.42f, 0.32f);
-                bounce.intensity = 1.1f;
-                bounce.range = 4.5f;
-                bounce.shadows = LightShadows.None;
+                bounce.type = LightType.Spot;
+                bounce.transform.localRotation = Quaternion.LookRotation(new Vector3(1.4f, 1.2f, 2.5f) - bounce.transform.localPosition);
+                bounce.color = new Color(1f, 0.66f, 0.60f);
+                bounce.intensity = 9f;
+                bounce.range = 8f;
+                bounce.spotAngle = 96f;
+                bounce.innerSpotAngle = 40f;
+                bounce.shadows = LightShadows.Soft;
+                bounce.shadowStrength = 0.85f;
+                bounce.shadowNearPlane = 0.3f;
+                Shadow(bounce, UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierLow, SoftShadowQuality.High);
             }
+
+            // ---- 環境の光 ----
+            // 一色の環境の光では、影の中の物の面がどれも同じ暗さになる。上・横・下で色を変えて、向きで見分けられるようにする
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = dusk ? new Color(0.170f, 0.148f, 0.215f) : new Color(0.112f, 0.118f, 0.162f);
+            RenderSettings.ambientEquatorColor = dusk ? new Color(0.150f, 0.120f, 0.160f) : new Color(0.092f, 0.098f, 0.130f);
+            RenderSettings.ambientGroundColor = dusk ? new Color(0.095f, 0.074f, 0.084f) : new Color(0.060f, 0.060f, 0.072f);
+
+            // ---- 机のまわり ----
+            notes.Add(Desk(view, room, dusk));
 
             // ---- 天井の明かり ----
             var total = dusk ? LampDusk : LampNight;
@@ -161,7 +193,8 @@ namespace HalfAware.EditorTools
             down.spotAngle = 158f;
             down.innerSpotAngle = 140f;
             down.shadows = LightShadows.Soft;
-            down.shadowStrength = 0.9f;
+            // 前へ出した手だけが頭の影の外に出て、手首を境に肌の明るさが変わって見えた。影の中にも少し残す
+            down.shadowStrength = 0.72f;
             down.shadowNearPlane = 0.2f;
             Shadow(down, UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierHigh, SoftShadowQuality.Medium);
             notes.Add(string.Format("天井の明かり {0:0.0} + 影つき {1:0.0}", l.intensity, down.intensity));
@@ -209,6 +242,69 @@ namespace HalfAware.EditorTools
             MirrorKit.Use(picture, 1f);
             notes.Add(picture != null ? "映り込み " + name0 : "映り込みが無い");
             return string.Join("、", notes.ToArray());
+        }
+
+        /// <summary>
+        /// 机のまわりの灯り。モニターの裏の灯りはいつも点いている。画面の光は、画面が点いている間だけ <see cref="TerminalScreen"/> が点ける。
+        /// どちらもモニターの本体が光源を隠す所に置く
+        /// </summary>
+        static string Desk(Transform view, Transform room, bool dusk)
+        {
+            var monitors = room.Find("Monitors");
+            var face = monitors != null ? monitors.Find("Monitor2/Face") : null;
+            var screen = monitors != null ? monitors.GetComponent<TerminalScreen>() : null;
+            if (face == null || screen == null) return "モニターが無い。机のまわりの灯りを置けない";
+            var at = view.InverseTransformPoint(face.position);
+
+            // 上の段の両脇と、棚との間。夕暮れの桃色と反対の青緑。青と青緑はロンドンの場面でも薄れない（LostColor）。
+            // 壁の方だけを向ける。点の灯りでは、モニターを抜けて机の手前の縁に青い照り返しが浮いた
+            var spots = new[] { new Vector3(-0.86f, 0.60f, 0.12f), new Vector3(0.86f, 0.60f, 0.12f), new Vector3(0f, 0.90f, 0.12f) };
+            for (var i = 0; i < spots.Length; i++)
+            {
+                var back = Lamp(view, BackName + i, at + spots[i], true);
+                back.type = LightType.Spot;
+                back.transform.localRotation = Quaternion.identity;
+                back.spotAngle = 165f;
+                back.innerSpotAngle = 120f;
+                back.color = new Color(0.34f, 0.66f, 1f);
+                back.intensity = dusk ? 0.34f : 0.26f;
+                back.range = 1.8f;
+                back.shadows = LightShadows.None;
+            }
+
+            // 天井の明かりも日も背中の側から来るので、上を向いた手のひらだけが明るく、机へ向かって下がる前腕は環境の光だけになり、
+            // 手首で色が切り替わって見えた。北の窓と壁から返る光を、体へ向けて弱く当てる。影は持たせない
+            var fill = Lamp(view, FillName, at + new Vector3(0f, 0.78f, -0.12f), true);
+            fill.type = LightType.Spot;
+            fill.transform.localRotation = Quaternion.Euler(46f, 180f, 0f);
+            fill.color = dusk ? new Color(0.86f, 0.66f, 0.84f) : new Color(0.66f, 0.74f, 0.94f);
+            fill.intensity = dusk ? FillDusk : FillNight;
+            fill.range = 4f;
+            fill.spotAngle = 125f;
+            fill.innerSpotAngle = 40f;
+            fill.shadows = LightShadows.None;
+
+            // 上の段の高さから見下ろす。下の段の高さに入れると、座って机を見下ろした時に、灯りの丸い照り返しが手前の縁に映る
+            var spill = Lamp(view, ScreenName, at + new Vector3(0f, 0.78f, -0.12f), true);
+            spill.type = LightType.Spot;
+            spill.transform.localRotation = Quaternion.Euler(38f, 180f, 0f);
+            spill.color = new Color(0.44f, 0.96f, 0.66f);
+            spill.range = 4f;
+            spill.spotAngle = 150f;
+            spill.innerSpotAngle = 80f;
+            spill.shadows = LightShadows.Soft;
+            spill.shadowStrength = 0.9f;
+            spill.shadowNearPlane = 0.15f;
+            Shadow(spill, UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierMedium, SoftShadowQuality.Medium);
+            var so = new SerializedObject(screen);
+            var lit = so.FindProperty("startLit").boolValue;
+            so.FindProperty("spill").objectReferenceValue = spill;
+            so.FindProperty("spillPower").floatValue = ScreenPower;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(screen);
+            spill.intensity = ScreenPower;
+            spill.enabled = lit;
+            return "モニターの裏の灯りと画面の光";
         }
 
         /// <summary>
