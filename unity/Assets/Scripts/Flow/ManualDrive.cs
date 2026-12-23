@@ -27,7 +27,7 @@ namespace HalfAware
         public float align;
         /// <summary>道に対する車の向きの上限。度</summary>
         public float swing;
-        /// <summary>道の中心。m。帯に入った時の車の位置から右へ測る</summary>
+        /// <summary>道の中心。m。<see cref="ManualDrive.Lateral"/> と同じく舗装の左車線の位置から右へ測る</summary>
         public float centre;
         /// <summary>道の中心から、揺れが増えずに走れる幅。m。片側の値</summary>
         public float half;
@@ -63,7 +63,7 @@ namespace HalfAware
         /// <summary>速さ。m/s。0で止まっている</summary>
         public float Speed { get; private set; }
 
-        /// <summary>帯に入った時の位置から右へ動いた量。m</summary>
+        /// <summary>左右の位置。m。舗装の左車線の位置から右へ測る</summary>
         public float Lateral { get; private set; }
 
         /// <summary>道に対して右へ向いた角。度</summary>
@@ -84,17 +84,21 @@ namespace HalfAware
         /// <summary>アクセルを踏んだ秒の合計。操作の案内を消す目安に使う</summary>
         public float Gassed { get; private set; }
 
-        /// <summary>帯に入った時の形へ戻す。速さだけ受け取り、位置と向きは帯の頭の物にする</summary>
-        public void Reset(float speed)
+        /// <summary>最後に読んだペダル。正がアクセルで負がブレーキ。-1から1。踏んでいないと読んだ時は0</summary>
+        public float Pedal { get; private set; }
+
+        /// <summary>帯に入った時の形へ戻す。速さと左右の位置は受け取った値にする。向きは道の向きにする</summary>
+        public void Reset(float speed, float lateral = 0f)
         {
             Speed = Mathf.Max(0f, speed);
-            Lateral = 0f;
+            Lateral = lateral;
             Heading = 0f;
             Wheel = 0f;
             Surge = 0f;
             Rumble = 1f;
             Halted = 0f;
             Gassed = 0f;
+            Pedal = 0f;
         }
 
         /// <summary>
@@ -105,6 +109,7 @@ namespace HalfAware
             if (dt <= 0f) return;
             pedal = Mathf.Abs(pedal) < Dead ? 0f : Mathf.Clamp(pedal, -1f, 1f);
             steer = Mathf.Abs(steer) < Dead ? 0f : Mathf.Clamp(steer, -1f, 1f);
+            Pedal = pedal;
 
             var was = Speed;
             if (pedal < 0f) Speed = Mathf.MoveTowards(Speed, 0f, tune.brake * -pedal * dt);
