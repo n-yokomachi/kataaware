@@ -32,6 +32,6 @@ Material:
     - _FadeAt: 0.085
     - _FullAt: 0.26
     m_Colors:
-    - _BaseColor: {r: 0.4, g: 0.52, b: 0.8, a: 1}
+    - _BaseColor: {r: 0.45, g: 0.58, b: 0.81, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
