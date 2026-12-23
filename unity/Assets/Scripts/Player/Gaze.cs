@@ -59,6 +59,63 @@ namespace HalfAware
             return k * k * k * (k * (k * 6f - 15f) + 10f);
         }
 
+        /// <summary>速さに上限のある目の動き（<see cref="PlayerController.Follow"/>）の時計が、1フレームに進む上限。秒</summary>
+        public const float StepMost = 0.05f;
+
+        /// <summary>
+        /// 速さに上限のある目の動きの時計を、このフレームに進める秒。
+        ///
+        /// 記憶の舞台を替えた直後の長いフレームでは dt が大きい。そのまま進めると向きが1フレームで大きく飛ぶ。
+        /// <see cref="StepMost"/> までに抑えて、長いフレームの後も続きから回す
+        /// </summary>
+        public static float Step(float dt)
+        {
+            return Mathf.Clamp(dt, 0f, StepMost);
+        }
+
+        /// <summary>向き a と b の隔たり。度。左右は近い回り方で測り、上下と合わせた大きさ</summary>
+        public static float Apart(Vector2 a, Vector2 b)
+        {
+            return new Vector2(Mathf.DeltaAngle(a.x, b.x), b.y - a.y).magnitude;
+        }
+
+        /// <summary>
+        /// from から to へ、most 度までだけ回した向き。to までが most 度の内なら to。
+        /// 追っている相手が1フレームで大きく動いても、目の回る速さの上限を超えさせない
+        /// </summary>
+        public static Vector2 Reach(Vector2 from, Vector2 to, float most)
+        {
+            var way = new Vector2(Mathf.DeltaAngle(from.x, to.x), to.y - from.y);
+            var far = way.magnitude;
+            if (far <= Mathf.Max(0f, most) || far < 1e-6f) return to;
+            return from + way * (Mathf.Max(0f, most) / far);
+        }
+
+        /// <summary><see cref="Ease"/> がいちばん速く進む所（k = 0.5）の速さ。同じ秒を一定の速さで進む時の何倍か</summary>
+        public const float EasePeak = 1.875f;
+
+        /// <summary>
+        /// angle 度を <see cref="Ease"/> で回す時に、いちばん速い所が毎秒 rate 度を超えない秒。least より短くはしない。
+        /// 回る角度が大きいのに秒を変えないと、途中の絵が目で追えない
+        /// </summary>
+        public static float Seconds(float angle, float rate, float least)
+        {
+            if (rate <= 0f) return least;
+            return Mathf.Max(least, Mathf.Abs(angle) * EasePeak / rate);
+        }
+
+        /// <summary>
+        /// 左右の向き yaw を、toward から limit 度の所まで近づけた向き。もう limit 度の内にあれば yaw のまま。
+        /// toward の左右どちらの側にあるかは変えない
+        /// </summary>
+        public static float Near(float yaw, float toward, float limit)
+        {
+            var off = Mathf.DeltaAngle(toward, yaw);
+            limit = Mathf.Max(0f, limit);
+            if (Mathf.Abs(off) <= limit) return yaw;
+            return toward + Mathf.Sign(off) * limit;
+        }
+
         /// <summary>
         /// from から to へ、k（0〜1）だけ寄せた向き。左右は近い回り方で回す。
         /// k は呼び手が時間から決める（端を滑らかにするなら <see cref="Ease"/> を掛けて渡す）

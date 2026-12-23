@@ -24,7 +24,7 @@ namespace HalfAware
     ///
     /// **会話は人を選んで進める。** 場所の点へ入ると出る作りは、いつ何が出るのか
     /// 読めないと差し戻された（設計書 2・7 節）。二行目からは、相手に目を留めて E で始め、
-    /// 一行ずつ E で送る。どの行を誰と交わすかを partner が持つ
+    /// 一行ずつ E で送る（もう読んだ行は送らなくても流れる、<see cref="DiveHeard"/>）。どの行を誰と交わすかを partner が持つ
     /// </summary>
     [Serializable]
     public struct Said
@@ -122,17 +122,26 @@ namespace HalfAware
         /// </summary>
         public static string Caller(DiveEntry entry)
         {
-            if (entry.said == null || entry.said.Length == 0 || entry.seen == null) return null;
-            var line = entry.said[0].line;
-            var open = string.IsNullOrEmpty(line) ? -1 : line.IndexOf('「');
-            if (open <= 0) return null;
-            var speaker = line.Substring(0, open);
-            for (var i = 0; i < entry.seen.Length; i++)
+            if (entry.said == null || entry.said.Length == 0) return null;
+            var i = Speaker(entry.seen, entry.said[0].line);
+            return i < 0 ? null : entry.seen[i].name;
+        }
+
+        /// <summary>
+        /// 行 line の話し手が、見える人 seen の何番目か。話し手の名前（鉤括弧の前）と、見える人の飛び先の人の名前で結ぶ。
+        /// 主の行と、見える人に居ない人の行は -1
+        /// </summary>
+        public static int Speaker(Seen[] seen, string line)
+        {
+            if (seen == null) return -1;
+            var speaker = Speech.Who(line);
+            if (speaker.Length == 0) return -1;
+            for (var i = 0; i < seen.Length; i++)
             {
                 Person person;
-                if (DiveCast.TryByEntry(entry.seen[i].target, out person) && person.name == speaker) return entry.seen[i].name;
+                if (DiveCast.TryByEntry(seen[i].target, out person) && person.name == speaker) return i;
             }
-            return null;
+            return -1;
         }
 
         /// <summary>

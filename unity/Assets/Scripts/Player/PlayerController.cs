@@ -77,7 +77,7 @@ namespace HalfAware
         /// 調べた物や話す相手へ目を向けるのにかける秒（<see cref="Face"/>・<see cref="Follow"/>）。
         /// 動き出しと止まりはなめらかに（<see cref="Gaze.Ease"/>）。
         /// 0.3 秒では「インタラクトする際のカメラ移動はもっとゆっくり」と差し戻された（2026-09-27）。
-        /// 場面 4 の記憶の頭で名を呼ぶ人へ向けるのも同じ秒
+        /// 場面 4 の記憶の頭で名を呼ぶ人へ向けるのも同じ秒（回る角度が大きい時は、速さの上限に合わせて延びる。<see cref="Follow"/>）
         /// </summary>
         public const float FaceSeconds = 1.0f;
         /// <summary>動いている相手を追うときの遅れ。秒（<see cref="Follow"/>、<see cref="Gaze.Chase"/>）</summary>
@@ -105,6 +105,8 @@ namespace HalfAware
         /// <summary>止まった物ならその置き場。追う相手なら、相手からのずれ</summary>
         Vector3 facePoint;
         float faceClock;
+        /// <summary>目の回る速さの上限。度/秒。0なら上限なし（<see cref="Follow"/>）</summary>
+        float faceRate;
         float faceSeconds;
         Vector2 faceFrom;
         /// <summary>目を向ける動きが最後に書いた向き。ほかの誰かが書き換えたかを見る</summary>
@@ -356,12 +358,17 @@ namespace HalfAware
 
         /// <summary>
         /// target（に offset を足した所）へ目を回し、そのあとも動くのに付いて追う。<see cref="StopFacing"/> まで続く。
-        /// 場面 4 で話している相手や、記憶の頭で名を呼ぶ人を追うのに使う
+        /// 場面 4 で話している相手や、記憶の頭で名を呼ぶ人を追うのに使う。
+        ///
+        /// **rate が正なら、目の回る速さを毎秒 rate 度までに抑える。** 回る角度が大きい時は seconds を延ばし（<see cref="Gaze.Seconds"/>）、
+        /// 相手が動いても1フレームに回る角度を上限までにする。長いフレームの後も向きを飛ばさずに続きから回す（<see cref="Gaze.Step"/>）。
+        /// 回るのにかける秒を返す
         /// </summary>
-        public void Follow(Transform target, Vector3 offset, float seconds)
+        public float Follow(Transform target, Vector3 offset, float seconds, float rate = 0f)
         {
-            if (target == null) return;
-            StartFacing(target, offset, seconds, true);
+            if (target == null) return 0f;
+            StartFacing(target, offset, seconds, true, rate);
+            return faceSeconds;
         }
 
         /// <summary>目を向ける動きをやめる。向きはその場のまま</summary>
@@ -372,24 +379,32 @@ namespace HalfAware
             faceTarget = null;
         }
 
-        void StartFacing(Transform target, Vector3 point, float seconds, bool follow)
+        void StartFacing(Transform target, Vector3 point, float seconds, bool follow, float rate = 0f)
         {
             faceTarget = target;
             facePoint = point;
-            faceSeconds = Mathf.Max(0f, seconds);
+            faceRate = Mathf.Max(0f, rate);
             faceClock = 0f;
             following = follow;
             facing = true;
             faceFrom = new Vector2(Yaw, Pitch);
             faceWrote = faceFrom;
+            faceSeconds = Gaze.Seconds(Gaze.Apart(faceFrom, FaceWant), faceRate, Mathf.Max(0f, seconds));
         }
 
         /// <summary>目を向ける先の、いまの置き場</summary>
         Vector3 FaceAt { get { return faceTarget != null ? faceTarget.position + facePoint : facePoint; } }
 
+        /// <summary>目を向ける先を画面の真ん中に置く向き。目は体の前へ出ているので、回ったあとの目の置き場から測る（<see cref="Gaze.Toward"/>）</summary>
+        Vector2 FaceWant
+        {
+            get { return Gaze.Toward(transform.position, transform.eulerAngles.y, !head.Limited, new Vector3(0f, EyeHeight, eyeLead), FaceAt); }
+        }
+
         /// <summary>
         /// 目を向ける一フレーム分。演出が見回しを預かったか向きを書き換えたら、そこでやめる。
-        /// 目は体の前へ出ているので、回ったあとの目の置き場から測る（<see cref="Gaze.Toward"/>）
+        /// 速さに上限のある動き（<see cref="Follow"/> の rate）は、時計を <see cref="Gaze.Step"/> で進め、
+        /// 1フレームに回る角度を上限までにする
         /// </summary>
         void Steer(float dt)
         {
@@ -397,13 +412,16 @@ namespace HalfAware
             if (following && faceTarget == null) { StopFacing(); return; }
             var moved = Mathf.Abs(Mathf.DeltaAngle(Yaw, faceWrote.x)) > 0.01f || Mathf.Abs(Pitch - faceWrote.y) > 0.01f;
             if (!CanLook || moved) { StopFacing(); return; }
-            faceClock += dt;
-            var want = Gaze.Toward(transform.position, transform.eulerAngles.y, !head.Limited, new Vector3(0f, EyeHeight, eyeLead), FaceAt);
+            var step = faceRate > 0f ? Gaze.Step(dt) : dt;
+            faceClock += step;
+            var want = FaceWant;
             var k = faceSeconds > 0f ? faceClock / faceSeconds : 1f;
+            var was = new Vector2(Yaw, Pitch);
             Vector2 now;
             if (k < 1f) now = Gaze.Blend(faceFrom, want, Gaze.Ease(k));
-            else if (following) now = Gaze.Chase(new Vector2(Yaw, Pitch), want, dt, FollowLag);
+            else if (following) now = Gaze.Chase(was, want, dt, FollowLag);
             else now = want;
+            if (faceRate > 0f) now = Gaze.Reach(was, now, faceRate * step);
             Yaw = now.x;
             Pitch = now.y;
             // 首の限りや上下の範囲で丸められた値を覚える。次のフレームにこれと違えば、ほかの誰かが書いた

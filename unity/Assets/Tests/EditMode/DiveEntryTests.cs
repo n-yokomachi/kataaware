@@ -353,5 +353,20 @@ namespace HalfAware.Tests
             Assert.That(talks[1].lines, Is.EqualTo(new[] { 3 }));
             Assert.That(talks[1].stop, Is.EqualTo(0));
         }
+
+        // 行の話し手は、見える人の飛び先の人の名前で結ぶ。主の行と、見える人に居ない人の行は結ばない
+        [Test]
+        public void TheSpeakerOfALineIsOneOfThePeopleSeen()
+        {
+            var seen = new[] { new Seen { name = "Neighbour", target = 8 }, new Seen { name = "Daughter", target = 0 } };
+            var daughter = DiveCast.People[0].name;
+            var host = DiveCast.People[1].name;
+            Assert.That(DiveEntry.Speaker(seen, daughter + "「えーなにー？」"), Is.EqualTo(1));
+            Assert.That(DiveEntry.Speaker(seen, DiveCast.People[8].name + "「おはよう」"), Is.EqualTo(0));
+            Assert.That(DiveEntry.Speaker(seen, host + "「上がっておいで」"), Is.EqualTo(-1));
+            Assert.That(DiveEntry.Speaker(seen, "鉤括弧の無い行"), Is.EqualTo(-1));
+            Assert.That(DiveEntry.Speaker(seen, null), Is.EqualTo(-1));
+            Assert.That(DiveEntry.Speaker(null, daughter + "「えーなにー？」"), Is.EqualTo(-1));
+        }
     }
 }
