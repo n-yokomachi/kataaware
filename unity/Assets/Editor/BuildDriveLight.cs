@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -65,6 +66,10 @@ namespace HalfAware.EditorTools
             CityLanterns(Kids(roadsides.GetChild(0)));
             MotorLanterns(Kids(roadsides.GetChild(1)));
             OncomingLanterns(oncoming.GetChild(1));
+            var leaking = new List<Light>();
+            foreach (var l in roadsides.GetChild(0).GetComponentsInChildren<Light>(true))
+                if (l.name.StartsWith(BuildAlley.LeakName)) leaking.Add(l);
+            BuildAlley.Nearby(root, leaking, 45f, 65f);
             Layers(root, car);
             Shadows(root);
             Sweep(root, car);
@@ -103,6 +108,13 @@ namespace HalfAware.EditorTools
                 var t = Lantern(slice, name, new Vector3(at, 4.4f, z + 15f), NeonHues[(k + side + 1) % NeonHues.Length], 1 + side, NeonSweep, 9f);
                 Round(t, NeonShine * 0.8f, 6.5f);
             }));
+        }
+
+        /// <summary>市街の店の窓と自動販売機からこぼれる光。歩道・停めた車・荷に店の色を乗せる</summary>
+        static void CityLeaks(Transform slice, List<BuildAlley.Leak> leaks)
+        {
+            for (var i = 0; i < leaks.Count; i++)
+                BuildAlley.Shine(slice, BuildAlley.LeakName + i, leaks[i], leaks[i].tall ? 3f : 9f).GetUniversalAdditionalLightData().renderingLayers = StreetLayer;
         }
 
         /// <summary>対向車の前照灯。こちら（-z）を向く。すれ違うと車の後ろへ回るので急に消える</summary>
@@ -277,7 +289,7 @@ namespace HalfAware.EditorTools
             if (rain == null) return;
             var sheen = rain.GetComponent<RainSheen>();
             if (sheen == null) sheen = rain.gameObject.AddComponent<RainSheen>();
-            var skins = new System.Collections.Generic.List<Renderer>();
+            var skins = new List<Renderer>();
             foreach (var r in car.GetComponentsInChildren<Renderer>(true))
                 if (r.sharedMaterial != null && r.sharedMaterial.name == "CarBody") skins.Add(r);
             var so = new SerializedObject(sheen);

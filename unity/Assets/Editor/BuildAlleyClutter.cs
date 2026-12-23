@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 
 namespace HalfAware.EditorTools
 {
@@ -23,6 +24,8 @@ namespace HalfAware.EditorTools
         static Bank spare = new Bank();
         /// <summary>壁際に置いた大きな物。x・z・半径。ごみはここを避ける</summary>
         static readonly List<Vector3> Claims = new List<Vector3>();
+        /// <summary>店の窓と自動販売機から外へこぼれる光の置き場。灯りは <see cref="Shine"/> が付ける</summary>
+        static List<Leak> leaks = new List<Leak>();
         static int shopSeen;
         static int shutterSeen;
 
@@ -32,6 +35,7 @@ namespace HalfAware.EditorTools
             shops = new Bank();
             spare = new Bank();
             Claims.Clear();
+            leaks = new List<Leak>();
             shopSeen = 0;
             shutterSeen = 0;
         }
@@ -47,6 +51,7 @@ namespace HalfAware.EditorTools
             foreach (var c in Claims) Occupy(c.x, c.y, c.z * 0.5f);
             junk.Emit(parent, "Junk", JunkMat(), false, Generated);
             shops.Emit(parent, "Shops", ShopMat(), false, Generated);
+            for (var i = 0; i < leaks.Count; i++) Shine(parent, LeakName + i, leaks[i], leaks[i].tall ? 2.4f : 7f);
         }
 
         /// <summary>灯りを受ける小物のマテリアル。場面 8 の市街とガレージも同じ物を使う</summary>
@@ -60,20 +65,93 @@ namespace HalfAware.EditorTools
             return BoardMat(ShopSkin, tex);
         }
 
-        /// <summary>ほかの場面の組み立てから小物を借りる。draw の間だけ、小物の溜め先を差し替える</summary>
-        internal static void Lend(Bank lit, Bank glowing, System.Action draw)
+        /// <summary>ほかの場面の組み立てから小物を借りる。draw の間だけ、小物とこぼれる光の溜め先を差し替える</summary>
+        internal static void Lend(Bank lit, Bank glowing, List<Leak> spilt, System.Action draw)
         {
             var keep = junk;
             var keepShops = shops;
+            var keepLeaks = leaks;
             junk = lit;
             shops = glowing;
+            leaks = spilt;
             try { draw(); }
             finally
             {
                 junk = keep;
                 shops = keepShops;
+                leaks = keepLeaks;
                 Claims.Clear();
             }
+        }
+
+        // ---- こぼれる光 ------------------------------------------------------------------
+
+        /// <summary>光る面から外へこぼれる光ひとつ。at は光の出る所、n は外の向き、tall は自動販売機</summary>
+        internal struct Leak
+        {
+            public Vector3 at;
+            public Vector3 n;
+            public Color hue;
+            public bool tall;
+        }
+
+        /// <summary>灯りの名の頭。<see cref="Lighting"/> と路面の映り込み（<see cref="BuildAlleyWet"/>）が名で拾う</summary>
+        internal const string LeakName = "Leak";
+
+        /// <summary>光る箱の面の大きさ</summary>
+        internal const float VendWide = 0.88f;
+        internal const float VendHigh = 1.78f;
+        /// <summary>自動販売機の光の届く距離。店の光はこれより遠くへ届く</summary>
+        internal const float VendReach = 3.6f;
+
+        /// <summary>
+        /// 店の窓からこぼれる光。灯りは窓より奥の、部屋の中の高い所に置く。壁の面は裏から照らされるので明るくならず、
+        /// 窓の前の路面・荷・通る人だけに店の色が乗る。wall は壁の面の、間口の真ん中の足元
+        /// </summary>
+        internal static Leak ShopLeak(Vector3 wall, int inward, int kind)
+        {
+            return new Leak { at = wall + new Vector3(-inward * 0.80f, 2.20f, 0f), n = new Vector3(inward, 0f, 0f), hue = Hue(ShopWall(kind)) };
+        }
+
+        /// <summary>
+        /// こぼれる光の灯り。外と下へ向けた影の無いスポットライト。
+        /// 面が自分で光るだけでは、すぐ前の路面と荷が暗いままで、光って見えるのに何も照らさない板になる
+        /// </summary>
+        internal static Light Shine(Transform parent, string name, Leak leak, float power)
+        {
+            var t = new GameObject(name).transform;
+            t.SetParent(parent, false);
+            t.localPosition = leak.at;
+            t.localRotation = Quaternion.LookRotation(leak.n + Vector3.down * (leak.tall ? 0.45f : 0.75f), Vector3.up);
+            var l = t.gameObject.AddComponent<Light>();
+            l.GetUniversalAdditionalLightData();
+            l.type = LightType.Spot;
+            l.color = leak.hue;
+            l.intensity = power;
+            l.range = leak.tall ? VendReach : 6f;
+            l.spotAngle = 150f;
+            l.innerSpotAngle = 60f;
+            l.shadows = LightShadows.None;
+            return l;
+        }
+
+        /// <summary>升の絵の平均の色。いちばん強い色を 1 に揃え、白を三割混ぜる。混ぜないと暖色の店の前が赤一色に染まる</summary>
+        static Color Hue(Rect uv)
+        {
+            var path = "Assets/Textures/" + ShopSkin + ".png";
+            if (!System.IO.File.Exists(path)) return Color.white;
+            var read = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            read.LoadImage(System.IO.File.ReadAllBytes(path));
+            var sum = Vector3.zero;
+            foreach (var c in read.GetPixels((int)(uv.xMin * read.width), (int)(uv.yMin * read.height), (int)(uv.width * read.width), (int)(uv.height * read.height)))
+            {
+                var k = c.linear;
+                sum += new Vector3(k.r, k.g, k.b);
+            }
+            Object.DestroyImmediate(read);
+            sum /= Mathf.Max(0.001f, Mathf.Max(sum.x, Mathf.Max(sum.y, sum.z)));
+            sum = Vector3.Lerp(sum, Vector3.one, 0.3f);
+            return new Color(sum.x, sum.y, sum.z).gamma;
         }
 
         // ---- 絵の升 ----------------------------------------------------------------------
@@ -291,6 +369,7 @@ namespace HalfAware.EditorTools
             var kind = (shopSeen * 3 + (inward > 0 ? 1 : 5)) % 8;
             shopSeen++;
             ShopRoom(0, wx, inward, gz0, gz1, y0, y1, deep, kind);
+            leaks.Add(ShopLeak(new Vector3(wx, 0f, (gz0 + gz1) * 0.5f), inward, kind));
 
             // 日除けの布。鉄の庇の下から張り、縁を垂らす
             if (kind != 1 && kind != 6)
@@ -444,7 +523,8 @@ namespace HalfAware.EditorTools
             var spin = Quaternion.LookRotation(new Vector3(-inward, 0f, 0f), Vector3.up);
             var side = Uv(Junk.Rubber);
             Case(junk, at + Vector3.up * 0.93f, new Vector3(0.92f, 1.86f, 0.66f), spin, side, side, side);
-            Stuck(shops, at + spin * new Vector3(0f, 0.95f, -0.336f), spin * Vector3.back, Vector3.up, 0.88f, 1.78f, ShopTall(which));
+            Stuck(shops, at + spin * new Vector3(0f, 0.95f, -0.336f), spin * Vector3.back, Vector3.up, VendWide, VendHigh, ShopTall(which));
+            leaks.Add(new Leak { at = at + spin * new Vector3(0f, 1.25f, -0.40f), n = spin * Vector3.back, hue = Hue(ShopTall(which)), tall = true });
             Claim(at, 0.6f);
         }
 

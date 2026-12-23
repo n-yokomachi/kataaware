@@ -103,7 +103,7 @@ namespace HalfAware.EditorTools
                 BuildAlley.Stuck(c.Junk, new Vector3(x + look * 0.012f, y0 + 0.95f, mid), n, Vector3.up, wide, wide * 0.5f, BuildAlley.Tag(rnd.Next(4)));
             }
             else if (roll < 0.60)
-                BuildAlley.Lend(c.Junk, c.Room, () => BuildAlley.Posters(new Vector3(x, y0 + 1.1f, mid), n, Mathf.Min(z1 - z0, 1.8f), rnd));
+                BuildAlley.Lend(c.Junk, c.Room, c.Leaks, () => BuildAlley.Posters(new Vector3(x, y0 + 1.1f, mid), n, Mathf.Min(z1 - z0, 1.8f), rnd));
         }
 
         /// <summary>手前の列の道向きの壁の凹凸。階ごとの蛇腹、窓の台とまぐさ、縦樋、室外機</summary>
@@ -171,7 +171,7 @@ namespace HalfAware.EditorTools
                     });
                 }
                 for (var ring = 3f; ring < Span - 1f; ring += 4.5f + (float)rnd.NextDouble() * 4f)
-                    Put(banks, ring, (c, z) => BuildAlley.Lend(c.Junk, c.Room, () =>
+                    Put(banks, ring, (c, z) => BuildAlley.Lend(c.Junk, c.Room, c.Leaks, () =>
                     {
                         var at = new Vector3(wall + look * 0.55f, WalkY, z);
                         var roll = rnd.NextDouble();
@@ -201,7 +201,10 @@ namespace HalfAware.EditorTools
 
             var junk = new Bank();
             var room = new Bank();
-            BuildAlley.Lend(junk, room, () => GarageGoods(junk));
+            var leaks = new System.Collections.Generic.List<BuildAlley.Leak>();
+            BuildAlley.Lend(junk, room, leaks, () => GarageGoods(junk));
+            // 通路の突き当たりの床と袋と木箱を照らす。天井の管は白いので、ここだけ色が付く
+            for (var i = 0; i < leaks.Count; i++) BuildAlley.Shine(parent, "VendingLight" + i, leaks[i], 3.2f);
             junk.Emit(parent, "GarageJunk", BuildAlley.JunkMat(), false, Generated);
             room.Emit(parent, "GarageGlow", BuildAlley.ShopMat(), false, Generated);
 

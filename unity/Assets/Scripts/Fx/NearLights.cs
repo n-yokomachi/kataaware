@@ -1,0 +1,62 @@
+using UnityEngine;
+
+namespace HalfAware
+{
+    /// <summary>
+    /// 近くの灯りだけを点ける。店の窓と自動販売機の前の、届く距離の短い灯りに使う（場面 2 の通り、場面 8 の市街）。
+    ///
+    /// URP が一度に扱える灯りは 64 までで、越えた分は黙って消える。街灯や看板と違って
+    /// 足元の数メートルしか照らさない灯りは、離れれば画面で読めないので、遠い物から弱めて消す
+    /// </summary>
+    public sealed class NearLights : MonoBehaviour
+    {
+        [SerializeField] Light[] lamps = new Light[0];
+        [Tooltip("それぞれの、近くで見るときの強さ")]
+        [SerializeField] float[] power = new float[0];
+        [Tooltip("ここまでは弱めない（m）")]
+        [SerializeField] float full = 20f;
+        [Tooltip("ここで消す（m）")]
+        [SerializeField] float gone = 28f;
+
+        Transform eye;
+
+        void LateUpdate()
+        {
+            if (eye == null)
+            {
+                if (Camera.main == null) return;
+                eye = Camera.main.transform;
+            }
+            Tick(eye.position);
+        }
+
+        /// <summary>受け持つ灯りを渡す。いまの強さを、近くで見るときの強さとして覚える。組み立てから呼ぶ</summary>
+        public void Take(Light[] lights, float whole, float none)
+        {
+            lamps = lights;
+            power = new float[lights.Length];
+            for (var i = 0; i < lights.Length; i++) power[i] = lights[i].intensity;
+            full = whole;
+            gone = none;
+        }
+
+        /// <summary>at から見るときの強さにする。撮影もここを呼ぶ</summary>
+        public void Tick(Vector3 at)
+        {
+            for (var i = 0; i < lamps.Length && i < power.Length; i++)
+            {
+                var l = lamps[i];
+                if (l == null) continue;
+                var k = Share(Vector3.Distance(l.transform.position, at), full, gone);
+                if (l.enabled != k > 0f) l.enabled = k > 0f;
+                if (k > 0f) l.intensity = power[i] * k;
+            }
+        }
+
+        /// <summary>距離 d の灯りの強さの割合。full までは 1、gone で 0</summary>
+        public static float Share(float d, float full, float gone)
+        {
+            return Mathf.Clamp01((gone - d) / Mathf.Max(gone - full, 1e-3f));
+        }
+    }
+}
