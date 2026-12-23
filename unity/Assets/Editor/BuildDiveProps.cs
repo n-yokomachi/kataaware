@@ -291,6 +291,12 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>
+        /// 記憶 16 でジョルジョが座る肘掛け椅子での、腰の前への出し方。m。
+        /// 椅子の真ん中の 20 cm 背の側へ下がって座るので、<see cref="ArmchairAhead"/>（12 cm の側）より 8 cm 多い
+        /// </summary>
+        const float SeatAhead = ArmchairAhead + 0.08f;
+
+        /// <summary>
         /// もう一つの構え（座る・立つ）を持たせ、合図で移る仕草を付ける。
         /// to は移った先の立ち方（<see cref="Cast"/> の pose。0 立つ、5 椅子に座る）、from は今の立ち方。
         /// 据える骨は座る形の骨（<see cref="HeldBones"/> の 5）。移った先の模型の根は、その立ち方で床に下ろした高さに、
@@ -301,6 +307,10 @@ namespace HalfAware.EditorTools
             Person person;
             if (who == null || !CastOf(who.name, out person)) return null;
             var m = RocketboxMemory.ById(person.id);
+            // 居間の肘掛け椅子に座る人は、椅子の奥行きに合わせて腰を前へ出す
+            if (SeatOf(person, to) == Armchair) offset.z += SeatAhead;
+            to = SeatOf(person, to);
+            from = PoseOf("", who.name, person, from);
             var boneIds = HeldBones(5);
             var bones = new Transform[boneIds.Length];
             for (var i = 0; i < bones.Length; i++) bones[i] = FigureBone(who, boneIds[i]);

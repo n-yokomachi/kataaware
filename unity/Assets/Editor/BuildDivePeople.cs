@@ -73,7 +73,7 @@ namespace HalfAware.EditorTools
             root.name = name;
             root.localPosition = at;
             root.localRotation = Quaternion.Euler(0f, yaw, 0f);
-            if (prefab != null) DressFigure(root, person, pose, take.name);
+            if (prefab != null) DressFigure(root, person, PoseOf(take.name, name, person, pose), take.name);
             return root;
         }
 
@@ -103,7 +103,31 @@ namespace HalfAware.EditorTools
 
         static bool IsSeated(int pose)
         {
-            return pose == 5 || pose == 6;
+            return pose == 5 || pose == 6 || pose == Armchair || pose == ArmchairSmall;
+        }
+
+        /// <summary>
+        /// 記憶が渡した姿勢の番号から、組む姿勢を決める。立ちの動きのまま（0）なら、その人の立ち方（<see cref="RocketboxMemory.Stance"/>）にする。
+        /// 両手に買い物袋を提げたカルラ（Shopper）と、先輩に本を差し出すプリヤ（Junior）は、腕を使うので動きのまま。
+        /// 居間の肘掛け椅子に座るエレナは、椅子の奥行きに合わせた座り方にする
+        /// </summary>
+        static int PoseOf(string take, string name, Person person, int pose)
+        {
+            if (pose == 5) return SeatOf(person, pose);
+            if (pose != 0 || name == "Shopper" || name == "Junior") return pose;
+            return RocketboxMemory.ById(person.id).Stance;
+        }
+
+        /// <summary>座る形の番号。居間の肘掛け椅子に座るのはジョルジョとエレナの夫婦だけ（ほかは電車の座席）</summary>
+        static int SeatOf(Person person, int pose)
+        {
+            return pose != 5 ? pose : person.id == "Giorgio" ? Armchair : person.id == "Elena" ? ArmchairSmall : pose;
+        }
+
+        /// <summary>一人ずつの立ち方か（歩くあいだだけ解く）</summary>
+        static bool IsStance(int pose)
+        {
+            return pose >= RocketboxMemory.StancePocket && pose <= RocketboxMemory.StanceBehind;
         }
 
         static void DressFigure(Transform root, Person person, int pose, string takeName)
@@ -195,7 +219,7 @@ namespace HalfAware.EditorTools
                 drop = -FigureExtent(root, model).min.y;
                 figureSeats[seatKey] = drop;
             }
-            var seat = new Vector3(0f, drop, 0f);
+            var seat = new Vector3(0f, drop, pose == Armchair ? ArmchairAhead : pose == ArmchairSmall ? ArmchairSmallAhead : 0f);
             model.transform.localPosition = seat;
 
             RigFigure(motion, animator, model.transform, clips, seated, seat,
@@ -204,6 +228,7 @@ namespace HalfAware.EditorTools
             // 目線。相手をしている人は主の目の方へ首と頭を向ける。相手をしていない人は Aside で外す
             var gso = new SerializedObject(motion);
             gso.FindProperty("attends").boolValue = true;
+            gso.FindProperty("stance").boolValue = IsStance(pose);
             gso.FindProperty("neck").objectReferenceValue = neckBone;
             gso.FindProperty("head").objectReferenceValue = headBone;
             gso.FindProperty("headAim").vector3Value = headAim.normalized;
@@ -418,6 +443,15 @@ namespace HalfAware.EditorTools
             HumanBodyBones.LeftHand, HumanBodyBones.RightHand,
         };
 
+        /// <summary>立ち方で据える左の腕（右手は持ち物を持つ）。記憶の人の模型はどれも、左のボーンが本人の左にある</summary>
+        static readonly HumanBodyBones[] LeftArmBones = { HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand };
+        static readonly HumanBodyBones[] LegBones =
+        {
+            HumanBodyBones.LeftUpperLeg, HumanBodyBones.RightUpperLeg,
+            HumanBodyBones.LeftLowerLeg, HumanBodyBones.RightLowerLeg,
+            HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot,
+        };
+
         /// <summary>
         /// 姿勢ごとに向きを据える骨。<see cref="BuildAlleyCrowd.Apply"/>（と <see cref="LeanOnDesk"/>）が曲げる骨で、
         /// 親から順に並べる。据えない骨は立ちの動きのまま揺れる（腕を据えた人も胸は息をする）。
@@ -456,6 +490,27 @@ namespace HalfAware.EditorTools
                     };
                 case 0:
                     return new HumanBodyBones[0];
+                case RocketboxMemory.StanceFolded:
+                    return ArmBones;
+                case RocketboxMemory.StanceBehind:
+                    return LeftArmBones;
+                case RocketboxMemory.StancePocket:
+                case RocketboxMemory.StanceSlouch:
+                case RocketboxMemory.StancePocketWide:
+                case RocketboxMemory.StanceHip:
+                case RocketboxMemory.StanceAcross:
+                case RocketboxMemory.StanceJacket:
+                case RocketboxMemory.StanceChild:
+                case RocketboxMemory.StanceChildMirrored:
+                {
+                    // 胸は据えない（立ちの動きの息を残す）。背を丸める形だけは胸と首も据える
+                    var stance = new List<HumanBodyBones> { HumanBodyBones.Hips, HumanBodyBones.Spine };
+                    if (pose == RocketboxMemory.StanceSlouch)
+                        stance.AddRange(new[] { HumanBodyBones.Chest, HumanBodyBones.UpperChest, HumanBodyBones.Neck, HumanBodyBones.Head });
+                    stance.AddRange(LegBones);
+                    stance.AddRange(pose == RocketboxMemory.StanceChild || pose == RocketboxMemory.StanceChildMirrored ? ArmBones : LeftArmBones);
+                    return stance.ToArray();
+                }
                 default:
                     var seated = new List<HumanBodyBones>
                     {
@@ -531,9 +586,157 @@ namespace HalfAware.EditorTools
                 case 4: BuildAlleyCrowd.Apply(an, BuildAlleyCrowd.Pose.Turn); break;
                 case 6: LeanOnDesk(an); break;
                 case 7: LeanOverRail(an); break;
+                case Armchair: SitArmchair(an); break;
+                case ArmchairSmall: SitArmchairSmall(an); break;
+                case RocketboxMemory.StancePocket:
+                    StandPoses.Weight(an, 1f);
+                    StandPoses.Pocket(an, skin, -1f);
+                    break;
+                case RocketboxMemory.StanceSlouch:
+                    FigureTurnBone(an.GetBoneTransform(HumanBodyBones.Chest), Vector3.right, 6f);
+                    FigureTurnBone(an.GetBoneTransform(HumanBodyBones.UpperChest), Vector3.right, 6f);
+                    FigureTurnBone(an.GetBoneTransform(HumanBodyBones.Neck), Vector3.right, -3f);
+                    FigureTurnBone(an.GetBoneTransform(HumanBodyBones.Head), Vector3.right, -7f);
+                    StandPoses.Weight(an, -1f, 6f, 0.07f, 0.10f, 20f);
+                    StandPoses.Pocket(an, skin, -1f);
+                    break;
+                case RocketboxMemory.StancePocketWide:
+                    StandPoses.Wide(an);
+                    StandPoses.Pocket(an, skin, -1f);
+                    break;
+                case RocketboxMemory.StanceHip:
+                    StandPoses.Weight(an, -1f, 7f);
+                    StandPoses.OnHip(an, skin, -1f);
+                    break;
+                case RocketboxMemory.StanceAcross:
+                    StandPoses.Weight(an, 1f, 6f, 0.02f, 0.11f, 12f);
+                    StandPoses.Across(an, skin, -1f);
+                    break;
+                case RocketboxMemory.StanceFolded:
+                    StandPoses.Folded(an, skin, -1f);
+                    break;
+                case RocketboxMemory.StanceChild:
+                case RocketboxMemory.StanceChildMirrored:
+                {
+                    var side = pose == RocketboxMemory.StanceChild ? -1f : 1f;
+                    StandPoses.Weight(an, side, 7f, 0.08f, 0.05f, 22f);
+                    StandPoses.Loose(an, -side);
+                    break;
+                }
+                case RocketboxMemory.StanceJacket:
+                    StandPoses.Wide(an);
+                    StandPoses.OnFront(an, skin, -1f);
+                    break;
+                case RocketboxMemory.StanceBehind:
+                    StandPoses.Behind(an, skin, -1f);
+                    break;
                 default:
                     if (IsSeated(pose)) BuildAlleyCrowd.Apply(an, BuildAlleyCrowd.Pose.SitChair);
                     break;
+            }
+        }
+
+        /// <summary>居間の肘掛け椅子に座る形の番号</summary>
+        const int Armchair = 18;
+        /// <summary>居間の肘掛け椅子に、背の低い人（エレナ）が座る形の番号</summary>
+        const int ArmchairSmall = 19;
+        /// <summary>
+        /// 肘掛け椅子に座る人の腰を、置いた所（椅子の真ん中の 12 cm 背の側）からどれだけ前に出すか。m。
+        /// 座面は奥行きが深く、前の縁が置いた所の <see cref="ArmchairEdge"/> 前にある。腰を置いた所の真上にすると、
+        /// 腿の長さでは膝が縁に届かず、脛が座面の中を下りて膝立ちに見えた。膝の裏が縁を越える所まで腰を出す
+        /// </summary>
+        const float ArmchairAhead = 0.17f;
+        /// <summary>置いた所から座面の前の縁まで（BuildDiveEstateRooms の EstateArmchair）</summary>
+        const float ArmchairEdge = 0.49f;
+        /// <summary>肘掛け椅子の座面と肘の天面の高さ</summary>
+        const float ArmchairTop = 0.48f, ArmchairArm = 0.65f;
+        /// <summary>背を後ろへ預ける角。度。腰を前に出した分、肩を背もたれへ届かせる</summary>
+        const float ArmchairRecline = 17f;
+
+        /// <summary>
+        /// 肘掛け椅子に腰掛ける。腰を座面の前へ出して背を背もたれへ預け、膝を前の縁で曲げて、足の裏を椅子の前の床に付ける。
+        /// 左の手は肘掛け、右の手は腿の上
+        /// </summary>
+        static void SitArmchair(Animator an)
+        {
+            var ankle = an.GetBoneTransform(HumanBodyBones.LeftFoot).position.y;
+            var hipsY = ArmchairTop + 0.085f;
+            var foot = ArmchairEdge - ArmchairAhead + 0.10f;
+            BodyPoser.Pose(an, new BodyPoser.Sit
+            {
+                hips = new Vector3(0f, hipsY, 0f),
+                pelvis = -8f,
+                lean = -ArmchairRecline,
+                headKeep = 0.9f,
+                ankleL = new Vector3(-0.10f, ankle, foot + 0.05f),
+                ankleR = new Vector3(0.10f, ankle, foot),
+                kneePoleL = new Vector3(-0.12f, 0.9f, 1.4f),
+                kneePoleR = new Vector3(0.12f, 0.9f, 1.4f),
+                footPoint = 0f,
+                wristL = new Vector3(-0.32f, ArmchairArm + 0.045f, 0.14f),
+                wristR = new Vector3(0.12f, hipsY + 0.115f, 0.20f),
+                elbowPoleL = new Vector3(-0.55f, hipsY + 0.10f, -0.35f),
+                elbowPoleR = new Vector3(0.50f, hipsY + 0.05f, -0.28f),
+                fingersL = new Vector3(0.05f, -0.10f, 1f),
+                palmL = Vector3.down,
+                fingersR = new Vector3(-0.35f, -0.15f, 1f),
+                palmR = Vector3.down,
+            });
+        }
+
+        /// <summary>背の低い人の腰を、置いた所からどれだけ前に出すか。m。膝の裏が座面の前の縁を越える、いちばん奥</summary>
+        const float ArmchairSmallAhead = 0.13f;
+
+        /// <summary>
+        /// 肘掛け椅子に、脚の短い人が腰掛ける。腿はほぼ水平に座面へ乗せ、膝を前の縁で直角に曲げて、脛をまっすぐ下ろす。
+        /// 踵は床に届かないので、足首を伸ばして爪先だけを付ける
+        /// </summary>
+        static void SitArmchairSmall(Animator an)
+        {
+            System.Func<HumanBodyBones, Vector3> at = b => an.GetBoneTransform(b).position;
+            var flat = at(HumanBodyBones.LeftFoot).y;
+            var ball = at(HumanBodyBones.LeftToes) - at(HumanBodyBones.LeftFoot);
+            var keep = new[] { an.GetBoneTransform(HumanBodyBones.LeftFoot).rotation, an.GetBoneTransform(HumanBodyBones.RightFoot).rotation };
+            // 座面のクッションへ 3 cm 沈む
+            var hipsY = ArmchairTop + 0.055f;
+            BodyPoser.Pose(an, new BodyPoser.Sit
+            {
+                hips = new Vector3(0f, hipsY, 0f),
+                pelvis = -8f,
+                lean = -ArmchairRecline,
+                headKeep = 0.9f,
+                ankleL = new Vector3(-0.09f, flat, 0.42f),
+                ankleR = new Vector3(0.09f, flat, 0.42f),
+                kneePoleL = new Vector3(-0.12f, 0.9f, 1.4f),
+                kneePoleR = new Vector3(0.12f, 0.9f, 1.4f),
+                wristL = new Vector3(-0.385f, ArmchairArm + 0.020f, 0.14f),
+                wristR = new Vector3(0.10f, hipsY + 0.080f, 0.19f),
+                elbowPoleL = new Vector3(-0.55f, hipsY + 0.10f, -0.35f),
+                elbowPoleR = new Vector3(0.50f, hipsY + 0.05f, -0.28f),
+                fingersL = new Vector3(0.03f, -0.06f, 1f),
+                palmL = Vector3.down,
+                fingersR = new Vector3(-0.35f, -0.15f, 1f),
+                palmR = Vector3.down,
+            });
+            for (var i = 0; i < 2; i++)
+            {
+                var left = i == 0;
+                var upper = an.GetBoneTransform(left ? HumanBodyBones.LeftUpperLeg : HumanBodyBones.RightUpperLeg);
+                var lower = an.GetBoneTransform(left ? HumanBodyBones.LeftLowerLeg : HumanBodyBones.RightLowerLeg);
+                var foot = an.GetBoneTransform(left ? HumanBodyBones.LeftFoot : HumanBodyBones.RightFoot);
+                var thigh = Vector3.Distance(upper.position, lower.position);
+                var shin = Vector3.Distance(lower.position, foot.position);
+                // 腿は 3 度下がり、脛は 4 度だけ前へ。左右の足を少しずらす
+                var fore = left ? 6f : 2f;
+                var knee = upper.position + Quaternion.AngleAxis(3f, Vector3.right) * new Vector3(left ? -0.015f : 0.015f, 0f, thigh);
+                var ankle = knee + Quaternion.AngleAxis(-fore, Vector3.right) * new Vector3(0f, -shin, 0f);
+                ArmReach.Solve(upper, lower, foot, ankle, knee + new Vector3(0f, 0.5f, 0.5f), 1f);
+                // 爪先が床に付くまで足首を伸ばす
+                var lift = Mathf.Max(0f, ankle.y - flat);
+                var reach = new Vector2(ball.z, ball.y).magnitude;
+                var rest = Mathf.Atan2(-ball.y, ball.z);
+                var point = Mathf.Asin(Mathf.Clamp((lift - ball.y) / reach, -1f, 0.95f)) - rest;
+                foot.rotation = Quaternion.AngleAxis(Mathf.Clamp(point * Mathf.Rad2Deg, 0f, 45f), Vector3.right) * keep[i];
             }
         }
 

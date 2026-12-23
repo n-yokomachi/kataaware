@@ -19,11 +19,12 @@ namespace HalfAware
             armed = false;
         }
 
-        /// <summary>操作を受け始める。heldは指に挟んだ煙草。吸っている間に火を明るくする</summary>
+        /// <summary>操作を受け始める。heldは指に挟んだ煙草。吸っている間は火を明るくして右手を口元へ上げる</summary>
         public void Open(Cigarette cigarette, GameObject held)
         {
             Begin();
             cigarette.OpenHold(held);
+            SmokeArm.Follow(cigarette, held);
         }
 
         /// <summary>操作を受けるのを終えて案内を消す。吸っている途中なら吐いて終わる。受けていなければ案内を消すだけ</summary>

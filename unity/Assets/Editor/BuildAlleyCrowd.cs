@@ -44,6 +44,10 @@ namespace HalfAware.EditorTools
             Sit,
             /// <summary>椅子に座る（露天席）。腰掛けより座面が 3.5 cm 高い</summary>
             SitChair,
+            /// <summary>片手をポケットに入れる（買い手）。群衆には使わない</summary>
+            Pocket,
+            /// <summary>両手を体の前で重ねる（買い手）。群衆には使わない</summary>
+            Folded,
         }
 
         /// <summary>人を一人立たせる所。at は足元、yaw は向き（度）、scale は背の伸び縮み</summary>
@@ -995,6 +999,15 @@ namespace HalfAware.EditorTools
                     break;
                 case Pose.SitChair:
                     Sit(an, ChairTop);
+                    break;
+                case Pose.Pocket:
+                    // 買い手は胸から上だけを据えるので、重心は肩の傾きで見せる。支える脚の側（右）の肩を下げ、頭で戻す
+                    Turn(B(HumanBodyBones.Chest), fwd, -3.5f);
+                    Turn(B(HumanBodyBones.Head), fwd, 3f);
+                    StandPoses.Pocket(an, SkinPoint.BodyOf(an), -1f);
+                    break;
+                case Pose.Folded:
+                    StandPoses.Folded(an, SkinPoint.BodyOf(an), -1f);
                     break;
             }
         }

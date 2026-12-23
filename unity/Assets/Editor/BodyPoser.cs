@@ -42,12 +42,17 @@ namespace HalfAware.EditorTools
             public Vector3 elbowPoleL, elbowPoleR, kneePoleL, kneePoleR;
         }
 
-        /// <summary>立ちの動きの初めのこまで立たせる（PlayableGraph を一度だけ評価する）</summary>
+        /// <summary>
+        /// 主人公の立ちの動きの初めのこまで立たせる（PlayableGraph を一度だけ評価する）。
+        /// 指は、動きの力を抜いた形ではなく、据えた形を組む土台（<see cref="Rocketbox.RocketboxRetarget.Straight"/>）にする
+        /// </summary>
         public static void Stand(Animator an)
         {
             var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(IdleClip);
             if (clip == null) { Debug.LogWarning("立ちの動きが無い: " + IdleClip); return; }
-            Stand(an, clip);
+            var based = Rocketbox.RocketboxRetarget.Straight.On(clip);
+            try { Stand(an, based); }
+            finally { Object.DestroyImmediate(based); }
         }
 
         /// <summary>

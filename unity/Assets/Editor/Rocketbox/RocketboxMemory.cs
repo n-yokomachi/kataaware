@@ -35,6 +35,11 @@ namespace HalfAware.EditorTools.Rocketbox
         /// 生え際の細い毛が肌の色に近い金髪を暗く塗る人（メイ・ソフィア）に使う（<see cref="RocketboxMemoryPaint.Head"/>）
         /// </summary>
         public float Hairline;
+        /// <summary>
+        /// その人の立ち方（<c>BuildDive</c> の姿勢の番号。8 から）。記憶が立ち方を決めていない所（姿勢 0）で使う。
+        /// 0 なら立ちの動きのまま。右手は持ち物（袋・本・新聞）を持つので、形は左の腕で作る
+        /// </summary>
+        public int Stance;
 
         RocketboxMemory(string id, RocketboxMob model)
         {
@@ -113,6 +118,29 @@ namespace HalfAware.EditorTools.Rocketbox
         /// <summary>女子 01 の生え際（目の高さから上へ m、束ねた姿勢）。額の上の細い金髪の所から上を髪にする</summary>
         public const float ChildHairline = 0.058f;
 
+        // ---- 立ち方（BuildDive の姿勢の番号） ------------------------------------------------
+
+        /// <summary>片手をポケットに入れて片足に重心</summary>
+        public const int StancePocket = 8;
+        /// <summary>片手をポケットに入れて片足に重心。背を少し丸める</summary>
+        public const int StanceSlouch = 9;
+        /// <summary>片手をポケットに入れて両足を開く</summary>
+        public const int StancePocketWide = 10;
+        /// <summary>片手を腰に当てて片足に重心</summary>
+        public const int StanceHip = 11;
+        /// <summary>片腕を腹の前に回して、反対の肘を軽く抱える</summary>
+        public const int StanceAcross = 12;
+        /// <summary>両手を体の前の低い所で重ねる</summary>
+        public const int StanceFolded = 13;
+        /// <summary>片足に重心、両腕を体から少し離す（子ども）。左の脚で支える</summary>
+        public const int StanceChild = 14;
+        /// <summary><see cref="StanceChild"/> の左右を逆にした形</summary>
+        public const int StanceChildMirrored = 15;
+        /// <summary>両足を開いて、片手を上着の前に添える</summary>
+        public const int StanceJacket = 16;
+        /// <summary>片手だけを腰の後ろへ回す</summary>
+        public const int StanceBehind = 17;
+
         // ---- 十六人 ---------------------------------------------------------------
 
         static RocketboxMemory Who(string id, string model) { return new RocketboxMemory(id, RocketboxMob.DiveModel(model)); }
@@ -120,19 +148,19 @@ namespace HalfAware.EditorTools.Rocketbox
         /// <summary>十六人。並びは自分の記憶の番号（<see cref="DiveCast.People"/> と同じ）</summary>
         public static readonly RocketboxMemory[] All =
         {
-            new RocketboxMemory("Mei", RocketboxMob.DiveModel("Female_Child_01")) { Proportion = ChildOnChild, Hair = Black, Top = Yellow, HairLowest = 0.30f, Hairline = ChildHairline },
+            new RocketboxMemory("Mei", RocketboxMob.DiveModel("Female_Child_01")) { Proportion = ChildOnChild, Hair = Black, Top = Yellow, HairLowest = 0.30f, Hairline = ChildHairline, Stance = StanceChild },
             Who("Hanna", "Female_Adult_11"),
             new RocketboxMemory("Albert", RocketboxMob.DiveModel("Male_Adult_05")) { Hair = White },
-            new RocketboxMemory("Sofia", RocketboxMob.DiveModel("Female_Child_01")) { Proportion = ChildOnChild, Hair = DarkBrown, HairLowest = 0.30f, Hairline = ChildHairline },
+            new RocketboxMemory("Sofia", RocketboxMob.DiveModel("Female_Child_01")) { Proportion = ChildOnChild, Hair = DarkBrown, HairLowest = 0.30f, Hairline = ChildHairline, Stance = StanceChildMirrored },
             new RocketboxMemory("Emily", RocketboxMob.DiveModel("Female_Adult_08")) { Port = true },
-            Who("Mark", "Business_Male_04"),
-            Who("Linda", "Business_Female_02"),
-            Who("Lee", "Business_Male_02"),
-            new RocketboxMemory("Giorgio", RocketboxMob.DiveModel("Male_Adult_03")) { Hair = WhiteGrey },
-            new RocketboxMemory("Rosa", RocketboxMob.DiveModel("Female_Adult_02")) { Hair = SaltPepper, HairLowest = 0.30f },
-            Who("Lucas", "Male_Child_01"),
-            new RocketboxMemory("Priya", RocketboxMob.DiveModel("Female_Party_02")) { Port = true },
-            new RocketboxMemory("Daniel", RocketboxMob.DiveModel("Male_Adult_06")) { Proportion = TeenOnAdult },
+            new RocketboxMemory("Mark", RocketboxMob.DiveModel("Business_Male_04")) { Stance = StanceJacket },
+            new RocketboxMemory("Linda", RocketboxMob.DiveModel("Business_Female_02")) { Stance = StanceHip },
+            new RocketboxMemory("Lee", RocketboxMob.DiveModel("Business_Male_02")) { Stance = StancePocket },
+            new RocketboxMemory("Giorgio", RocketboxMob.DiveModel("Male_Adult_03")) { Hair = WhiteGrey, Stance = StanceBehind },
+            new RocketboxMemory("Rosa", RocketboxMob.DiveModel("Female_Adult_02")) { Hair = SaltPepper, HairLowest = 0.30f, Stance = StanceFolded },
+            new RocketboxMemory("Lucas", RocketboxMob.DiveModel("Male_Child_01")) { Stance = StancePocketWide },
+            new RocketboxMemory("Priya", RocketboxMob.DiveModel("Female_Party_02")) { Port = true, Stance = StanceAcross },
+            new RocketboxMemory("Daniel", RocketboxMob.DiveModel("Male_Adult_06")) { Proportion = TeenOnAdult, Stance = StanceSlouch },
             new RocketboxMemory("Aisha", RocketboxMob.DiveModel("Business_Female_01")) { Proportion = TeenOnAdult },
             new RocketboxMemory("Mateo", RocketboxMob.DiveModel("Business_Male_06")) { Proportion = TeenOnAdult },
             new RocketboxMemory("Elena", RocketboxMob.DiveModel("Female_Adult_09")) { Hair = Grey, HairLowest = 0.30f },
