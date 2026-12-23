@@ -401,6 +401,7 @@ namespace HalfAware.EditorTools.Rocketbox
         /// <summary>片割れの服: 胸元（女大 14 の頭の面の中のトップスとネックレス）は肌で塗り、腕と脚の肌を頭の肌に揃える。髪は 14 の元の茶。サンダルは茶</summary>
         static void OutfitGardenWear(RocketboxPaint.Look k)
         {
+            Young(k);
             k.blackenKnit = false;
             k.shirt = false;
             k.chestSkin = true;
@@ -434,6 +435,7 @@ namespace HalfAware.EditorTools.Rocketbox
         /// <summary>場面 6 の女性の服: 胸元（女大 14 の頭の面の中のトップスとネックレス）は肌で塗り、腕と脚の肌を頭の肌に揃える。髪は主人公と同じ黒。サンダルは茶</summary>
         static void OutfitMadeDress(RocketboxPaint.Look k)
         {
+            Young(k);
             k.blackenKnit = false;
             k.shirt = false;
             k.chestSkin = true;
@@ -459,6 +461,19 @@ namespace HalfAware.EditorTools.Rocketbox
         {
             OutfitSports02(k);
             k.necklace = true;
+            Young(k);
+        }
+
+        /// <summary>
+        /// 主人公と片割れ（24 歳）、庭の過去の主人公（18 歳）の顔の年。三人とも同じ顔なので同じ値にする。
+        /// 女大 14 の頭の絵は、しわは少ないが目の窪みと口の脇の影が濃く、30 代に見える
+        /// </summary>
+        static void Young(RocketboxPaint.Look k)
+        {
+            k.ageSoften = 0.6f;
+            k.skinEven = 0.6f;
+            k.blush = 0.4f;
+            k.shadeSoften = 1f;
         }
 
         /// <summary>主人公の候補（見比べ用に残す）: 主人公に華奢を掛けた人。主人公（<see cref="Face14Hair14BodySports02"/>）も華奢になったので、今は同じ形</summary>
