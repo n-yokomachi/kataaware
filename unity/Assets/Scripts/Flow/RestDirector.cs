@@ -79,7 +79,7 @@ namespace HalfAware
 
         [Header("煙草")]
         [Tooltip("何口分で眩暈が消えるか。一口は最長まで吸った長さで数える")]
-        [SerializeField] float puffsToClear = 2f;
+        [SerializeField] float puffsToClear = 1.5f;
         [Tooltip("吐き終わってSmokeBeats.TailSeconds秒おいた後に独白が出るまで。秒")]
         [SerializeField] float afterSmoke = 0.8f;
         [Tooltip("吸い終わってから言う独白。本文は WriteRestScript が持ち、組み立てが書き込む")]
