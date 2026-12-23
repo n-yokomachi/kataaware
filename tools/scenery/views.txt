@@ -78,3 +78,9 @@ Dive:park m_park_bed 3.2 1.4 1.4 45 14
 Dive:kitchen m_hall_e -1.2 1.6 -1.0 140 6
 Dive:estate m_estate_garden 8.4 1.6 -10.2 190 6
 Dive:estate m_estate_deck 4.2 7.2 -13.8 85 6
+Village v_sign -74.4 1.6 -0.6 128 -3
+Village v_meadow -62.6 1.6 0.6 178 3
+Village v_green -70.6 1.6 0.4 146 -3
+Village v_washing -56.6 1.6 0.4 146 0
+Village v_cat -38.6 1.6 -1.6 146 2
+Village v_roof -50.5 1.6 2.0 170 -18

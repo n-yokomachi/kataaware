@@ -600,6 +600,8 @@ namespace HalfAware.EditorTools
             {
                 var x = LaneWest + 6f + k * 7.3f + Hash(505, k) * 2f;
                 if (x > PlotAWest - 1f && x < PlotCEast) continue;
+                // 広場の口と牧場の門には貼らない
+                if (k % 2 != 0 && x > GreenWest - 1.2f && x < MeadowGateEast + 1.2f) continue;
                 var z = k % 2 == 0 ? NorthEdge - 0.02f : -NorthEdge + 0.02f;
                 Flat(g, Kind.Ivy, new Vector3(x, 0f, z), new Vector3(0.6f + Hash(507, k) * 0.5f, 0f, 0f), Vector3.up * (0.7f + Hash(509, k) * 0.4f));
             }
