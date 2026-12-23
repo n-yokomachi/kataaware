@@ -419,9 +419,12 @@ namespace HalfAware.EditorTools
                         new Vector3(ox + lamp.at.x, lamp.at.y, FlatZ(lamp.at.z)),
                         Vector3.zero, new Color(1f, 0.93f, 0.84f), lamp.power, lamp.range);
             }
-            // テレビの光は面だけでは床に届かない。B の居間に青い灯りを一つ据える
-            Lamp(place, "TvGlow", LightType.Point, EstateTv + new Vector3(-0.55f, -0.15f, 0f),
-                Vector3.zero, new Color(0.62f, 0.76f, 1f), 1.6f, 3.4f);
+            // テレビの光は面だけでは床に届かない。B の居間に青い灯りを一つ据える。
+            // 画面から部屋の中（西と少し北）へ向けた円錐にする。四方へ照らすと、50 cm 横の窓の幕と壁が白く飛んで花柄が消える
+            var tv = Lamp(place, "TvGlow", LightType.Spot, EstateTv + new Vector3(-0.06f, 0f, 0f),
+                new Vector3(12f, 290f, 0f), new Color(0.62f, 0.76f, 1f), 2.4f, 3.8f);
+            tv.spotAngle = 125f;
+            tv.innerSpotAngle = 30f;
         }
 
         // ---- 外階段の塔 --------------------------------------------------------
