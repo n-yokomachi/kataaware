@@ -743,8 +743,8 @@ namespace HalfAware.EditorTools
 
         /// <summary>地面の絵の置き場と、描き方の版。版を変えると次の組み直しで描き直す</summary>
         const string ParkGroundPath = DiveTextures + "ParkGround.png";
-        const string ParkGroundSign = "ground2|512";
-        const int ParkGroundSize = 512;
+        const string ParkGroundSign = "ground3|1024";
+        const int ParkGroundSize = 1024;
 
         // 地面の色。sRGB。どれも実物より暗く置く（Tone と同じ考え）
         static readonly Color ParkGrassDark = new Color(0.150f, 0.205f, 0.095f);
@@ -768,7 +768,7 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>
-        /// 柵の内側の地面の絵。512 画素四方で、柵の西から東（26 m）と南から門（21.3 m）を覆う。
+        /// 柵の内側の地面の絵。1024 画素四方（1 画素 2.5 cm）で、柵の西から東（26 m）と南から門（21.3 m）を覆う。
         /// 柵や小径の寸法を変えたら <see cref="ParkGroundSign"/> の版を上げる。上げないと前の絵のまま貼られる。
         ///
         /// 地は芝。明るさを大きな斑と細かな斑で揺らす。そこへ、踏まれて禿げた土
@@ -828,6 +828,9 @@ namespace HalfAware.EditorTools
             var grain = SkyPaint.Noise(new Vector3(p.x * 8.5f, 4.1f, p.y * 8.5f), 9);
             var c = Color.Lerp(ParkGrassDark, ParkGrassLight, Mathf.Clamp01(big * 0.85f + fine * 0.3f - 0.1f));
             c *= 0.93f + grain * 0.14f;
+            // 葉先の束。縦に長い細かな明暗で、足元の芝を一色の布に見せない
+            var blade = SkyPaint.Noise(new Vector3(p.x * 24f, 8.3f, p.y * 11f), 13);
+            c *= 0.80f + blade * 0.40f;
 
             // 踏まれて禿げた土。縁は細かな斑で揺らして滲ませる
             var wear = 0f;
@@ -846,7 +849,7 @@ namespace HalfAware.EditorTools
             // 池の岸
             var shore = ParkPondGap(p);
             wear = Mathf.Max(wear, 1f - SkyPaint.Smooth(0.1f, 0.8f + fine * 0.4f, shore));
-            c = Color.Lerp(c, ParkSoilCol * (0.9f + grain * 0.2f), Mathf.Clamp01(wear));
+            c = Color.Lerp(c, ParkSoilCol * (0.80f + grain * 0.2f + blade * 0.2f), Mathf.Clamp01(wear));
 
             // 落ち葉。木の下と、柵の根元の吹き溜まり
             var leaves = 0f;
@@ -953,8 +956,7 @@ namespace HalfAware.EditorTools
                 m.name = name;
                 AssetDatabase.CreateAsset(m, path);
             }
-            m.SetTexture("_BaseMap", null);
-            m.SetColor("_BaseColor", col);
+            Clad(m, name, col);
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smooth);
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
             EditorUtility.SetDirty(m);
