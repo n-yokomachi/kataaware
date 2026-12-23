@@ -543,6 +543,40 @@ namespace HalfAware.Tests
             }
         }
 
+        // ゆっくりした瞬きは、頼んだこまの数だけ閉じたまま置く。次に自分から瞬く時は普段の速さへ戻る
+        [Test]
+        public void ASlowBlinkStaysShutForTheAskedTicks()
+        {
+            var seen = new float[6];
+            for (var i = 0; i < seen.Length; i++) seen[i] = PersonMotion.BlinkWeight(i, 3);
+            CollectionAssert.AreEqual(new[] { 0.45f, 1f, 1f, 1f, 0.45f, 0f }, seen);
+            GameObject go;
+            Transform top, bottom;
+            var motion = Blinker(out go, out top, out bottom);
+            try
+            {
+                motion.Restart();
+                motion.Late();
+                motion.Blink(3);
+                for (var i = 0; i < seen.Length; i++)
+                {
+                    OneTick(motion);
+                    Assert.That(motion.Blinking, Is.EqualTo(seen[i]).Within(1e-5f), "こま " + i);
+                }
+                motion.Blink();
+                OneTick(motion);
+                Assert.That(motion.Blinking, Is.EqualTo(1f));
+                OneTick(motion);
+                OneTick(motion);
+                Assert.That(motion.Blinking, Is.EqualTo(0f));
+            }
+            finally
+            {
+                motion.Close();
+                Object.DestroyImmediate(go);
+            }
+        }
+
         // 瞬きの途中で伏せても、瞼は閉じたまま残らない
         [Test]
         public void ClosingMidBlinkLeavesTheEyesOpen()

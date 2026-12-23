@@ -1220,8 +1220,7 @@ namespace HalfAware.EditorTools
                         return Crop(Look(t.position, Toward(t.position, d.Face() + Vector3.down * 0.05f), detail, 20f), detail ? 1080 : 540);
                     };
                     Blinked("twin_moved", twin, shoot);
-                    twin.Mood(ReunionDirector.MovedMood, 0f);
-                    twin.Mood(ReunionDirector.EaseMood, 0f);
+                    for (var i = 0; i < twin.MoodCount; i++) twin.Mood(i, 0f);
                     Blinked("twin", twin, shoot);
                     return;
                 }
