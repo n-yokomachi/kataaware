@@ -9,6 +9,10 @@
 //   体のテクスチャは一枚に肌と服を持つので、マテリアルではなく画素で分ける（首や手首の継ぎ目で陰の色が変わらない）
 // - 受ける影は _ShadowStrength まで弱める（主な光と、点光源やスポットライトの両方）
 //
+// - 閉じた瞼は、開いた目の折り目の影だった細い帯が瞼の全体へ引き伸ばされて、赤茶の面に縦の筋が入る。
+//   その帯だけを、瞼の下がり方（_LidShut、PersonMotion が書く）に合わせて _LidColor へ替える（PersonLid）。
+//   折り目から縁までの位置は _LidMap が持つ。開いた目では _LidShut が 0 なので何も替わらない
+//
 // 髪の房のマテリアルは ShadowCaster のパスを切って使う（PersonMaterial）。房の影が顔に硬い帯で落ちるため。
 // DepthNormals のパスは持たない。法線を求める機能（SSAO など）が PC_Renderer で動いていない
 Shader "HalfAware/Person"
@@ -32,6 +36,11 @@ Shader "HalfAware/Person"
         _EyeGloss ("目の艶", Range(0, 2)) = 0.6
         [HDR] _RimColor ("縁の光の色", Color) = (1, 1, 1, 1)
         _RimStrength ("縁の光の強さ", Range(0, 1)) = 0
+        _LidColor ("閉じた瞼の色（α が 0 なら替えない）", Color) = (0, 0, 0, 0)
+        [NoScaleOffset] _LidMap ("瞼の位置（列ごとの R が折り目、B が縁。左半分が左の瞼）", 2D) = "black" {}
+        _LidL ("左の瞼の範囲（UV の真ん中と半径）", Vector) = (0, 0, 0, 0)
+        _LidR ("右の瞼の範囲（UV の真ん中と半径）", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _LidShut ("瞼の下がり方（x が左、y が右。0 で開いた目、1 で閉じた目）", Vector) = (0, 0, 0, 0)
     }
 
     SubShader
@@ -45,6 +54,7 @@ Shader "HalfAware/Person"
         TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
         TEXTURE2D(_EmissionMap); SAMPLER(sampler_EmissionMap);
         TEXTURE2D(_SpecGlossMap); SAMPLER(sampler_SpecGlossMap);
+        TEXTURE2D(_LidMap); SAMPLER(sampler_LidMap);
 
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
@@ -55,6 +65,10 @@ Shader "HalfAware/Person"
             half4 _ShadeColor;
             half4 _SkinShadeColor;
             half4 _RimColor;
+            half4 _LidColor;
+            float4 _LidL;
+            float4 _LidR;
+            float4 _LidShut;
             half _AlphaClip;
             half _Cutoff;
             half _Cull;
@@ -72,6 +86,25 @@ Shader "HalfAware/Person"
             clip(c.a - _Cutoff);
         #endif
             return c;
+        }
+
+        // 折り目から縁までの位置。折り目と目頭と目尻で 0 に近づき、瞼の範囲の外は 0。side は _LidMap の左半分が 0、右半分が 0.5
+        half LidAt(float2 uv, float4 lid, float side)
+        {
+            float2 at = (uv - lid.xy) / max(lid.zw, 1e-5) * 0.5 + 0.5;
+            float inside = step(max(abs(at.x - 0.5), abs(at.y - 0.5)), 0.49);
+            float3 map = SAMPLE_TEXTURE2D_LOD(_LidMap, sampler_LidMap, float2(at.x * 0.5 + side, at.y), 0).rgb;
+            float across = saturate((map.r - at.y) / max(map.r - map.b, 1e-3)) * smoothstep(0.0, 0.22, min(at.x, 1.0 - at.x));
+            // 縁より下はまつ毛の影なので替えない。帯の高さの 1 割で消す
+            across *= smoothstep(map.b, lerp(map.b, map.r, 0.1), at.y);
+            return inside * smoothstep(0.0, 0.45, across);
+        }
+
+        // 閉じた瞼を肌の色へ替える割合。瞼の範囲の中だけで、下がり方に合わせて増える
+        half PersonLid(float2 uv)
+        {
+            half2 shut = smoothstep(0.0h, 0.4h, (half2)_LidShut.xy);
+            return _LidColor.a * max(LidAt(uv, _LidL, 0.0) * shut.x, LidAt(uv, _LidR, 0.5) * shut.y);
         }
         ENDHLSL
 
@@ -167,6 +200,7 @@ Shader "HalfAware/Person"
             {
                 UNITY_SETUP_INSTANCE_ID(i);
                 half4 base = PersonBase(i.uv);
+                base.rgb = lerp(base.rgb, _LidColor.rgb * _BaseColor.rgb, PersonLid(i.uv));
 
                 InputData inputData = (InputData)0;
                 inputData.positionWS = i.positionWS;

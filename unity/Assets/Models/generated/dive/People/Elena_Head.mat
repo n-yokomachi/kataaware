@@ -48,6 +48,10 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _LidMap:
+        m_Texture: {fileID: 2800000, guid: 6585b2c1b5f50c24ca99513d6e05ca97, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _MainTex:
         m_Texture: {fileID: 2800000, guid: 77a4ac18808fb874998dd28a4ccd664f, type: 3}
         m_Scale: {x: 1, y: 1}
@@ -122,6 +126,10 @@ Material:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _Color: {r: 1, g: 1, b: 1, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
+    - _LidColor: {r: 0.7286293, g: 0.4989279, b: 0.37934744, a: 1}
+    - _LidL: {r: 0.56977, g: 0.7244965, b: 0.02915427, a: 0.012680739}
+    - _LidR: {r: 0.43023002, g: 0.7244965, b: 0.029154256, a: 0.012680739}
+    - _LidShut: {r: 0, g: 0, b: 0, a: 0}
     - _RimColor: {r: 1, g: 1, b: 1, a: 1}
     - _ShadeColor: {r: 0.2, g: 0.22, b: 0.27, a: 1}
     - _SkinShadeColor: {r: 0.23, g: 0.18, b: 0.165, a: 1}

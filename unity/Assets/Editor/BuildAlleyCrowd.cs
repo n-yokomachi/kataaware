@@ -471,6 +471,7 @@ namespace HalfAware.EditorTools
             public string[] slots;
             public RocketboxMobPaint.Skin cloud;
             public readonly Dictionary<int, RocketboxPaint.Surface> head = new Dictionary<int, RocketboxPaint.Surface>();
+            public RocketboxLids.Lids lids;
             public readonly Dictionary<int, RocketboxPaint.Surface> body = new Dictionary<int, RocketboxPaint.Surface>();
             /// <summary>頭と体の面の画素の法線（位置の地図と同じ並び）</summary>
             public readonly Dictionary<int, RocketboxPaint.Surface> headN = new Dictionary<int, RocketboxPaint.Surface>();
@@ -608,6 +609,7 @@ namespace HalfAware.EditorTools
                 var headTris = smr.sharedMesh.GetTriangles(hi);
                 var bodyTris = smr.sharedMesh.GetTriangles(bi);
                 per.head[n] = RocketboxPaint.Surface.Of(v, uv, headTris, n);
+                per.lids = RocketboxLids.Of(smr, go.transform, v, hi);
                 per.body[n] = RocketboxPaint.Surface.Of(v, uv, bodyTris, n);
                 // 法線も位置と同じ地図に並べる（頂点の代わりに法線を渡すと、画素ごとの法線が重心の座標で埋まる）
                 per.headN[n] = RocketboxPaint.Surface.Of(nv, uv, headTris, n);
@@ -1128,7 +1130,9 @@ namespace HalfAware.EditorTools
             var headGlowTex = ph > 0 ? WriteGlow(headGlow, n, Folder + key + "_Head_Glow.asset") : null;
             var bodyGlowTex = pb > 0 ? WriteGlow(bodyGlow, n, Folder + key + "_Body_Glow.asset") : null;
             var bodyMat = Save(Mat(key + "_Body", bodyTex, bodyGlowTex, 0.12f, buyer), Folder + key + "_Body.mat");
-            var headMat = Save(Mat(key + "_Head", headTex, headGlowTex, 0.22f, buyer), Folder + key + "_Head.mat");
+            var headMade = Mat(key + "_Head", headTex, headGlowTex, 0.22f, buyer);
+            if (buyer) RocketboxLids.Put(headMade, per.lids, head, n, Folder + key + "_Lid.png");
+            var headMat = Save(headMade, Folder + key + "_Head.mat");
             Material hair = null;
             if (who.HasOpacity)
             {

@@ -257,6 +257,7 @@ namespace HalfAware.EditorTools
 
             // 頭
             Texture2D head;
+            Color[] headPx;
             if (m.Hair != null)
             {
                 var px = BuildRocketboxProtagonist.ToColors(RocketboxTextures.ReadPng(who.HeadSrc, out w, out h));
@@ -266,8 +267,13 @@ namespace HalfAware.EditorTools
                 px = RocketboxMemoryPaint.Head(px, maps.Head, maps.Anchors, m.Hair, m.HairLowest, m.Hairline, out weight, out n);
                 notes.Add("頭: " + n);
                 head = Write(px, w, h, Folder + m.Id + "_Head.png", false, HeadSize);
+                headPx = px;
             }
-            else head = Load(who.HeadSrc);
+            else
+            {
+                head = Load(who.HeadSrc);
+                headPx = BuildRocketboxProtagonist.ToColors(RocketboxTextures.ReadPng(who.HeadSrc, out w, out h));
+            }
 
             // 体（256。上の服を塗る人と、取り込んだ写しが 512 の人は写して描く）
             Texture2D body;
@@ -306,7 +312,7 @@ namespace HalfAware.EditorTools
             var look = new Look
             {
                 body = Save(BuildRocketboxProtagonist.Lit(m.Id + "_Body", body, 0.12f, false), Folder + m.Id + "_Body.mat"),
-                head = Save(BuildRocketboxProtagonist.Lit(m.Id + "_Head", head, 0.22f, false), Folder + m.Id + "_Head.mat"),
+                head = Save(Lid(BuildRocketboxProtagonist.Lit(m.Id + "_Head", head, 0.22f, false), maps, headPx, m), Folder + m.Id + "_Head.mat"),
             };
             if (hair != null) look.hair = Save(BuildRocketboxProtagonist.Lit(m.Id + "_Hair", hair, 0.34f, true), Folder + m.Id + "_Hair.mat");
             if (who.HasGlasses) look.glasses = Save(BuildRocketboxProtagonist.Lit(m.Id + "_Glasses", Load(who.GlassesSrc), 0.5f, true, true), Folder + m.Id + "_Glasses.mat");
@@ -314,11 +320,18 @@ namespace HalfAware.EditorTools
             return look;
         }
 
+        static Material Lid(Material head, Maps maps, Color[] px, RocketboxMemory m)
+        {
+            RocketboxLids.Put(head, maps.Lids, px, HeadSize, Folder + m.Id + "_Lid.png");
+            return head;
+        }
+
         /// <summary>模型の束ねた姿勢の、頭と髪の房の面の位置の地図（512）、体の面の位置の地図（256）、顔の骨の位置、背（m）</summary>
         sealed class Maps
         {
             public RocketboxPaint.Surface Head, Hair, Body;
             public RocketboxPaint.Anchors Anchors;
+            public RocketboxLids.Lids Lids;
             public float Tall;
 
             public static Maps Of(RocketboxMob who)
@@ -344,6 +357,7 @@ namespace HalfAware.EditorTools
                     {
                         if (names[i] == null) continue;
                         if (names[i].name == who.HeadSlot) maps.Head = RocketboxPaint.Surface.Of(v, uv, smr.sharedMesh.GetTriangles(i), HeadSize);
+                        if (names[i].name == who.HeadSlot) maps.Lids = RocketboxLids.Of(smr, go.transform, v, i);
                         if (names[i].name == who.HairSlot) maps.Hair = RocketboxPaint.Surface.Of(v, uv, smr.sharedMesh.GetTriangles(i), HeadSize);
                         if (names[i].name == who.BodySlot) maps.Body = RocketboxPaint.Surface.Of(v, uv, smr.sharedMesh.GetTriangles(i), BodySize);
                     }
