@@ -56,6 +56,21 @@ namespace HalfAware
             // 場面 6（夕方の庭の記憶）で入った時は何もしない
             if (GardenHandoff.Pending || GardenHandoff.Active) { enabled = false; return; }
             Collect();
+            gates = FindObjectsByType<SwingGate>(FindObjectsSortMode.None);
+            reunion = FindAnyObjectByType<ReunionDirector>();
+        }
+
+        SwingGate[] gates = new SwingGate[0];
+        ReunionDirector reunion;
+
+        /// <summary>
+        /// 進むのに要る対象（格子戸とテーブル）が E を受け取る所か。奥のパラソルと格子戸のように二つが同時に狙える所では、
+        /// 一度の E で両方が動いて、読み終えた文がもう一度出た。任意の対象の側が譲る
+        /// </summary>
+        bool Yields()
+        {
+            foreach (var g in gates) if (g != null && g.Taking) return true;
+            return reunion != null && reunion.Taking;
         }
 
         /// <summary>鳴らした音の数。動作確認から読む</summary>
@@ -116,6 +131,12 @@ namespace HalfAware
             if (ReunionHandoff.Active)
             {
                 if (prompting) hud.SetPrompt(null);
+                prompting = false;
+                return;
+            }
+            if (Yields())
+            {
+                // 案内は譲った相手が書き換えるので、消さずに手を離す
                 prompting = false;
                 return;
             }
