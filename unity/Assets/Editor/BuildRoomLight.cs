@@ -238,6 +238,9 @@ namespace HalfAware.EditorTools
                 notes.Add("通りの車の前照灯");
             }
 
+            // ---- 描く回数 ----
+            notes.Add(BuildRoomCasters.Apply(room));
+
             // ---- 映り込み ----
             // 夕暮れは場面 1、夜は場面 3 で撮る。場面 5・7 は同じ部屋なので夜の絵を使い回す
             var name0 = dusk ? "RoomDusk" : "RoomNight";
