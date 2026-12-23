@@ -26,11 +26,29 @@ namespace HalfAware.EditorTools
             Bank tyre, Bank lens, Bank tail, Motor m, int which)
         {
             var body = paints[m.paint];
-            var h = new MotorSkin(m);
+            // 鼻先を止め線の 0.2 手前に置く。区画の奥行きは車より長いので、尻に余りが出る
+            var h = new MotorSkin(m, new Vector3(m.bayX, 0f, m.rowZ + m.face * (BayDeep * 0.5f - 0.20f) - m.face * m.nose));
             Skin(body, h);
             Glazing(body, glass, dark, steel, h);
-            Muzzle(body, steel, dark, lens, h, which);
+            Muzzle(steel, dark, lens, h, which);
             Rump(steel, dark, lens, tail, h, which);
+            Wheels(tyre, steel, dark, h);
+            // 車台の暗がり。無いと脇から車の下が見通せて、車体が浮く
+            h.Box(dark, new Vector3(0f, m.sill - 0.085f, (m.tail + m.nose) * 0.5f), new Vector3(m.half * 2f - 0.40f, 0.230f, m.nose - m.tail - 0.40f));
+            if (m.near) CloseUp(steel, dark, h);
+
+            // 当たり。車体を包む箱ひとつ
+            var stop = new GameObject("Block" + (which + 1));
+            stop.transform.SetParent(group, false);
+            var box = stop.AddComponent<BoxCollider>();
+            box.center = h.At(0f, (GarageFloorY + m.roof) * 0.5f, (m.tail + m.nose) * 0.5f);
+            box.size = new Vector3(m.half * 2f + 0.14f, m.roof - GarageFloorY, m.nose - m.tail + 0.26f);
+        }
+
+        /// <summary>車輪四つと、抜きの奥の暗がり</summary>
+        static void Wheels(Bank tyre, Bank steel, Bank dark, MotorSkin h)
+        {
+            var m = h.M;
             foreach (var z in new[] { m.axleF, m.axleR })
                 for (var s = 0; s < 2; s++)
                 {
@@ -45,16 +63,6 @@ namespace HalfAware.EditorTools
                     Sweep(dark, rim, axis, Run(dark, new Vector2(0f, h.Arch), new Vector2(-0.280f, h.Arch)), m.near ? 12 : 8, -90f, 180f);
                     Sweep(dark, rim - axis * 0.280f, axis, Run(dark, new Vector2(0f, h.Arch), new Vector2(0f, 0f)), 8, -90f, 180f);
                 }
-            // 車台の暗がり。無いと脇から車の下が見通せて、車体が浮く
-            h.Box(dark, new Vector3(0f, m.sill - 0.085f, (m.tail + m.nose) * 0.5f), new Vector3(m.half * 2f - 0.40f, 0.230f, m.nose - m.tail - 0.40f));
-            if (m.near) CloseUp(steel, dark, h);
-
-            // 当たり。車体を包む箱ひとつ
-            var stop = new GameObject("Block" + (which + 1));
-            stop.transform.SetParent(group, false);
-            var box = stop.AddComponent<BoxCollider>();
-            box.center = h.At(0f, (GarageFloorY + m.roof) * 0.5f, (m.tail + m.nose) * 0.5f);
-            box.size = new Vector3(m.half * 2f + 0.14f, m.roof - GarageFloorY, m.nose - m.tail + 0.26f);
         }
 
         /// <summary>隣の車 1 台の寸法から決まる曲面と、区画への置き方</summary>
@@ -69,13 +77,13 @@ namespace HalfAware.EditorTools
             readonly Vector3 origin;
             readonly Quaternion turn;
 
-            public MotorSkin(Motor m)
+            /// <param name="origin">車の中心を置く所。地面の高さは 0</param>
+            public MotorSkin(Motor m, Vector3 origin)
             {
                 M = m;
                 HubY = GarageFloorY + m.tyre;
                 Arch = m.tyre + 0.065f;
-                // 鼻先を止め線の 0.2 手前に置く。区画の奥行きは車より長いので、尻に余りが出る
-                origin = new Vector3(m.bayX, 0f, m.rowZ + m.face * (BayDeep * 0.5f - 0.20f) - m.face * m.nose);
+                this.origin = origin;
                 turn = Quaternion.Euler(0f, m.face > 0f ? 0f : 180f, 0f);
                 Eaves = m.roof - 0.055f;
                 // 窓の倒れ。背の高い車と四輪駆動は立ち、背の低い車は寝る
@@ -433,7 +441,7 @@ namespace HalfAware.EditorTools
         static readonly string[] NeighbourPlates = { "HL 20714", "LH 11870", "", "", "HL 70481", "LH 87104" };
 
         /// <summary>格子・前照灯・番号板・緩衝器。台によって、丸い灯りと四角い灯りを分ける</summary>
-        static void Muzzle(Bank body, Bank steel, Bank dark, Bank lens, MotorSkin h, int which)
+        static void Muzzle(Bank steel, Bank dark, Bank lens, MotorSkin h, int which)
         {
             var m = h.M;
             var fwd = h.Way(Vector3.forward);
@@ -460,7 +468,7 @@ namespace HalfAware.EditorTools
                 // 緩衝器の下の小さな灯り
                 SmallLamp(steel, lens, h.At(side * (lamp + 0.02f), m.sill + 0.150f, m.nose - 0.004f), fwd, 0.026f);
             }
-            if (NeighbourPlates[which % NeighbourPlates.Length].Length > 0)
+            if (which >= 0 && NeighbourPlates[which].Length > 0)
                 NumberPlate(lens, dark, h.At(0f, m.sill + 0.165f, m.nose + 0.012f), fwd, NeighbourPlates[which]);
             Panel3(steel, h, new Vector3(0f, m.sill + 0.020f, m.nose + 0.030f), new Vector3(m.half * 2f - 0.02f, 0.120f, 0.125f), 1f, 0.030f);
         }
@@ -480,7 +488,7 @@ namespace HalfAware.EditorTools
                 Panel3(steel, h, new Vector3(side * lamp, y, m.tail - 0.004f), size + new Vector3(0.024f, 0f, 0.024f), -1f, 0.016f);
                 Panel3(tail, h, new Vector3(side * lamp, y, m.tail - 0.014f), size, -1f, 0.016f);
             }
-            if (NeighbourPlates[which % NeighbourPlates.Length].Length > 0)
+            if (which >= 0 && NeighbourPlates[which].Length > 0)
                 NumberPlate(lens, dark, h.At(0f, m.sill + 0.200f, m.tail - 0.012f), aft, NeighbourPlates[which]);
             Panel3(steel, h, new Vector3(0f, m.sill + 0.020f, m.tail - 0.030f), new Vector3(m.half * 2f - 0.02f, 0.120f, 0.125f), -1f, 0.030f);
         }
