@@ -44,6 +44,16 @@ namespace HalfAware
         /// </summary>
         public const char SignMark = '\u2060';
 
+        /// <summary>空いたままの名の欄。走査条件の「利用者: 『 』」</summary>
+        public const string BlankName = "『 』";
+
+        /// <summary>空いた名の欄の1行だけのページか。主人公が自分の名を入れられない事を見せるページで、出てからしばらく送れない</summary>
+        public static bool OnlyBlankName(string text)
+        {
+            return !string.IsNullOrEmpty(text) && text[0] == Mark && text.IndexOf('\n') < 0
+                && text.EndsWith(BlankName, System.StringComparison.Ordinal);
+        }
+
         /// <summary>看板のページか。頭に <see cref="SignMark"/> がある</summary>
         public static bool IsSign(string text)
         {

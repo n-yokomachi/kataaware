@@ -56,6 +56,45 @@ namespace HalfAware.EditorTools
             return log.ToString();
         }
 
+        /// <summary>
+        /// 場面1の空いた名の欄と走査条件、場面5の期間の指定を外す途中を、引数 -shots のフォルダへ撮る。
+        /// バッチモードの -executeMethod から呼ぶ。シーンは保存しない
+        /// </summary>
+        public static void NameBatch()
+        {
+            var args = Environment.GetCommandLineArgs();
+            var at = Array.IndexOf(args, "-shots");
+            if (at < 0 || at + 1 >= args.Length) throw new ArgumentException("-shots <フォルダ> が要る");
+            var dir = args[at + 1];
+            Directory.CreateDirectory(dir);
+            var log = new System.Text.StringBuilder();
+            var room = AssetDatabase.LoadAssetAtPath<RoomScript>(RoomScenario.ScriptPath).Find(RoomIds.Terminal).choice.AfterYes;
+            EditorSceneManager.OpenScene(PlaceProtagonist.RoomPath, OpenSceneMode.Single);
+            Wear();
+            var seat = UnityEngine.Object.FindFirstObjectByType<TerminalSeat>(FindObjectsInactive.Include);
+            var sso = new SerializedObject(seat);
+            var screen = (TerminalScreen)sso.FindProperty("screen").objectReferenceValue;
+            var flow = UnityEngine.Object.FindFirstObjectByType<SceneFlow>(FindObjectsInactive.Include);
+            flow.Player.PlaceAt(sso.FindProperty("seatSpot").vector3Value, sso.FindProperty("seatYaw").floatValue, 0f, 0f,
+                sso.FindProperty("seatPitch").floatValue, sso.FindProperty("seatEyeHeight").floatValue);
+            if (screen != null) screen.LightNow();
+            log.AppendLine(Shoot(Path.Combine(dir, "n1_name_only.png"), h => h.SetSubtitle(room[1], SubtitleKind.Line, false)));
+            log.AppendLine(Shoot(Path.Combine(dir, "n2_conditions.png"), h => h.SetSubtitle(room[2], SubtitleKind.Line, true)));
+
+            EditorSceneManager.OpenScene(BuildRest.ScenePath, OpenSceneMode.Single);
+            var pages = AssetDatabase.LoadAssetAtPath<RoomScript>("Assets/Data/RestScript.asset").Find(ConnectIds.Dive).Lines;
+            var all = ListEdit.Seconds(pages[0], pages[1]);
+            foreach (var share in new[] { 0.3f, 0.85f })
+                log.AppendLine(Shoot(Path.Combine(dir, "n3_period_" + Mathf.RoundToInt(share * 100f) + ".png"), h =>
+                {
+                    h.SetSubtitle(pages[0], SubtitleKind.Line, false);
+                    h.List.ShowEdit(pages[0], pages[1], all * share);
+                }));
+            EditorSceneManager.OpenScene(PlaceProtagonist.RoomPath, OpenSceneMode.Single);
+            Debug.Log(log.ToString());
+            File.WriteAllText(Path.Combine(dir, "log.txt"), log.ToString());
+        }
+
         // ---- 場面 1 ------------------------------------------------------------
 
         static void Room(string dir, System.Text.StringBuilder log)
@@ -135,7 +174,7 @@ namespace HalfAware.EditorTools
             if (screen != null) screen.LightNow();
             var terminal = Find(items, RoomIds.Terminal);
             log.AppendLine(Shoot(Path.Combine(dir, "4a_monitor_lit.png"), h => h.SetSubtitle(terminal.AfterYes[0], SubtitleKind.Line, true)));
-            log.AppendLine(Shoot(Path.Combine(dir, "4b_monitor_conditions.png"), h => h.SetSubtitle(terminal.AfterYes[1], SubtitleKind.Line, true)));
+            log.AppendLine(Shoot(Path.Combine(dir, "4b_monitor_conditions.png"), h => h.SetSubtitle(terminal.AfterYes[2], SubtitleKind.Line, true)));
             log.AppendLine(Frame("走査条件"));
 
             // 5. リストの枠。チップのリスト（抜き差し台の前）と、売り上げのメモ（ソファの前）
@@ -236,7 +275,7 @@ namespace HalfAware.EditorTools
                 var terminal = Find(items, RoomIds.Terminal);
                 log.AppendLine(Shoot(Path.Combine(dir, "t6_monitor_page4.png"), h => h.SetSubtitle(terminal.Lines[3], SubtitleKind.Line, true)));
                 if (screen != null) screen.LightNow();
-                log.AppendLine(Shoot(Path.Combine(dir, "t7_list_conditions.png"), h => h.SetSubtitle(terminal.AfterYes[1], SubtitleKind.Line, true)));
+                log.AppendLine(Shoot(Path.Combine(dir, "t7_list_conditions.png"), h => h.SetSubtitle(terminal.AfterYes[2], SubtitleKind.Line, true)));
                 log.AppendLine(Frame("走査条件"));
 
                 // チップのリストと売り上げのメモ

@@ -105,8 +105,11 @@ namespace HalfAware.EditorTools
         // ---- 並び ---------------------------------------------------------------------
 
         /// <summary>村の名の札。車の着く所の南の路肩、降りて東を向いた目の右前。板は西（来た方）を向く</summary>
-        public static readonly Vector3 SignAt = new Vector3(-71.6f, 0f, -2.75f);
-        const float SignHigh = 1.15f;
+        public static readonly Vector3 SignAt = new Vector3(-71.6f, 0f, -3.35f);
+        /// <summary>板の芯の高さ。野石の塀の頭（1.35 m）より板を上に出す</summary>
+        const float SignHigh = 1.86f;
+        /// <summary>板の向き。車を降りた目の方へ振る</summary>
+        const float SignYaw = 112f;
 
         /// <summary>窓の開いた家。家 B（漆喰の壁の一階半）の正面の東の窓。窓の西の縁を丁番に、板を外へ開く</summary>
         static readonly Vector3 OpenWindowAt = new Vector3(-15.4f, 1.32f, 6.2f);
@@ -134,8 +137,8 @@ namespace HalfAware.EditorTools
         /// <summary>犬のいる庭（家 D の裏）</summary>
         static readonly Vector3 DogAt = new Vector3(-11.5f, 0.5f, -15.5f);
 
-        /// <summary>煙を上げる煙突。家 B の東と家 D の東</summary>
-        static readonly (string house, int i)[] SmokingChimneys = { ("B", 1), ("D", 1) };
+        /// <summary>煙を上げる煙突。家 C の西・家 A・家 B の東・家 D の東</summary>
+        static readonly (string house, int i)[] SmokingChimneys = { ("C", 0), ("A", 0), ("B", 1), ("D", 1) };
 
         const string BellClip = "Assets/Audio/VillageBell.wav";
         const string DogClip = "Assets/Audio/VillageDog.wav";
@@ -165,7 +168,7 @@ namespace HalfAware.EditorTools
             OpenWindow(sights);
             ParasolYew(sights);
             var items = new List<Interactable>();
-            if (HasLines(SignId)) items.Add(Item(sights, "SignItem", SignId, SignAt + Vector3.up * SignHigh, 3.0f, script));
+            if (HasLines(SignId)) items.Add(Item(sights, "SignItem", SignId, SignAt + Vector3.up * SignHigh, 4.2f, script));
             if (HasLines(HousesId)) items.Add(Item(sights, "HousesItem", HousesId, OpenWindowAt, 9.0f, script));
             if (HasLines(ParasolId)) items.Add(Item(sights, "ParasolItem", ParasolId, ParasolPoint, ParasolReach, script));
 
@@ -237,29 +240,39 @@ namespace HalfAware.EditorTools
 
         /// <summary>
         /// 村の名の札。白く塗った板に黒い字の村の名を、二本の柱で立てる。英国の村の入口の名の札の形。
-        /// 字は TextMeshPro で板の上に置く（粗い画面では近くでしか読めない。読むのは調べた時の真ん中の枠）
+        /// 字は TextMeshPro で板の上に置く。
+        /// **板は幅 2.4 m にし、塀の上に出す。** 幅 1.15 m では、降りた所から見た字が一文字 2 画素で読めなかった
         /// </summary>
         static void SignBoard(Transform parent)
         {
             var paint = new Bank { Texel = 0.5f };
             var iron = new Bank { Texel = 0.5f };
-            const float wide = 1.15f, tall = 0.38f;
+            const float wide = 2.4f, tall = 0.62f;
+            var turn = Quaternion.Euler(0f, SignYaw - 90f, 0f);
             var c = SignAt + Vector3.up * SignHigh;
             // 板は z に沿って長く、西を向く
-            paint.Box(c, new Vector3(0.05f, tall, wide));
+            paint.Box(c, new Vector3(0.05f, tall, wide), turn);
             // 黒い縁。板の裏に一回り大きな薄い板を重ねる
-            iron.Box(c + new Vector3(0.03f, 0f, 0f), new Vector3(0.02f, tall + 0.05f, wide + 0.05f));
+            iron.Box(c + turn * new Vector3(0.03f, 0f, 0f), new Vector3(0.02f, tall + 0.12f, wide + 0.12f), turn);
             foreach (var s in new[] { -1f, 1f })
-                paint.Box(SignAt + new Vector3(0.03f, (SignHigh + tall * 0.5f) * 0.5f, s * (wide * 0.5f - 0.08f)), new Vector3(0.07f, SignHigh + tall * 0.5f, 0.07f));
+            {
+                var post = SignAt + turn * new Vector3(0.09f, 0f, s * (wide * 0.5f - 0.2f));
+                paint.Box(post + Vector3.up * ((SignHigh + 0.45f) * 0.5f), new Vector3(0.11f, SignHigh + 0.45f, 0.11f), turn);
+                iron.Box(post + Vector3.up * (SignHigh + 0.48f), new Vector3(0.15f, 0.07f, 0.15f), turn);
+            }
             Emit(parent, "SignRim", iron, IronMat(), false);
             Emit(parent, "SignBoard", paint, PaintMat(), false);
             var text = new GameObject("SignText").AddComponent<TextMeshPro>();
             text.transform.SetParent(parent, false);
-            text.transform.SetPositionAndRotation(c + new Vector3(-0.03f, 0f, 0f), Quaternion.Euler(0f, 90f, 0f));
+            text.transform.SetPositionAndRotation(c + turn * new Vector3(-0.035f, 0f, 0f), Quaternion.Euler(0f, SignYaw, 0f));
             var font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(BuildDive.FontPath);
             if (font != null) text.font = font;
             text.text = "LAMMERKIRK";
-            text.fontSize = 1.1f;
+            text.fontSize = 3.6f;
+            text.fontStyle = FontStyles.Bold;
+            text.enableAutoSizing = true;
+            text.fontSizeMin = 1f;
+            text.fontSizeMax = 6f;
             text.color = new Color(0.06f, 0.06f, 0.06f);
             text.alignment = TextAlignmentOptions.Center;
             text.textWrappingMode = TextWrappingModes.NoWrap;
@@ -359,7 +372,7 @@ namespace HalfAware.EditorTools
             main.startLifetime = new ParticleSystem.MinMaxCurve(5f, 7f);
             main.startSpeed = new ParticleSystem.MinMaxCurve(0.35f, 0.5f);
             main.startSize = new ParticleSystem.MinMaxCurve(1.1f, 1.6f);
-            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.90f, 0.90f, 0.92f, 0.6f), new Color(0.82f, 0.82f, 0.84f, 0.75f));
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.70f, 0.71f, 0.75f, 0.7f), new Color(0.60f, 0.61f, 0.65f, 0.85f));
             main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.maxParticles = 24;

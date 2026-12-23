@@ -122,6 +122,8 @@ namespace HalfAware.EditorTools
             var reunionNote = new System.Text.StringBuilder();
             // 場面 9 の任意の調べる対象と朝の暮らしの物（煙・台所の音・鐘・犬）とローズマリー（BuildVillageLife）。場面 10 の進行がその音を繋ぐので先に置く
             Life(root, reunionNote);
+            // 鳥・猫・草を食む羊・池の鴨。朝だけ点く
+            Alive(root, reunionNote);
             Reunion(root, reunionNote);
             if (reunionNote.Length > 0) Debug.Log("対面の物を置いた。\n" + reunionNote);
             Register();

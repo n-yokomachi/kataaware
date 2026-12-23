@@ -145,6 +145,7 @@ namespace HalfAware
         static PlayerController player;
         static HudView hud;
         static SceneFlow flow;
+        static DriveDirector drive;
         static DiveDirector dive;
         static GardenMemoryDirector garden;
         static ReunionDirector reunion;
@@ -167,6 +168,7 @@ namespace HalfAware
             player = UnityEngine.Object.FindAnyObjectByType<PlayerController>();
             hud = UnityEngine.Object.FindAnyObjectByType<HudView>();
             flow = UnityEngine.Object.FindAnyObjectByType<SceneFlow>();
+            drive = UnityEngine.Object.FindAnyObjectByType<DriveDirector>();
             dive = UnityEngine.Object.FindAnyObjectByType<DiveDirector>();
             garden = UnityEngine.Object.FindAnyObjectByType<GardenMemoryDirector>();
             reunion = UnityEngine.Object.FindAnyObjectByType<ReunionDirector>();
@@ -326,6 +328,8 @@ namespace HalfAware
                 turn = new Vector2(Mathf.Sin(t * 0.5f), Mathf.Sin(t * 0.8f) * 0.4f) * 20f;
                 return;
             }
+            // 朝の道は字幕の間も運転できる。家が見えるまで走り、見えたら停める
+            if (drive != null && drive.Driving) Press(drive.VillageInSight ? Key.S : Key.W, 0.05);
             // 送れる字幕は、読む速さ（一秒に九字ほど）で読んでから送る
             if (lastSub != "" && !GardenOn)
             {
@@ -583,7 +587,7 @@ namespace HalfAware
                 return;
             }
             if (garden.Current != GardenMemoryDirector.Beat.Garden) return;
-            var woman = Get<PersonMotion>(garden, "woman");
+            var woman = Get<Mover>(garden, "woman");
             if (woman == null) return;
             // 主人公の考えは、ほかの字幕と同じく読む速さで読んでから送る。読んでいる間は見回す時計を止める
             if (garden.Reading)

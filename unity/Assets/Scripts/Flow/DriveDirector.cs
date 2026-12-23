@@ -13,8 +13,14 @@ namespace HalfAware
     /// 黒へは切り替えで入り、明けるときだけフェードする。
     /// 場面 1 のドアを閉める暗転と同じ扱い。
     ///
-    /// 最後の景色だけは明けない。余韻が明けたら黒へ切り替え、黒のまま車を止める音 → 間 →
-    /// ドアを閉める音 → 待つ、と音だけで運んでから、場面を閉じるのを許す。
+    /// **手動で運転する帯**（<see cref="drivenBand"/>。朝靄の未舗装路）だけは作りが違う。
+    /// 前の帯からは暗転の切り替えではなく、瞼が閉じて開く間に替わる（<see cref="NapBlink"/>）。開ききった所で仮眠の段（<see cref="DriveIds.Morning"/>）を出す。
+    /// 帯の間は W・S・A・D で車を動かす（<see cref="ManualDrive"/>）。独白を送り切ると家が道の先から現れ、
+    /// 家が見える所でブレーキを踏んだまま止まり続けると村へ着く一連へ移る。余韻の秒では終わらないので、停めなければいつまでも走っていられる。
+    ///
+    /// 最後の景色だけは明けない。車を止める音 → 間 → ドアを閉める音 → 待つ、と音だけで運んでから、場面を閉じるのを許す。
+    /// 自分で停めた時は、停めた景色を見せたままハンドブレーキを引く所から鳴らし、エンジンの音が消えてから黒へ切り替える。
+    /// 手動で運転しない帯で終わる時は、余韻が明けた所で黒へ切り替えて、止まる所から鳴らす。
     /// 村（Village）への切り替えは SceneFlow の nextScene が受け持ち、暗転を挟まない（SceneExit.FadesOut）。
     /// 段取りそのものは ArrivalClock が持つ
     ///
@@ -30,8 +36,8 @@ namespace HalfAware
     /// route の数え方（Count・IsLast・BandOf）は古いまま取り残される。
     ///
     /// **記憶するは、走っている帯を残す**（<see cref="ISceneMemory"/>、設計書 5 節）。区切りは、その帯を走っていて
-    /// きっかけの対象をまだ調べていない間（帯の時計が Running で、字幕も止まりも無い間）。独白・余韻・暗転の途中で記憶した時は、
-    /// その帯のきっかけを調べる前へ戻る。思い出した時は、乗り込みの一連（ドア・イグニッション）を出さずに運転席に座った形にし、
+    /// きっかけの対象をまだ調べていない間（帯の時計が Running で、字幕も止まりも無い間）。独白・余韻・暗転・仮眠の瞼の途中で記憶した時は、
+    /// その帯のきっかけを調べる前へ戻る。手動で運転する帯は、速さと道の上の位置を残さず帯の頭の形から始める。思い出した時は、乗り込みの一連（ドア・イグニッション）を出さずに運転席に座った形にし、
     /// その帯を頭から並べて走らせる。ガレージにいる間は、ほかの場面と同じく立ち位置と調べ済みの物だけを残す
     /// </summary>
     [DefaultExecutionOrder(-5)]
@@ -149,12 +155,71 @@ namespace HalfAware
         [SerializeField] float doorGap = 0.6f;
         [Tooltip("ドアを閉める音を鳴らしてから、村へ切り替えるまで。秒。黒のまま待ち、切り替えは暗転を挟まない")]
         [SerializeField] float villageHold = 2f;
+        [Tooltip("自分で停めた時に、ブレーキを踏んだまま止まってからハンドブレーキを引くまで。秒")]
+        [SerializeField] float haltHold = 0.6f;
+        [Tooltip("自分で停めた時に、ハンドブレーキを引く音を鳴らし始めてから黒へ切り替えるまで。秒。" +
+            "停めた景色を見せたまま、エンジンの音が消えるのを待つ。素材の残り（DriveSound.HandbrakeSeconds）より長くはならない")]
+        [SerializeField] float parkedHold = 3.4f;
+        [Tooltip("家が見えると読む区切りの位置。m。x が手前で y が奥。農家の乗った区切りの頭の z がこの間にあれば、停めると村へ着く")]
+        [SerializeField] Vector2 villageSpan = new Vector2(-30f, 55f);
+
+        [Header("仮眠（手動で運転する帯へ替わる所の瞼）")]
+        [Tooltip("瞼が落ちかけるのにかける秒")]
+        [SerializeField] float napDroop = 1.0f;
+        [Tooltip("落ちかけた時の黒の濃さ")]
+        [SerializeField, Range(0f, 1f)] float napHeavy = 0.7f;
+        [Tooltip("持ち直すのにかける秒")]
+        [SerializeField] float napLift = 0.5f;
+        [Tooltip("持ち直した時の黒の濃さ")]
+        [SerializeField, Range(0f, 1f)] float napLight = 0.3f;
+        [Tooltip("閉じきるのにかける秒")]
+        [SerializeField] float napShut = 1.3f;
+        [Tooltip("黒のまま置く秒。真ん中で景色を入れ替える")]
+        [SerializeField] float napDark = 2.0f;
+        [Tooltip("開ききるのにかける秒。開ききった所で仮眠の段を出す")]
+        [SerializeField] float napOpen = 2.8f;
+
+        [Header("手動の運転")]
+        [Tooltip("アクセルを踏み続けた時の速さの上限。帯の速さの何倍か")]
+        [SerializeField] float topRate = 1.25f;
+        [Tooltip("アクセルもブレーキも踏まない時に落ち着く速さ。m/s")]
+        [SerializeField] float creepSpeed = 2.5f;
+        [Tooltip("アクセルの加速。m/s²")]
+        [SerializeField] float gasAccel = 2.4f;
+        [Tooltip("ブレーキの減速。m/s²")]
+        [SerializeField] float brakeDecel = 6.5f;
+        [Tooltip("何も踏まない時に速さが落ちる速さ。m/s²")]
+        [SerializeField] float coastDecel = 0.9f;
+        [Tooltip("ハンドルを切りきるまでの速さ。1秒あたりの量")]
+        [SerializeField] float wheelTurn = 2.5f;
+        [Tooltip("切りきった時に車の向きが変わる速さ。度/秒")]
+        [SerializeField] float yawRate = 9f;
+        [Tooltip("ハンドルを離した時に車の向きが道の向きへ戻る速さ。度/秒")]
+        [SerializeField] float alignRate = 6f;
+        [Tooltip("道に対する車の向きの上限。度")]
+        [SerializeField] float swingLimit = 7f;
+        [Tooltip("轍のある道の中心。m。帯の頭の車の位置から右へ測る。車は舗装の左車線の位置（BuildDrive.LaneOffset）から始まる")]
+        [SerializeField] float trackCentre = 1.75f;
+        [Tooltip("道の中心から、揺れが増えずに走れる幅。m。片側の値。帯の頭の位置はこの内側にある")]
+        [SerializeField] float trackHalf = 1.9f;
+        [Tooltip("その外の、揺れながら走れる幅。m。この先は麦の列")]
+        [SerializeField] float trackVerge = 0.5f;
+        [Tooltip("加速と減速で目が上下に傾く量。1m/s²あたりの度。ブレーキで前へ傾く")]
+        [SerializeField] float surgeTilt = 0.15f;
+        [Tooltip("ハンドルを切りきった時に目が切った向きへ向く量。度")]
+        [SerializeField] float wheelTilt = 1.2f;
+        [Tooltip("ハンドルを切りきった時に体が外へ傾く量。m")]
+        [SerializeField] float leanShift = 0.012f;
+        [Tooltip("アクセルを踏んだ秒の合計がこれを超えたら操作の案内を消す。秒")]
+        [SerializeField] float hintGas = 1.5f;
+        [Tooltip("窓を下ろし始めてから大きく息を吸うまで。秒")]
+        [SerializeField] float inhaleAfter = 2.4f;
 
         [Header("体")]
         [Tooltip("主人公の体。ガレージでは立って歩き、運転席に着いたら座った形になる。" +
             "座った形は腕組み、手動運転の帯だけ二つ目の形（ハンドルに手を乗せる）")]
         [SerializeField] SeatedPose body;
-        [Tooltip("手動で運転する帯。0 から数える")]
+        [Tooltip("手動で運転する帯。0から数える。無ければ-1")]
         [SerializeField] int drivenBand = 2;
 
         [Header("空と灯り")]
@@ -215,6 +280,26 @@ namespace HalfAware
         string scentCue;
         /// <summary>記憶の霞を掛け始めてからの秒。掛けていない間は負の値</summary>
         float scentClock = -1f;
+        /// <summary>手動で運転する帯の車の動き</summary>
+        readonly ManualDrive manual = new ManualDrive();
+        /// <summary>仮眠の瞼が落ち始めてからの秒。瞼を動かしていない間は負の値</summary>
+        float nap = -1f;
+        /// <summary>大きく息を吸う時刻（Time.time）。予定が無い間は負の値</summary>
+        float inhaleAt = -1f;
+
+        /// <summary>手動で運転する帯の操作の案内。調べる対象を見ていない間に出す</summary>
+        public const string DriveHint = "W　アクセル　　S　ブレーキ　　A/D　ハンドル";
+        /// <summary>家が見えてからの案内。ここでブレーキを踏んだまま止まり続けると村へ着く</summary>
+        public const string StopHint = "S　車を停める";
+
+        /// <summary>今、手動で運転しているか。瞼が閉じて開く間と村へ着く一連の間は false。自動で通す道具が読む</summary>
+        public bool Driving { get { return aboard && Driven(shown) && nap < 0f && !arrival.Underway && !handedOver; } }
+
+        /// <summary>家が見えていて、停めれば村へ着くか。自動で通す道具が読む</summary>
+        public bool VillageInSight { get { return Driving && VillageNear(); } }
+
+        /// <summary>今の仮眠の瞼の形</summary>
+        public NapBlink Blink { get { return new NapBlink(napDroop, napHeavy, napLift, napLight, napShut, napDark, napOpen); } }
 
         /// <summary>
         /// i 番目の帯の値。DriveRoute は並びの問い合わせにだけ使い、秒数はここから直に読む。
@@ -315,6 +400,7 @@ namespace HalfAware
         {
             if (flow == null) return;
             flow.Examined -= Examined;
+            if (Driven(shown)) flow.ActionPrompt = null;
             // 走っている途中で消えたときに、場面を閉じられないまま置き去りにしない
             if (aboard) flow.Held = false;
         }
@@ -336,10 +422,13 @@ namespace HalfAware
             // 読み始めた人が読み終えたとき、閉じられないまま走り続けることになる
             if (handedOver) { flow.Held = false; return; }
 
-            // 村へ着く一連の最中。黒のまま音だけで運ぶ。**下の帯の分岐より前に置く。**
+            // 村へ着く一連の最中。**下の帯の分岐より前に置く。**
             // 最後の帯の時計は、余韻が明けると黒と明けの 0 秒を越えて Running へ戻っているので、
             // 下へ流すと帯の分岐を素通りして、無い次の帯を並べにいく
             if (arrival.Underway) { Arrive(Time.deltaTime); return; }
+
+            // 仮眠の瞼が動いている間は帯の時計を進めない。景色の入れ替えも瞼が持つ
+            if (nap >= 0f) { Nap(Time.deltaTime); return; }
 
             // 独白を送り切ったか。積んだ字幕が尽きたところで余韻へ移る
             if (clock.Beat == DriveBeat.Talking && !flow.Talking)
@@ -356,40 +445,58 @@ namespace HalfAware
             // 下に置いていたあいだ、家は秒数をどれだけ延ばしても一度も出なかった
             AdmitCrofts();
 
-            // 速さと粗さは秒数と同じ扱いで、毎フレーム渡す。
-            // Dress のときだけ渡すと、再生しながら Inspector で速さを触っても
-            // 次の暗転まで効かない。今の帯は一生効かないことになる
-            world.Speed = At(shown).speed;
-            world.Rough = At(shown).rough;
+            Drive(Time.deltaTime);
+            Hint();
+            Breathe();
 
-            // 最後の帯には次の景色が無い。ただし余韻は流す。
-            // 送り切った瞬間に場面が閉じると、窓を開けた最後の一行のあとが忙しない。
-            // 余韻が明けたら黒へ切り替えて、村へ着く一連（Arrive）へ渡す
+            // 最後の帯には次の景色が無い。独白を送り切った後は、村へ着く一連（Arrive）へ渡す所を待つ
             if (route.IsLast(band) && clock.Beat != DriveBeat.Running && clock.Beat != DriveBeat.Talking)
             {
-                if (!flow.Talking) clock.Tick(Time.deltaTime, Now);
-                // 次の帯は無いので、入れ替えの知らせは受け取って捨てる
-                clock.TakeSwap();
                 flow.Held = true;
-                if (clock.Beat == DriveBeat.Afterglow) return;
-                // 黒の頭で止まる音を鳴らす。このフレームの分の時は進めない
+                if (Driven(band))
+                {
+                    // 手動で運転する帯は余韻の秒で終わらない。家が見える所で自分で停めるまで走り続ける
+                    if (!Parked()) return;
+                    flow.ActionPrompt = null;
+                    // ならした加速の残りで目が傾いたまま止まらないようにする
+                    player.EyeTilt = Vector2.zero;
+                }
+                else
+                {
+                    // 余韻は流す。送り切った瞬間に場面が閉じると、最後の一行のあとが忙しない
+                    if (!flow.Talking) clock.Tick(Time.deltaTime, Now);
+                    // 次の帯は無いので、入れ替えの知らせは受け取って捨てる
+                    clock.TakeSwap();
+                    if (clock.Beat == DriveBeat.Afterglow) return;
+                }
+                // 止まる音はここで鳴らす。このフレームの分の時は進めない
                 arrival.Begin();
                 Arrive(0f);
                 return;
             }
             flow.Held = true;
 
-            // 黒と明けの秒数は「終わる側」の帯のもの。仮眠は帯 2 の末尾の暗転にあたる
+            // 黒と明けの秒数は「終わる側」の帯のもの
             var closing = Now;
             // 字幕が出ているあいだは段取りを止める。余韻の途中で任意の対象を読み始めた人を、
             // 読み終える前に黒へ落とさない。黒と明けのあいだは Freeze で送りを止めているので、
             // そこへ持ち越すと読めないまま暗転を跨ぐことになる
             if (!flow.Talking) clock.Tick(Time.deltaTime, closing);
-            hud.SetFade(clock.Dark(closing));
 
             // 黒へ入った一度だけ、景色を先に入れ替える。段取りはまだ終わる側のまま。
             // ここで clock.Reset を呼んではいけない。黒が 1 フレームで終わる
-            if (clock.TakeSwap()) Dress(band + 1);
+            if (clock.TakeSwap())
+            {
+                // 手動で運転する帯へは、瞼が閉じて開く間に替わる。黒も入れ替えも瞼が持つので、帯の時計の黒と明けは使わない
+                if (Driven(band + 1))
+                {
+                    nap = 0f;
+                    Nap(0f);
+                    return;
+                }
+                Dress(band + 1);
+            }
+            hud.SetFade(clock.Dark(closing));
 
             // 黒と明けのあいだは操作を止める
             if (clock.Beat == DriveBeat.Black || clock.Beat == DriveBeat.FadingIn) flow.Freeze(0.25f);
@@ -420,6 +527,8 @@ namespace HalfAware
             {
                 if (sound != null) { sound.WindowDown(); sound.Open(true); sound.Field(true); }
                 Drift(true);
+                // 窓が下りて外の空気が入った所で大きく息を吸う（調べた対象の文が「大きく息を吸い込んだ」）
+                inhaleAt = Time.time + inhaleAfter;
             }
 
             // 煙草だけ、独白の前に一連の間が入る。**時計を進めるのはその後。**
@@ -436,8 +545,11 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// 村へ着く一連を 1 フレーム進める。黒のまま、車を止める音 → 間 → ドアを閉める音 → 待つ。
-        /// 走行音と麦の風は、黒へ入ったところから止まる音に合わせて下げる。
+        /// 村へ着く一連を1フレーム進める。車を止める音 → 間 → ドアを閉める音 → 待つ。
+        ///
+        /// 余韻の秒で終わる帯では、始めから黒のまま音だけで運ぶ。走行音と麦の風は、黒へ入ったところから止まる音に合わせて下げる。
+        /// 手動で運転する帯では、自分で停めた景色を見せたままハンドブレーキの音を鳴らし、鳴り終わる所で黒へ切り替える。
+        /// 麦の風は黒へ切り替えた所からドアを閉めるまでの間で消す。
         ///
         /// 着いたら場面を閉じるのを許す。SceneFlow が nextScene（Village）へ切り替える。
         /// **暗転は足さない。** 次の場面へ進むときは SceneFlow が幕を触らない（SceneExit.FadesOut）ので、
@@ -447,19 +559,23 @@ namespace HalfAware
         /// </summary>
         void Arrive(float dt)
         {
+            // 自分で停めた時は、停めた景色を見せたままハンドブレーキを引く所から鳴らす。止まるまでの音は自分で止めたので要らない
+            var seen = Driven(band);
+            var stop = 0f;
+            if (sound != null) stop = seen ? Mathf.Min(parkedHold, sound.HandbrakeSeconds) : sound.ParkSeconds;
             var times = new ArrivalTimes
             {
-                stop = sound != null ? sound.ParkSeconds : 0f,
+                stop = stop,
                 settle = settleSeconds,
                 gap = doorGap,
                 hold = villageHold,
             };
             arrival.Tick(dt, times);
-            // 曲は黒へ入ったところから消し始め、ドアを閉める音と同じ瞬間に消しきる（止まる音 + 間 の秒）。
+            // 曲は止まる音を鳴らしたところから消し始め、ドアを閉める音と同じ瞬間に消しきる（止まる音 + 間 の秒）。
             // ドアの所ではその場で止めて、0 のまま音源も止める
             if (arrival.TakeStop())
             {
-                if (sound != null) sound.Park();
+                if (sound != null) { if (seen) sound.Handbrake(); else sound.Park(); }
                 MusicBed.FadeOut(MusicFade(times));
             }
             if (arrival.TakeDoor())
@@ -467,15 +583,20 @@ namespace HalfAware
                 if (sound != null) sound.DoorShut();
                 MusicBed.Stop();
             }
-            if (sound != null) sound.Settle(arrival.Level(times));
+            if (sound != null) sound.Settle(seen ? arrival.ParkedLevel(times) : arrival.Level(times));
+            // エンジンの震えは、エンジンの音が消えるのに合わせて止める
+            if (seen) world.Idling = idleRough * (1f - Ease(times.stop <= 0f ? 1f : arrival.Elapsed / times.stop));
             if (arrival.Beat == ArrivalBeat.Arrived)
             {
+                // 間と待つ秒が0でも、村へ切り替わる前に黒を置く
+                hud.SetFade(1f);
                 handedOver = true;
                 flow.Held = false;
                 return;
             }
             flow.Held = true;
-            hud.SetFade(1f);
+            // 自分で停めた時は、止まる音が鳴っている間は景色を見せておく
+            hud.SetFade(seen && arrival.Beat == ArrivalBeat.Stopping ? 0f : 1f);
             // 黒のあいだは操作を止める。**着く時刻を越えて止めない。** ほかの演出と同じく
             // FreezeStep ずつ延ばすと、着いてから最大でその分 SceneFlow が閉じられず、
             // ドアから村までが villageHold より延びる
@@ -488,6 +609,139 @@ namespace HalfAware
         public static float MusicFade(ArrivalTimes times)
         {
             return Mathf.Max(0f, times.stop) + Mathf.Max(0f, times.gap);
+        }
+
+        /// <summary>手動で運転する帯か</summary>
+        bool Driven(int which)
+        {
+            return which >= 0 && which == drivenBand && which < bands.Length;
+        }
+
+        /// <summary>
+        /// 仮眠の瞼を1フレーム進める。瞼が落ちて閉じ、黒の真ん中で次の帯の景色へ入れ替え、ゆっくり開く。
+        /// 走行音と雨は瞼と一緒に消して、入れ替えた後に戻す。曲は鳴らしたままにする。
+        /// 開ききった所で段取りを次の帯へ渡し、仮眠の段を出す。この間は操作を止め、ペダルもハンドルも読まない。車は帯の速さのまま走り続ける
+        /// </summary>
+        void Nap(float dt)
+        {
+            var blink = Blink;
+            nap += dt;
+            flow.Held = true;
+            flow.Freeze(FreezeStep);
+            // 入れ替えは一度だけ。段取り（band）は開ききるまで終わる側のまま置くので、並べてある帯（shown）と比べれば済んだか分かる
+            if (shown == band && nap >= blink.SwapAt)
+            {
+                Dress(band + 1);
+                // 仮眠から覚めた目は前の道を見ている。瞼が閉じている間に、向きを運転席の正面へ戻しておく
+                player.Yaw = player.transform.eulerAngles.y;
+                player.Pitch = 0f;
+            }
+            hud.SetFade(blink.Level(nap));
+            if (sound != null) sound.Settle(blink.Hear(nap));
+            if (nap < blink.Total) return;
+            nap = -1f;
+            band = shown;
+            // 帯の時計は瞼の間は止めてあった。次の帯を頭から刻む
+            clock.Reset();
+            Say(DriveIds.Morning);
+        }
+
+        /// <summary>
+        /// 速さと粗さを道へ渡す。秒数と同じ扱いで毎フレーム渡すので、再生しながら Inspector で速さを触ればその場で効く。
+        ///
+        /// 手動で運転する帯では、ペダルとハンドルの入力で車を動かし、速さ・道の上の位置と向き・揺れ・目の傾き・走行音へ渡す。
+        /// 字幕が出ている間も読む
+        /// </summary>
+        void Drive(float dt)
+        {
+            var cruise = At(shown).speed;
+            if (!Driven(shown))
+            {
+                world.Speed = cruise;
+                world.Rough = At(shown).rough;
+                return;
+            }
+            var input = player.MoveInput;
+            manual.Tick(dt, input.y, input.x, Tune(cruise));
+            var k = cruise > 0f ? manual.Speed / cruise : 0f;
+            var grip = Mathf.Clamp01(k);
+            world.Speed = manual.Speed;
+            world.Rough = At(shown).rough * manual.Rumble;
+            world.Lateral = manual.Lateral;
+            world.Heading = manual.Heading;
+            // 速さが落ちるとエンジンの震えが出てくる。止まっても車内が固まらない
+            world.Idling = idleRough * DriveSound.IdleShare(k);
+            // 体は切った向きの外へ傾き、目は切った向きへ向く。アクセルで目が上がり、ブレーキで下がる
+            world.Lean = Vector3.left * (manual.Wheel * grip * leanShift);
+            player.EyeTilt = new Vector2(-manual.Surge * surgeTilt, manual.Wheel * grip * wheelTilt);
+            if (sound != null) sound.Pace(k);
+        }
+
+        /// <summary>今の値から車の動きの値を作る。cruise は帯の速さ</summary>
+        DriveTune Tune(float cruise)
+        {
+            return new DriveTune
+            {
+                cruise = cruise,
+                top = cruise * topRate,
+                creep = creepSpeed,
+                gas = gasAccel,
+                brake = brakeDecel,
+                coast = coastDecel,
+                turn = wheelTurn,
+                yaw = yawRate,
+                align = alignRate,
+                swing = swingLimit,
+                centre = trackCentre,
+                half = trackHalf,
+                verge = trackVerge,
+            };
+        }
+
+        /// <summary>
+        /// 手動で運転する帯の操作の案内。調べる対象を見ている間は SceneFlow がその対象の案内を出すので、これは見ていない間だけ出る。
+        /// 字幕の間は出さない。家が見えたら停める案内へ替える。操作の案内はアクセルを少し踏めば消え、速さが落ちきるとまた出る
+        /// </summary>
+        void Hint()
+        {
+            if (!Driven(shown)) return;
+            if (flow.Talking) flow.ActionPrompt = null;
+            else if (VillageNear()) flow.ActionPrompt = StopHint;
+            else flow.ActionPrompt = manual.Gassed < hintGas || manual.Speed <= creepSpeed ? DriveHint : null;
+        }
+
+        /// <summary>家が見える所で、ブレーキを踏んだまま止まり続けたか。村へ着く一連へ移る合図</summary>
+        bool Parked()
+        {
+            return manual.Halted >= haltHold && VillageNear();
+        }
+
+        /// <summary>
+        /// 家が見えているか。独白を送り切って農家を出し始めた後で、農家の乗った区切りが <see cref="villageSpan"/> の間に来ている時。
+        /// 区切りの位置は帯の入れ物の中の z で読む。入れ物はハンドルで左右へ動く
+        /// </summary>
+        bool VillageNear()
+        {
+            if (!croftsDue) return false;
+            for (var i = 0; i < crofts.Length; i++)
+            {
+                var held = crofts[i];
+                // 農家の乗らない区切りにも空の入れ物がある
+                if (held == null || !held.activeSelf || held.transform.childCount == 0) continue;
+                var slice = held.transform.parent;
+                if (slice == null) continue;
+                var z = slice.localPosition.z;
+                if (z >= villageSpan.x && z <= villageSpan.y) return true;
+            }
+            return false;
+        }
+
+        /// <summary>窓を開けた後の大きく吸う息を、予定の時刻に一度だけ鳴らす</summary>
+        void Breathe()
+        {
+            if (inhaleAt < 0f || Time.time < inhaleAt) return;
+            inhaleAt = -1f;
+            if (sound != null) sound.Inhale();
         }
 
         /// <summary>
@@ -541,14 +795,22 @@ namespace HalfAware
         /// <summary>今の景色の独白を積む</summary>
         void Speak()
         {
-            if (script == null) { Debug.LogWarning("DriveDirector: 文面が未接続", this); return; }
-            var page = script.Find(DriveIds.Page(band));
-            if (page.id == null) { Debug.LogWarning("DriveDirector: 段が文面に無い: " + DriveIds.Page(band), this); return; }
-            flow.Say(page.Lines);
+            var lines = Say(DriveIds.Page(band));
+            if (lines == null || lines.Count == 0) return;
             // チップの帯の独白なら、一行目が字幕に出たところで曲を入れる（LateUpdate）
-            if (band == route.BandOf(DriveIds.Chips) && page.Lines.Count > 0) musicCue = page.Lines[0];
+            if (band == route.BandOf(DriveIds.Chips)) musicCue = lines[0];
             // 最後の景色の独白なら最後の行が字幕に出たところで記憶の霞を掛ける（LateUpdate）
-            if (route.IsLast(band) && page.Lines.Count > 0 && scentHaze > 0f) scentCue = page.Lines[page.Lines.Count - 1];
+            if (route.IsLast(band) && scentHaze > 0f) scentCue = lines[lines.Count - 1];
+        }
+
+        /// <summary>文面のアセットの段を字幕に積んで、積んだ行を返す。段が無ければ知らせて null を返す</summary>
+        System.Collections.Generic.IReadOnlyList<string> Say(string id)
+        {
+            if (script == null) { Debug.LogWarning("DriveDirector: 文面が未接続", this); return null; }
+            var page = script.Find(id);
+            if (page.id == null) { Debug.LogWarning("DriveDirector: 段が文面に無い: " + id, this); return null; }
+            flow.Say(page.Lines);
+            return page.Lines;
         }
 
         /// <summary>乗り込む。一連の演出は Boarding が持つ</summary>
@@ -923,6 +1185,16 @@ namespace HalfAware
             // 景色は走っているところから始まらなければならない
             world.Speed = At(which).speed;
             world.Rough = At(which).rough;
+            // 車は帯の速さで道の頭の位置を真っ直ぐ走っている所から始める。前の帯で左右へ動いた分や傾きは残さない
+            manual.Reset(At(which).speed);
+            world.Lateral = 0f;
+            world.Heading = 0f;
+            world.Lean = Vector3.zero;
+            world.Idling = 0f;
+            player.EyeTilt = Vector2.zero;
+            flow.ActionPrompt = null;
+            if (sound != null) sound.Pace(1f);
+            inhaleAt = -1f;
             world.Dress(which);
             world.Rewind();
             ShowTrigger(which);
@@ -995,7 +1267,8 @@ namespace HalfAware
                 var held = crofts[i];
                 if (held == null || held.activeSelf) continue;
                 var slice = held.transform.parent;
-                if (slice == null || slice.position.z < croftFrom) continue;
+                // 帯の入れ物の中の z で読む。入れ物はハンドルで左右へ動く
+                if (slice == null || slice.localPosition.z < croftFrom) continue;
                 held.SetActive(true);
             }
         }
@@ -1018,12 +1291,11 @@ namespace HalfAware
         /// which 番目の帯の腕の形にする。手動で運転する帯だけハンドルに手を乗せ、ほかは腕組み。
         /// -1（走り出す前）も腕組み。
         ///
-        /// 最後の帯だけは原作どおり手動運転なので、ハンドルに手を乗せる。
-        /// ただし見た目だけで、入力は受け付けない。帯と一緒に黒のあいだに入れ替わる
+        /// 最後の帯だけは原作どおり手動運転なので、ハンドルに手を乗せる。帯と一緒に黒のあいだに入れ替わる
         /// </summary>
         void Arms(int which)
         {
-            if (body != null) body.UseAlternate = which >= 0 && which == drivenBand;
+            if (body != null) body.UseAlternate = Driven(which);
         }
 
         // ---- 記憶する・思い出す ------------------------------------------------
@@ -1040,7 +1312,7 @@ namespace HalfAware
 
         /// <summary>
         /// 乗り込みの一連の間は残さない。乗った後は、帯を走っている間（Running）だけ。
-        /// 独白・余韻・暗転・明け、村へ着く一連の間は残さない（その帯のきっかけを調べる前へ戻る）
+        /// 独白・余韻・暗転・明け・仮眠の瞼、村へ着く一連の間は残さない（その帯のきっかけを調べる前へ戻る）
         /// </summary>
         public bool Settled
         {
@@ -1048,7 +1320,7 @@ namespace HalfAware
             {
                 if (boarding) return false;
                 if (!aboard) return true;
-                return clock.Beat == DriveBeat.Running && !arrival.Underway && !handedOver;
+                return clock.Beat == DriveBeat.Running && nap < 0f && !arrival.Underway && !handedOver;
             }
         }
 

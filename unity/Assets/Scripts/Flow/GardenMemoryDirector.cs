@@ -15,13 +15,14 @@ namespace HalfAware
     ///    字幕は聞き取れた所だけの形（<see cref="GardenMemory.Call"/>）。出終えると案内「E/　聞き返す」が出て、E で送る
     /// 2. **身を乗り出す**。送ると、聞き返すように目が少し前へ出て戻る
     /// 3. **庭を見る**。女性は向き直って水を撒く。座ったまま首の届く範囲で見回せる。歩けない。
-    ///    頭で主人公の考えが 1 ページ出る。足元・空・花に目を向けると案内が出て、E で考えが出る（<see cref="GardenSight"/>、文面は <see cref="GardenMemory"/>）。
+    ///    頭で主人公の考えが 1 ページ出る。足元・空・花にはピン（<see cref="SightPins"/>）が立ち、目を向けると案内が出て、E で考えが出る（<see cref="GardenSight"/>、文面は <see cref="GardenMemory"/>）。
     ///    花の考えは場面 7 の「やはりスコットランド」の元なので、読むまで女性は気づかない
     ///    主は片割れなので、下はほかの場面より深く（<see cref="pitchDown"/>）向けられる
     /// 4. **女性の板**。女性に目を留めると女性の左（トンネルと反対）に板が出る。名前は文字化けで、二行目は薄い色の「防壁あり」（<see cref="HoloPanel.Locked"/>）。
     ///    潜る案内は出さない。E を押すと二行目が少し明るくなって小さな途切れの音が鳴る（弾かれた）
     /// 5. **視線で進む**。花の考えを読み、女性から目を離していた時間が合わせて <see cref="awayNeed"/> 秒あって、その後で女性に <see cref="noticeDwell"/> 秒目を留めると、
-    ///    女性が気づいて水を止め、こちらを向き、ホースを置いて歩いてくる。目を離さない人のために、送ってから <see cref="noticeLatest"/> 秒で花の考えを自動で出し、読み終えたら同じ流れを始める。
+    ///    女性が気づいて水を止め、こちらを向き、ホースを置いて歩いてくる。ただし板を <see cref="boardNeed"/> 秒見せるまでは気づかない。
+    ///    自分では進めない人のために、考えを読んでいない時間が <see cref="noticeLatest"/> 秒になったら花の考えを自動で出し、読み終えたら目を女性へ向けて同じ流れを始める。
     ///    歩き出したら目は女性の顔へ向いて追う
     /// 6. **途切れる**。顔の上半分が影のまま口元が見えた所（目から <see cref="cutDistance"/>）で、足音と環境音が <see cref="thinSeconds"/> 秒で細り、直に切れる。
     ///    途切れた次のフレームに、行き先（<see cref="nextScene"/>、場面 7 の <c>Notice</c>）を読む。空なら、黒と「（仮）続く」で止める
@@ -174,8 +175,14 @@ namespace HalfAware
         [SerializeField] float awayNeed = 4f;
         [Tooltip("目を留めて気づかせる秒（目を留める角度は板と同じ watchAngle）")]
         [SerializeField] float noticeDwell = 0.8f;
-        [Tooltip("目を離さない人のための保険。送ってからこの秒で同じ流れを始める")]
+        [Tooltip("自分では見回さない人のための保険。考えを読んでいない時間がこの秒になったら、花の考えを出し、同じ流れを始める")]
         [SerializeField] float noticeLatest = 35f;
+        [Tooltip("女性の板をこの秒だけ見せるまでは、女性は気づかない")]
+        [SerializeField] float boardNeed = 1.2f;
+        [Tooltip("保険の秒を過ぎてから花の考えを読み終えた人に、自分で女性へ目を戻す間として残す秒")]
+        [SerializeField] float lastLook = 6f;
+        [Tooltip("目を女性へ向けても板が出ない時に、待つのをやめる秒")]
+        [SerializeField] float boardLatest = 5f;
         [Tooltip("気づいてから、引き金を離す（止める音）・こちらを向く・ホースを置いて歩き出すまでの秒")]
         [SerializeField] float stopAfter = 0.6f;
         [SerializeField] float lookAfter = 1.2f;
@@ -240,6 +247,15 @@ namespace HalfAware
         float away;
         float gaze;
         float noticeAt = -1f;
+        /// <summary>考えを読まずに庭を見ていた秒の合計</summary>
+        float idle;
+        /// <summary>花の考えを読み終えた時の idle。まだなら負</summary>
+        float flowersAt = -1f;
+        /// <summary>女性の板を出していた秒の合計</summary>
+        float boardSeen;
+        /// <summary>保険で目を女性へ向けた時の idle。まだなら負</summary>
+        float turnedAt = -1f;
+        SightPins pins;
         bool walkWatched;
         float thinning = -1f;
         GardenSight[] sights = new GardenSight[0];
@@ -285,6 +301,12 @@ namespace HalfAware
 
         /// <summary>花の考えを読み終えたか。動作確認から読む</summary>
         public bool FlowersRead { get { return flowersRead; } }
+
+        /// <summary>女性の板を出していた秒の合計。動作確認から読む</summary>
+        public float BoardSeen { get { return boardSeen; } }
+
+        /// <summary>保険で目を女性へ向けたか。動作確認から読む</summary>
+        public bool TurnedToHer { get { return turnedAt >= 0f; } }
 
         /// <summary>女性が気づいた庭の秒。まだなら負</summary>
         public float NoticeAt { get { return noticeAt; } }
@@ -418,7 +440,12 @@ namespace HalfAware
             away = 0f;
             gaze = 0f;
             noticeAt = -1f;
+            idle = 0f;
+            flowersAt = -1f;
+            boardSeen = 0f;
+            turnedAt = -1f;
             walkWatched = false;
+            if (pins == null && hud != null) pins = SightPins.Make(hud.transform);
             thinning = -1f;
             sights = GardenSight.All();
             aimed = null;
@@ -489,7 +516,11 @@ namespace HalfAware
         {
             if (beat == Beat.Off || beat == Beat.Cut) return;
             // TAB のコンソールを開いている間は、記憶の時計も止める
-            if (ImplantConsole.IsOpen) return;
+            if (ImplantConsole.IsOpen)
+            {
+                if (pins != null) pins.Hide();
+                return;
+            }
             var press = (player != null && player.InteractPressed) || pending;
             pending = false;
             Step(Time.deltaTime, press);
@@ -534,7 +565,16 @@ namespace HalfAware
             Ducking(dt);
             Blip(dt);
             Shadow();
+            // 読める所のピン。考えを読んでいる間と、女性が気づいた後は出さない
+            if (pins != null)
+            {
+                if (beat == Beat.Garden && Free) pins.Show(lens, sights, aimed);
+                else pins.Hide();
+            }
         }
+
+        /// <summary>自由に庭を見回して、見る所を選べるか</summary>
+        bool Free { get { return reading == null && noticeAt < 0f && turnedAt < 0f; } }
 
         // ---- 1. 名を呼ばれる ------------------------------------------------------
 
@@ -683,7 +723,7 @@ namespace HalfAware
                 return true;
             }
             var eye = player != null ? player.Eye : null;
-            var next = eye != null && noticeAt < 0f ? GardenSight.Pick(sights, eye.forward) : null;
+            var next = eye != null && Free ? GardenSight.Pick(sights, eye.forward) : null;
             // 女性の板は体が画面にある間残る。案内と同じ E を取り合わないよう、目を移したら消す
             if (next != null && showing) Drop();
             if (next != aimed)
@@ -901,7 +941,9 @@ namespace HalfAware
         // ---- 5. 視線で進む ---------------------------------------------------------
 
         /// <summary>
-        /// 女性から目を離していた時間を数え、その後で目を留めたら女性が気づく。目を離さない人には保険の秒で同じ流れを始める
+        /// 女性から目を離していた時間を数え、その後で目を留めたら女性が気づく。
+        /// **女性の板を見せるまでは気づかせない。** 歩き出すと板を出せないので、花を最後に読んだ人は「防壁あり」を一度も見ずに終わっていた。
+        /// 保険の秒は考えを読んでいない時間（<see cref="idle"/>）で数える。過ぎたら目を女性へ向け、板を見せてから同じ流れを始める
         /// </summary>
         void Look(float dt)
         {
@@ -912,14 +954,27 @@ namespace HalfAware
             // 考えを読んでいる間は気づかせない。字幕を出したまま女性が歩いてくると、途切れる所を読みながら見ることになる
             gaze = looking && away >= awayNeed && reading == null && flowersRead ? gaze + dt : 0f;
             if (reading != null) return;
+            idle += dt;
+            if (showing) boardSeen += dt;
             if (!flowersRead)
             {
-                if (garden < noticeLatest) return;
+                if (idle < noticeLatest) return;
                 foreach (var s in sights) if (s.Lines == GardenMemory.FlowersLines) s.Read = true;
                 Read(GardenMemory.FlowersLines);
                 return;
             }
-            if (!Notices(away, awayNeed, gaze, noticeDwell, garden, noticeLatest)) return;
+            if (flowersAt < 0f) flowersAt = idle;
+            var limit = Mathf.Max(noticeLatest, flowersAt + lastLook);
+            if (!Notices(away, awayNeed, gaze, noticeDwell, idle, limit)) return;
+            if (idle >= limit && turnedAt < 0f)
+            {
+                turnedAt = idle;
+                aimed = null;
+                if (hud != null) hud.SetPrompt(null);
+                Attend();
+            }
+            var board = panel == null || woman == null || boardSeen >= boardNeed;
+            if (!board && (turnedAt < 0f || idle - turnedAt < boardLatest)) return;
             noticeAt = garden;
             aimed = null;
             if (hud != null) hud.SetPrompt(null);

@@ -158,6 +158,9 @@ namespace HalfAware
         /// <summary>リストの枠。まだ一度もリストのページを出していなければ null。動作確認から読む</summary>
         public ListView List => listView;
 
+        /// <summary>リストの枠で1行の値を打ち直している途中か。この間はページを送らせない</summary>
+        public bool Rewriting => listOn && listView != null && listView.Editing;
+
         /// <summary>
         /// 二択の札を出す。null で下げる。字幕の枠には出さず、画面の真ん中に浮かべる（<see cref="ChoiceView"/>）。
         /// 札は初めて出すときに HUD の Canvas の中に作る。毎フレーム呼んでよく、選びが変わった時だけ塗り直す
@@ -415,6 +418,37 @@ namespace HalfAware
         /// 割ると印が二段になって読みにくい。真ん中に寄せたまま両脇へはみ出させる
         /// </summary>
         public void SetPrompt(string text)
+        {
+            PromptLow(false);
+            Prompted(text);
+        }
+
+        /// <summary>
+        /// 案内を字幕の帯のすぐ上まで下げて出す。目の前の人の顔が画面の真ん中に来る所（場面 10）で、字が口に重ならないようにする。
+        /// 次に <see cref="SetPrompt"/> を呼ぶと、ふだんの高さへ戻る
+        /// </summary>
+        public void SetPromptLow(string text)
+        {
+            PromptLow(true);
+            Prompted(text);
+        }
+
+        /// <summary>下げた案内の高さ。画面の真ん中から。HUD の単位</summary>
+        public const float PromptLowY = -180f;
+
+        float promptY;
+        bool promptLowered;
+
+        void PromptLow(bool low)
+        {
+            if (low == promptLowered || promptText == null) return;
+            promptLowered = low;
+            var rect = promptText.rectTransform;
+            if (low) promptY = rect.anchoredPosition.y;
+            rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, low ? PromptLowY : promptY);
+        }
+
+        void Prompted(string text)
         {
             promptOn = text != null;
             Sync();

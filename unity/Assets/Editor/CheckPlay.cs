@@ -6,6 +6,7 @@
 //   場面4: 相手のそばまで歩いて「話す」。会話が終わったら次の人の板を見て「この人の記憶へ潜る」。
 //          決めた人数を渡ったらホイールを下へ回して「切断」を選び E。
 //   場面6: 「聞き返す」で E。女性と庭を見回し、女性の板で E。
+//   場面8の朝の道: W で走り、家が見えたら S を踏んだまま止まり続ける。
 //   場面9: 近くの対象を順に調べる。閉じた門は開けて通る。最後にテーブルを調べる。
 //   場面10: 片割れを見ながら W で歩み寄る。案内が出たら E。
 //   エンディング: 見回すだけで進む。
@@ -175,6 +176,7 @@ namespace HalfAware.EditorTools
         static PlayerController player;
         static HudView hud;
         static SceneFlow flow;
+        static DriveDirector drive;
         static DiveDirector dive;
         static GardenMemoryDirector garden;
         static ReunionDirector reunion;
@@ -196,6 +198,7 @@ namespace HalfAware.EditorTools
             player = UnityEngine.Object.FindAnyObjectByType<PlayerController>();
             hud = UnityEngine.Object.FindAnyObjectByType<HudView>();
             flow = UnityEngine.Object.FindAnyObjectByType<SceneFlow>();
+            drive = UnityEngine.Object.FindAnyObjectByType<DriveDirector>();
             dive = UnityEngine.Object.FindAnyObjectByType<DiveDirector>();
             garden = UnityEngine.Object.FindAnyObjectByType<GardenMemoryDirector>();
             reunion = UnityEngine.Object.FindAnyObjectByType<ReunionDirector>();
@@ -368,6 +371,8 @@ namespace HalfAware.EditorTools
                 turn = new Vector2(Mathf.Sin(t * 0.5f), Mathf.Sin(t * 0.8f) * 0.4f) * 20f;
                 return;
             }
+            // 朝の道は字幕の間も運転できる。家が見えるまで走り、見えたら停める
+            if (drive != null && drive.Driving) Press(drive.VillageInSight ? Key.S : Key.W, 0.05);
             // 送れる字幕は、読む速さ（一秒に九字ほど）で読んでから送る
             if (lastSub != "" && !GardenOn)
             {
@@ -625,7 +630,7 @@ namespace HalfAware.EditorTools
                 return;
             }
             if (garden.Current != GardenMemoryDirector.Beat.Garden) return;
-            var woman = Get<PersonMotion>(garden, "woman");
+            var woman = Get<Mover>(garden, "woman");
             if (woman == null) return;
             // 主人公の考えは、ほかの字幕と同じく読む速さで読んでから送る。読んでいる間は見回す時計を止める
             if (garden.Reading)

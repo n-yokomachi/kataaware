@@ -16818,7 +16818,7 @@ MonoBehaviour:
   sitSeconds: 1.4
   doorShut: {fileID: 1282060287}
   doorShutFrom: 1.3
-  pauseAfterLine: 4
+  pauseAfterLine: 5
   pauseSeconds: 2
   stallSeconds: 1.6
   resumeSeconds: 0.5

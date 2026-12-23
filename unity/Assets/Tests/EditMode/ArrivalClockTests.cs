@@ -142,5 +142,49 @@ namespace HalfAware.Tests
             clock.Tick(0.2f, times);
             Assert.AreEqual(0f, clock.Level(times), "下げきったら 0 のまま");
         }
+
+        [Test]
+        public void TheElapsedSecondsCountFromTheStopSound()
+        {
+            var clock = new ArrivalClock();
+            Assert.AreEqual(0f, clock.Elapsed, 1e-6f, "始まる前は0");
+            clock.Tick(5f, Times());
+            Assert.AreEqual(0f, clock.Elapsed, 1e-6f, "始まるまで数えない");
+            clock.Begin();
+            clock.Tick(3f, Times());
+            Assert.AreEqual(3f, clock.Elapsed, 1e-5f);
+            clock.Tick(9.5f, Times());
+            Assert.AreEqual(ArrivalBeat.Door, clock.Beat);
+            Assert.AreEqual(12.5f, clock.Elapsed, 1e-5f, "段が替わっても数え続ける");
+        }
+
+        [Test]
+        public void WhenParkedByHandTheWheatWindStaysUntilTheBlack()
+        {
+            // 自分で停めた時: ハンドブレーキを引く音を3.4秒見せてから黒、間0.6秒でドア
+            var times = new ArrivalTimes { stop = 3.4f, settle = 5.7f, gap = 0.6f, hold = 2f };
+            var clock = new ArrivalClock();
+            Assert.AreEqual(1f, clock.ParkedLevel(times), 1e-6f, "始める前は元のまま");
+            clock.Begin();
+            Assert.AreEqual(1f, clock.ParkedLevel(times), 1e-6f);
+            clock.Tick(3.4f, times);
+            Assert.AreEqual(1f, clock.ParkedLevel(times), 1e-6f, "停めた景色を見せている間は元のまま");
+            clock.Tick(0.3f, times);
+            Assert.AreEqual(0.5f, clock.ParkedLevel(times), 1e-4f, "黒へ切り替えた所からドアまでの間で消す");
+            clock.Tick(0.3f, times);
+            Assert.AreEqual(0f, clock.ParkedLevel(times), 1e-4f, "ドアを閉める時には消えている");
+        }
+
+        [Test]
+        public void WhenParkedByHandWithNoGapTheWheatWindStopsWithTheBlack()
+        {
+            var times = new ArrivalTimes { stop = 3.4f, settle = 5.7f, gap = 0f, hold = 2f };
+            var clock = new ArrivalClock();
+            clock.Begin();
+            clock.Tick(3.4f, times);
+            Assert.AreEqual(1f, clock.ParkedLevel(times), 1e-6f);
+            clock.Tick(0.01f, times);
+            Assert.AreEqual(0f, clock.ParkedLevel(times), 1e-6f, "間が0なら黒と同時に消す");
+        }
     }
 }
