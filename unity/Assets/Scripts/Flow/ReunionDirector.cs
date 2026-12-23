@@ -30,7 +30,7 @@ namespace HalfAware
     ///    Eを押すと場面6と同じ身の乗り出しをする。乗り出しきった所で片割れがもう一度名を呼ぶ。
     ///    同時に画面の右上へ主人公の行（<see cref="Reunion.Row"/>）を口の動きの長さで頭から1字ずつ出す。行は暗転まで残す。
     ///    <see cref="askAgain"/>がfalseなら聞き返す操作は無い。1度目の呼びかけと同時に右上の行を出す
-    /// 8. 2度目の口の動きと身の戻りが両方終わってからEで暗転する。それまでのEは無視する。
+    /// 8. 2度目の口の動きと身の戻りが両方終わり、名が入りきってから<see cref="nameHold"/>秒が過ぎるとEで暗転できる。それまでのEは無視する。
     ///    環境音と場面10の曲も黒へ落とすのと同じ秒で絞る。クリアの印を付けてエンディング（<see cref="nextScene"/>）を読む。
     ///    エンディングがまだ組み立ての一覧に無い間は、タイトルの画面へ戻る
     ///
@@ -210,6 +210,8 @@ namespace HalfAware
         [Header("聞き返す")]
         [Tooltip("名を呼ばれた所で聞き返せるようにする。オフにすると1度目の呼びかけと同時に右上の行を出してEで暗転する")]
         [SerializeField] bool askAgain = true;
+        [Tooltip("名が入りきってからEで暗転へ進めるようになるまでの秒。笑った顔を見る間")]
+        [SerializeField] float nameHold = 3f;
 
         [Header("頬")]
         [Tooltip("目と片割れの顔が、上から見てこれより近づくと、歩きと見回しを封じる。m")]
@@ -299,6 +301,8 @@ namespace HalfAware
         /// <summary>右上の行を出した字の数。まだなら-1</summary>
         int rowShown = -1;
         bool canClose;
+        /// <summary>2度目の呼びかけの口の動きと身の戻りが終わったか</summary>
+        bool settled;
         /// <summary>表情ごとの、いまの進み（0〜1）</summary>
         readonly float[] moods = new float[Moods];
         float lean;
@@ -394,7 +398,7 @@ namespace HalfAware
         public bool CanAsk { get { return beat == Beat.Words && canAsk; } }
 
         /// <summary>名を呼ぶ一行をEで送って暗転へ進めるか。動作確認から読む</summary>
-        public bool CanClose { get { return beat == Beat.Words && page >= 0 && (!askAgain || canClose); } }
+        public bool CanClose { get { return beat == Beat.Words && page >= 0 && canClose; } }
 
         /// <summary>片割れの顔の点（両目の真ん中。目の骨が無ければ頭の骨の少し上）</summary>
         public Vector3 Face()
@@ -487,7 +491,7 @@ namespace HalfAware
             if (beat == Beat.Off) return;
             EndThin();
             // 身を乗り出している途中なら目を元の位置へ戻す
-            if (askClock >= 0f && !canClose && player != null) player.EyeOffset = Vector3.zero;
+            if (askClock >= 0f && !settled && player != null) player.EyeOffset = Vector3.zero;
             Release();
         }
 
@@ -1082,12 +1086,13 @@ namespace HalfAware
             canAsk = false;
             askClock = -1f;
             rowShown = -1;
+            settled = false;
             canClose = false;
         }
 
         /// <summary>
         /// 口が動き出して<see cref="callDelay"/>秒で名を呼ぶ一行（記憶の頭の名を呼ぶ声と同じ帯）を出す。
-        /// <see cref="askAgain"/>がfalseなら右上の主人公の行も同時に出してEで暗転へ進む。trueなら口が止まってから聞き返す案内を出す
+        /// <see cref="askAgain"/>がfalseなら右上の主人公の行も同時に出し、口が止まって<see cref="nameHold"/>秒置いてからEで暗転へ進む。trueなら口が止まってから聞き返す案内を出す
         /// </summary>
         void Words(float dt, bool press)
         {
@@ -1097,8 +1102,8 @@ namespace HalfAware
                 page = 0;
                 // 1 度目は名を聞き取れない。字幕も右上の行と同じく名の所を空けて出す。名は 2 度目の口の動きと一緒に両方へ入る
                 var line = askAgain ? Reunion.TwinSaysUpTo(0) : Reunion.TwinSays;
-                // 聞き返す時はこの字幕をEで送れないので送りの印を出さない
-                if (hud != null) hud.SetSubtitle(line, SubtitleKind.Line, !askAgain);
+                // この字幕はまだEで送れないので送りの印を出さない
+                if (hud != null) hud.SetSubtitle(line, SubtitleKind.Line, false);
                 ConsoleLog.Said(line);
                 // 初めて呼ばれた時は名の所だけが空いた行を出す。場面 5・7 で最後に残る鉤括弧と、場面 1 の「利用者: 『 』」と同じ、空の名
                 if (caption != null) caption.text = askAgain ? RowType.Named(Reunion.Row, 0) : Reunion.Row;
@@ -1108,6 +1113,11 @@ namespace HalfAware
             if (CanClose)
             {
                 if (press) Close();
+                return;
+            }
+            if (!askAgain)
+            {
+                if (beatClock >= mouthSeconds + nameHold) Closable();
                 return;
             }
             if (askClock >= 0f)
@@ -1144,12 +1154,12 @@ namespace HalfAware
 
         /// <summary>
         /// 聞き返した後の進行。身を乗り出して乗り出しきった所で片割れの口が2度目に動き、同じ間で字幕と右上の行の名を1字ずつ入れる。
-        /// 口の動きと身の戻りが両方終わったら送りの印を付けてEで暗転へ進めるようにする
+        /// 口の動きと身の戻りが両方終わったら息を吸う。名が入りきって<see cref="nameHold"/>秒が過ぎたら送りの印を付けてEで暗転へ進めるようにする
         /// </summary>
         void AskedAgain(float dt)
         {
             askClock += dt;
-            Lean();
+            if (!settled) Lean();
             var t = askClock - LeanForm.Out;
             if (t < 0f) return;
             var row = Reunion.Row;
@@ -1162,10 +1172,19 @@ namespace HalfAware
                 if (hud != null) hud.SetSubtitle(Reunion.TwinSaysUpTo(n), SubtitleKind.Line, false);
                 if (n >= RowType.NameLength(row)) ConsoleLog.Said(Reunion.TwinSays);
             }
-            if (askClock < AskSeconds) return;
+            if (!settled && askClock >= AskSeconds)
+            {
+                settled = true;
+                Inhale();
+                if (player != null) player.EyeOffset = Vector3.zero;
+            }
+            if (askClock >= CloseSeconds) Closable();
+        }
+
+        /// <summary>送りの印を付けて、Eで暗転へ進めるようにする</summary>
+        void Closable()
+        {
             canClose = true;
-            Inhale();
-            if (player != null) player.EyeOffset = Vector3.zero;
             if (hud != null) hud.SetSubtitle(Reunion.TwinSays, SubtitleKind.Line, true);
         }
 
@@ -1186,7 +1205,10 @@ namespace HalfAware
         /// <summary>身の乗り出しの形。場面6と同じ値を使う</summary>
         LeanShape LeanForm { get { return garden != null ? garden.LeanForm : LeanShape.Default; } }
 
-        /// <summary>聞き返してからEで暗転へ進めるようになるまでの秒</summary>
+        /// <summary>聞き返してからEで暗転へ進めるようになるまでの秒。名が入りきって<see cref="nameHold"/>秒が過ぎた時と、身が戻った時の遅い方</summary>
+        public float CloseSeconds { get { return Mathf.Max(AskSeconds, LeanForm.Out + mouthSeconds + nameHold); } }
+
+        /// <summary>聞き返してから2度目の口の動きと身の戻りが終わるまでの秒</summary>
         public float AskSeconds
         {
             get
