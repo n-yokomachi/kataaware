@@ -94,7 +94,8 @@ namespace HalfAware.Tests
                 if (n < least) least = n;
                 if (n > most) most = n;
             }
-            Assert.LessOrEqual(most - least, 16, "最後の行だけ極端に短くしない");
+            // 文節の切れ目を先に選ぶので、行の長さは半角で二十ほどまでは揃わない
+            Assert.LessOrEqual(most - least, 20, "最後の行だけ極端に短くしない");
         }
 
         [Test]
@@ -137,6 +138,42 @@ namespace HalfAware.Tests
             if (parts.Length < 2) return;
             Assert.AreNotEqual('。', parts[1][0]);
             Assert.AreNotEqual('、', parts[1][0]);
+        }
+
+        [Test]
+        public void LinesBreakBetweenPhrases()
+        {
+            // 平仮名の並びの途中・送り仮名の前・熟語の途中では切らない
+            var made = SubtitleBox.Wrap("その瞬間の驚きや嘆かわしさや言い表しようのない疼きを表そうにも、赤子のように泣きわめくこともできず、なんとか言葉にしようとしてそれができないのだからもどかしかった", 79);
+            StringAssert.DoesNotContain("なんと\nか", made);
+            made = SubtitleBox.Wrap("だからたとえ食っていくだけの金が稼げても、私は他人の思い出を覗いて回るのをやめられない。毎日大半の時間はこの椅子に座って過ごした。毎日数十人の頭を覗き見た", 79);
+            StringAssert.DoesNotContain("のをや\nめ", made);
+            foreach (var line in made.Split('\n')) Assert.LessOrEqual(ListFormat.Units(line), 79, line);
+        }
+
+        [Test]
+        public void AClosingBracketStaysWithTheWordAfterIt()
+        {
+            var made = SubtitleBox.Wrap("露店の奥に掛けた『追憶売ります』の看板は古い小説からとった宣伝文句だ", 40);
+            StringAssert.DoesNotContain("』\nの", made);
+        }
+
+        [Test]
+        public void RubyAndDotsSurviveTheBreak()
+        {
+            // 親字とルビ、傍点の字は同じ行に残り、字は一つも落ちない
+            const string text = "かの舞台を彩る、日本の電脳都市千葉市<チバ・シティ>や宇宙船の浮かぶ羅府<ロサンゼルス>に憧れた人々は、<dot>他人の記憶</dot>を探して歩いた";
+            for (var fits = 24; fits <= 80; fits += 4)
+            {
+                var made = SubtitleBox.Wrap(text, fits);
+                Assert.AreEqual(Ruby.Normalize(text), made.Replace("\n", ""), "幅 " + fits);
+                foreach (var line in made.Split('\n'))
+                {
+                    var open = line.Split('《').Length;
+                    Assert.AreEqual(open, line.Split('》').Length, "ルビが行をまたいだ: " + line);
+                    Assert.AreEqual(open, line.Split('｜').Length, "親字の頭が離れた: " + line);
+                }
+            }
         }
     }
 }

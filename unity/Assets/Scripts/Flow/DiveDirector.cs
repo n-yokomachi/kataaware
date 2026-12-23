@@ -149,6 +149,11 @@ namespace HalfAware
         bool replay;
         /// <summary>座って始まる記憶で、歩き出して目の高さを上げ始めた記憶の時計の秒。まだなら負</summary>
         float rose = -1f;
+        /// <summary>
+        /// 行き先まで来たと数えた会話の番号。来た後で相手の方へ寄って行き先から離れても、話せるままにする。
+        /// 離れたら数え直す作りでは、階段の下を行き先にした会話で、台所の相手の目の前に立つと `話す` が出なかった
+        /// </summary>
+        int came = -1;
         /// <summary>記憶の頭の足元。歩き出したかをここからの隔たりで見る</summary>
         Vector3 startFoot;
         /// <summary>合図を持つ者が動き出した時刻。まだ合図が来ていなければ負</summary>
@@ -335,6 +340,7 @@ namespace HalfAware
             // 速さを掛けると設計書の秒数で書かれたその二つが早回しになる
             clock += dt;
             Drift();
+            Yield(dt);
             Rise();
             Track();
             Voice();
@@ -436,6 +442,7 @@ namespace HalfAware
             Stand();
             startFoot = player.transform.position;
             rose = -1f;
+            came = -1;
             player.CanMove = true;
             Tune();
             Hear();
@@ -448,6 +455,36 @@ namespace HalfAware
         public const float RiseSeconds = 0.8f;
         /// <summary>座って始まる記憶で、記憶の頭の足元からこれだけ離れたら歩き出したとみなす。m</summary>
         public const float RiseAfter = 0.2f;
+
+        /// <summary>歩いてくる人の足元と主の足元を、これより近づけない。m</summary>
+        const float YieldRadius = 0.55f;
+
+        /// <summary>よける速さ。m/秒</summary>
+        const float YieldSpeed = 2.2f;
+
+        /// <summary>
+        /// 歩いてくる人の行く手に主が立っていたら、主を横へよけさせる。
+        /// 人は当たりを持たないので、よけないと主の体の中で立ち止まり、顔が目の後ろへ回って `話す` が出ない（記憶 15 の夫は座る椅子が決まっている）。
+        /// 座ったままの主は動かさない
+        /// </summary>
+        void Yield(float dt)
+        {
+            if (hull == null || !hull.enabled || take == null) return;
+            if (entry.standHeight > 0f && rose < 0f) return;
+            var people = take.People;
+            for (var i = 0; i < people.Length; i++)
+            {
+                var who = people[i];
+                if (who == null || !who.gameObject.activeInHierarchy || !Walking(who)) continue;
+                var away = player.transform.position - who.position;
+                if (Mathf.Abs(away.y) > 1f) continue;
+                away.y = 0f;
+                var gap = away.magnitude;
+                if (gap >= YieldRadius) continue;
+                if (gap < 1e-3f) away = who.right;
+                hull.Move(away.normalized * Mathf.Min(YieldRadius - gap, YieldSpeed * dt));
+            }
+        }
 
         /// <summary>
         /// 座って始まる記憶（<see cref="DiveEntry.standHeight"/> を持つ記憶）で、歩き出したら目の高さを立った高さへ上げる。
@@ -807,7 +844,14 @@ namespace HalfAware
         bool Arrived(Transform who)
         {
             if (DiveEntry.AllDone(talks, done)) return false;
-            if (who == null || Walking(who)) return false;
+            if (who == null) return false;
+            if (came != done && Reached(who)) came = done;
+            return came == done && !Walking(who);
+        }
+
+        /// <summary>いま、次の会話の行き先に立っているか</summary>
+        bool Reached(Transform who)
+        {
             var talk = talks[done];
             var near = done == 0 && entry.approach;
             if (!talk.Cut && !near) return true;
@@ -1155,7 +1199,7 @@ namespace HalfAware
             var closest = watchAngle;
             if (shown != null)
             {
-                var held = Apart(eye, shown);
+                var held = Apart(eye, shown, player.PitchDown);
                 if (held < closest) closest = held;
             }
             var people = take.People;
@@ -1164,7 +1208,7 @@ namespace HalfAware
                 var who = people[i];
                 if (who == null || !who.gameObject.activeInHierarchy) continue;
                 if (!Offers(who)) continue;
-                var apart = Apart(eye, who);
+                var apart = Apart(eye, who, player.PitchDown);
                 if (apart >= closest) continue;
                 // 光線は角の内側に入った人にだけ撃つ
                 if (!Visible(who)) continue;
@@ -1248,22 +1292,36 @@ namespace HalfAware
         /// 目の中央から、その人の顔・胸・腰のうちいちばん近い所までの角。度。
         /// 顔だけで測ると、そばに立つ子どもの目（1.0 m）から大人の顔は見上げないと入らない。胸や腰を見ていても留めたことにする
         /// </summary>
-        static float Apart(Transform eye, Transform who)
+        static float Apart(Transform eye, Transform who, float down)
         {
             Vector3 face, chest, hips;
             Aims(who, out face, out chest, out hips);
             var least = 180f;
-            least = Mathf.Min(least, Angle(eye, face));
-            least = Mathf.Min(least, Angle(eye, chest));
-            least = Mathf.Min(least, Angle(eye, hips));
+            least = Mathf.Min(least, Angle(eye, face, down));
+            least = Mathf.Min(least, Angle(eye, chest, down));
+            least = Mathf.Min(least, Angle(eye, hips, down));
             return least;
         }
 
-        static float Angle(Transform eye, Vector3 at)
+        static float Angle(Transform eye, Vector3 at, float down)
         {
             var toward = at - eye.position;
             if (toward.sqrMagnitude < 1e-4f) return 180f;
-            return Vector3.Angle(eye.forward, toward);
+            return Vector3.Angle(eye.forward, Within(toward, down));
+        }
+
+        /// <summary>
+        /// 向き toward を、下を向ける限り down（度）より下へは行かないように持ち上げる。
+        /// すぐ足元の子どもの顔は、大人の目からは見下ろせる限りより下にある。そのまま測ると、
+        /// いちばん下まで見下ろしても目を留めたことにならず、半歩下がるまで `話す` も板も出ない
+        /// </summary>
+        public static Vector3 Within(Vector3 toward, float down)
+        {
+            var flat = new Vector3(toward.x, 0f, toward.z);
+            var across = flat.magnitude;
+            if (across < 1e-3f) return toward;
+            var lowest = -Mathf.Tan(Mathf.Clamp(down, 0f, 89f) * Mathf.Deg2Rad) * across;
+            return toward.y < lowest ? new Vector3(toward.x, lowest, toward.z) : toward;
         }
 
         /// <summary>
