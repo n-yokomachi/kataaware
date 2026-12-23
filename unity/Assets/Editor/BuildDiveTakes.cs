@@ -762,6 +762,13 @@ namespace HalfAware.EditorTools
             Lunch(son, 10, true);
             Then(son, sonOut, 0.5f, 3.5f, 15);
             Face(son, Toward(sonFrom, sonTo), 321f, Toward(sonTo, sonOut));
+            // 階段の灯り（StairGlow）は真上から落ちるので、階段の下に立つ息子の顔は陰になり、手すりと見分けが付かなかった。
+            // 台所の戸口からこぼれる朝の光を、見上げる側から当てる。母の記憶の間だけ点く
+            var door = new Vector3(0.75f, 1.7f, -0.6f);
+            var spill = Lamp(take, "DoorSpill", LightType.Spot, door, Vector3.zero, new Color(1f, 0.91f, 0.80f), 1.6f, 4.5f);
+            spill.transform.localRotation = Quaternion.LookRotation(sonTo + Vector3.up * 2.25f - door);
+            spill.spotAngle = 75f;
+            spill.innerSpotAngle = 30f;
             // 〔区切り〕の行き先は台所の戸口の前。息子が降りてくるのを待つ
             Stop(0.2f, 0f, -0.5f);
             return new[]
