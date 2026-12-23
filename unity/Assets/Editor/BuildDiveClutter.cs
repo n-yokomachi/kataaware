@@ -248,7 +248,7 @@ namespace HalfAware.EditorTools
         {
             if (p.x < ParkWest + 0.3f || p.x > ParkEast - 0.3f || p.y < ParkSouth + 0.3f || p.y > GateZ - 0.3f) return false;
             if (ParkPathGap(p) < 0.16f) return false;
-            if (ParkPondGap(p) < 0.50f) return false;
+            if (ParkWaterGap(p) < 0.50f) return false;
             if ((p - new Vector2(2.15f, 2.6f)).magnitude < 0.55f) return false;
             foreach (var t in ParkTreeFeet)
                 if ((p - t).magnitude < 0.42f) return false;
@@ -256,7 +256,7 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>池の縁の線から外への隔たり。水の上なら負</summary>
-        static float ParkPondGap(Vector2 p)
+        static float ParkWaterGap(Vector2 p)
         {
             var d = p - new Vector2(Pond.x, Pond.z);
             if (d.magnitude < 0.01f) return -1f;
@@ -275,7 +275,7 @@ namespace HalfAware.EditorTools
             {
                 var p = new Vector2(Roll(rnd, ParkWest, ParkEast), Roll(rnd, ParkSouth, GateZ));
                 if (!free(p)) continue;
-                var edge = Mathf.Min(ParkPathGap(p), ParkPondGap(p) - 0.45f);
+                var edge = Mathf.Min(ParkPathGap(p), ParkWaterGap(p) - 0.45f);
                 edge = Mathf.Min(edge, Mathf.Min(p.x - ParkWest, ParkEast - p.x));
                 edge = Mathf.Min(edge, Mathf.Min(p.y - ParkSouth, GateZ - p.y));
                 foreach (var t in ParkTreeFeet) edge = Mathf.Min(edge, (p - t).magnitude - 0.35f);
@@ -349,7 +349,7 @@ namespace HalfAware.EditorTools
 
         static void ParkLeaf(Clutter c, Vector2 p, System.Random rnd, int i)
         {
-            if (ParkPondGap(p) < 0.40f) return;
+            if (ParkWaterGap(p) < 0.40f) return;
             if (p.x < ParkWest || p.x > ParkEast || p.y < ParkSouth || p.y > GateZ) return;
             Lay(c, i % 3 == 0 ? Bit.Leaves : Bit.LeavesFew, new Vector3(p.x, 0.030f + (i % 4) * 0.002f, p.y), Roll(rnd, 0.55f, 0.95f), Roll(rnd, 0f, 360f));
         }
