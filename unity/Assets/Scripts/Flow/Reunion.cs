@@ -49,6 +49,17 @@ namespace HalfAware
             get { return GardenMemory.TwinName + "「" + string.Format(TwinSaysSource, HeroineName) + "」"; }
         }
 
+        /// <summary>
+        /// 名を呼ぶ一行の、名の頭から shown 字だけが入った形。まだ聞き取れていない字は全角の空白にして、字の幅を揃える。
+        /// 0 なら名の所だけが空く（1 度目の呼びかけ）
+        /// </summary>
+        public static string TwinSaysUpTo(int shown)
+        {
+            var n = shown < 0 ? 0 : shown > HeroineName.Length ? HeroineName.Length : shown;
+            var name = HeroineName.Substring(0, n) + new string('　', HeroineName.Length - n);
+            return GardenMemory.TwinName + "「" + string.Format(TwinSaysSource, name) + "」";
+        }
+
         /// <summary>名を呼ばれた所で画面の右上に出す主人公の行。記憶の右上の行（<see cref="GardenMemory.Row"/>）と同じ書式</summary>
         public static string Row
         {

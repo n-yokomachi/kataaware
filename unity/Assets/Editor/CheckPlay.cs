@@ -625,7 +625,7 @@ namespace HalfAware.EditorTools
                 return;
             }
             if (garden.Current != GardenMemoryDirector.Beat.Garden) return;
-            var woman = Get<PersonMotion>(garden, "woman");
+            var woman = Get<Mover>(garden, "woman");
             if (woman == null) return;
             // 主人公の考えは、ほかの字幕と同じく読む速さで読んでから送る。読んでいる間は見回す時計を止める
             if (garden.Reading)

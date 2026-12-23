@@ -16,7 +16,7 @@ namespace HalfAware
     /// 文面の無い対象は組み立てが置かないので、ここでは数に入れない（原稿で独白を外せば対象ごと消える）。
     /// 場面 10 を流している間（<see cref="ReunionHandoff.Active"/>）は何もしない
     /// </summary>
-    public sealed class VillageSights : MonoBehaviour
+    public sealed class VillageSights : MonoBehaviour, ISceneMemory
     {
         /// <summary>記憶の庭を見つける文を持つ対象（路地から見える白いパラソル）の id</summary>
         public const string GardenId = "village.parasol";
@@ -41,7 +41,12 @@ namespace HalfAware
 
         bool[] played = new bool[0];
         readonly List<IInteractable> list = new List<IInteractable>();
-        readonly HashSet<string> spent = new HashSet<string>();
+        /// <summary>調べた物を選び直せるようにするため、済んだ物は渡さない</summary>
+        static readonly HashSet<string> None = new HashSet<string>();
+        /// <summary>記憶の庭を見つける文を出したか。路地で読んでも格子戸が出しても立つ</summary>
+        bool gardenSeen;
+        /// <summary>庭を見つける対象を選べる物から外したか</summary>
+        bool gardenClosed;
         IInteractable reading;
         int page;
         bool prompting;
@@ -104,7 +109,8 @@ namespace HalfAware
         /// </summary>
         public IReadOnlyList<string> TakeGarden()
         {
-            if (!spent.Add(GardenId)) return null;
+            if (gardenSeen) return null;
+            gardenSeen = true;
             foreach (var i in items)
                 if (i != null && i.Id == GardenId && i.Lines.Count > 0) return i.Lines;
             return null;
@@ -114,7 +120,21 @@ namespace HalfAware
         {
             list.Clear();
             foreach (var i in items)
-                if (i != null && i.Lines.Count > 0) list.Add(i);
+                if (i != null && i.Lines.Count > 0 && !(gardenClosed && i.Id == GardenId)) list.Add(i);
+        }
+
+        /// <summary>
+        /// 庭を見つける文を読んだか格子戸を開けたら、その対象を選べる物から外す。
+        /// 読んだ印は立てない。開いた格子戸がこの後で <see cref="TakeGarden"/> を呼び、まだ出していない文を先に出す
+        /// </summary>
+        void CloseGarden()
+        {
+            if (gardenClosed) return;
+            var over = gardenSeen;
+            foreach (var g in gates) if (g != null && g.IsOpen) over = true;
+            if (!over) return;
+            gardenClosed = true;
+            Collect();
         }
 
         void OnDisable()
@@ -150,7 +170,7 @@ namespace HalfAware
                 prompting = false;
                 return;
             }
-            foreach (var g in gates) if (g != null && g.IsOpen) spent.Add(GardenId);
+            CloseGarden();
             if (Yields())
             {
                 // 案内は譲った相手が書き換えるので、消さずに手を離す
@@ -158,7 +178,7 @@ namespace HalfAware
                 return;
             }
             var eye = player.Eye;
-            var picked = eye != null && player.CanMove && !player.MoveHeld ? InteractionPicker.Select(eye.position, eye.forward, list, spent) : null;
+            var picked = eye != null && player.CanMove && !player.MoveHeld ? InteractionPicker.Select(eye.position, eye.forward, list, None) : null;
             if (picked != null || prompting)
             {
                 hud.SetPrompt(picked != null ? HudView.Prompt(picked.Label) : null);
@@ -172,7 +192,7 @@ namespace HalfAware
         {
             if (item == null || item.Lines.Count == 0) return;
             reading = item;
-            if (item.Id == GardenId) spent.Add(GardenId);
+            if (item.Id == GardenId) gardenSeen = true;
             page = 0;
             if (prompting) hud.SetPrompt(null);
             prompting = false;
@@ -203,5 +223,17 @@ namespace HalfAware
             player.FreeLook(this);
             player.FreeMove(this);
         }
+
+        // ---- 記憶する・思い出す ------------------------------------------------
+
+        public string MemoryKey { get { return "village.sights"; } }
+
+        /// <summary>任意の文を読んでいる途中でも記憶してよい</summary>
+        public bool Settled { get { return true; } }
+
+        /// <summary>庭を見つける文を出した後なら残す。思い出した後にもう一度出さない</summary>
+        public string Capture() { return gardenSeen ? GardenId : null; }
+
+        public void Restore(string data) { if (data == GardenId) gardenSeen = true; }
     }
 }

@@ -1078,7 +1078,8 @@ namespace HalfAware
             {
                 if (beatClock < callDelay) return;
                 page = 0;
-                var line = Reunion.TwinSays;
+                // 1 度目は名を聞き取れない。字幕も右上の行と同じく名の所を空けて出す。名は 2 度目の口の動きと一緒に両方へ入る
+                var line = askAgain ? Reunion.TwinSaysUpTo(0) : Reunion.TwinSays;
                 // 聞き返す時はこの字幕をEで送れないので送りの印を出さない
                 if (hud != null) hud.SetSubtitle(line, SubtitleKind.Line, !askAgain);
                 ConsoleLog.Said(line);
@@ -1100,7 +1101,7 @@ namespace HalfAware
             {
                 if (beatClock < mouthSeconds) return;
                 canAsk = true;
-                if (hud != null) hud.SetPrompt(HudView.Prompt(GardenMemoryDirector.AskAgain));
+                if (hud != null) hud.SetPromptLow(HudView.Prompt(GardenMemoryDirector.AskAgain));
                 return;
             }
             if (!press) return;
@@ -1112,7 +1113,7 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// 聞き返した後の進行。身を乗り出して乗り出しきった所で2度目の呼びかけの字幕と右上の行を出し始める。
+        /// 聞き返した後の進行。身を乗り出して乗り出しきった所で片割れの口が2度目に動き、同じ間で字幕と右上の行の名を1字ずつ入れる。
         /// 口の動きと身の戻りが両方終わったら送りの印を付けてEで暗転へ進めるようにする
         /// </summary>
         void AskedAgain(float dt)
@@ -1121,18 +1122,14 @@ namespace HalfAware
             Lean();
             var t = askClock - LeanForm.Out;
             if (t < 0f) return;
-            // 右上の行をまだ出していなければ乗り出しきった最初のフレーム
-            if (rowShown < 0)
-            {
-                if (hud != null) hud.SetSubtitle(Reunion.TwinSays, SubtitleKind.Line, false);
-                ConsoleLog.Said(Reunion.TwinSays);
-            }
             var row = Reunion.Row;
             var n = RowType.Shown(t, mouthSeconds, RowType.NameLength(row));
             if (n != rowShown)
             {
                 rowShown = n;
                 if (caption != null) caption.text = RowType.Named(row, n);
+                if (hud != null) hud.SetSubtitle(Reunion.TwinSaysUpTo(n), SubtitleKind.Line, false);
+                if (n >= RowType.NameLength(row)) ConsoleLog.Said(Reunion.TwinSays);
             }
             if (askClock < AskSeconds) return;
             canClose = true;
