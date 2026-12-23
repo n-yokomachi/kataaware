@@ -14,7 +14,7 @@ namespace HalfAware
     [DefaultExecutionOrder(23)]
     public sealed class WheelHands : MonoBehaviour
     {
-        /// <summary>車の下にあるハンドルの名。組み立て（BuildDrive.WheelName）と同じ名</summary>
+        /// <summary>車の下にあるハンドルの名。組み立て（BuildDrive）もこの定数を使う</summary>
         public const string WheelName = "SteeringWheel";
 
         struct Arm

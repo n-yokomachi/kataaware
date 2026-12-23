@@ -260,8 +260,8 @@ namespace HalfAware.EditorTools
         {
             var speed = 0f;
             foreach (var leg in BuildEndingLand.Route) speed += leg.speed / BuildEndingLand.Route.Length;
-            car.Find(BuildDrive.SpeedNeedleName).GetComponent<GaugeNeedle>().Show(GaugeNeedle.OfSpeed(speed));
-            car.Find(BuildDrive.RevNeedleName).GetComponent<GaugeNeedle>().Show(0.36f);
+            car.Find(DriveDirector.SpeedNeedleName).GetComponent<GaugeNeedle>().Show(GaugeNeedle.OfSpeed(speed));
+            car.Find(DriveDirector.RevNeedleName).GetComponent<GaugeNeedle>().Show(0.36f);
         }
 
         /// <summary>

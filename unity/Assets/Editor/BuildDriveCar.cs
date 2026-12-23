@@ -1447,8 +1447,8 @@ namespace HalfAware.EditorTools
             RearMirror(parent, trim, steel, gap);
             RadioSet(steel, gap, paper, tail);
             FuelDial(trim, gap, scale, pointer);
-            Needle(parent, scale, SpeedNeedleName, 74f);
-            Needle(parent, scale, RevNeedleName, 190f);
+            Needle(parent, scale, DriveDirector.SpeedNeedleName, 74f);
+            Needle(parent, scale, DriveDirector.RevNeedleName, 190f);
             CigarettePack(parent);
             WindowCrank(steel, gap, leaf);
 
@@ -1474,10 +1474,6 @@ namespace HalfAware.EditorTools
         }
 
         static Material NeedleMat() { return ItemLamp("CarGaugeNeedle", new Color(0.593f, 0.215f, 0.024f)); }
-
-        /// <summary>速度計と回転計の針の名。DriveDirector がこの名で探して <see cref="GaugeNeedle.Show"/> で振る</summary>
-        public const string SpeedNeedleName = "SpeedNeedle";
-        public const string RevNeedleName = "RevNeedle";
 
         /// <summary>
         /// 動く針。盤の絵には針を描かず、<paramref name="px"/>（絵の横の画素）を真ん中にする盤の上へ、回せる別の物として載せる。
@@ -2324,7 +2320,7 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>
-        /// ハンドル。**輪・輻・芯・警笛の押しは車体に焼かず、回せるように別の物（<see cref="WheelName"/>）へ出す。**
+        /// ハンドル。**輪・輻・芯・警笛の押しは車体に焼かず、回せるように別の物（<see cref="WheelHands.WheelName"/>）へ出す。**
         /// 原点は輪の真ん中（<see cref="WheelAt"/>）、ローカルの z は柱の軸。柱は回らないので車体の鉄（steel）に入れる。
         ///
         /// **輪と輻を別の素材に分ける。** 輪は黒い樹脂、輻と芯は塗った鉄で、
@@ -2333,7 +2329,7 @@ namespace HalfAware.EditorTools
         /// </summary>
         static void Wheel(Transform car, Bank steel)
         {
-            var turn = Child(car, WheelName);
+            var turn = Child(car, WheelHands.WheelName);
             turn.localPosition = WheelAt;
             turn.localRotation = Quaternion.Euler(WheelLean, 0f, 0f);
             var back = Quaternion.Inverse(turn.localRotation);
@@ -2352,9 +2348,6 @@ namespace HalfAware.EditorTools
             rim.Emit(turn, "SteeringRim", Mat("CarTrim"), false, Generated);
             hub.Emit(turn, "SteeringHub", Mat("CarSteel"), false, Generated);
         }
-
-        /// <summary>回るハンドルの名。朝の道を自分で運転する時に、DriveDirector がこの名で探してローカルの z まわりに回す</summary>
-        public const string WheelName = "SteeringWheel";
 
         /// <summary>輪の周りの割り数と、管の周りの割り数</summary>
         public const int RimSegments = 32, TubeSegments = 10;
