@@ -46,8 +46,14 @@ namespace HalfAware.EditorTools
         static string Lighting(Transform root)
         {
             var shaded = new List<Light>();
-            Hoods(root.Find("Lamps"), "Lamp", 30f, 142f, 96f, shaded);
-            Hoods(root.Find("Market/Bulbs"), "Bulb", 19f, 152f, 110f, shaded);
+            Hoods(root.Find("Lamps"), "Lamp", 38f, 146f, 100f, shaded);
+            Hoods(root.Find("Market/Bulbs"), "Bulb", 24f, 154f, 114f, shaded);
+            // 笠のぶん横へ届く光が減り、灯りの真下を外れた人の顔が読めなくなるので、回り込む光を持ち上げる
+            RenderSettings.ambientSkyColor = new Color(0.100f, 0.094f, 0.138f);
+            RenderSettings.ambientEquatorColor = new Color(0.084f, 0.084f, 0.112f);
+            RenderSettings.ambientGroundColor = new Color(0.058f, 0.059f, 0.074f);
+            WaterMat("WetRoad", "AlleyAsphalt");
+            WaterMat("WetStone", "AlleyCobble");
             var casters = Casters(root);
 
             var moon = GameObject.Find("Directional Light");

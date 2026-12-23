@@ -823,13 +823,27 @@ namespace HalfAware.EditorTools
                 Pool(stoneDamp, stoneWet, 0.024f, x, LaneZ, w, d, rng);
             }
 
-            // 濡れた縁は地面より少し暗いだけ。水面はさらに暗く、艶を上げる。
-            // 暗くしすぎると黒い穴に見えるので、下の地面が透けて見える明るさに留める
+            // 濡れた縁は地面より少し暗いだけ。水面は艶を上げる。
             // 暗さで見せない。濡れているのは艶と映り込みで伝える
             roadDamp.Emit(parent, "DampRoad", WetMat("DampRoad", "AlleyAsphalt", 0.94f, 0.30f), false, Generated);
             stoneDamp.Emit(parent, "DampStone", WetMat("DampStone", "AlleyCobble", 0.94f, 0.30f), false, Generated);
-            roadWet.Emit(parent, "WetRoad", WetMat("WetRoad", "AlleyAsphalt", 0.86f, 0.82f), false, Generated);
-            stoneWet.Emit(parent, "WetStone", WetMat("WetStone", "AlleyCobble", 0.86f, 0.82f), false, Generated);
+            roadWet.Emit(parent, "WetRoad", WaterMat("WetRoad", "AlleyAsphalt"), false, Generated);
+            stoneWet.Emit(parent, "WetStone", WaterMat("WetStone", "AlleyCobble"), false, Generated);
+        }
+
+        /// <summary>
+        /// 水たまりの水面。艶のある面は街灯の照り返しが一点に集まり、乾いた路面にあった広い照り返しが無くなるので、
+        /// 路面と同じ色のままだと看板の映らない所が黒い穴に見える。水面には夜空が映るので、そのぶんの明るさを持たせる
+        /// </summary>
+        static Material WaterMat(string name, string skin)
+        {
+            var m = WetMat(name, skin, 1.15f, 0.82f);
+            m.EnableKeyword("_EMISSION");
+            // リニアで (0.013, 0.010, 0.015)。街の灯りを受けた雲の、赤みのある暗い色
+            m.SetColor("_EmissionColor", new Color(0.013f, 0.010f, 0.015f).gamma);
+            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
+            EditorUtility.SetDirty(m);
+            return m;
         }
 
         /// <summary>
