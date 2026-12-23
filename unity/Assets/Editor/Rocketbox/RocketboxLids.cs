@@ -158,13 +158,13 @@ namespace HalfAware.EditorTools.Rocketbox
             ti.isReadable = false;
         }
 
-        /// <summary>_LidMap を作る。path が null なら書かずに返す</summary>
-        static Texture2D Map(Lids lids, string path)
+        /// <summary>_LidMap を作る。path が null なら書かずに返す。under なら縁の下の黒い線も替える（G に 1 を入れる）</summary>
+        static Texture2D Map(Lids lids, string path, bool under)
         {
             var px = new Color32[lids.Map.Length];
             for (var i = 0; i < px.Length; i++)
             {
-                px[i] = new Color(lids.Map[i].x, 0f, lids.Map[i].z);
+                px[i] = new Color(lids.Map[i].x, under ? 1f : 0f, lids.Map[i].z);
             }
             if (path == null)
             {
@@ -221,8 +221,8 @@ namespace HalfAware.EditorTools.Rocketbox
 
         static float Luma(Color c) { return 0.299f * c.r + 0.587f * c.g + 0.114f * c.b; }
 
-        /// <summary>マテリアルへ書く。px は頭のテクスチャ（一辺 n）、map は _LidMap を書くパス（null なら書かない）</summary>
-        public static void Put(Material m, Lids lids, Color[] px, int n, string map)
+        /// <summary>マテリアルへ書く。px は頭のテクスチャ（一辺 n）、map は _LidMap を書くパス（null なら書かない）。under は縁の下の黒い線も替えるか</summary>
+        public static void Put(Material m, Lids lids, Color[] px, int n, string map, bool under = false)
         {
             if (lids == null || m.shader.name != PersonMaterial.ShaderName) return;
             var skin = Color.clear;
@@ -261,7 +261,7 @@ namespace HalfAware.EditorTools.Rocketbox
             skin *= Tones.TryGetValue(m.name, out tone) ? Shade * tone : Shade;
             skin.a = 1f;
             m.SetColor("_LidColor", skin);
-            m.SetTexture("_LidMap", Map(lids, map));
+            m.SetTexture("_LidMap", Map(lids, map, under));
             m.SetVector("_LidL", lids.L);
             m.SetVector("_LidR", lids.R);
         }

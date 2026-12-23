@@ -198,6 +198,10 @@ namespace HalfAware
         [SerializeField] Transform jaw;
         [Tooltip("顎の骨の素の向き（親から見た向き）")]
         [SerializeField] Quaternion jawRest = Quaternion.identity;
+        [Tooltip("主の目へ向ける目の玉のボーン（Eyes）。空なら動かさない")]
+        [SerializeField] Transform[] eyes = new Transform[0];
+        [Tooltip("目の玉の素の向き（親から見た向き）。eyes と同じ並び")]
+        [SerializeField] Quaternion[] eyeRest = new Quaternion[0];
 
         [Header("瞬き")]
         [Tooltip("瞬きをする。瞼のボーンは再生時に名前で探すので、繋がなくてよい")]
@@ -265,6 +269,8 @@ namespace HalfAware
         float leanBow;
         /// <summary>顎の開き。度</summary>
         float jawOpen;
+        /// <summary>目の玉を主の目へ向ける効き（<see cref="Eyes"/>）。0〜1</summary>
+        float eyeShare;
 
         /// <summary>瞼のボーン（<see cref="LidNames"/> の並び。無い所は null）。瞬かない人は空</summary>
         Transform[] lids = new Transform[0];
@@ -288,6 +294,9 @@ namespace HalfAware
         int blinkClock;
         /// <summary>今の瞬きの始まり、次の瞬きの予定、控えの明ける時。どれも <see cref="blinkClock"/> のこま</summary>
         int blinkStart = NoBlink;
+        /// <summary>いまの瞬きと、頼まれた瞬きの、閉じ切っているこまの数</summary>
+        int blinkShut = 1;
+        int blinkAskedShut = 1;
         int blinkNext;
         int blinkHush;
         /// <summary>次の瞬きは、続けてもう一回瞬く</summary>
@@ -386,15 +395,16 @@ namespace HalfAware
 
         /// <summary>
         /// 演出が表情 index を weight（0〜1）だけ掛ける。表情は重ねて掛けられる（ずらしを足す）。
-        /// 形（<see cref="Pose"/>）と同じく、効くのは次のこまの頭から
+        /// 形（<see cref="Pose"/>）と同じく、効くのは次のこまの頭から。
+        /// 表情が動いている間は瞬きを控える。何秒も掛けてゆっくり動かす時は quiet を false にして、瞬きを続けさせる
         /// </summary>
-        public void Mood(int index, float weight)
+        public void Mood(int index, float weight, bool quiet = true)
         {
             if (index < 0) return;
             if (moods.Length <= index) System.Array.Resize(ref moods, index + 1);
             var now = Mathf.Clamp01(weight);
-            // 表情が動いている間は瞬きを控える。こまの途中で呼ばれるので、端のぶん一こま足す
-            if (Mathf.Abs(now - moods[index]) > 1e-4f) blinkHush = blinkClock + Mathf.CeilToInt(BlinkQuiet * Fps) + 1;
+            // こまの途中で呼ばれるので、端のぶん一こま足す
+            if (quiet && Mathf.Abs(now - moods[index]) > 1e-4f) blinkHush = blinkClock + Mathf.CeilToInt(BlinkQuiet * Fps) + 1;
             moods[index] = now;
         }
 
@@ -415,10 +425,14 @@ namespace HalfAware
         /// <summary>今の瞬きの効き。0 で開いたまま、1 で閉じ切る。こまの頭でだけ変わる</summary>
         public float Blinking { get { return blinkWeight; } }
 
-        /// <summary>演出が今すぐ一回瞬かせる。次のこまの頭で閉じる。表情の控えや <see cref="Blinks"/> より優先する</summary>
-        public void Blink()
+        /// <summary>
+        /// 演出が今すぐ一回瞬かせる。次のこまの頭で閉じる。表情の控えや <see cref="Blinks"/> より優先する。
+        /// shut は閉じ切っているこまの数。2 以上ならゆっくりした瞬きになり、閉じる前にも半分のこまが入る
+        /// </summary>
+        public void Blink(int shut = 1)
         {
             blinkAsked = true;
+            blinkAskedShut = Mathf.Max(1, shut);
         }
 
         /// <summary>頭を傾ける（roll、度。顔の向きを軸に、正で本人の右の耳が下がる）と、伏せる（bow、度。正で下を向く）。主の目へ向けた後に重ねる</summary>
@@ -427,6 +441,15 @@ namespace HalfAware
             leanRoll = roll;
             leanBow = bow;
         }
+
+        /// <summary>目の玉を share（0〜1）だけ主の目（<see cref="Watch"/>）へ向ける。素の向きから <see cref="EyeMost"/> 度まで。0 で顔の向きのまま</summary>
+        public void Eyes(float share)
+        {
+            eyeShare = Mathf.Clamp01(share);
+        }
+
+        /// <summary>目の玉が顔の向きから回る限り。度</summary>
+        public const float EyeMost = 15f;
 
         /// <summary>顎を degrees 度だけ開ける。0 で閉じる</summary>
         public void Jaw(float degrees)
@@ -508,9 +531,13 @@ namespace HalfAware
             return clock < Tick ? 0 : Mathf.FloorToInt(clock / Tick + 1e-4f);
         }
 
-        /// <summary>瞬きの始まりから数えたこまでの効き。始まりで閉じ、次で半分、その次で開く</summary>
-        public static float BlinkWeight(int ticksSinceStart)
+        /// <summary>
+        /// 瞬きの始まりから数えたこまでの効き。始まりで閉じ、次で半分、その次で開く。
+        /// 閉じ切るこまの数 shut が 2 以上なら、半分から閉じて shut こま閉じたまま置き、半分を通って開く
+        /// </summary>
+        public static float BlinkWeight(int ticksSinceStart, int shut = 1)
         {
+            if (shut > 1) return ticksSinceStart == 0 || ticksSinceStart == shut + 1 ? 0.45f : ticksSinceStart > 0 && ticksSinceStart <= shut ? 1f : 0f;
             return ticksSinceStart == 0 ? 1f : ticksSinceStart == 1 ? 0.45f : 0f;
         }
 
@@ -958,7 +985,23 @@ namespace HalfAware
                 head.rotation = Quaternion.AngleAxis(-leanRoll, aim) * Quaternion.AngleAxis(leanBow, body.right) * head.rotation;
             }
             Features();
+            Stare();
             if (jaw != null) jaw.localRotation = jawRest * JawTurn(jawOpen);
+        }
+
+        /// <summary>目の玉を主の目へ向ける。素の向きから絶対の値で書く</summary>
+        void Stare()
+        {
+            if (head == null || eyeRest.Length != eyes.Length) return;
+            var aim = head.rotation * headAim;
+            for (var i = 0; i < eyes.Length; i++)
+            {
+                if (eyes[i] == null) continue;
+                eyes[i].localRotation = eyeRest[i];
+                if (gaze == null || eyeShare <= 0f) continue;
+                var turn = Quaternion.FromToRotation(aim, gaze.position - eyes[i].position);
+                eyes[i].rotation = Quaternion.RotateTowards(Quaternion.identity, Quaternion.Slerp(Quaternion.identity, turn, eyeShare), EyeMost) * eyes[i].rotation;
+            }
         }
 
         /// <summary>表情のボーンと瞼を置く。瞼は素の位置（表情が動かす人は、表情を掛けた位置）から閉じ切る位置へ、瞬きの効きの分だけ寄せる</summary>
@@ -1123,6 +1166,7 @@ namespace HalfAware
             {
                 blinkAsked = false;
                 StartBlink(false);
+                blinkShut = blinkAskedShut;
             }
             else if (blinkClock >= blinkNext)
             {
@@ -1130,13 +1174,14 @@ namespace HalfAware
                 if (!blinks) PlanBlink();
                 else if (blinkClock >= blinkHush) StartBlink(blinkTwice);
             }
-            blinkWeight = BlinkWeight(blinkClock - blinkStart);
+            blinkWeight = BlinkWeight(blinkClock - blinkStart, blinkShut);
         }
 
         /// <summary>このこまで瞬きを始め、次の予定を立てる。twice なら次はすぐ続けて瞬く</summary>
         void StartBlink(bool twice)
         {
             blinkStart = blinkClock;
+            blinkShut = 1;
             if (twice)
             {
                 blinkTwice = false;

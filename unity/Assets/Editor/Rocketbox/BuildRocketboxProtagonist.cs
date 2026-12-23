@@ -438,6 +438,34 @@ namespace HalfAware.EditorTools.Rocketbox
             Debug.Log(Paint(Chosen, Chosen.Look(), Twin == TwinMode.MoleOnly));
         }
 
+        /// <summary>
+        /// 髪の房の絵（n×n）のうち、まつ毛の房が使う所の色を替える（<see cref="RocketboxPaint.Look.lash"/>）。替えた画素の数を返す。
+        /// 元のまつ毛はほぼ黒で、瞼を閉じると目の縁に沿った細い線になる。320×180 では線の画素が点で拾われ、片方の目にだけ黒い点が出た
+        /// </summary>
+        static int PaintLashes(RocketboxPerson who, RocketboxPaint.Look look, RocketboxPaint.Anchors a, Color[] px, int n)
+        {
+            if (look.lash.a <= 0f || !who.IsComposite || who.IsHairSwap) return 0;
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(who.CompositeMesh);
+            if (mesh == null) throw new InvalidOperationException("組み合わせたメッシュが無い: " + who.CompositeMesh);
+            var toWorld = AssetDatabase.LoadAssetAtPath<GameObject>(who.BodyFrom.Model).GetComponentInChildren<SkinnedMeshRenderer>().transform.localToWorldMatrix;
+            var v = mesh.vertices;
+            for (var i = 0; i < v.Length; i++) v[i] = toWorld.MultiplyPoint3x4(v[i]);
+            // 面の組は 体・頭・髪の房 の順
+            var hair = mesh.GetTriangles(2);
+            var lashes = new List<int>();
+            for (var t = 0; t < hair.Length; t += 3)
+                if (RocketboxHairSwap.IsLash((v[hair[t]] + v[hair[t + 1]] + v[hair[t + 2]]) / 3f, a)) lashes.AddRange(new[] { hair[t], hair[t + 1], hair[t + 2] });
+            var s = RocketboxPaint.Surface.Of(v, mesh.uv, lashes.ToArray(), n);
+            var count = 0;
+            for (var i = 0; i < px.Length; i++)
+            {
+                if (!s.On[i]) continue;
+                px[i] = new Color(look.lash.r, look.lash.g, look.lash.b, px[i].a);
+                count++;
+            }
+            return count;
+        }
+
         [MenuItem("HalfAware/Rocketbox/Paint every Rocketbox person")]
         public static void PaintAllMenu()
         {
@@ -479,7 +507,10 @@ namespace HalfAware.EditorTools.Rocketbox
             }
             else bodyTex = Load(who.BodySrc);
             var hair = RocketboxTextures.ReadPng(who.HairSrc, out n, out n);
-            WritePainted(RocketboxPaint.Hair(ToColors(hair), look), n, dir + "Hair.png", true, 512);
+            var strands = RocketboxPaint.Hair(ToColors(hair), look);
+            var lashed = PaintLashes(who, look, maps.Anchors, strands, n);
+            if (lashed > 0) sb.AppendLine("まつ毛の色を替えた画素: " + lashed);
+            WritePainted(strands, n, dir + "Hair.png", true, 512);
             if (who.IsHairSwap)
             {
                 var shell = PaintShell(who, look.naturalHair);
@@ -514,8 +545,8 @@ namespace HalfAware.EditorTools.Rocketbox
 
             SaveMaterial(Lit("Body", bodyTex, 0.12f, false), dir + "Body.mat");
             var spec = Load(dir + "Head_self_spec.png");
-            SaveMaterial(Lid(LitHead("Head_self", Load(dir + "Head_self.png"), spec), maps, self.Px, 512, dir + RocketboxLids.HeadMap), dir + "Head_self.mat");
-            if (withTwinHead) SaveMaterial(Lid(LitHead("Head_twin", Load(dir + "Head_twin.png"), spec), maps, self.Px, 512, dir + RocketboxLids.HeadMap), dir + "Head_twin.mat");
+            SaveMaterial(Lid(LitHead("Head_self", Load(dir + "Head_self.png"), spec), maps, self.Px, 512, dir + RocketboxLids.HeadMap, look.lash.a > 0f), dir + "Head_self.mat");
+            if (withTwinHead) SaveMaterial(Lid(LitHead("Head_twin", Load(dir + "Head_twin.png"), spec), maps, self.Px, 512, dir + RocketboxLids.HeadMap, look.lash.a > 0f), dir + "Head_twin.mat");
             SaveMaterial(Lit("Hair", Load(dir + "Hair.png"), 0.34f, true), dir + "Hair.mat");
             AssetDatabase.SaveAssets();
             sb.AppendLine("書いた所: " + dir + (bodyPx != null ? "" : "（体は " + who.BodySrc + " をそのまま）"));
@@ -714,6 +745,7 @@ namespace HalfAware.EditorTools.Rocketbox
                 if (body != null) skin.Body = Keep(skin, Lit("Body", Keep(skin, Tex(body, 512, false, 512)), 0.12f, false));
                 else skin.Body = Keep(skin, Lit("Body", Load(who.BodySrc), 0.12f, false));
                 var hair = RocketboxPaint.Hair(ToColors(RocketboxTextures.ReadPng(who.HairSrc, out n, out n)), look);
+                PaintLashes(who, look, maps.Anchors, hair, n);
                 skin.Hair = Keep(skin, Lit("Hair", Keep(skin, Tex(hair, n, true, 512)), 0.34f, true));
                 if (who.IsHairSwap)
                 {
@@ -759,12 +791,12 @@ namespace HalfAware.EditorTools.Rocketbox
             info = RocketboxPaint.Head(head, maps.Head, maps.Anchors, look, twin, who.IrisUv, who.IrisRadius);
             mask = Keep(into, MaskTex(info.Mask, n, headSize));
             var spec = Keep(into, Tex(ToColors(info.Spec), n, true, SpecSize));
-            return Keep(into, Lid(LitHead(twin ? "Head_twin" : "Head_self", Keep(into, Tex(info.Px, n, false, headSize)), spec), maps, info.Px, n, null));
+            return Keep(into, Lid(LitHead(twin ? "Head_twin" : "Head_self", Keep(into, Tex(info.Px, n, false, headSize)), spec), maps, info.Px, n, null, look.lash.a > 0f));
         }
 
-        static Material Lid(Material head, Maps maps, Color[] px, int n, string map)
+        static Material Lid(Material head, Maps maps, Color[] px, int n, string map, bool under)
         {
-            RocketboxLids.Put(head, maps.Lids, px, n, map);
+            RocketboxLids.Put(head, maps.Lids, px, n, map, under);
             return head;
         }
 

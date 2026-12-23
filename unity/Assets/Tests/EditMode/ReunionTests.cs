@@ -17,6 +17,14 @@ namespace HalfAware.Tests
         // ---- 場面の番号 ------------------------------------------------------------
 
         [Test]
+        public void TheMouthClosesBeforeTheTwinIsNear()
+        {
+            Assert.AreEqual(2f, ReunionDirector.PartAt(2f, 2f, 3f, 3.3f), 1e-4f, "手を下ろした所では唇がわずかに離れる");
+            Assert.AreEqual(1f, ReunionDirector.PartAt(2f, 2f, 3f, 2.5f), 1e-4f, "近づくほど閉じる");
+            Assert.AreEqual(0f, ReunionDirector.PartAt(2f, 2f, 3f, 1.9f), 1e-4f, "2 m より近くでは閉じている");
+        }
+
+        [Test]
         public void StageTenIsTheMorningVillage()
         {
             Assert.AreEqual("Village", StageMap.SceneOf(10));
@@ -339,7 +347,11 @@ namespace HalfAware.Tests
                 Assert.IsFalse(d.CanClose);
                 d.Step(d.AskSeconds * 0.5f, true);
                 Assert.AreEqual(ReunionDirector.Beat.Words, d.Current, "2度目の呼びかけの間のEは無視する");
-                d.Step(d.AskSeconds, false);
+                d.Step(d.AskSeconds * 0.5f, true);
+                Assert.IsFalse(d.CanClose, "名が入りきってすぐは暗転へ進めない");
+                Assert.AreEqual(ReunionDirector.Beat.Words, d.Current);
+                Assert.Greater(d.CloseSeconds, d.AskSeconds + 1f);
+                d.Step(d.CloseSeconds - d.AskSeconds, false);
                 Assert.IsTrue(d.CanClose);
                 d.Step(0.1f, true);
                 Assert.AreEqual(ReunionDirector.Beat.Closing, d.Current);
@@ -395,6 +407,10 @@ namespace HalfAware.Tests
                 var d = AtTheCall(go, text, false, out var caption);
                 d.Step(0.3f, false);
                 Assert.AreEqual(Reunion.Row, caption.text);
+                Assert.IsFalse(d.CanClose);
+                d.Step(1f, true);
+                Assert.AreEqual(ReunionDirector.Beat.Words, d.Current, "口が止まってからも少しの間は暗転へ進めない");
+                d.Step(3f, false);
                 Assert.IsTrue(d.CanClose);
                 d.Step(0.1f, true);
                 Assert.AreEqual(ReunionDirector.Beat.Closing, d.Current);

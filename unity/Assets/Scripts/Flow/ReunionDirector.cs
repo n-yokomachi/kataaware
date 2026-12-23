@@ -17,7 +17,7 @@ namespace HalfAware
     /// **場面 10**
     /// 1. 裏口の戸の音が鳴って戸が内へ回る。村の曲を絞り（鳥の声だけ残す）、目は片割れの顔へ向いて追う。片割れが戸口の暗がりから出てきて、
     ///    プレイヤーから <see cref="stopApart"/> の所で立ち止まる。歩く間は足元から小さな足音
-    /// 2. 片割れが手で口元を覆い（<see cref="MouthPose"/>）、頭を傾けて目を伏せ、一歩踏み出す。このあいだ見回しと歩きは封じる
+    /// 2. 片割れが手で口元を覆い（<see cref="MouthPose"/>）、頭を傾けて目を開き、一歩踏み出す。このあいだ見回しと歩きは封じる
     /// 3. 封じを解く。片割れは卓を回り込んでプレイヤーの方へ寄ってくる（プレイヤーが動かなくても寄る。寄れば早く進む）。
     ///    目と顔の距離が場面6の記憶の切れた距離（<see cref="GardenMemoryDirector.CutDistance"/>）を初めて切ると
     ///    村の環境音と片割れの足音が場面6と同じ秒で0まで細る。少しおいて元へ戻る（<see cref="ThinBeats"/>）。片割れは止まらずに近づく
@@ -30,7 +30,7 @@ namespace HalfAware
     ///    Eを押すと場面6と同じ身の乗り出しをする。乗り出しきった所で片割れがもう一度名を呼ぶ。
     ///    同時に画面の右上へ主人公の行（<see cref="Reunion.Row"/>）を口の動きの長さで頭から1字ずつ出す。行は暗転まで残す。
     ///    <see cref="askAgain"/>がfalseなら聞き返す操作は無い。1度目の呼びかけと同時に右上の行を出す
-    /// 8. 2度目の口の動きと身の戻りが両方終わってからEで暗転する。それまでのEは無視する。
+    /// 8. 2度目の口の動きと身の戻りが両方終わり、名が入りきってから<see cref="nameHold"/>秒が過ぎるとEで暗転できる。それまでのEは無視する。
     ///    環境音と場面10の曲も黒へ落とすのと同じ秒で絞る。クリアの印を付けてエンディング（<see cref="nextScene"/>）を読む。
     ///    エンディングがまだ組み立ての一覧に無い間は、タイトルの画面へ戻る
     ///
@@ -77,10 +77,17 @@ namespace HalfAware
         public const int MouthPose = 0;
         /// <summary>頬へ伸ばす手</summary>
         public const int CheekPose = 1;
-        /// <summary>片割れの表情の番号（<see cref="PersonMotion.Mood"/>）。目を伏せ、眉の内を上げる</summary>
-        public const int MovedMood = 0;
-        /// <summary>名を呼ぶ所で口元を緩める</summary>
-        public const int EaseMood = 1;
+        /// <summary>片割れの表情の番号（<see cref="PersonMotion.Mood"/>）。気づいて目を開き、眉が上がる</summary>
+        public const int NoticeMood = 0;
+        /// <summary>こみ上げる。眉の内が上がって左右へほどける</summary>
+        public const int WellMood = 1;
+        /// <summary>頬に触れる。眉はほどけたまま、口角がわずかに上がる</summary>
+        public const int TouchMood = 2;
+        /// <summary>名を呼ぶ。眉はほどけたまま、笑う</summary>
+        public const int NameMood = 3;
+        const int Moods = 4;
+        /// <summary>名を呼ぶ口の動きに重ねる、上唇の下げ。口を開けた分だけ掛ける</summary>
+        public const int SpeakMood = 4;
 
         [Header("繋ぎ")]
         [SerializeField] PlayerController player;
@@ -181,12 +188,22 @@ namespace HalfAware
         [SerializeField] float thinBack = 1.0f;
 
         [Header("表情")]
-        [Tooltip("頭の傾け。度（口元を覆う段から頬の段まで）")]
+        [Tooltip("口元を覆う間の頭の傾け。度。歩み寄るにつれて戻す")]
         [SerializeField] float tiltDegrees = 7f;
-        [Tooltip("目を伏せる頭の伏せ。度")]
+        [Tooltip("口元を覆う間の頭のうつむき。度。歩み寄るにつれて戻す")]
         [SerializeField] float bowDegrees = 5f;
         [Tooltip("表情を掛ける・外す秒")]
         [SerializeField] float moodSeconds = 0.6f;
+        [Tooltip("気づいた時の口の開き。度。手が口元を覆う間だけ")]
+        [SerializeField] float noticeOpen = 6f;
+        [Tooltip("手を下ろして歩み寄る間の口の開き。度。唇がわずかに離れる程度")]
+        [SerializeField] float partOpen = 2f;
+        [Tooltip("歩み寄る間の口が閉じ始める隔たりと、閉じ切る隔たり。m")]
+        [SerializeField] float partFar = 3f, partNear = 2f;
+        [Tooltip("頬に触れてから瞬くまでの秒")]
+        [SerializeField] float touchBlink = 0.3f;
+        [Tooltip("その瞬きで目を閉じているこまの数。普段の瞬きは 1")]
+        [SerializeField] int touchBlinkShut = 3;
         [Tooltip("名を呼ぶ口の開き。度")]
         [SerializeField] float mouthOpen = 5f;
         [Tooltip("名を呼ぶ口が動いている秒")]
@@ -197,6 +214,8 @@ namespace HalfAware
         [Header("聞き返す")]
         [Tooltip("名を呼ばれた所で聞き返せるようにする。オフにすると1度目の呼びかけと同時に右上の行を出してEで暗転する")]
         [SerializeField] bool askAgain = true;
+        [Tooltip("名が入りきってからEで暗転へ進めるようになるまでの秒。笑った顔を見る間")]
+        [SerializeField] float nameHold = 3f;
 
         [Header("頬")]
         [Tooltip("目と片割れの顔が、上から見てこれより近づくと、歩きと見回しを封じる。m")]
@@ -286,8 +305,15 @@ namespace HalfAware
         /// <summary>右上の行を出した字の数。まだなら-1</summary>
         int rowShown = -1;
         bool canClose;
-        float mood;
+        /// <summary>2度目の呼びかけの口の動きと身の戻りが終わったか</summary>
+        bool settled;
+        /// <summary>表情ごとの、いまの進み（0〜1）</summary>
+        readonly float[] moods = new float[Moods];
         float lean;
+        /// <summary>名を呼ぶ口を除いた、いまの口の開き。度</summary>
+        float parted;
+        /// <summary>頬に触れた後の瞬きを頼んだか</summary>
+        bool blinked;
         int frame = -1;
         /// <summary>いまの一枚に替わってからの秒</summary>
         float frameClock;
@@ -378,7 +404,7 @@ namespace HalfAware
         public bool CanAsk { get { return beat == Beat.Words && canAsk; } }
 
         /// <summary>名を呼ぶ一行をEで送って暗転へ進めるか。動作確認から読む</summary>
-        public bool CanClose { get { return beat == Beat.Words && page >= 0 && (!askAgain || canClose); } }
+        public bool CanClose { get { return beat == Beat.Words && page >= 0 && canClose; } }
 
         /// <summary>片割れの顔の点（両目の真ん中。目の骨が無ければ頭の骨の少し上）</summary>
         public Vector3 Face()
@@ -471,7 +497,7 @@ namespace HalfAware
             if (beat == Beat.Off) return;
             EndThin();
             // 身を乗り出している途中なら目を元の位置へ戻す
-            if (askClock >= 0f && !canClose && player != null) player.EyeOffset = Vector3.zero;
+            if (askClock >= 0f && !settled && player != null) player.EyeOffset = Vector3.zero;
             Release();
         }
 
@@ -637,8 +663,10 @@ namespace HalfAware
             attending = false;
             page = -1;
             frame = -1;
-            mood = 0f;
+            System.Array.Clear(moods, 0, moods.Length);
             lean = 0f;
+            parted = 0f;
+            blinked = false;
             cleared = false;
             stepLeft = stepStride * 0.5f;
             ReunionHandoff.Active = true;
@@ -659,8 +687,8 @@ namespace HalfAware
                 twin.transform.position = twinInside;
                 twin.transform.rotation = Quaternion.Euler(0f, Toward(twinInside, twinOut), 0f);
                 twin.Pose(-1, 0f);
-                twin.Mood(MovedMood, 0f);
-                twin.Mood(EaseMood, 0f);
+                for (var i = 0; i <= SpeakMood; i++) twin.Mood(i, 0f);
+                twin.Eyes(0f);
                 twin.Lean(0f, 0f);
                 twin.Jaw(0f);
                 if (player != null) twin.Watch(player.Eye);
@@ -1065,12 +1093,13 @@ namespace HalfAware
             canAsk = false;
             askClock = -1f;
             rowShown = -1;
+            settled = false;
             canClose = false;
         }
 
         /// <summary>
         /// 口が動き出して<see cref="callDelay"/>秒で名を呼ぶ一行（記憶の頭の名を呼ぶ声と同じ帯）を出す。
-        /// <see cref="askAgain"/>がfalseなら右上の主人公の行も同時に出してEで暗転へ進む。trueなら口が止まってから聞き返す案内を出す
+        /// <see cref="askAgain"/>がfalseなら右上の主人公の行も同時に出し、口が止まって<see cref="nameHold"/>秒置いてからEで暗転へ進む。trueなら口が止まってから聞き返す案内を出す
         /// </summary>
         void Words(float dt, bool press)
         {
@@ -1080,8 +1109,8 @@ namespace HalfAware
                 page = 0;
                 // 1 度目は名を聞き取れない。字幕も右上の行と同じく名の所を空けて出す。名は 2 度目の口の動きと一緒に両方へ入る
                 var line = askAgain ? Reunion.TwinSaysUpTo(0) : Reunion.TwinSays;
-                // 聞き返す時はこの字幕をEで送れないので送りの印を出さない
-                if (hud != null) hud.SetSubtitle(line, SubtitleKind.Line, !askAgain);
+                // この字幕はまだEで送れないので送りの印を出さない
+                if (hud != null) hud.SetSubtitle(line, SubtitleKind.Line, false);
                 ConsoleLog.Said(line);
                 // 初めて呼ばれた時は名の所だけが空いた行を出す。場面 5・7 で最後に残る鉤括弧と、場面 1 の「利用者: 『 』」と同じ、空の名
                 if (caption != null) caption.text = askAgain ? RowType.Named(Reunion.Row, 0) : Reunion.Row;
@@ -1091,6 +1120,11 @@ namespace HalfAware
             if (CanClose)
             {
                 if (press) Close();
+                return;
+            }
+            if (!askAgain)
+            {
+                if (beatClock >= mouthSeconds + nameHold) Closable();
                 return;
             }
             if (askClock >= 0f)
@@ -1127,12 +1161,12 @@ namespace HalfAware
 
         /// <summary>
         /// 聞き返した後の進行。身を乗り出して乗り出しきった所で片割れの口が2度目に動き、同じ間で字幕と右上の行の名を1字ずつ入れる。
-        /// 口の動きと身の戻りが両方終わったら送りの印を付けてEで暗転へ進めるようにする
+        /// 口の動きと身の戻りが両方終わったら息を吸う。名が入りきって<see cref="nameHold"/>秒が過ぎたら送りの印を付けてEで暗転へ進めるようにする
         /// </summary>
         void AskedAgain(float dt)
         {
             askClock += dt;
-            Lean();
+            if (!settled) Lean();
             var t = askClock - LeanForm.Out;
             if (t < 0f) return;
             var row = Reunion.Row;
@@ -1145,10 +1179,19 @@ namespace HalfAware
                 if (hud != null) hud.SetSubtitle(Reunion.TwinSaysUpTo(n), SubtitleKind.Line, false);
                 if (n >= RowType.NameLength(row)) ConsoleLog.Said(Reunion.TwinSays);
             }
-            if (askClock < AskSeconds) return;
+            if (!settled && askClock >= AskSeconds)
+            {
+                settled = true;
+                Inhale();
+                if (player != null) player.EyeOffset = Vector3.zero;
+            }
+            if (askClock >= CloseSeconds) Closable();
+        }
+
+        /// <summary>送りの印を付けて、Eで暗転へ進めるようにする</summary>
+        void Closable()
+        {
             canClose = true;
-            Inhale();
-            if (player != null) player.EyeOffset = Vector3.zero;
             if (hud != null) hud.SetSubtitle(Reunion.TwinSays, SubtitleKind.Line, true);
         }
 
@@ -1169,7 +1212,10 @@ namespace HalfAware
         /// <summary>身の乗り出しの形。場面6と同じ値を使う</summary>
         LeanShape LeanForm { get { return garden != null ? garden.LeanForm : LeanShape.Default; } }
 
-        /// <summary>聞き返してからEで暗転へ進めるようになるまでの秒</summary>
+        /// <summary>聞き返してからEで暗転へ進めるようになるまでの秒。名が入りきって<see cref="nameHold"/>秒が過ぎた時と、身が戻った時の遅い方</summary>
+        public float CloseSeconds { get { return Mathf.Max(AskSeconds, LeanForm.Out + mouthSeconds + nameHold); } }
+
+        /// <summary>聞き返してから2度目の口の動きと身の戻りが終わるまでの秒</summary>
         public float AskSeconds
         {
             get
@@ -1262,29 +1308,56 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// 片割れの表情。口元を覆い始める所から頬の段の終わりまで、頭を傾けて目を伏せ、眉の内を上げる（<see cref="MovedMood"/>）。
-        /// 今の場面へ戻ってからは頭の傾きを戻し、名を呼ぶ所で口元を緩めて口を動かす（<see cref="EaseMood"/>）
+        /// 片割れの表情。口元を覆い始める所で気づき（<see cref="NoticeMood"/>）、歩み寄るにつれてこみ上げ（<see cref="WellMood"/>。主との隔たりで決める）、
+        /// 手を伸ばす所から最後の独白まで頬に触れる顔（<see cref="TouchMood"/>）、名を呼ぶ所からは笑う（<see cref="NameMood"/>）。
+        /// 目の玉は気づいた時から主の目を見る。頭の傾きとうつむきは、歩み寄る間に戻す
         /// </summary>
         void Express(float dt)
         {
             if (twin == null) return;
             var step = moodSeconds > 0f ? dt / moodSeconds : 1f;
-            var moved = beat == Beat.Door ? (clock >= GaspAt ? 1f : 0f) : beat <= Beat.Montage ? 1f : 0.5f;
-            mood = Mathf.MoveTowards(mood, moved, step);
-            var tilt = beat >= Beat.Door && beat <= Beat.Montage && (beat != Beat.Door || clock >= GaspAt) ? 1f : 0f;
-            lean = Mathf.MoveTowards(lean, tilt, step);
-            twin.Mood(MovedMood, Gaze.Ease(mood));
-            twin.Lean(tiltDegrees * Gaze.Ease(lean), bowDegrees * Gaze.Ease(Mathf.Max(lean, mood * 0.5f)));
-            var ease = beat == Beat.Words ? Mathf.Clamp01(beatClock / Mathf.Max(0.05f, moodSeconds)) : 0f;
-            twin.Mood(EaseMood, Gaze.Ease(ease));
-            var open = 0f;
+            var noticed = beat != Beat.Door || clock >= GaspAt;
+            var near = beat == Beat.Door ? 0f : beat == Beat.Approach ? Mathf.InverseLerp(stopApart, meetDistance, Apart) : 1f;
+            var calls = beat == Beat.Words;
+            var touches = !calls && (beat > Beat.Touch || (beat == Beat.Touch && beatClock >= stepInSeconds));
+            for (var i = 0; i < Moods; i++)
+            {
+                var want = i == NameMood ? (calls ? 1f : 0f)
+                    : i == TouchMood ? (touches ? 1f : 0f)
+                    : calls || touches || !noticed ? 0f
+                    : i == WellMood ? near : 1f - near;
+                moods[i] = Mathf.MoveTowards(moods[i], want, step);
+                // 歩み寄る何秒ものあいだ表情が動き続ける。その間も瞬かせる
+                twin.Mood(i, Gaze.Ease(moods[i]), beat != Beat.Approach);
+            }
+            lean = Mathf.MoveTowards(lean, noticed ? 1f - near : 0f, step);
+            twin.Lean(tiltDegrees * Gaze.Ease(lean), bowDegrees * Gaze.Ease(lean));
+            twin.Eyes(Gaze.Ease(Mathf.Clamp01(moods[NoticeMood] + moods[WellMood] + moods[TouchMood] + moods[NameMood])));
+            if (!blinked && beat == Beat.Touch && beatClock >= stepInSeconds + reachSeconds + touchBlink)
+            {
+                blinked = true;
+                twin.Blink(touchBlinkShut);
+            }
+            // 口が大きく開くのは手で隠れる間だけ。眉と瞼は歩み寄る間に少しずつ移るが、口は手を下ろすのに合わせて閉じる
+            var uncovered = beat == Beat.Door ? 0f : beat == Beat.Approach && lowerSeconds > 0f ? Gaze.Ease(Mathf.Clamp01(beatClock / lowerSeconds)) : 1f;
+            var part = beat == Beat.Approach ? PartAt(partOpen, partNear, partFar, Apart) : 0f;
+            var goal = Mathf.Max(noticeOpen * Gaze.Ease(moods[NoticeMood]) * (1f - uncovered), part);
+            parted = Mathf.MoveTowards(parted, goal, moodSeconds > 0f ? noticeOpen * 2f * dt / moodSeconds : noticeOpen);
+            var open = parted;
             if (beat == Beat.Words && MouthClock < mouthSeconds)
             {
                 // 二つの音（ロ・ーズ）。こまに刻んで開け閉めする
                 var tick = Mathf.Floor(MouthClock * PersonMotion.Fps);
                 open = mouthOpen * Mathf.Abs(Mathf.Sin(tick / (PersonMotion.Fps * mouthSeconds) * Mathf.PI * 2f));
             }
+            twin.Mood(SpeakMood, calls ? open / Mathf.Max(0.1f, mouthOpen) : 0f);
             twin.Jaw(open);
+        }
+
+        /// <summary>歩み寄る間の口の開き（度）。隔たり apart が far より遠ければ open、near より近ければ閉じる</summary>
+        public static float PartAt(float open, float near, float far, float apart)
+        {
+            return open * Mathf.InverseLerp(near, far, apart);
         }
 
         /// <summary>片割れが歩いた長さで、一歩ごとに足音を鳴らす</summary>

@@ -323,7 +323,7 @@ namespace HalfAware.EditorTools
 
             // 顔を起こす灯り。片割れの顔の前（プレイヤーの側）の上から、顔のまわりだけを照らす。朝の日は東北東の低い所にあり、
             // テラスから寄ってくる片割れの顔（西を向く）は日の裏になる。
-            // 前は顔の正面の高さに置いていて、目の玉の艶がこちらへまっすぐ返り、目が白く光って見えた。上から当てると艶の返りは上瞼の下に隠れる。
+            // 前は顔の正面の高さに置いていて、目の玉の艶がこちらへまっすぐ返り、目が白く光って見えた。高さ 2.05 m、前 0.3 m まで上げると、眉の下が影に沈んで睨んで見えた。その間から当て、目の艶は小さな点で返す。
             // 照らすのは片割れだけ（Rendering Layer の 7 番。場面 6 の女性の縁の光と同じ作り）。裏口の脇の壁に黄色い溜まりを作らない
             foreach (var r in her.GetComponentsInChildren<Renderer>(true)) r.renderingLayerMask |= TwinLayer;
             var lamp = new GameObject("FaceLight").AddComponent<Light>();
@@ -342,7 +342,7 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>顔を起こす灯りの置き場（片割れの根から、上と前）と、届く所と強さ</summary>
-        const float FaceLightHeight = 2.05f, FaceLightAhead = 0.3f, FaceLightRange = 1.4f, FaceLightIntensity = 0.55f;
+        const float FaceLightHeight = 1.8f, FaceLightAhead = 0.6f, FaceLightRange = 1.4f, FaceLightIntensity = 0.55f;
 
         /// <summary>顔を起こす灯りを横へずらす幅。真上の真ん中から当てると、額も両の頬も同じ明るさで平らに見える</summary>
         const float FaceLightAside = 0.35f;
@@ -351,62 +351,87 @@ namespace HalfAware.EditorTools
         public const uint TwinLayer = 1u << 7;
 
         /// <summary>
-        /// 片割れの表情の骨を人の動きに繋ぐ（<see cref="PersonMotion.Mood"/>）。表情の並びは <see cref="ReunionDirector.MovedMood"/>（上瞼を下げて目を伏せ、
-        /// 下瞼を少し上げ、眉の内を上げる。泣き出しそうな顔）と <see cref="ReunionDirector.EaseMood"/>（口角を上げて外へ。名を呼ぶ所で口元を緩める）。
-        /// ずらしは立った形の世界の向き（上・外）で決め、骨の親から見た向きに直して持たせる。顎は Bip01 MJaw
+        /// 片割れの表情のボーンを人の動きに繋ぐ（<see cref="PersonMotion.Mood"/>）。表情の並びは <see cref="ReunionDirector.NoticeMood"/> から
+        /// <see cref="ReunionDirector.NameMood"/> までの四つと、口を開ける間の <see cref="ReunionDirector.SpeakMood"/>（<see cref="Faces"/>）。
+        /// ずらしは立った形の世界の向き（上・外）で決め、ボーンの親から見た向きに直して持たせる。顎は Bip01 MJaw、目の玉は Bip01 LEye・REye
         /// </summary>
         static void FaceRig(PersonMotion motion, Animator an, StringBuilder note)
         {
             var head = an.GetBoneTransform(HumanBodyBones.Head);
             if (head == null) { note.AppendLine("片割れの頭の骨が無い。表情を繋がない"); return; }
-            var names = new[]
+            var found = new Dictionary<string, Transform>();
+            foreach (var t in head.GetComponentsInChildren<Transform>(true)) found[t.name] = t;
+            System.Func<string, Transform> bone = name =>
             {
-                "Bip01 LEyeBlinkTop", "Bip01 REyeBlinkTop", "Bip01 LEyeBlinkBottom", "Bip01 REyeBlinkBottom",
-                "Bip01 LInnerEyebrow", "Bip01 RInnerEyebrow", "Bip01 MMiddleEyebrow", "Bip01 LMouthCorner", "Bip01 RMouthCorner",
+                Transform t;
+                if (!found.TryGetValue("Bip01 " + name, out t)) note.AppendLine("顔の骨が無い: " + name);
+                return t;
             };
-            var bones = new Transform[names.Length];
-            Transform jaw = null;
-            foreach (var t in head.GetComponentsInChildren<Transform>(true))
-            {
-                if (t.name == "Bip01 MJaw") jaw = t;
-                for (var i = 0; i < names.Length; i++) if (t.name == names[i]) bones[i] = t;
-            }
+            var parts = Faces.GetLength(0);
+            var kinds = Faces.GetLength(1);
+            var n = 0;
+            for (var i = 0; i < parts; i++) n += FacePaired[i] ? 2 : 1;
             var mid = head.position.x;
-            var shift = new Vector3[names.Length * 2];
-            for (var i = 0; i < names.Length; i++)
-            {
-                var t = bones[i];
-                if (t == null) { note.AppendLine("顔の骨が無い: " + names[i]); continue; }
-                Vector3 moved = Vector3.zero, ease = Vector3.zero;
-                if (i < 2) moved = Vector3.down * MoodLidDown;
-                else if (i < 4) moved = Vector3.up * MoodLidUp;
-                else if (i < 6) moved = Vector3.up * MoodBrowUp;
-                else if (i == 6) moved = Vector3.up * MoodBrowUp * 0.6f;
-                else ease = Vector3.up * MoodCornerUp + Vector3.right * (Mathf.Sign(t.position.x - mid) * MoodCornerOut);
-                shift[i] = t.parent.InverseTransformVector(moved);
-                shift[names.Length + i] = t.parent.InverseTransformVector(ease);
-            }
             var so = new SerializedObject(motion);
             var faced = so.FindProperty("faced");
             var rest = so.FindProperty("faceRest");
-            faced.arraySize = names.Length;
-            rest.arraySize = names.Length;
-            for (var i = 0; i < names.Length; i++)
-            {
-                faced.GetArrayElementAtIndex(i).objectReferenceValue = bones[i];
-                rest.GetArrayElementAtIndex(i).vector3Value = bones[i] != null ? bones[i].localPosition : Vector3.zero;
-            }
-            var sh = so.FindProperty("faceShift");
-            sh.arraySize = shift.Length;
-            for (var i = 0; i < shift.Length; i++) sh.GetArrayElementAtIndex(i).vector3Value = shift[i];
+            var shift = so.FindProperty("faceShift");
+            faced.arraySize = rest.arraySize = n;
+            shift.arraySize = n * kinds;
+            var at = 0;
+            for (var i = 0; i < parts; i++)
+                for (var side = 0; side < (FacePaired[i] ? 2 : 1); side++, at++)
+                {
+                    var t = bone((FacePaired[i] ? side == 0 ? "L" : "R" : "M") + FaceParts[i]);
+                    faced.GetArrayElementAtIndex(at).objectReferenceValue = t;
+                    rest.GetArrayElementAtIndex(at).vector3Value = t != null ? t.localPosition : Vector3.zero;
+                    for (var k = 0; k < kinds; k++)
+                    {
+                        var by = Faces[i, k] * 0.001f;
+                        var world = Vector3.up * by.x + Vector3.right * (t != null && FacePaired[i] ? Mathf.Sign(t.position.x - mid) * by.y : 0f);
+                        shift.GetArrayElementAtIndex(k * n + at).vector3Value = t != null ? t.parent.InverseTransformVector(world) : Vector3.zero;
+                    }
+                }
+            var jaw = bone("MJaw");
             so.FindProperty("jaw").objectReferenceValue = jaw;
             so.FindProperty("jawRest").quaternionValue = jaw != null ? jaw.localRotation : Quaternion.identity;
+            var eyes = so.FindProperty("eyes");
+            var eyeRest = so.FindProperty("eyeRest");
+            eyes.arraySize = eyeRest.arraySize = 2;
+            for (var i = 0; i < 2; i++)
+            {
+                var t = bone(i == 0 ? "LEye" : "REye");
+                eyes.GetArrayElementAtIndex(i).objectReferenceValue = t;
+                eyeRest.GetArrayElementAtIndex(i).quaternionValue = t != null ? t.localRotation : Quaternion.identity;
+            }
             so.ApplyModifiedPropertiesWithoutUndo();
-            if (jaw == null) note.AppendLine("顎の骨（Bip01 MJaw）が無い。名を呼ぶ口は動かない");
         }
 
-        /// <summary>表情のずらし。m（世界の寸法）。上瞼の下げ、下瞼の上げ、眉の内の上げ、口角の上げと外への広げ</summary>
-        const float MoodLidDown = 0.0035f, MoodLidUp = 0.0012f, MoodBrowUp = 0.003f, MoodCornerUp = 0.0018f, MoodCornerOut = 0.001f;
+        /// <summary>表情で動かす顔のボーン。左右の組は頭に L・R、真ん中の物は M を付けて探す</summary>
+        static readonly string[] FaceParts = { "EyeBlinkTop", "EyeBlinkBottom", "InnerEyebrow", "MiddleEyebrow", "OuterEyebrow", "Cheek", "MouthCorner", "Upperlip", "MouthBottom", "UpperLip" };
+        static readonly bool[] FacePaired = { true, true, true, false, true, true, true, true, true, false };
+
+        /// <summary>
+        /// 表情のずらし。mm。x が上、y が顔の真ん中から外へ。行は <see cref="FaceParts"/>、列は気づく・こみ上げる・触れる・名を呼ぶ・口を開ける。
+        /// 頬に触れる隔たりでは画面の 1 画素が約 3.9 mm なので、それより小さいずらしは画面で見えない。
+        /// 眉の内のボーンは内の端より少し外を動かす。これを高く上げると眉が山の形に尖るので、真ん中のボーンを大きく上げて内の端を一番高くする。
+        /// 口角だけを上げると口の端が跳ねて描いた笑いに見えるので、上唇と下唇の左右も上げる。
+        /// 名を呼ぶ所の眉は触れる所の 0.7 倍にする。同じ高さのままだと、笑いより悲しみが勝って見えた。
+        /// 口を開ける間は上唇の真ん中を下げる。下げないと、上の歯が真ん中に一本だけ出て見えた
+        /// </summary>
+        static readonly Vector2[,] Faces =
+        {
+            { new Vector2(2.5f, 0f), Vector2.zero, Vector2.zero, new Vector2(-1f, 0f), Vector2.zero },
+            { Vector2.zero, new Vector2(1f, 0f), new Vector2(1.6f, 0f), new Vector2(3f, 0f), Vector2.zero },
+            { new Vector2(5f, 0f), new Vector2(4f, -4f), new Vector2(4f, -4f), new Vector2(2.8f, -2.8f), Vector2.zero },
+            { new Vector2(5f, 0f), new Vector2(13f, 0f), new Vector2(13f, 0f), new Vector2(9.1f, 0f), Vector2.zero },
+            { new Vector2(4f, 0f), new Vector2(-4f, 0f), new Vector2(-4f, 0f), new Vector2(-2.8f, 0f), Vector2.zero },
+            { Vector2.zero, Vector2.zero, new Vector2(2.5f, 0f), new Vector2(4f, 1f), Vector2.zero },
+            { Vector2.zero, Vector2.zero, new Vector2(4f, 1.5f), new Vector2(7.5f, 6f), Vector2.zero },
+            { Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(3f, 2f), Vector2.zero },
+            { Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(4f, 3f), Vector2.zero },
+            { Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(-2.5f, 0f) },
+        };
 
         /// <summary>
         /// 口元を覆う手と、頬へ伸ばす手の形。模型の写しを原点に +z 向きで立たせ、立ちの動きの頭の一こまから右手（模型の左の骨）を寄せて、
@@ -433,7 +458,7 @@ namespace HalfAware.EditorTools
                 var fingers = MouthFingers.normalized;
                 var wrist = mouth + MouthAhead - fingers * HandToPalm;
                 BodyPoser.Arm(an, true, wrist, shoulder + MouthElbow, fingers, MirrorPalm(MouthPalm));
-                RelaxFingers(an);
+                ShapeFingers(an, MouthCurl.x, -1f, MouthCurl.y, MouthCurl.z);
                 for (var i = 0; i < n; i++) all[i] = inverse * an.GetBoneTransform(ReachBones[i]).rotation;
                 note.AppendFormat("片割れの目 {0}、口元の手首 {1}", eyes.ToString("F3"), wrist.ToString("F3")).AppendLine();
 
@@ -462,12 +487,14 @@ namespace HalfAware.EditorTools
         const float HandToPalm = 0.075f;
 
         /// <summary>口元（両目の真ん中から）と、手のひらを置く所（口元の前）</summary>
-        static readonly Vector3 MouthBelowEyes = new Vector3(0f, -0.06f, 0.03f);
-        static readonly Vector3 MouthAhead = new Vector3(0.01f, 0f, 0.06f);
-        /// <summary>口元を覆う指の向き（上へ、少し本人の左へ）と、手のひらの向き（顔の方）と、肘を寄せる所（肩から）</summary>
-        static readonly Vector3 MouthFingers = new Vector3(-0.35f, 0.94f, 0f);
-        static readonly Vector3 MouthPalm = new Vector3(0f, 0f, -1f);
-        static readonly Vector3 MouthElbow = new Vector3(0.18f, -0.35f, 0.15f);
+        static readonly Vector3 MouthBelowEyes = new Vector3(0f, -0.084f, 0.03f);
+        static readonly Vector3 MouthAhead = new Vector3(0.01f, 0f, 0.034f);
+        /// <summary>口元を覆う指の向き（口の前を横切り、頬に沿って少し後ろへ）と、手のひらの向き（顔の方）と、肘を寄せる所（肩から）</summary>
+        static readonly Vector3 MouthFingers = new Vector3(-0.88f, 0.42f, -0.35f);
+        static readonly Vector3 MouthPalm = new Vector3(-0.35f, 0f, -1f);
+        static readonly Vector3 MouthElbow = new Vector3(0.22f, -0.32f, 0.15f);
+        /// <summary>口元を覆う指の形（四本の指の伸ばし、親指の伸ばし、親指の開き。<see cref="ShapeFingers"/>）</summary>
+        static readonly Vector3 MouthCurl = new Vector3(0.5f, 0.2f, -1f);
 
         /// <summary>
         /// プレイヤーの目から、手のひらの真ん中を寄せる所（プレイヤーの左の頬の脇、片割れの右）。目の 20 cm 外、13 cm 下、6 cm 後ろ。
