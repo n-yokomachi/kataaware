@@ -973,6 +973,14 @@ namespace HalfAware.EditorTools
             if (b != null && motion != null)
             {
                 motion.Carry(go, b);
+                // 手に提げた物なら、歩くあいだその腕の振りを小さくする
+                if (bone == HumanBodyBones.LeftHand || bone == HumanBodyBones.RightHand)
+                {
+                    var left = bone == HumanBodyBones.LeftHand;
+                    motion.Hang(go.GetComponentInChildren<Renderer>(true),
+                        FigureBone(who, left ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm),
+                        FigureBone(who, left ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm), b);
+                }
                 EditorUtility.SetDirty(motion);
             }
             return go;

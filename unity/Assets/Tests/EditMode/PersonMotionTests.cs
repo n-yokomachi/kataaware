@@ -234,6 +234,66 @@ namespace HalfAware.Tests
             }
         }
 
+        // 物を提げた腕は、歩くあいだ立った形へ寄る。止まっている時と、物が手に無い時は動きのまま
+        [Test]
+        public void TheArmHoldingAThingStaysDownWhileWalking([Values(false, true)] bool shown)
+        {
+            GameObject go;
+            var motion = Walker(out go);
+            var body = new GameObject("body").transform;
+            body.SetParent(go.transform, false);
+            var arm = new Transform[3];
+            for (var i = 0; i < 3; i++)
+            {
+                arm[i] = new GameObject("arm" + i).transform;
+                arm[i].SetParent(i == 0 ? body : arm[i - 1], false);
+            }
+            var bag = new GameObject("bag").AddComponent<MeshRenderer>();
+            bag.transform.SetParent(go.transform, false);
+            bag.enabled = shown;
+            var so = new SerializedObject(motion);
+            so.FindProperty("body").objectReferenceValue = body;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            motion.Hang(bag, arm[0], arm[1], arm[2]);
+            // 動きが腕を前へ 60 度振った形
+            var swung = Quaternion.Euler(-60f, 0f, 0f);
+            System.Action<float> tick = far =>
+            {
+                go.transform.position += Vector3.forward * far;
+                arm[0].localRotation = swung;
+                arm[1].localRotation = arm[2].localRotation = Quaternion.identity;
+                motion.Step(PersonMotion.Tick);
+                motion.Late();
+                // Animator の無い人は動きを置かないので、上書きだけを呼ぶ
+                motion.Settle();
+            };
+            try
+            {
+                motion.Restart();
+                motion.Late();
+                tick(0f);
+                Assert.That(motion.Current, Is.EqualTo(PersonMotion.Gait.Stand));
+                Assert.That(Quaternion.Angle(arm[0].localRotation, swung), Is.EqualTo(0f).Within(0.05f), "立っている腕を動かした");
+                for (var i = 0; i < 3; i++) tick(PersonMotion.Tick);
+                Assert.That(motion.Current, Is.EqualTo(PersonMotion.Gait.Walk));
+                var kept = shown ? 60f * (1f - PersonMotion.LadenKeep) : 60f;
+                Assert.That(Quaternion.Angle(arm[0].localRotation, Quaternion.identity), Is.EqualTo(kept).Within(0.05f));
+                Assert.That(Quaternion.Angle(arm[2].rotation, Quaternion.identity), Is.EqualTo(kept).Within(0.05f), "手の向きが腕と揃わない");
+
+                // 物が消えても一こまでは戻らない。消えた後は動きのまま
+                bag.enabled = false;
+                tick(PersonMotion.Tick);
+                if (shown) Assert.Less(Quaternion.Angle(arm[0].localRotation, Quaternion.identity), 45f, "物が消えたこまで腕が跳ねた");
+                for (var i = 0; i < 6; i++) tick(PersonMotion.Tick);
+                Assert.That(Quaternion.Angle(arm[0].localRotation, swung), Is.EqualTo(0f).Within(0.05f));
+            }
+            finally
+            {
+                motion.Close();
+                Object.DestroyImmediate(go);
+            }
+        }
+
         // こまのあいだは模型が止まっている。根が進んでも模型はこまの頭の置き場に留まる
         [Test]
         public void TheBodyWaitsForTheNextTick()
