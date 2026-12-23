@@ -1444,7 +1444,7 @@ namespace HalfAware.EditorTools
 
             ChipBundle(board, gold, steel);
             LogCopy(paper, gap);
-            RearMirror(trim, steel, gap, lens);
+            RearMirror(parent, trim, steel, gap);
             RadioSet(steel, gap, paper, tail);
             FuelDial(trim, gap, scale, pointer);
             CigarettePack(parent);
@@ -1595,9 +1595,9 @@ namespace HalfAware.EditorTools
         /// 既にあるのは淡いガラスの板 1 枚（y 1.79〜1.87 / z 0.73〜0.75）だけで、
         /// 透けるので向こうの天井が見えていた。板は作り直さず、それを丸ごと包む筐で覆う。
         ///
-        /// **鏡面は反射させない。** 映り込みを返す面をここに置くと、WebGL で映すものを
-        /// 増やすことになるうえ、夜は映す物が無いので黒い穴が開く。暗い面（0.020）に
-        /// 淡い筋（0.43）を二本入れて、「暗い鏡に何かが映っている」ところまでで止める。
+        /// **鏡面はカメラで映さない。** 後ろの景色をもう一度描くと描く回数が倍に近づく。
+        /// 後ろの窓・道・座席の影と、後ろへ去る街灯を式で描く面（<see cref="RearView"/>）を重ねる。
+        /// 暗い面に淡い筋を二本入れていた頃は、昼でも鏡だけが黒く、模様の付いた板に見えた。
         ///
         /// 面を 16 度下へ向けてある。文面の「角度が悪くて、自分の顔は映らない」がそれで、
         /// 目（1.55）より高い 1.82 にある鏡が下を向いていれば、映るのは座面だけになる。
@@ -1605,7 +1605,7 @@ namespace HalfAware.EditorTools
         /// **印（0, 1.83, 0.66）を食わない。** 筐の手前の端は z 0.706 で、印の 0.046 奥にある。
         /// 高さは <see cref="CheckDrive"/> の SightLid（1.70）より上なので、道は削らない
         /// </summary>
-        static void RearMirror(Bank trim, Bank steel, Bank gap, Bank lens)
+        static void RearMirror(Transform car, Bank trim, Bank steel, Bank gap)
         {
             var lean = Quaternion.Euler(-16f, 0f, 0f);
             var at = new Vector3(0f, 1.828f, 0.745f);
@@ -1614,11 +1614,7 @@ namespace HalfAware.EditorTools
             // 鏡面。筐より一回り小さく、縁が枠として残る
             var face = at + lean * new Vector3(0f, 0f, -0.0255f);
             gap.Box(face, new Vector3(0.286f, 0.082f, 0.008f), lean);
-            // 映っているもの。細い筋を二本。長さを変えて並べると、模様ではなく映り込みに見える
-            lens.Box(face + lean * new Vector3(-0.022f, 0.014f, -0.005f),
-                new Vector3(0.170f, 0.009f, 0.004f), lean * Quaternion.Euler(0f, 0f, -3f));
-            lens.Box(face + lean * new Vector3(0.062f, -0.019f, -0.005f),
-                new Vector3(0.062f, 0.006f, 0.004f), lean * Quaternion.Euler(0f, 0f, -3f));
+            RearView(car, face + lean * new Vector3(0f, 0f, -0.0055f), lean, new Vector2(0.286f, 0.082f));
             // 天井からの腕。風防の上端（y 1.900 / z 0.850）へ向けて後ろ上がりに渡す
             Limb(steel, new Vector3(0f, 1.866f, 0.774f), new Vector3(0f, 1.884f, 0.846f), 0.022f);
             // 風防に留めた座
