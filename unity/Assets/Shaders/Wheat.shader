@@ -100,6 +100,11 @@ Shader "HalfAware/Wheat"
         _MistColor ("靄の色", Color) = (0.82, 0.80, 0.75, 1)
         _MistDeep ("靄の溜まりの濃さ。1/m", Float) = 0.0105
         _MistTop ("靄が消える高さ。m", Float) = 3.4
+        // 日の方の靄は日の色に光る。リニアの値で、霧と靄の色へ加える。空の側（SunHaze.shader）と同じ値を渡す。
+        // 0 なら、どちらを向いても同じ色の靄になる
+        _SunHaze ("日の方の靄の光。リニア", Vector) = (0, 0, 0, 0)
+        // 日の方を向いたときに、穂が裏から透けて光る量。薄い穂ほど逆光でいちばん明るい
+        _Through ("逆光の穂の透け", Range(0, 2)) = 0
         // 時刻のずらし。秒。ふだんは 0。
         // 再生せずに別の瞬間の絵を撮るときだけ動かす。位相ではなく秒で持つのは、
         // 波と震えで進む速さが違い、ひとつの位相では両方を同じ瞬間へ運べないため
@@ -111,129 +116,7 @@ Shader "HalfAware/Wheat"
         Tags { "RenderType" = "TransparentCutout" "RenderPipeline" = "UniversalPipeline" "Queue" = "AlphaTest" }
 
         HLSLINCLUDE
-        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-
-        TEXTURE2D(_BaseMap);
-        SAMPLER(sampler_BaseMap);
-
-        CBUFFER_START(UnityPerMaterial)
-            float4 _BaseMap_ST;
-            half4 _BaseColor;
-            half4 _TipColor;
-            half _DetailDeep;
-            half _DetailFade;
-            half _FarFill;
-            float _FarFrom;
-            float _FarTo;
-            half _FarGroundGain;
-            half _FarCropGain;
-            half _Cutoff;
-            half _Wrap;
-            half _Glow;
-            half _Canopy;
-            float _Rooted;
-            half _GroundHigh;
-            float _SwayAmp;
-            float _SwayFlutter;
-            float _SwayAcross;
-            float _SwayAlong;
-            float _SwayRate;
-            float _SwayFlutterRate;
-            float _SwayHigh;
-            float _SwaySide;
-            float _SwayShift;
-            float _GustDeep;
-            float _GustAcross;
-            float _GustAlong;
-            float _GustRate;
-            float _GustSlant;
-            float _GustRoll;
-            float _RollAcross;
-            float _RollRate;
-            half _ShadeDeep;
-            half4 _MistColor;
-            float _MistDeep;
-            float _MistTop;
-        CBUFFER_END
-
-        // 地面に溜まる朝靄。0〜1。世界の高さと目からの距離で決まる。
-        //
-        // 高さの落とし方を二乗ではなく両端を寝かせた形にしてあるのは、層の上端に
-        // 水平の切れ目を出さないため。畑は丘を持つので、切れ目が出ると
-        // 靄の面が丘を横切る一本の線になって、雲海に浮かぶ島に見える
-        float Misting(float3 world, float eye)
-        {
-            float lay = saturate(1.0 - world.y / max(_MistTop, 1e-3));
-            lay = lay * lay * (3.0 - 2.0 * lay);
-            // **距離は二乗で効かせる。** 一乗だと 20 m 先の株にもう 2 割の白が乗り、
-            // 手前の畑から黄金色が抜けて生成りの布になる。原作は靄と黄金色を
-            // 同時に書いているので、どちらも捨てられない。二乗にすると手前は
-            // ほとんど素通しのまま、40 m あたりから急に白が溜まりはじめる
-            float t = _MistDeep * eye;
-            float far = 1.0 - exp(-t * t);
-            return saturate(lay * far);
-        }
-
-        // 目からの遠さ。0〜1。穂 1 本が 1 画素を割るところから均しはじめる。
-        // 端を寝かせるのは、均しの始まる距離に輪の形の継ぎ目を出さないため
-        float Farness(float eye)
-        {
-            float f = saturate((eye - _FarFrom) / max(_FarTo - _FarFrom, 1e-3));
-            return f * f * (3.0 - 2.0 * f);
-        }
-
-        // 遠くで α へ足す量。**根元だけ埋めて穂先は埋めない。**
-        // 一様に足すと札の上端まで通って、遠景の稜線が長方形の縁になる。
-        // 根元（v 0）から v 0.8 のあたりまでで 0 へ落とすと、
-        // 畑は詰まったまま、空との境だけが穂先の凸凹で毛羽立つ
-        float Filling(float far, float v)
-        {
-            return _FarFill * far * saturate(1.0 - v * 1.25);
-        }
-
-        // 根からの高さの重み。根は動かさない。
-        // 二乗するのは、真っ直ぐ倒れるのではなく穂先ほど大きく撓ませるため
-        float SwayWeight(float up)
-        {
-            float w = saturate(up / max(_SwayHigh, 1e-4));
-            return w * w;
-        }
-
-        // 風のむら。-1〜1。長い波で、畑を塊ごとに撫でていく。
-        //
-        // **二つの波を足す。** 一つめは斜めの短い波（およそ 19 m）。z 方向の波長は
-        // 区切りの長さ 20 m を割り切らないと継ぎ目で途切れるので、これ以上は伸ばせない。
-        // 二つめは z を持たない長い波（およそ 71 m）で、道と平行な帯が畑を横切って
-        // 外へ渡っていく。**風が渡って見えるのはこちら。** z を持たないので継ぎ目に出ない。
-        // 取り分は足して 1。越えると穂先が WheatWind.Reach より遠くへ振れ、
-        // 見直しが轍への倒れ込みを見逃す。数は WheatWind と揃えてある
-        float Gusting(float3 p)
-        {
-            float t = _Time.y + _SwayShift;
-            return _GustSlant * sin(p.x * _GustAcross + p.z * _GustAlong + t * _GustRate)
-                + _GustRoll * sin(p.x * _GustAcross * _RollAcross + t * _GustRate * _RollRate);
-        }
-
-        // 位相は区切りの中の座標から取る。世界の座標から取ると、区切りが手前へ流れる
-        // ぶんだけ位相が動いて、なびくのではなく細かく震えて見える。
-        //
-        // 高さは頂点の y ではなく uv1 に持たせた「根からの高さ」で測る。
-        // 畑は起伏を持つので、丘の上の株は y が丸ごと持ち上がる。y で測ると
-        // 株ぜんたいが穂先の重みになり、撓むかわりに横へ滑る
-        float3 Sway(float3 p, float up)
-        {
-            float phase = p.x * _SwayAcross + p.z * _SwayAlong;
-            float t = _Time.y + _SwayShift;
-            float slow = phase + t * _SwayRate;
-            float quick = phase * 2.0 + t * _SwayFlutterRate;
-            float w = SwayWeight(up);
-            // むらは振れ幅そのものに掛ける。別の揺れとして足すと、
-            // 塊でなびくのではなく二つの波が重なって細かく震えて見える
-            float amp = _SwayAmp * (1.0 + _GustDeep * Gusting(p));
-            p.x += (sin(slow) + sin(quick) * _SwayFlutter) * amp * w;
-            p.z += cos(slow) * amp * _SwaySide * w;
-            return p;
-        }
+        #include "Wheat.hlsl"
         ENDHLSL
 
         Pass
@@ -248,8 +131,11 @@ Shader "HalfAware/Wheat"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_fog
+            // 家と木と車の影を畑に落とす。影の縁はぼかさない（読むのは 1 回）
+            #pragma multi_compile_fragment _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "SunHaze.hlsl"
 
             struct Attributes
             {
@@ -270,6 +156,8 @@ Shader "HalfAware/Wheat"
                 float gust : TEXCOORD4;
                 float mist : TEXCOORD5;
                 float far : TEXCOORD6;
+                float3 positionWS : TEXCOORD7;
+                float sunward : TEXCOORD8;
             };
 
             Varyings Vert(Attributes v)
@@ -294,7 +182,21 @@ Shader "HalfAware/Wheat"
                 float eye = distance(world, _WorldSpaceCameraPos);
                 o.mist = Misting(world, eye);
                 o.far = Farness(eye);
+                o.positionWS = world;
+                o.sunward = HaSunward((world - _WorldSpaceCameraPos) / max(eye, 1e-3), _MainLightPosition.xyz);
                 return o;
+            }
+
+            // 家と木の影。描く距離の端で薄れて、その先は日なたになる
+            // 穂先には影の外からも光が回るので、影を浅くする
+            half Shaded(float3 world, half high)
+            {
+            #if defined(_MAIN_LIGHT_SHADOWS) || defined(_MAIN_LIGHT_SHADOWS_CASCADE)
+                half lit = lerp(MainLightRealtimeShadow(TransformWorldToShadowCoord(world)), 1.0h, GetMainLightShadowFade(world));
+                return lerp(lit, 1.0h, 0.35h * high);
+            #else
+                return 1.0h;
+            #endif
             }
 
             half4 Frag(Varyings i) : SV_Target
@@ -320,19 +222,21 @@ Shader "HalfAware/Wheat"
                 // 当たっている面が振り切れて白く飛ぶ
                 // 上を向いた面は穂群の天。立った穂が低い日射しを受ける
                 half canopy = saturate(n.y) * _Canopy;
+                half through = _Through * i.sunward * i.high * i.high;
                 half3 col = albedo * (SampleSH(n)
-                    + sun.color * (wrapped + canopy + _Glow * i.high * (1.0 - wrapped)));
+                    + sun.color * Shaded(i.positionWS, i.high) * (wrapped + canopy + _Glow * i.high * (1.0 - wrapped) + through));
                 // 遠くで地と株の明るさを寄せる。**風の帯より先に掛ける。**
                 // 後に回すと、寄せる掛け算が風の明暗まで均してしまう
                 col *= lerp(1.0, lerp(_FarGroundGain, _FarCropGain, _Rooted), i.far);
                 // 風が渡ったところは穂の向きが変わって明暗が動く。
                 // 揺れない地（_Rooted 0）にもこれは掛ける。遠い畑に風を出しているのはこちら
                 col *= 1.0 + _ShadeDeep * i.gust;
-                col = MixFog(col, i.fogCoord);
+                half3 haze = _SunHaze.rgb * i.sunward;
+                col = MixFogColor(col, unity_FogColor.rgb + haze, i.fogCoord);
                 // 距離の霧の上へ、地面に溜まったぶんを重ねる。
                 // 色は霧と同じにしてあるので（DriveSky.haze）、二つの掛かり方が
                 // 一つの空気として見える。離すと畑の途中に色の変わる線が出る
-                col = lerp(col, _MistColor.rgb, i.mist);
+                col = lerp(col, _MistColor.rgb + haze, i.mist);
                 return half4(col, 1.0);
             }
             ENDHLSL

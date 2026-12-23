@@ -85,6 +85,30 @@ namespace HalfAware.EditorTools
             }
         }
 
+        // ---- 場面 8 の朝の畑が借りる札 ----------------------------------------------------
+
+        /// <summary>札のマテリアル（EndingField.png）</summary>
+        internal static Material Greens() { return FarmMat(); }
+
+        /// <summary>札を溜める入れ物。Greens の絵を貼る前提の値にする</summary>
+        internal static Bank GreenBank() { return new Bank { Texel = 1f, Rooted = true, CardLift = 1.4f }; }
+
+        /// <summary>木を一本。oak ならオーク、でなければトネリコ。scale 1 で丈 6 m ほど</summary>
+        internal static void Tree(Bank b, bool oak, Vector3 foot, float scale, float yaw)
+        {
+            Plant(b, oak ? F.Oak : F.Ash, foot, scale, yaw, Vector3.zero);
+        }
+
+        /// <summary>生け垣の札を一枚。along は札の幅の半分（向き付き）</summary>
+        internal static void HedgeCard(Bank b, Vector3 foot, Vector3 along, float high)
+        {
+            Vector2 min, max;
+            FieldUv(F.HedgeB, out min, out max);
+            b.RootY = foot.y;
+            b.RootHigh = high;
+            b.AtlasCard(foot, along, Vector3.up * high, min, max);
+        }
+
         /// <summary>
         /// 生け垣。x（道の芯からの向き付きの隔たり）に沿って、z0 から z1 まで札を並べる。厚み thick の表と裏の二枚にし、
         /// 裏を少し高くして頭に厚みを出す。札ごとに左右を反転し、背を揺らして、同じ絵の繰り返しを隠す。ground は z から足元の高さ

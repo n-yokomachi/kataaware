@@ -73,6 +73,9 @@ namespace HalfAware
         /// <summary>今の帯に入ってから走った距離。帯を跨ぐと 0 に戻る。揺れがこれを位相に使う</summary>
         public float Travelled { get; private set; }
 
+        /// <summary>今出している沿道の帯の番号。乗る前は -1</summary>
+        public int Band { get; private set; } = -1;
+
         /// <summary>今出している沿道。道と同じ環に乗せるので Place が面倒を見る</summary>
         Transform dressed;
 
@@ -156,6 +159,7 @@ namespace HalfAware
         /// <summary>which 番目の帯の沿道と対向車だけ出す。-1 でどれも出さない</summary>
         public void Dress(int which)
         {
+            Band = which;
             dressed = Only(roadsides, which);
             rushing = Only(oncoming, which);
         }

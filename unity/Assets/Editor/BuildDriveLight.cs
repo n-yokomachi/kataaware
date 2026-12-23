@@ -69,6 +69,7 @@ namespace HalfAware.EditorTools
             Shadows(root);
             Sweep(root, car);
             Wet(car);
+            RearLamps(car);
         }
 
         /// <summary>帯 1 の街灯。左右の列が別々に車を照らす</summary>
