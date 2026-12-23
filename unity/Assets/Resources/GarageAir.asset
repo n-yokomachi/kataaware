@@ -11,6 +11,6 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e4611d7fa7754d75ae1606d985147b8d, type: 3}
   m_Name: GarageAir
-  m_EditorClassIdentifier: HalfAware::HalfAware.GarageAir
+  m_EditorClassIdentifier: HalfAware::HalfAware.SoundCue
   clip: {fileID: 8300000, guid: a3ce29b5d1f13204bb2b07a0032abbfb, type: 3}
   volume: 0.25

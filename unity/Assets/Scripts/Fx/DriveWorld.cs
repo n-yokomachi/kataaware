@@ -14,6 +14,9 @@ namespace HalfAware
     /// 対向車だけは同じ環に乗せない。すれ違う車は自分の速さと相手の速さの和で
     /// 近づいてくるので、道と同じ速さで流すと隣を並んで走っているように見える。
     ///
+    /// 手動で運転する帯では、車が道の上で左右へ動いた量と向き（<see cref="Lateral"/> と <see cref="Heading"/>）を受け取り、
+    /// 道と沿道と対向車の入れ物を逆へ動かして見せる。車と車に付いた灯りは動かさない。
+    ///
     /// 車体の揺れもここが出す。走った距離を持っているのがここだけで、
     /// 揺れの位相はその距離から取るため。場面 8 では EyeSway を付けないので、
     /// PlayerController.EyeOffset を書くのはここひとつだけになる。
@@ -63,12 +66,21 @@ namespace HalfAware
         public bool Rolling { get; set; }
 
         /// <summary>
-        /// 止まったままエンジンだけ掛かっている震え。<see cref="Rough"/> と同じ扱いで、0 で震えない。
+        /// エンジンだけ掛かっている震え。<see cref="Rough"/> と同じ扱いで、0で震えない。
         ///
-        /// 走り出したら見ない。走っているあいだの揺れは路面が決めるもので、
-        /// そこへエンジンの震えを足すと二重に揺れる
+        /// 路面の揺れに重ねて出すので、走っているあいだは0にしておく。重ねたままにすると二重に揺れる。
+        /// 手動で運転する帯だけは、速さが落ちるのに合わせて <see cref="DriveDirector"/> が上げる
         /// </summary>
         public float Idling { get; set; }
+
+        /// <summary>車が帯の頭の位置から右へ動いた量。m。道と沿道と対向車をこの分だけ左へ動かす</summary>
+        public float Lateral { get; set; }
+
+        /// <summary>車が道に対して右へ向いた角。度。道と沿道と対向車を車の位置を軸にこの分だけ左へ回す</summary>
+        public float Heading { get; set; }
+
+        /// <summary>目の位置に追加するずれ。m。加速やハンドルで体が傾く分。揺れに重ねて渡す</summary>
+        public Vector3 Lean { get; set; }
 
         /// <summary>今の帯に入ってから走った距離。帯を跨ぐと 0 に戻る。揺れがこれを位相に使う</summary>
         public float Travelled { get; private set; }
@@ -87,6 +99,20 @@ namespace HalfAware
 
         readonly RoadShake bump = new RoadShake();
 
+        /// <summary>エンジンの震え。路面の揺れとは位相の元が違うので別に持つ</summary>
+        readonly RoadShake hum = new RoadShake();
+
+        /// <summary>道と沿道と対向車の入れ物の、組み立てた時の位置と向き</summary>
+        struct Rest
+        {
+            public Transform at;
+            public Vector3 position;
+            public Quaternion rotation;
+        }
+
+        /// <summary>左右へ動かす入れ物。最初に並べる時に拾う</summary>
+        Rest[] rests;
+
         /// <summary>止まったままの震えの位相。時間で進める。走っているあいだは触らない</summary>
         float idlePhase;
 
@@ -102,12 +128,9 @@ namespace HalfAware
                 Travelled += Speed * Time.deltaTime;
                 Place();
             }
-            else if (Idling > 0f)
-            {
-                // **位相を時間で進める。** RoadShake は走った距離を位相に使うが、
-                // 止まっているあいだ距離は進まない。そのまま渡すと震えが凍りつく
-                idlePhase += idleRate * Time.deltaTime;
-            }
+            // **位相を時間で進める。** RoadShake は走った距離を位相に使うが、
+            // 止まっているあいだ距離は進まない。そのまま渡すと震えが凍りつく
+            if (Idling > 0f) idlePhase += idleRate * Time.deltaTime;
             Shake();
         }
 
@@ -123,9 +146,9 @@ namespace HalfAware
         void Shake()
         {
             if (player == null) return;
-            if (Rolling) bump.Tick(Travelled, Rough, shake, shakeRate);
-            else bump.Tick(idlePhase, Idling, shake, shakeRate);
-            player.EyeOffset = bump.Offset;
+            bump.Tick(Travelled, Rolling ? Rough : 0f, shake, shakeRate);
+            hum.Tick(idlePhase, Idling, shake, shakeRate);
+            player.EyeOffset = bump.Offset + hum.Offset + Lean;
         }
 
         /// <summary>今の走行距離で、道と沿道と対向車を並べ直す</summary>
@@ -145,6 +168,42 @@ namespace HalfAware
                 var m = rushing.childCount;
                 for (var i = 0; i < m; i++) Slide(rushing.GetChild(i), i, m, Travelled * oncomingRate);
             }
+            Veer();
+        }
+
+        /// <summary>
+        /// 車が左右へ動いた量と向きの分だけ、道と沿道と対向車の入れ物を逆へ動かす。
+        /// 入れ物は帯ごとに分かれているので、伏せてある帯の物も同じ形にしておく。出した時に前の帯の形が残らない
+        /// </summary>
+        void Veer()
+        {
+            if (rests == null) rests = Rests();
+            var turn = Quaternion.Euler(0f, -Heading, 0f);
+            var shift = Vector3.left * Lateral;
+            for (var i = 0; i < rests.Length; i++)
+            {
+                var rest = rests[i];
+                if (rest.at == null) continue;
+                rest.at.localPosition = turn * (rest.position + shift);
+                rest.at.localRotation = turn * rest.rotation;
+            }
+        }
+
+        /// <summary>道の入れ物（タイルの親）と帯ごとの沿道と対向車の入れ物を、今の位置と向きと一緒に拾う</summary>
+        Rest[] Rests()
+        {
+            var found = new System.Collections.Generic.List<Rest>();
+            if (tiles.Length > 0 && tiles[0] != null) Keep(found, tiles[0].parent);
+            for (var i = 0; i < roadsides.Length; i++) Keep(found, roadsides[i]);
+            for (var i = 0; i < oncoming.Length; i++) Keep(found, oncoming[i]);
+            return found.ToArray();
+        }
+
+        /// <summary>この物自身（道と沿道を流す側の根）は動かさない。車も一緒に動いてしまう</summary>
+        void Keep(System.Collections.Generic.List<Rest> found, Transform at)
+        {
+            if (at == null || at == transform) return;
+            found.Add(new Rest { at = at, position = at.localPosition, rotation = at.localRotation });
         }
 
         /// <summary>

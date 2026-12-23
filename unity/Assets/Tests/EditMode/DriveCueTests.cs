@@ -3,18 +3,28 @@ using UnityEngine;
 
 namespace HalfAware.Tests
 {
-    /// <summary>場面8のガレージの空気の音。素材のアセットと鳴らす音源の作り</summary>
-    public class GarageAirTests
+    /// <summary>場面8がシーンのファイルに入れずに Resources から読む音。ガレージの空気の音と、窓を開けた時に吸う息</summary>
+    public class DriveCueTests
     {
         [Test]
         public void TheAssetHoldsTheRoomToneAndIsQuieterThanTheRoom()
         {
-            var tone = Resources.Load<GarageAir>(GarageAir.Path);
+            var tone = SoundCue.Load(DriveSound.AirCue);
             Assert.IsNotNull(tone, "Resources/GarageAir.asset が無い");
             Assert.IsNotNull(tone.clip, "素材が繋がっていない");
             Assert.AreEqual("RoomTone", tone.clip.name);
             Assert.Greater(tone.volume, 0f);
             Assert.Less(tone.volume, RoomTone.DefaultVolume, "自室の空気の音より小さい");
+        }
+
+        [Test]
+        public void TheInhaleIsTheBreathOfTheGardenMemory()
+        {
+            var cue = SoundCue.Load(DriveSound.InhaleCue);
+            Assert.IsNotNull(cue, "Resources/DriveInhale.asset が無い");
+            Assert.IsNotNull(cue.clip, "素材が繋がっていない");
+            Assert.AreEqual("GardenInhale", cue.clip.name, "場面6の記憶の頭の息と同じ素材");
+            Assert.Greater(cue.volume, 0f);
         }
 
         [Test]
@@ -29,7 +39,7 @@ namespace HalfAware.Tests
                 var sources = go.GetComponentsInChildren<AudioSource>(true);
                 Assert.AreEqual(1, sources.Length);
                 var air = sources[0];
-                var tone = Resources.Load<GarageAir>(GarageAir.Path);
+                var tone = SoundCue.Load(DriveSound.AirCue);
                 Assert.AreNotSame(go, air.gameObject, "走行音のこもりの蓋が掛からないように別の物に作る");
                 Assert.AreSame(tone.clip, air.clip);
                 Assert.IsTrue(air.loop);
