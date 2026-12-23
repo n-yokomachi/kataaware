@@ -227,6 +227,18 @@ namespace HalfAware
         }
 
         /// <summary>
+        /// layerを暗転の層のすぐ上に入れる。暗転の黒に沈まない絵を重ねる時に使う。
+        /// 暗転の層がこのCanvasの直下に無ければ並びの最後に入れる
+        /// </summary>
+        public void OverFade(RectTransform layer)
+        {
+            if (layer == null) return;
+            layer.SetParent(transform, false);
+            if (fadeLayer != null && fadeLayer.transform.parent == transform)
+                layer.SetSiblingIndex(fadeLayer.transform.GetSiblingIndex() + 1);
+        }
+
+        /// <summary>
         /// 画面の実寸を拡大率で割って丸めるので、キャンバスは画面より 1 ピクセルほど
         /// 小さくなることがある。幕をぴったり張ると端に地が覗くので、少し外へはみ出させる
         /// </summary>
