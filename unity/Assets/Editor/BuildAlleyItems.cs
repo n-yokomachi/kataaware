@@ -199,8 +199,8 @@ namespace HalfAware.EditorTools
             {
                 var who = RocketboxMob.Buyers[i];
                 // 卓を浅くしたので、前端は露店の中心から 0.80 m、体が入るのは 1.12 m から。
-                // 露店の看板（SignMemories、下の縁 1.77 m）が 1.12 m の所に下がっていて、縁に寄って 1.18 m に立たせると
-                // 背の高い A と B（頭のてっぺん 1.80〜1.82 m）の頭を板が切った。板から顔まで空くよう 1.30 m に立たせる
+                // 露店の看板（SignMemories、下の縁 1.90 m）が 1.12 m の所に下がっているので、
+                // 板から顔まで空くよう 1.30 m に立たせる
                 var spot = at + front * 1.30f + spin * new Vector3(sway[i], 0f, 0f);
                 spot.y = Ground(spot);
                 var side = BuyerSide(i);
