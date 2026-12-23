@@ -430,6 +430,8 @@ namespace HalfAware
 
             if (body != null) body.Apply(entry);
             RowShade.Under(caption);
+            // この場面はどの記憶も他人の頭の中なので台詞を記憶の中の窓で出す。再生せずに撮る道具もここを通る
+            if (hud != null) hud.SetMemory(true);
             // コンソールの頭の行は「潜行中」と、この記憶の日時と場所
             ImplantConsole.SetPlace(ConsolePlace.Dive(entry.row, entry.place));
             Wear();
