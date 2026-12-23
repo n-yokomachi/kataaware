@@ -198,11 +198,9 @@ namespace HalfAware
         [SerializeField] float alignRate = 6f;
         [Tooltip("道に対する車の向きの上限。度")]
         [SerializeField] float swingLimit = 7f;
-        [Tooltip("轍のある道の中心。m。帯の頭の車の位置から右へ測る。車は舗装の左車線の位置（BuildDrive.LaneOffset）から始まる")]
+        [Tooltip("轍のある道の中心。m。舗装の左車線の位置（BuildDrive.LaneOffset）から右へ測る。手動で運転する帯はここから走り出す")]
         [SerializeField] float trackCentre = 1.75f;
-        [Tooltip("道の中心から、揺れが増えずに走れる幅。m。片側の値。帯の頭の位置はこの内側にある")]
-        [SerializeField] float trackHalf = 1.9f;
-        [Tooltip("その外の、揺れながら走れる幅。m。この先は麦の列")]
+        [Tooltip("車体が轍のある道からはみ出した後に揺れながら走れる幅。m。この先は麦の列")]
         [SerializeField] float trackVerge = 0.5f;
         [Tooltip("加速と減速で目が上下に傾く量。1m/s²あたりの度。ブレーキで前へ傾く")]
         [SerializeField] float surgeTilt = 0.15f;
@@ -286,6 +284,13 @@ namespace HalfAware
         float nap = -1f;
         /// <summary>大きく息を吸う時刻（Time.time）。予定が無い間は負の値</summary>
         float inhaleAt = -1f;
+
+        /// <summary>轍のある道の幅。m。組み立て（BuildDrive.DirtHalf）の2倍</summary>
+        public const float TrackWide = 4.6f;
+        /// <summary>車の幅。m。組み立て（BuildDrive.BodyHalf）の2倍</summary>
+        public const float CarWide = 1.94f;
+        /// <summary>轍のある道の中心から左右へ動ける幅。m。ここまでは車体が道の中にある。この外では車体がはみ出して揺れが増える</summary>
+        public const float TrackHalf = (TrackWide - CarWide) * 0.5f;
 
         /// <summary>手動で運転する帯の操作の案内。調べる対象を見ていない間に出す</summary>
         public const string DriveHint = "W　アクセル　　S　ブレーキ　　A/D　ハンドル";
@@ -694,7 +699,7 @@ namespace HalfAware
                 align = alignRate,
                 swing = swingLimit,
                 centre = trackCentre,
-                half = trackHalf,
+                half = TrackHalf,
                 verge = trackVerge,
             };
         }
@@ -1187,9 +1192,10 @@ namespace HalfAware
             world.Speed = At(which).speed;
             world.Cruise = At(which).speed;
             world.Rough = At(which).rough;
-            // 車は帯の速さで道の頭の位置を真っ直ぐ走っている所から始める。前の帯で左右へ動いた分や傾きは残さない
-            manual.Reset(At(which).speed);
-            world.Lateral = 0f;
+            // 車は帯の速さで真っ直ぐ走っている所から始める。前の帯で左右へ動いた分や傾きは残さない。
+            // 手動で運転する帯は轍のある道の真ん中から始める。左右のどちらへも同じだけ動ける
+            manual.Reset(At(which).speed, Driven(which) ? trackCentre : 0f);
+            world.Lateral = manual.Lateral;
             world.Heading = 0f;
             world.Lean = Vector3.zero;
             world.Idling = 0f;
