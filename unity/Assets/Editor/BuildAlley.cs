@@ -1840,6 +1840,8 @@ namespace HalfAware.EditorTools
             m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
             m.SetFloat("_ZWrite", 0f);
             m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            // 描く順は _QueueOffset にも入れる。0 のままだと、URP のマテリアルの見直し（取り込みのたびに走る）が 3000 へ戻す
+            m.SetFloat("_QueueOffset", -50f);
             m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent - 50;
             EditorUtility.SetDirty(m);
             return m;
