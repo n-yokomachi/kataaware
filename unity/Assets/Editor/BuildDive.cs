@@ -86,6 +86,11 @@ namespace HalfAware.EditorTools
             Panel(root);
             Wire(root, roster, places, takes);
             Register();
+            // 光の筋・線路脇の灯り・映り込み（BuildDiveLight.cs）。空の並びが決まってから撮る
+            DiveAir(places);
+            var train = places.Find(DiveIds.Train);
+            if (train != null) TrainPass(train);
+            ShootDiveMirrors(root);
 
             var scene = EditorSceneManager.GetActiveScene();
             EditorSceneManager.MarkSceneDirty(scene);

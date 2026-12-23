@@ -41,12 +41,17 @@ namespace HalfAware
 
         MaterialPropertyBlock block;
         float at;
+        float laps;
         float age;
+
+        /// <summary>流れ始めてからの送りの合計。帯の一周が 1。帯の絵と一緒に動かす物（<see cref="TrackLamps"/>）が読む</summary>
+        public float Run { get { return laps + at; } }
 
         void OnEnable()
         {
             // 記憶ごとに場所を起こし直すので、前の記憶の続きから流れ出さないように頭へ戻す
             at = 0f;
+            laps = 0f;
             age = 0f;
             Paint();
         }
@@ -57,7 +62,9 @@ namespace HalfAware
             var pace = 1f + Mathf.Sin(age / Mathf.Max(0.01f, swaySpan) * Mathf.PI * 2f) * sway;
             at += speed * pace * Time.deltaTime;
             // 送り続けると桁が落ちて絵が跳ねる。帯は横に繋がるので、1 で頭へ戻しても切れ目は出ない
-            at -= Mathf.Floor(at);
+            var lap = Mathf.Floor(at);
+            at -= lap;
+            laps += lap;
             Paint();
         }
 
