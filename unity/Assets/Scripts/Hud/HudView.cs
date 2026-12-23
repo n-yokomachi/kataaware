@@ -215,6 +215,18 @@ namespace HalfAware
         }
 
         /// <summary>
+        /// 角の白い膜を持たない場面に膜を作る（<see cref="ScreenHaze.Make"/>）。既にあれば何もしない。
+        /// 並びの先頭に入れるので字幕と案内と暗転の層は膜の上に出る
+        /// </summary>
+        public void NeedHaze()
+        {
+            if (hazeLayer != null) return;
+            hazeLayer = ScreenHaze.Make(transform);
+            hazeLayer.transform.SetAsFirstSibling();
+            hazeLayer.gameObject.SetActive(false);
+        }
+
+        /// <summary>
         /// 画面の実寸を拡大率で割って丸めるので、キャンバスは画面より 1 ピクセルほど
         /// 小さくなることがある。幕をぴったり張ると端に地が覗くので、少し外へはみ出させる
         /// </summary>
@@ -532,7 +544,7 @@ namespace HalfAware
         /// <summary>縦の筋の太さ。基準 1280×720 の px</summary>
         const float TearSeam = 6f;
 
-        static void Stretch(RectTransform rt, float overscan)
+        internal static void Stretch(RectTransform rt, float overscan)
         {
             rt.anchorMin = Vector2.zero;
             rt.anchorMax = Vector2.one;
