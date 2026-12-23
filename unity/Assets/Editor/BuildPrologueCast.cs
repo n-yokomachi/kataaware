@@ -22,7 +22,7 @@ namespace HalfAware.EditorTools
         static readonly Color Yellow = new Color(0.93f, 0.62f, 0.12f), Blue = new Color(0.20f, 0.38f, 0.68f);
 
         const string Mother = "Female_Adult_05";
-        const int Idle = 0, Walk = 1, Run = 2;
+        const int Idle = 0, Walk = 1;
 
         /// <summary>置いた体</summary>
         sealed class Body
@@ -107,6 +107,7 @@ namespace HalfAware.EditorTools
         static Body Crowd(string model)
         {
             var rig = BuildAlleyCrowd.Evacuee(company, model, Generated, Materials, People);
+            AddMocap(rig, model.Contains("Female"));
             Napes(rig);
             return new Body { root = rig.body.parent.gameObject, rig = rig, skins = rig.body.GetComponentsInChildren<SkinnedMeshRenderer>(true) };
         }
@@ -134,6 +135,7 @@ namespace HalfAware.EditorTools
             }
             var rig = BuildAlleyCrowd.Measure(root, her, an, new[] { SkinPoint.BodyOf(her.transform) }, true);
             rig.mirrored = sister;
+            AddMocap(rig, true);
             her.name = sister ? "SisterFigure" : "MyFigure";
             if (!sister) PlaceProtagonist.SplitHead(her);
             return new Body { root = root.gameObject, rig = rig, skins = her.GetComponentsInChildren<SkinnedMeshRenderer>(true) };
@@ -574,13 +576,19 @@ namespace HalfAware.EditorTools
             var others = new[] { "Female_Adult_09", "Male_Adult_02", "Business_Female_03" };
             for (var i = 0; i < others.Length; i++)
             {
-                var b = Stander(c, others[i], i == 0 ? -0.95f : i == 1 ? 0.95f : 0.35f, i == 2 ? 4.1f : 2.4f + i * 0.3f, i == 0 ? 20f : -16f, i * 0.3f);
-                Do(b, A(StagedActor.Kind.Lean, 0.1f, 0.6f, V(0f, i == 2 ? 18f : 34f, i * 8f)));
-                // 一人は膝をつかず、立ったまま震える
-                if (i < 2) Do(b, A(StagedActor.Kind.Kneel, 0.3f + i * 0.2f, 0.55f));
+                if (i == 2)
+                {
+                    // 奥の一人は、止まってうなじへ手が上がり、前へ折れるまでを録画のまま流す
+                    var yaw = -16f;
+                    Recorded(c, others[i], "nape", V(0.35f, 0f, 4.1f) - Ahead(yaw) * 1.28f, yaw, 1.3f);
+                    continue;
+                }
+                var b = Stander(c, others[i], i == 0 ? -0.95f : 0.95f, 2.4f + i * 0.3f, i == 0 ? 20f : -16f, i * 0.3f);
+                Do(b, A(StagedActor.Kind.Lean, 0.1f, 0.6f, V(0f, 34f, i * 8f)));
+                Do(b, A(StagedActor.Kind.Kneel, 0.3f + i * 0.2f, 0.55f));
                 Do(b, A(StagedActor.Kind.Nape, -0.5f, 0.2f, default(Vector3), 1f, 0f, 0f, i == 0));
                 Do(b, A(StagedActor.Kind.Nape, 0.2f, 0.3f, default(Vector3), 1f, 0f, 0f, i != 0));
-                Do(b, A(StagedActor.Kind.Tremble, -1f, 0.1f, V(i == 2 ? 3f : 2f, 0f, 0f)));
+                Do(b, A(StagedActor.Kind.Tremble, -1f, 0.1f, V(2f, 0f, 0f)));
                 b.Script.grounded = true;
             }
             foreach (var x in c.cast)
@@ -648,8 +656,10 @@ namespace HalfAware.EditorTools
         /// <summary>逃げる人。走りに前のめりと、うしろの雲や連れへの目を重ねる</summary>
         static StagedActor Runner(Cut c, string model, float phase, float speed, Vector3[] points, float lean = 12f)
         {
-            var a = Role(c, model, points, 0f, new[] { P(0f, speed) }, S(Run, phase));
-            Do(a, A(StagedActor.Kind.Lean, -1f, 0f, V((phase - 0.5f) * 8f, lean, 0f)));
+            var a = Role(c, model, points, 0f, new[] { P(0f, speed) });
+            a.Script.steps = new[] { S(Gait(a.Model, speed, Mathf.Repeat(phase * 7.3f, 1f)), phase) };
+            // 録画の走りがもう前へ傾いているので、重ねる傾きは半分にする
+            Do(a, A(StagedActor.Kind.Lean, -1f, 0f, V((phase - 0.5f) * 8f, lean * 0.5f, 0f)));
             Burnt(a, -9f, 1f);
             return a;
         }
@@ -664,7 +674,8 @@ namespace HalfAware.EditorTools
             var c = Begin(root, PrologueCut.Stopped, V(0f, 0f, 3f), s.street, s.powerOff, s.signs, s.adOff);
             // 膝のつき方と秒は人ごとに変える
             Kneeler(c, "Business_Female_02", -1.5f, 4.6f, 150f);
-            Kneeler(c, "Male_Adult_08", 2.1f, 5.6f, 230f, 0.8f);
+            // 歩いて来て、うなじを押さえたまま後ろへ倒れる人。倒れて動かなくなるまで録画のまま流す
+            Burnt(Recorded(c, "Male_Adult_08", "back", V(1.5f, 0f, 6.9f), 200f, 0.6f), 0.35f, 7f);
             Kneeler(c, "Business_Male_07", -3f, 7.4f, 60f, 2.0f);
             Sufferer(c, "Business_Female_01", 0.6f, 7.4f, 190f);
             Lying(c, "Male_Adult_13", -0.75f, 3.4f, 70f, false);
@@ -686,7 +697,7 @@ namespace HalfAware.EditorTools
             // 終わりに目の前を横切って、画を体で埋める
             var close = Runner(c, "Male_Adult_01", 0.8f, 3.6f, new[] { V(2.6f, 0f, 2.9f), V(-0.6f, 0f, 2.35f), V(-5f, 0f, 2.0f) });
             close.Script.pace = new[] { P(0f, 0f), P(2.4f, 0f), P(2.6f, 3.6f) };
-            close.Script.steps = new[] { S(Idle, 0.2f), S(Run, 0.8f, 2.35f, 0.2f) };
+            close.Script.steps = new[] { S(Idle, 0.2f), S(Gait(close.Model, 3.6f, 0.5f), 0.8f, 2.35f, 0.2f) };
             Park(c, "Bus", "Bus", 0xb81c1c, false, V(-1.2f, 0f, 14.5f), -48f);
             var cab = Park(c, "Cab", "Cab", 0x16181d, true, V(2.6f, 0f, 23f), 178f);
             Slide(c, cab, V(2.4f, 0f, 10.6f), 112f, 1.2f, 1.0f, true);
@@ -741,12 +752,18 @@ namespace HalfAware.EditorTools
                 var from = V(w.x, 0f, trips ? 8.6f : pass + w.w * w.z);
                 var to = V(w.y, 0f, pass);
                 var lean = i == 7 ? 20f : 9f + r * 8f;
+                if (i == 0)
+                {
+                    // 目の前で肩が当たり、よろけて走り抜ける。当たる 1.0 秒の時に目の 0.7 m 先にいるよう、始めの所を決める
+                    Burnt(Recorded(c, who[i], "shoveRun", V(-0.25f, 0f, 1.7f), 180f, 0f), -9f, 1f);
+                    continue;
+                }
                 var a = Runner(c, who[i], r, w.w, new[] { from, Vector3.Lerp(from, to, 0.5f) + V((r - 0.5f) * 0.4f, 0f, 0f), to, to + V(w.y * 0.3f, 0f, -8f) }, lean);
                 if (i == 7) Do(a, A(StagedActor.Kind.Shield, -1f, 0f, default(Vector3), 0.6f));
                 else if (i == 3) Do(a, A(StagedActor.Kind.Nape, -1f, 0f));
                 else if (i == 1 || i == 6 || i == 9 || i == 13 || i == 16) Back(a, 0.2f + r * 1.4f, 0.7f, cloud);
                 // 主人公や隣の人と肩が当たってよろける
-                if (i == 0 || i == 4 || i == 8) Do(a, A(StagedActor.Kind.Lean, w.z - 0.05f, 0.12f, V(w.y < 0f ? -12f : 12f, 4f, w.y < 0f ? 18f : -18f), 1f, 0.1f, 0.35f));
+                if (i == 4 || i == 8) Do(a, A(StagedActor.Kind.Lean, w.z - 0.05f, 0.12f, V(w.y < 0f ? -12f : 12f, 4f, w.y < 0f ? 18f : -18f), 1f, 0.1f, 0.35f));
                 if (!trips) continue;
                 // つまずいて、膝と両手をつく
                 a.Script.pace = new[] { P(0f, w.w), P(1.75f, w.w), P(2.35f, 0.2f), P(2.5f, 0f) };
@@ -760,7 +777,9 @@ namespace HalfAware.EditorTools
             Back(down, 0.6f, 1.2f, cloud);
             // 膝をついた連れの所で止まり、腕を引いてからまた走る
             var pull = Role(c, "Male_Adult_09", new[] { V(-1.2f, 0f, 8.2f), V(-0.95f, 0f, 4.2f), V(-0.8f, 0f, -8f) }, 0f,
-                new[] { P(0f, 3.4f), P(0.9f, 3.4f), P(1.3f, 0.2f), P(2.1f, 0.2f), P(2.5f, 3.6f) }, S(Run, 0.3f), S(Idle, 0f, 1.1f, 0.3f), S(Run, 0.5f, 2.05f, 0.3f));
+                new[] { P(0f, 3.4f), P(0.9f, 3.4f), P(1.3f, 0.2f), P(2.1f, 0.2f), P(2.5f, 3.6f) });
+            var haste = Gait(pull.Model, 3.5f, 0f);
+            pull.Script.steps = new[] { S(haste, 0.3f), S(Idle, 0f, 1.1f, 0.3f), S(haste, 0.5f, 2.05f, 0.3f) };
             Do(pull, A(StagedActor.Kind.Lean, -1f, 0f, V(0f, 10f, 0f)));
             Do(pull, A(StagedActor.Kind.Lean, 1.1f, 0.3f, V(16f, 24f, 0f), 1f, 0.6f, 0.4f));
             Do(pull, A(StagedActor.Kind.Watch, 0.9f, 0.3f, V(-1.5f, 0.9f, 3.6f), 1f, 0.9f, 0.3f));
@@ -908,7 +927,8 @@ namespace HalfAware.EditorTools
             var length = PrologueBeats.Length(PrologueCut.Refuge);
             Vector3 from = V(-2.2f, 0f, 15.5f), to = V(0f, 0f, 0.5f);
             var ahead = (to - from).normalized;
-            var me = Role(c, "Me", new[] { from, to }, 0f, new[] { P(0f, (to - from).magnitude / length) }, S(Run, 0.2f));
+            var me = Role(c, "Me", new[] { from, to }, 0f, new[] { P(0f, (to - from).magnitude / length) });
+            me.Script.steps = new[] { S(Gait(me.Model, (to - from).magnitude / length, 0f), 0.2f) };
             me.Script.smooth = true;
             // 走る腕は画面の下の縁へ交互に出る
             for (var i = 0; i < 12; i++)
@@ -1013,7 +1033,8 @@ namespace HalfAware.EditorTools
             me.Script.grounded = true;
             // 名を呼んで捜す姉妹。口の前で止まり、一度こちらを見るが、暗がりには気づかない
             var her = Role(c, "Sister", new[] { V(3.6f, 0f, 8.9f), V(0.0f, 0f, 8.7f), V(-6f, 0f, 9.2f) }, -90f,
-                new[] { P(0f, 2.3f), P(0.9f, 2.6f), P(1.5f, 0.15f), P(1.6f, 0f), P(3.0f, 0f), P(3.5f, 3.2f) }, S(Run, 0.1f), S(Idle, 0f, 1.2f, 0.4f), S(Run, 0.4f, 2.95f, 0.35f));
+                new[] { P(0f, 2.3f), P(0.9f, 2.6f), P(1.5f, 0.15f), P(1.6f, 0f), P(3.0f, 0f), P(3.5f, 3.2f) });
+            her.Script.steps = new[] { S(Clip(her.Model, "jog"), 0.1f), S(Idle, 0f, 1.2f, 0.4f), S(Clip(her.Model, "run"), 0.4f, 2.95f, 0.35f) };
             Do(her, A(StagedActor.Kind.Lean, -1f, 0f, V(0f, 8f, 0f), 1f, 2.2f, 0.4f));
             Do(her, A(StagedActor.Kind.Watch, 0.3f, 0.4f, V(-9f, 1.5f, 18f), 1f, 1.3f, 0.3f));
             Do(her, A(StagedActor.Kind.Lean, 2.2f, 0.3f, V(0f, 8f, -30f), 1f, 0.35f, 0.3f));
