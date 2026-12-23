@@ -24,8 +24,9 @@ namespace HalfAware.Tests
             Assert.That(order.IndexOf("Notice"), Is.GreaterThan(order.IndexOf("Rest")), "自室・気づきは小休止の後");
             Assert.That(order.IndexOf("Drive"), Is.GreaterThan(order.IndexOf("Notice")), "車内は自室・気づきの後");
             Assert.That(order.IndexOf("Village"), Is.GreaterThan(order.IndexOf("Drive")), "村は車内の後");
-            Assert.That(SceneMenu.Pick(SceneMenu.Count - 1), Is.EqualTo(SceneMenu.Reunion), "対面はエンディングの前");
-            Assert.That(SceneMenu.Pick(SceneMenu.Count), Is.EqualTo("Ending"), "終わりはエンディング");
+            Assert.That(SceneMenu.Pick(SceneMenu.Count - 2), Is.EqualTo(SceneMenu.Reunion), "対面はエンディングの前");
+            Assert.That(SceneMenu.Pick(SceneMenu.Count - 1), Is.EqualTo("Ending"), "物語の終わりはエンディング");
+            Assert.That(SceneMenu.Pick(SceneMenu.Count), Is.EqualTo(PrologueBeats.Scene), "冒頭の回想は番号をずらさないよう最後に並べる");
         }
 
         // 数字は鍵盤から直に読んでいて、読んでいるのは 1〜9 と 0（0 は 10 行目）。
