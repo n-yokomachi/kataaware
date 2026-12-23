@@ -194,8 +194,12 @@ namespace HalfAware
         [SerializeField] float bowDegrees = 5f;
         [Tooltip("表情を掛ける・外す秒")]
         [SerializeField] float moodSeconds = 0.6f;
-        [Tooltip("気づいた時の口の開き。度")]
+        [Tooltip("気づいた時の口の開き。度。手が口元を覆う間だけ")]
         [SerializeField] float noticeOpen = 6f;
+        [Tooltip("手を下ろして歩み寄る間の口の開き。度。唇がわずかに離れる程度")]
+        [SerializeField] float partOpen = 2f;
+        [Tooltip("歩み寄る間の口が閉じ始める隔たりと、閉じ切る隔たり。m")]
+        [SerializeField] float partFar = 3f, partNear = 2f;
         [Tooltip("頬に触れてから瞬くまでの秒")]
         [SerializeField] float touchBlink = 0.3f;
         [Tooltip("その瞬きで目を閉じているこまの数。普段の瞬きは 1")]
@@ -306,6 +310,8 @@ namespace HalfAware
         /// <summary>表情ごとの、いまの進み（0〜1）</summary>
         readonly float[] moods = new float[Moods];
         float lean;
+        /// <summary>名を呼ぶ口を除いた、いまの口の開き。度</summary>
+        float parted;
         /// <summary>頬に触れた後の瞬きを頼んだか</summary>
         bool blinked;
         int frame = -1;
@@ -659,6 +665,7 @@ namespace HalfAware
             frame = -1;
             System.Array.Clear(moods, 0, moods.Length);
             lean = 0f;
+            parted = 0f;
             blinked = false;
             cleared = false;
             stepLeft = stepStride * 0.5f;
@@ -1331,7 +1338,12 @@ namespace HalfAware
                 blinked = true;
                 twin.Blink(touchBlinkShut);
             }
-            var open = noticeOpen * Gaze.Ease(moods[NoticeMood]);
+            // 口が大きく開くのは手で隠れる間だけ。眉と瞼は歩み寄る間に少しずつ移るが、口は手を下ろすのに合わせて閉じる
+            var uncovered = beat == Beat.Door ? 0f : beat == Beat.Approach && lowerSeconds > 0f ? Gaze.Ease(Mathf.Clamp01(beatClock / lowerSeconds)) : 1f;
+            var part = beat == Beat.Approach ? PartAt(partOpen, partNear, partFar, Apart) : 0f;
+            var goal = Mathf.Max(noticeOpen * Gaze.Ease(moods[NoticeMood]) * (1f - uncovered), part);
+            parted = Mathf.MoveTowards(parted, goal, moodSeconds > 0f ? noticeOpen * 2f * dt / moodSeconds : noticeOpen);
+            var open = parted;
             if (beat == Beat.Words && MouthClock < mouthSeconds)
             {
                 // 二つの音（ロ・ーズ）。こまに刻んで開け閉めする
@@ -1340,6 +1352,12 @@ namespace HalfAware
             }
             twin.Mood(SpeakMood, calls ? open / Mathf.Max(0.1f, mouthOpen) : 0f);
             twin.Jaw(open);
+        }
+
+        /// <summary>歩み寄る間の口の開き（度）。隔たり apart が far より遠ければ open、near より近ければ閉じる</summary>
+        public static float PartAt(float open, float near, float far, float apart)
+        {
+            return open * Mathf.InverseLerp(near, far, apart);
         }
 
         /// <summary>片割れが歩いた長さで、一歩ごとに足音を鳴らす</summary>

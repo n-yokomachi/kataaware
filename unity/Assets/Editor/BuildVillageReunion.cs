@@ -416,15 +416,16 @@ namespace HalfAware.EditorTools
         /// 頬に触れる隔たりでは画面の 1 画素が約 3.9 mm なので、それより小さいずらしは画面で見えない。
         /// 眉の内のボーンは内の端より少し外を動かす。これを高く上げると眉が山の形に尖るので、真ん中のボーンを大きく上げて内の端を一番高くする。
         /// 口角だけを上げると口の端が跳ねて描いた笑いに見えるので、上唇と下唇の左右も上げる。
+        /// 名を呼ぶ所の眉は触れる所の 0.7 倍にする。同じ高さのままだと、笑いより悲しみが勝って見えた。
         /// 口を開ける間は上唇の真ん中を下げる。下げないと、上の歯が真ん中に一本だけ出て見えた
         /// </summary>
         static readonly Vector2[,] Faces =
         {
             { new Vector2(2.5f, 0f), Vector2.zero, Vector2.zero, new Vector2(-1f, 0f), Vector2.zero },
             { Vector2.zero, new Vector2(1f, 0f), new Vector2(1.6f, 0f), new Vector2(3f, 0f), Vector2.zero },
-            { new Vector2(5f, 0f), new Vector2(4f, -4f), new Vector2(4f, -4f), new Vector2(4f, -4f), Vector2.zero },
-            { new Vector2(5f, 0f), new Vector2(13f, 0f), new Vector2(13f, 0f), new Vector2(13f, 0f), Vector2.zero },
-            { new Vector2(4f, 0f), new Vector2(-4f, 0f), new Vector2(-4f, 0f), new Vector2(-4f, 0f), Vector2.zero },
+            { new Vector2(5f, 0f), new Vector2(4f, -4f), new Vector2(4f, -4f), new Vector2(2.8f, -2.8f), Vector2.zero },
+            { new Vector2(5f, 0f), new Vector2(13f, 0f), new Vector2(13f, 0f), new Vector2(9.1f, 0f), Vector2.zero },
+            { new Vector2(4f, 0f), new Vector2(-4f, 0f), new Vector2(-4f, 0f), new Vector2(-2.8f, 0f), Vector2.zero },
             { Vector2.zero, Vector2.zero, new Vector2(2.5f, 0f), new Vector2(4f, 1f), Vector2.zero },
             { Vector2.zero, Vector2.zero, new Vector2(4f, 1.5f), new Vector2(7.5f, 6f), Vector2.zero },
             { Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(3f, 2f), Vector2.zero },

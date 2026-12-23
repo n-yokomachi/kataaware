@@ -17,6 +17,14 @@ namespace HalfAware.Tests
         // ---- 場面の番号 ------------------------------------------------------------
 
         [Test]
+        public void TheMouthClosesBeforeTheTwinIsNear()
+        {
+            Assert.AreEqual(2f, ReunionDirector.PartAt(2f, 2f, 3f, 3.3f), 1e-4f, "手を下ろした所では唇がわずかに離れる");
+            Assert.AreEqual(1f, ReunionDirector.PartAt(2f, 2f, 3f, 2.5f), 1e-4f, "近づくほど閉じる");
+            Assert.AreEqual(0f, ReunionDirector.PartAt(2f, 2f, 3f, 1.9f), 1e-4f, "2 m より近くでは閉じている");
+        }
+
+        [Test]
         public void StageTenIsTheMorningVillage()
         {
             Assert.AreEqual("Village", StageMap.SceneOf(10));
