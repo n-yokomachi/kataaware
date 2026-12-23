@@ -155,6 +155,19 @@ namespace HalfAware.EditorTools
             tris.Add(i); tris.Add(i + 2); tris.Add(i + 3);
         }
 
+        /// <summary>溜めた面を by だけずらして into へ写す（車輪のように同じ形を並べる物）</summary>
+        public void CopyTo(Bank into, Vector3 by)
+        {
+            var start = into.verts.Count;
+            for (var i = 0; i < verts.Count; i++)
+            {
+                into.verts.Add(verts[i] + by);
+                into.uvs.Add(uvs[i]);
+                into.Root(verts[i] + by);
+            }
+            for (var i = 0; i < tris.Count; i++) into.tris.Add(start + tris[i]);
+        }
+
         void Root(Vector3 v)
         {
             if (!Rooted) return;
