@@ -326,8 +326,11 @@ namespace HalfAware
             motor.Play();
         }
 
+        /// <summary>ガレージの空気の音の <see cref="SoundCue"/> の名前</summary>
+        public const string AirCue = "GarageAir";
+
         /// <summary>
-        /// ガレージの空気の音（<see cref="GarageAir"/>）。on で鳴らし始めて off でその場で止める。
+        /// ガレージの空気の音（<see cref="AirCue"/>）。on で鳴らし始めて off でその場で止める。
         /// 音源はこの下に作る。走行音のこもりの蓋（AudioLowPassFilter）が掛からないように別の物にする
         /// </summary>
         public void Air(bool on)
@@ -339,7 +342,7 @@ namespace HalfAware
                 if (air != null) air.Stop();
                 return;
             }
-            var tone = Resources.Load<GarageAir>(GarageAir.Path);
+            var tone = SoundCue.Load(AirCue);
             if (tone == null || tone.clip == null) return;
             if (air == null)
             {
