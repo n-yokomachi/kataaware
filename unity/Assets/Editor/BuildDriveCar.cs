@@ -58,10 +58,42 @@ namespace HalfAware.EditorTools
             public readonly Bank Gap = new Bank { Texel = 1.0f };
             public readonly Bank Glass = new Bank { Texel = 0.8f };
             public readonly Bank Trim = new Bank { Texel = 1.2f };
+            public readonly Bank Pad = new Bank { Texel = 1.2f };
+            public readonly Bank Seat = new Bank { Texel = 1.2f };
             public readonly Bank Plate = new Bank { Texel = 2.4f };
 
             /// <summary>その側の面をドアへ載せるか。開かない側は車体に焼く</summary>
             public static bool Mine(float side) { return side * LeafSide > 0f; }
+        }
+
+        /// <summary>
+        /// 内装と荷の、素材ごとの入れ物。
+        ///
+        /// **面ごとに素材を分ける。** 前は計器盤も内張りも天井も床も trim 一つで、車内がどこも同じ灰色の筋に見えた。
+        /// 黒い当て・胡桃の板・生成りの布・ゴムの床に分けると、夜は街灯の当たり方の差で、朝は色の差で形が読める
+        /// </summary>
+        sealed class Inside
+        {
+            /// <summary>柔らかい黒の樹脂。計器盤・計器の塊・把手の頭・荷締めの帯</summary>
+            public readonly Bank Pad = new Bank { Texel = 1.2f };
+            /// <summary>胡桃の突板。物入れの蓋・操作盤・計器の下の板</summary>
+            public readonly Bank Wood = new Bank { Texel = 1.2f };
+            /// <summary>生成りの布。天井・柱・窓の上枠</summary>
+            public readonly Bank Cloth = new Bank { Texel = 1.2f };
+            /// <summary>ゴムの敷物。床と変速機の覆い</summary>
+            public readonly Bank Mat = new Bank { Texel = 1.2f };
+            public readonly Bank Crate = new Bank { Texel = 1.2f };
+            public readonly Bank Canvas = new Bank { Texel = 1.2f };
+
+            public void Emit(Transform car)
+            {
+                Pad.Emit(car, "CarPad", BuildDrive.Mat("CarPad"), false, Generated);
+                Wood.Emit(car, "CarWood", BuildDrive.Mat("CarWood"), false, Generated);
+                Cloth.Emit(car, "CarCloth", BuildDrive.Mat("CarCloth"), false, Generated);
+                Mat.Emit(car, "CarMat", BuildDrive.Mat("CarMat"), false, Generated);
+                Crate.Emit(car, "CarCrate", BuildDrive.Mat("CarCrate"), false, Generated);
+                Canvas.Emit(car, "CarCanvas", BuildDrive.Mat("CarCanvas"), false, Generated);
+            }
         }
 
         /// <summary>
@@ -89,6 +121,8 @@ namespace HalfAware.EditorTools
             leaf.Gap.Emit(slab, "DoorGap", Mat("CarGap"), false, Generated);
             leaf.Glass.Emit(slab, "DoorGlass", Mat("CarGlass"), false, Generated);
             leaf.Trim.Emit(slab, "DoorTrim", Mat("CarTrim"), false, Generated);
+            leaf.Pad.Emit(slab, "DoorPad", Mat("CarPad"), false, Generated);
+            leaf.Seat.Emit(slab, "DoorSeat", Mat("CarSeat"), false, Generated);
             // 鍍金。**塗った鉄（0.216）では足りない所にだけ使う。** 今は窓の回し把手だけ。
             // 運転席のドアには計器の裏の灯りが 0.62 m 先から斜めに届くだけで、
             // 実際に撮って測ると内張りが 0、塗った鉄の把手が 14 にしかならない。
@@ -145,13 +179,14 @@ namespace HalfAware.EditorTools
             var dials = new Bank { Texel = 1f };
             // 運転席のドア。開くので車体には焼かず、蝶番の子へ分けて出す
             var leaf = new Leaf();
+            var inside = new Inside();
 
             // 計器盤。天板は 1.28 で、目線より 0.27 下。この差がそのままボンネットの見える量になる。
             // 上げればボンネットが隠れ、下げれば計器盤が薄くなって乗用車に戻る
-            trim.Box(new Vector3(0f, 1.13f, 0.74f), new Vector3(1.72f, 0.30f, 0.46f));
-            Dash(trim, steel, gap);
+            inside.Pad.Box(new Vector3(0f, 1.13f, 0.74f), new Vector3(1.72f, 0.30f, 0.46f));
+            Dash(inside, steel, gap);
             // 英国なので右ハンドル。メーターは運転席の真上（LaneOffset と対）
-            Binnacle(trim, dials);
+            Binnacle(inside.Pad, dials);
             // メーターより 0.05 手前へ引く。前後を揃えると輪の向こう端が計器の面と擦れる
             Wheel(parent, steel);
             // 上を後ろへ倒す。屋根が前へ被さる向きにすると、外が見えなくなる。
@@ -160,11 +195,11 @@ namespace HalfAware.EditorTools
             // 上の縁は天井の板の中へ差し込む。背を縮めずに下げると、下の縁が計器盤から離れて隙間が開く
             glass.Box(GlassAt, GlassSize, GlassLean);
             // ドアの内張り。上端 1.30 を計器盤の天板と揃える。腰の線が左右と前で一本に通ると箱に見える
-            for (var s = 0; s < 2; s++) DoorCard(trim, steel, gap, s == 0 ? -1f : 1f, leaf);
-            Pillars(trim);
+            for (var s = 0; s < 2; s++) DoorCard(trim, inside.Pad, seat, steel, gap, s == 0 ? -1f : 1f, leaf);
+            Pillars(inside.Cloth);
             PassengerSeat(seat, steel);
             // 天井。目線との間を 0.33 取る。乗用車だったときの 0.31 より広い
-            trim.Box(new Vector3(0f, 1.91f, 0.10f), new Vector3(1.72f, 0.06f, 1.60f));
+            inside.Cloth.Box(new Vector3(0f, 1.91f, 0.10f), new Vector3(1.72f, 0.06f, 1.60f));
             glass.Box(new Vector3(0f, 1.83f, 0.74f), new Vector3(0.28f, 0.08f, 0.02f));
             // 助手席の上の吊り手。オフロード車の助手席には必ず付いている
             steel.Box(new Vector3(-0.80f, 1.812f, 0.30f), new Vector3(0.036f, 0.036f, 0.26f));
@@ -182,12 +217,13 @@ namespace HalfAware.EditorTools
             // 車内の後ろ半分。外装の後に呼ぶのは、消えたままの室内灯に lens の入れ物が要るため。
             // 足すのは客室の後ろ（CabBack）から後ろと、床と、座面だけで、
             // 運転席まわりの寸法には一指も触れない
-            Hold(trim, seat, steel, gap, body, lens);
+            Hold(trim, inside, seat, steel, gap, body, lens);
             // 調べられる物。判定点のところに、それと分かる形を置く。
             // 入れ物を分けて足すので、ここより上の寸法には一指も触れない
-            Fittings(parent, trim, steel, gap, lens, tail, leaf);
+            Fittings(parent, inside.Pad, steel, gap, lens, tail, leaf);
 
             trim.Emit(parent, "CarTrim", Mat("CarTrim"), false, Generated);
+            inside.Emit(parent);
             seat.Emit(parent, "CarSeat", Mat("CarSeat"), false, Generated);
             glass.Emit(parent, "CarGlass", PaneMat(), false, Generated);
             body.Emit(parent, "CarBody", Mat("CarBody"), false, Generated);
@@ -825,10 +861,11 @@ namespace HalfAware.EditorTools
             return m;
         }
 
-        static void Dash(Bank trim, Bank steel, Bank gap)
+        static void Dash(Inside inside, Bank steel, Bank gap)
         {
+            var pad = inside.Pad;
             // 天板の後ろの縁の玉縁。角のままだと、真上から見て一枚の板に潰れる
-            trim.Box(new Vector3(0f, 1.285f, DashFace + 0.050f), new Vector3(1.72f, 0.030f, 0.100f));
+            pad.Box(new Vector3(0f, 1.285f, DashFace + 0.050f), new Vector3(1.72f, 0.030f, 0.100f));
 
             // 天板の物置き。助手席の前。暗い底を浮かせて、四辺を縁で囲う
             const float trayX = -0.47f;
@@ -839,9 +876,9 @@ namespace HalfAware.EditorTools
             for (var i = 0; i < 2; i++)
             {
                 var d = i == 0 ? -1f : 1f;
-                trim.Box(new Vector3(trayX + d * (trayW * 0.5f + 0.015f), DashTop + 0.010f, trayZ),
+                pad.Box(new Vector3(trayX + d * (trayW * 0.5f + 0.015f), DashTop + 0.010f, trayZ),
                     new Vector3(0.030f, 0.020f, trayD + 0.060f));
-                trim.Box(new Vector3(trayX, DashTop + 0.010f, trayZ + d * (trayD * 0.5f + 0.015f)),
+                pad.Box(new Vector3(trayX, DashTop + 0.010f, trayZ + d * (trayD * 0.5f + 0.015f)),
                     new Vector3(trayW + 0.060f, 0.020f, 0.030f));
             }
 
@@ -852,7 +889,7 @@ namespace HalfAware.EditorTools
                 var x = i == 0 ? -0.50f : 0.26f;
                 gap.Box(new Vector3(x, DashTop + 0.003f, 0.895f), new Vector3(0.44f, 0.006f, 0.055f));
                 for (var k = 0; k < 4; k++)
-                    trim.Box(new Vector3(x - 0.165f + k * 0.110f, DashTop + 0.008f, 0.895f),
+                    pad.Box(new Vector3(x - 0.165f + k * 0.110f, DashTop + 0.008f, 0.895f),
                         new Vector3(0.022f, 0.016f, 0.065f));
             }
 
@@ -864,15 +901,15 @@ namespace HalfAware.EditorTools
                     new Vector3(0.050f, 0.075f, 0.050f));
 
             // 物入れの蓋。継ぎ目のぶん一回り小さく、掛け金を下に付ける
-            trim.Box(new Vector3(-0.47f, 1.135f, DashFace - 0.016f), new Vector3(0.52f, 0.210f, 0.032f));
+            inside.Wood.Box(new Vector3(-0.47f, 1.135f, DashFace - 0.016f), new Vector3(0.52f, 0.210f, 0.032f));
             steel.Box(new Vector3(-0.47f, 1.046f, DashFace - 0.030f), new Vector3(0.110f, 0.034f, 0.030f));
 
             // 吹き出し口。左右の端に一つずつ
-            Vent(trim, steel, gap, -0.695f, 1.165f, 0.200f, 0.115f);
-            Vent(trim, steel, gap, 0.695f, 1.165f, 0.200f, 0.115f);
+            Vent(pad, steel, gap, -0.695f, 1.165f, 0.200f, 0.115f);
+            Vent(pad, steel, gap, 0.695f, 1.165f, 0.200f, 0.115f);
 
             // 中央の操作盤。無線機の面と摘みと切り替え
-            trim.Box(new Vector3(-0.01f, 1.130f, DashFace - 0.022f), new Vector3(0.320f, 0.260f, 0.044f));
+            inside.Wood.Box(new Vector3(-0.01f, 1.130f, DashFace - 0.022f), new Vector3(0.320f, 0.260f, 0.044f));
             gap.Box(new Vector3(-0.01f, 1.196f, DashFace - 0.040f), new Vector3(0.250f, 0.075f, 0.020f));
             for (var i = 0; i < 2; i++)
                 steel.Box(new Vector3(-0.01f + (i == 0 ? -0.105f : 0.105f), 1.100f, DashFace - 0.056f),
@@ -880,6 +917,9 @@ namespace HalfAware.EditorTools
             for (var k = 0; k < 3; k++)
                 steel.Box(new Vector3(-0.09f + k * 0.080f, 1.030f, DashFace - 0.052f),
                     new Vector3(0.056f, 0.036f, 0.022f));
+
+            // 計器の下の板。物入れの蓋と操作盤と同じ突板を、運転席の側まで続ける。スイッチの座（0.016）より薄くして、座を上に残す
+            inside.Wood.Box(new Vector3(0.375f, 1.135f, DashFace - 0.002f), new Vector3(0.420f, 0.210f, 0.010f));
 
             // 運転席側のスイッチの列。暗い座に鉄の摘みが四つ並ぶ
             gap.Box(new Vector3(0.325f, 1.075f, DashFace - 0.008f), new Vector3(0.300f, 0.062f, 0.016f));
@@ -898,15 +938,15 @@ namespace HalfAware.EditorTools
         /// 吹き出し口ひとつ。奥の暗がりを面より手前へ出し、周りを枠で囲って、
         /// 手前に羽根を渡す。窪みそのものを掘る代わりに、暗い面と枠で窪んで見せている
         /// </summary>
-        static void Vent(Bank trim, Bank steel, Bank gap, float x, float y, float wide, float high)
+        static void Vent(Bank pad, Bank steel, Bank gap, float x, float y, float wide, float high)
         {
             gap.Box(new Vector3(x, y, DashFace - 0.008f), new Vector3(wide, high, 0.016f));
             for (var i = 0; i < 2; i++)
             {
                 var d = i == 0 ? -1f : 1f;
-                trim.Box(new Vector3(x + d * (wide * 0.5f + 0.012f), y, DashFace - 0.020f),
+                pad.Box(new Vector3(x + d * (wide * 0.5f + 0.012f), y, DashFace - 0.020f),
                     new Vector3(0.024f, high + 0.048f, 0.040f));
-                trim.Box(new Vector3(x, y + d * (high * 0.5f + 0.012f), DashFace - 0.020f),
+                pad.Box(new Vector3(x, y + d * (high * 0.5f + 0.012f), DashFace - 0.020f),
                     new Vector3(wide + 0.048f, 0.024f, 0.040f));
             }
             for (var k = 0; k < 3; k++)
@@ -930,9 +970,9 @@ namespace HalfAware.EditorTools
         /// 詰めても画面では 3 px しか変わらない（板を真横から見る格好になるので、
         /// 見かけの高さは奥行きではなく厚みと傾きで決まる）ので、丸ごと外した
         /// </summary>
-        static void Binnacle(Bank trim, Bank dials)
+        static void Binnacle(Bank pad, Bank dials)
         {
-            trim.Box(PodAt, new Vector3(0.560f, 0.140f, 0.160f), PodLean);
+            pad.Box(PodAt, new Vector3(0.560f, 0.140f, 0.160f), PodLean);
             Panel(dials, PodFace, DialWide, DialHigh, PodLean);
         }
 
@@ -982,13 +1022,15 @@ namespace HalfAware.EditorTools
         /// **運転席の側は開くドアへ載せる。** 内張りは外板と一緒に振れるもので、
         /// 車体に残すと、開いたドアの跡に内張りだけが宙に立つ
         /// </summary>
-        static void DoorCard(Bank trim, Bank steel, Bank gap, float side, Leaf leaf)
+        static void DoorCard(Bank trim, Bank pad, Bank seat, Bank steel, Bank gap, float side, Leaf leaf)
         {
-            if (Leaf.Mine(side)) { trim = leaf.Trim; steel = leaf.Steel; gap = leaf.Gap; }
+            if (Leaf.Mine(side)) { trim = leaf.Trim; pad = leaf.Pad; seat = leaf.Seat; steel = leaf.Steel; gap = leaf.Gap; }
             trim.Box(new Vector3(side * 0.86f, 1.02f, 0.10f), new Vector3(0.08f, 0.56f, 1.30f));
-            trim.Box(new Vector3(side * 0.858f, 1.325f, 0.115f), new Vector3(0.094f, 0.050f, 1.37f));
+            pad.Box(new Vector3(side * 0.858f, 1.325f, 0.115f), new Vector3(0.094f, 0.050f, 1.37f));
             // 内張りの継ぎ目。上下二枚に割る
             gap.Box(new Vector3(side * 0.816f, 1.055f, 0.10f), new Vector3(0.020f, 0.014f, 1.28f));
+            // 継ぎ目の上に、座席と同じ畝の革を一段だけ張り込む。引き手（内の面 0.779）より奥に収める
+            seat.Box(new Vector3(side * 0.817f, 1.130f, 0.04f), new Vector3(0.018f, 0.125f, 1.08f));
             // 引き手。腰の線のすぐ下に前後へ渡す
             steel.Box(new Vector3(side * 0.797f, 1.190f, 0.28f), new Vector3(0.036f, 0.038f, 0.200f));
             for (var i = 0; i < 2; i++)
@@ -1014,18 +1056,18 @@ namespace HalfAware.EditorTools
         /// 目の右 35 度に来て画面の端に映るが、それは実際の車でもそう見えるもので、
         /// 削っているのは道ではなく脇の抜けの方
         /// </summary>
-        static void Pillars(Bank trim)
+        static void Pillars(Bank cloth)
         {
             var rake = Quaternion.Euler(-10f, 0f, 0f);
             for (var s = 0; s < 2; s++)
             {
                 var side = s == 0 ? -1f : 1f;
                 // 前の柱。ガラスと同じ傾き。下は計器盤の角、上は天井の板へ差し込む
-                trim.Box(new Vector3(side * 0.865f, 1.585f, 0.905f), new Vector3(0.085f, 0.640f, 0.085f), rake);
+                cloth.Box(new Vector3(side * 0.865f, 1.585f, 0.905f), new Vector3(0.085f, 0.640f, 0.085f), rake);
                 // 後ろの柱。これが無いと、脇の窓が後ろへ抜けたまま終わる
-                trim.Box(new Vector3(side * 0.865f, 1.590f, -0.615f), new Vector3(0.085f, 0.620f, 0.140f));
+                cloth.Box(new Vector3(side * 0.865f, 1.590f, -0.615f), new Vector3(0.085f, 0.620f, 0.140f));
                 // 窓の上枠。柱と柱を天井の下で繋ぐ
-                trim.Box(new Vector3(side * 0.865f, 1.850f, 0.130f), new Vector3(0.085f, 0.075f, 1.400f));
+                cloth.Box(new Vector3(side * 0.865f, 1.850f, 0.130f), new Vector3(0.085f, 0.075f, 1.400f));
             }
         }
 
@@ -1077,13 +1119,13 @@ namespace HalfAware.EditorTools
         /// 後ろは扉の内面（-2.19）、前は客室の後ろの柱（-0.55）。
         /// 角の立った板と箱だけで組むのは外装と同じ
         /// </summary>
-        static void Hold(Bank trim, Bank seat, Bank steel, Bank gap, Bank body, Bank lens)
+        static void Hold(Bank trim, Inside inside, Bank seat, Bank steel, Bank gap, Bank body, Bank lens)
         {
-            FloorPan(trim, seat, steel, gap);
-            for (var s = 0; s < 2; s++) HoldSide(trim, seat, steel, body, s == 0 ? -1f : 1f);
-            Load(trim, seat, steel);
-            Lining(trim, steel, lens);
-            TailInside(trim, steel, gap);
+            FloorPan(inside, seat, steel, gap);
+            for (var s = 0; s < 2; s++) HoldSide(trim, inside, seat, steel, body, s == 0 ? -1f : 1f);
+            Load(trim, inside, steel);
+            Lining(trim, inside.Cloth, steel, lens);
+            TailInside(trim, inside, steel, gap);
         }
 
         /// <summary>
@@ -1095,10 +1137,10 @@ namespace HalfAware.EditorTools
         /// 変速と副変速の把手が二本そこから生えている。振り返ったとき、
         /// 座席と座席のあいだに最初に目へ入るのがこれになる
         /// </summary>
-        static void FloorPan(Bank trim, Bank seat, Bank steel, Bank gap)
+        static void FloorPan(Inside inside, Bank seat, Bank steel, Bank gap)
         {
             // 床板。前は計器盤の下（0.95）、後ろは扉の内張りの中（-2.22）まで
-            trim.Box(new Vector3(0f, HoldFloorY - 0.035f, -0.635f), new Vector3(1.88f, 0.070f, 3.17f));
+            inside.Mat.Box(new Vector3(0f, HoldFloorY - 0.035f, -0.635f), new Vector3(1.88f, 0.070f, 3.17f));
             // 荷を滑らせないための当て木。塗った鉄で五本。荷室の床に前後の向きが出る
             for (var k = -2; k <= 2; k++)
                 steel.Box(new Vector3(k * 0.26f, HoldFloorY + 0.007f, -1.42f),
@@ -1107,22 +1149,22 @@ namespace HalfAware.EditorTools
             gap.Box(new Vector3(0f, HoldFloorY + 0.004f, -0.62f), new Vector3(1.80f, 0.010f, 0.030f));
 
             // 変速機の覆い。天板は座面より少し低い
-            trim.Box(new Vector3(0f, 0.805f, 0.20f), new Vector3(0.34f, 0.26f, 1.50f));
+            inside.Mat.Box(new Vector3(0f, 0.805f, 0.20f), new Vector3(0.34f, 0.26f, 1.50f));
             steel.Box(new Vector3(0f, 0.940f, 0.20f), new Vector3(0.30f, 0.022f, 1.46f));
             // 把手の根の蛇腹
             gap.Box(new Vector3(0.02f, 0.952f, 0.16f), new Vector3(0.18f, 0.030f, 0.22f));
             // 変速の把手。倒れる向きに少しひねって立てる
             steel.Box(new Vector3(0.02f, 1.075f, 0.170f), new Vector3(0.034f, 0.280f, 0.034f),
                 Quaternion.Euler(-7f, 0f, -5f));
-            trim.Box(new Vector3(0.005f, 1.215f, 0.152f), new Vector3(0.080f, 0.080f, 0.080f));
+            inside.Pad.Box(new Vector3(0.005f, 1.215f, 0.152f), new Vector3(0.080f, 0.080f, 0.080f));
             // 副変速の把手。四輪駆動の車にはこれが二本目として付いている
             steel.Box(new Vector3(-0.10f, 1.035f, 0.095f), new Vector3(0.030f, 0.200f, 0.030f),
                 Quaternion.Euler(-5f, 0f, 7f));
-            trim.Box(new Vector3(-0.118f, 1.140f, 0.088f), new Vector3(0.064f, 0.064f, 0.064f));
+            inside.Pad.Box(new Vector3(-0.118f, 1.140f, 0.088f), new Vector3(0.064f, 0.064f, 0.064f));
             // 手制動。覆いの上を後ろへ寝かせる
             steel.Box(new Vector3(0.055f, 1.010f, -0.10f), new Vector3(0.030f, 0.036f, 0.340f),
                 Quaternion.Euler(22f, 0f, 0f));
-            trim.Box(new Vector3(0.055f, 1.078f, -0.238f), new Vector3(0.048f, 0.048f, 0.110f),
+            inside.Pad.Box(new Vector3(0.055f, 1.078f, -0.238f), new Vector3(0.048f, 0.048f, 0.110f),
                 Quaternion.Euler(22f, 0f, 0f));
 
             // 運転席の座面。
@@ -1179,7 +1221,7 @@ namespace HalfAware.EditorTools
         /// 側面へ立ててある。荷を積むときに畳む席なので、畳んだままなのが
         /// 「荷を積んで出てきた」ことの説明になる
         /// </summary>
-        static void HoldSide(Bank trim, Bank seat, Bank steel, Bank body, float side)
+        static void HoldSide(Bank trim, Inside inside, Bank seat, Bank steel, Bank body, float side)
         {
             // タイヤハウス。抜きの頂き（0.89）より上へ出して、車輪を覆い切る
             body.Box(new Vector3(side * 0.775f, 0.805f, AxleRearZ), new Vector3(0.320f, 0.290f, 1.020f));
@@ -1198,9 +1240,9 @@ namespace HalfAware.EditorTools
             // 窓の下枠。暗い内張りと窓のあいだに明るい線が一本通る
             steel.Box(new Vector3(side * 0.9025f, 1.355f, -1.37f), new Vector3(0.075f, 0.050f, 1.420f));
             // 窓の内枠。上枠と前後の縦枠
-            trim.Box(new Vector3(side * 0.9025f, 1.825f, -1.37f), new Vector3(0.075f, 0.050f, 1.420f));
-            trim.Box(new Vector3(side * 0.9025f, 1.590f, -0.745f), new Vector3(0.075f, 0.420f, 0.090f));
-            trim.Box(new Vector3(side * 0.9025f, 1.590f, -2.035f), new Vector3(0.075f, 0.420f, 0.090f));
+            inside.Cloth.Box(new Vector3(side * 0.9025f, 1.825f, -1.37f), new Vector3(0.075f, 0.050f, 1.420f));
+            inside.Cloth.Box(new Vector3(side * 0.9025f, 1.590f, -0.745f), new Vector3(0.075f, 0.420f, 0.090f));
+            inside.Cloth.Box(new Vector3(side * 0.9025f, 1.590f, -2.035f), new Vector3(0.075f, 0.420f, 0.090f));
 
             if (side > 0f)
             {
@@ -1225,8 +1267,8 @@ namespace HalfAware.EditorTools
                 for (var i = 0; i < 2; i++)
                 {
                     var z = AxleRearZ + (i == 0 ? -0.360f : 0.360f);
-                    trim.Box(new Vector3(-0.790f, 1.575f, z), new Vector3(0.190f, 0.028f, 0.050f));
-                    trim.Box(new Vector3(-0.655f, 1.455f, z), new Vector3(0.024f, 0.260f, 0.050f));
+                    inside.Pad.Box(new Vector3(-0.790f, 1.575f, z), new Vector3(0.190f, 0.028f, 0.050f));
+                    inside.Pad.Box(new Vector3(-0.655f, 1.455f, z), new Vector3(0.024f, 0.260f, 0.050f));
                 }
             }
         }
@@ -1239,35 +1281,35 @@ namespace HalfAware.EditorTools
         /// **一つだけ塗った鉄の物を混ぜる。** 暗い荷室で角がいちばん先に光るので、
         /// 荷が積んであること自体がそこで読める
         /// </summary>
-        static void Load(Bank trim, Bank seat, Bank steel)
+        static void Load(Bank trim, Inside inside, Bank steel)
         {
             var floor = HoldFloorY;
             // 奥は扉の内張りの面（-2.11）まで。手前は客室との境（-0.62）まで。
             // 左右はタイヤハウスの内の縁（|x| 0.615）まで
 
             // 木箱。奥の左に二つ積む。下の箱には鉄の箍を二本
-            seat.Box(new Vector3(-0.32f, floor + 0.220f, -1.875f), new Vector3(0.620f, 0.440f, 0.450f));
+            inside.Crate.Box(new Vector3(-0.32f, floor + 0.220f, -1.875f), new Vector3(0.620f, 0.440f, 0.450f));
             for (var i = 0; i < 2; i++)
                 steel.Box(new Vector3(-0.32f + (i == 0 ? -0.180f : 0.180f), floor + 0.220f, -1.875f),
                     new Vector3(0.030f, 0.455f, 0.465f));
-            trim.Box(new Vector3(-0.36f, floor + 0.545f, -1.900f), new Vector3(0.460f, 0.210f, 0.380f),
+            inside.Crate.Box(new Vector3(-0.36f, floor + 0.545f, -1.900f), new Vector3(0.460f, 0.210f, 0.380f),
                 Quaternion.Euler(0f, 9f, 0f));
 
             // 布を掛けた荷。中の塊の上へ、一回り大きい布を被せる
-            trim.Box(new Vector3(0.10f, floor + 0.190f, -1.30f), new Vector3(0.560f, 0.380f, 0.600f));
-            seat.Box(new Vector3(0.10f, floor + 0.205f, -1.30f), new Vector3(0.600f, 0.400f, 0.640f),
+            inside.Canvas.Box(new Vector3(0.10f, floor + 0.190f, -1.30f), new Vector3(0.560f, 0.380f, 0.600f));
+            inside.Canvas.Box(new Vector3(0.10f, floor + 0.205f, -1.30f), new Vector3(0.600f, 0.400f, 0.640f),
                 Quaternion.Euler(0f, 3f, 0f));
             // 布の皺。垂れたところが二本
             foreach (var at in new[] { -0.22f, 0.20f })
-                seat.Box(new Vector3(0.10f + at, floor + 0.190f, -1.30f), new Vector3(0.070f, 0.400f, 0.660f),
+                inside.Canvas.Box(new Vector3(0.10f + at, floor + 0.190f, -1.30f), new Vector3(0.070f, 0.400f, 0.660f),
                     Quaternion.Euler(0f, 0f, 3f));
 
             // 荷締めの帯。荷の上を跨いで、床まで下ろす
-            trim.Box(new Vector3(0.10f, floor + 0.415f, -1.30f), new Vector3(0.640f, 0.022f, 0.090f));
+            inside.Pad.Box(new Vector3(0.10f, floor + 0.415f, -1.30f), new Vector3(0.640f, 0.022f, 0.090f));
             for (var i = 0; i < 2; i++)
             {
                 var x = 0.10f + (i == 0 ? -0.315f : 0.315f);
-                trim.Box(new Vector3(x, floor + 0.210f, -1.30f), new Vector3(0.022f, 0.430f, 0.090f));
+                inside.Pad.Box(new Vector3(x, floor + 0.210f, -1.30f), new Vector3(0.022f, 0.430f, 0.090f));
                 steel.Box(new Vector3(x, floor + 0.030f, -1.30f), new Vector3(0.090f, 0.040f, 0.040f));
             }
             // 締め金。帯の上の一点だけ鉄
@@ -1301,7 +1343,7 @@ namespace HalfAware.EditorTools
         /// 荷室の天井は内から蓋を一枚しただけで、上を向くと継ぎ目の無い板だった。
         /// 骨を三本渡せば、そこが天井だと読めるようになる
         /// </summary>
-        static void Lining(Bank trim, Bank steel, Bank lens)
+        static void Lining(Bank trim, Bank cloth, Bank steel, Bank lens)
         {
             // 天井の骨。荷室の蓋（下面 1.88）へ 5 mm 差し込んで、面が並ばないようにする
             foreach (var z in new[] { -1.12f, -1.60f, -2.05f })
@@ -1318,7 +1360,7 @@ namespace HalfAware.EditorTools
             // 室内灯。**点けない。** 車内に足す灯りは計器の裏の一つだけという取り決めで
             // （<see cref="Car"/>）、ここに置くのは消えている灯りの笠だけ。
             // 淡い面が天井に一つあると、暗い荷室の奥行きがそこで測れる
-            trim.Box(new Vector3(-0.56f, 1.862f, -1.30f), new Vector3(0.200f, 0.045f, 0.150f));
+            cloth.Box(new Vector3(-0.56f, 1.862f, -1.30f), new Vector3(0.200f, 0.045f, 0.150f));
             lens.Box(new Vector3(-0.56f, 1.834f, -1.30f), new Vector3(0.150f, 0.022f, 0.105f));
 
             // 助手席の背もたれの裏の物入れ。振り返ると背の裏側が正面に来る
@@ -1335,7 +1377,7 @@ namespace HalfAware.EditorTools
         /// 掛け金は外の掛け金（x 0.860）と同じ側に置く。左右が食い違うと、
         /// 外から見たときと内から見たときで開く向きが逆になる
         /// </summary>
-        static void TailInside(Bank trim, Bank steel, Bank gap)
+        static void TailInside(Bank trim, Inside inside, Bank steel, Bank gap)
         {
             // 内張り。扉の板（-2.25〜-2.19）へ 2 mm 差し込む
             const float panel = -2.155f;
@@ -1345,9 +1387,9 @@ namespace HalfAware.EditorTools
             gap.Box(new Vector3(0f, 1.010f, face + 0.008f), new Vector3(1.700f, 0.018f, 0.020f));
             // 窓の内枠。扉の枠（厚み 0.06）の内側に合わせる
             trim.Box(new Vector3(0f, 1.355f, -2.160f), new Vector3(1.740f, 0.050f, 0.060f));
-            trim.Box(new Vector3(0f, 1.825f, -2.160f), new Vector3(1.740f, 0.050f, 0.060f));
+            inside.Cloth.Box(new Vector3(0f, 1.825f, -2.160f), new Vector3(1.740f, 0.050f, 0.060f));
             for (var s = 0; s < 2; s++)
-                trim.Box(new Vector3((s == 0 ? -1f : 1f) * 0.885f, 1.590f, -2.160f),
+                inside.Cloth.Box(new Vector3((s == 0 ? -1f : 1f) * 0.885f, 1.590f, -2.160f),
                     new Vector3(0.090f, 0.420f, 0.060f));
             // 引き手と掛け金
             steel.Box(new Vector3(0.700f, 1.120f, face + 0.030f), new Vector3(0.240f, 0.050f, 0.050f));
@@ -1357,7 +1399,7 @@ namespace HalfAware.EditorTools
             // 車載の工具。帯で扉へ留めてある。x は積んだ木箱（-0.63 まで）と
             // 蝶番の側の骨（-0.795 から）のあいだ
             steel.Box(new Vector3(-0.700f, 1.060f, face + 0.050f), new Vector3(0.110f, 0.380f, 0.090f));
-            trim.Box(new Vector3(-0.700f, 1.180f, face + 0.062f), new Vector3(0.150f, 0.030f, 0.115f));
+            inside.Pad.Box(new Vector3(-0.700f, 1.180f, face + 0.062f), new Vector3(0.150f, 0.030f, 0.115f));
         }
 
         /// <summary>
@@ -1432,7 +1474,7 @@ namespace HalfAware.EditorTools
         /// 1 ラジアンが 171 画素にしかならない。目から 0.9 m の助手席では 1 mm が 0.19 画素で、
         /// 5 mm を切る造作は明暗が混ざって消える。ここの寸法はどれもその物差しで決めてある
         /// </summary>
-        static void Fittings(Transform parent, Bank trim, Bank steel, Bank gap, Bank lens, Bank tail, Leaf leaf)
+        static void Fittings(Transform parent, Bank pad, Bank steel, Bank gap, Bank lens, Bank tail, Leaf leaf)
         {
             // 基板と端子と紙。どれも車体の素材の表（Tone）に無いので、ここで色を結ぶ
             var board = new Bank { Texel = 2.6f };
@@ -1444,9 +1486,9 @@ namespace HalfAware.EditorTools
 
             ChipBundle(board, gold, steel);
             LogCopy(paper, gap);
-            RearMirror(parent, trim, steel, gap);
+            RearMirror(parent, pad, steel, gap);
             RadioSet(steel, gap, paper, tail);
-            FuelDial(trim, gap, scale, pointer);
+            FuelDial(pad, gap, scale, pointer);
             Needle(parent, scale, DriveDirector.SpeedNeedleName, 74f);
             Needle(parent, scale, DriveDirector.RevNeedleName, 190f);
             CigarettePack(parent);
@@ -1632,12 +1674,12 @@ namespace HalfAware.EditorTools
         /// **印（0, 1.83, 0.66）を食わない。** 筐の手前の端は z 0.706 で、印の 0.046 奥にある。
         /// 高さは <see cref="CheckDrive"/> の SightLid（1.70）より上なので、道は削らない
         /// </summary>
-        static void RearMirror(Transform car, Bank trim, Bank steel, Bank gap)
+        static void RearMirror(Transform car, Bank pad, Bank steel, Bank gap)
         {
             var lean = Quaternion.Euler(-16f, 0f, 0f);
             var at = new Vector3(0f, 1.828f, 0.745f);
             // 筐。既にあるガラスの板をそのまま呑み込む大きさにする
-            trim.Box(at, new Vector3(0.320f, 0.105f, 0.045f), lean);
+            pad.Box(at, new Vector3(0.320f, 0.105f, 0.045f), lean);
             // 鏡面。筐より一回り小さく、縁が枠として残る
             var face = at + lean * new Vector3(0f, 0f, -0.0255f);
             gap.Box(face, new Vector3(0.286f, 0.082f, 0.008f), lean);
@@ -1645,7 +1687,7 @@ namespace HalfAware.EditorTools
             // 天井からの腕。風防の上端（y 1.900 / z 0.850）へ向けて後ろ上がりに渡す
             Limb(steel, new Vector3(0f, 1.866f, 0.774f), new Vector3(0f, 1.884f, 0.846f), 0.022f);
             // 風防に留めた座
-            trim.Box(new Vector3(0f, 1.886f, 0.856f), new Vector3(0.052f, 0.030f, 0.042f),
+            pad.Box(new Vector3(0f, 1.886f, 0.856f), new Vector3(0.052f, 0.030f, 0.042f),
                 Quaternion.Euler(-10f, 0f, 0f));
         }
 
@@ -1707,7 +1749,7 @@ namespace HalfAware.EditorTools
         ///
         /// **印（0.46, 1.42, 0.58）を食わない。** 枠の上端は 1.393 で、印の 27 mm 下に収まる
         /// </summary>
-        static void FuelDial(Bank trim, Bank gap, Bank scale, Bank pointer)
+        static void FuelDial(Bank pad, Bank gap, Bank scale, Bank pointer)
         {
             var lean = PodLean;
             var right = lean * Vector3.right;
@@ -1721,7 +1763,7 @@ namespace HalfAware.EditorTools
             // 地の面。絵に描いてある目盛りと針を消す
             Disc(gap, at + outward * 0.004f, outward, r - 0.001f, 8);
             // 枠の輪。隣の計器（絵の縁は x 0.4458 まで）へ 0.6 mm しか掛からない太さに収める
-            Hoop(trim, at + outward * 0.007f, outward, r + 0.002f, 0.014f, 0.008f, 10, 0f, 360f);
+            Hoop(pad, at + outward * 0.007f, outward, r + 0.002f, 0.014f, 0.008f, 10, 0f, 360f);
 
             // 目盛り。E から F までの 270 度を四つに割る。
             // 両端は字が兼ねるので引かない。重ねて置いたら字が潰れた
@@ -2323,7 +2365,7 @@ namespace HalfAware.EditorTools
         /// ハンドル。**輪・輻・芯・警笛の押しは車体に焼かず、回せるように別の物（<see cref="WheelHands.WheelName"/>）へ出す。**
         /// 原点は輪の真ん中（<see cref="WheelAt"/>）、ローカルの z は柱の軸。柱は回らないので車体の鉄（steel）に入れる。
         ///
-        /// **輪と輻を別の素材に分ける。** 輪は黒い樹脂、輻と芯は塗った鉄で、
+        /// **輪と輻を別の素材に分ける。** 輪は焦げ茶の革巻き、輻と芯は塗った鉄で、
         /// 地の明るさが 3 倍近く違う。夜の帯では明暗しか手掛かりが無く、
         /// 全部を同じ黒で塗ると、手前に大きく映っているはずのハンドルが丸ごと消える
         /// </summary>
@@ -2334,6 +2376,7 @@ namespace HalfAware.EditorTools
             turn.localRotation = Quaternion.Euler(WheelLean, 0f, 0f);
             var back = Quaternion.Inverse(turn.localRotation);
             var rim = new Bank { Texel = 1.2f };
+            var horn = new Bank { Texel = 1.2f };
             var hub = new Bank { Texel = 2.2f };
             foreach (var each in WheelParts(WheelAt, WheelOuter, WheelThick, WheelLean))
             {
@@ -2341,16 +2384,18 @@ namespace HalfAware.EditorTools
                 var part = each;
                 part.centre = back * (each.centre - WheelAt);
                 part.rotation = back * each.rotation;
-                var bank = part.rim ? rim : hub;
-                if (part.torus) Torus(bank, part);
-                else bank.Box(part.centre, part.size, part.rotation);
+                if (part.torus) Torus(rim, part);
+                else (part.rim ? horn : hub).Box(part.centre, part.size, part.rotation);
             }
-            rim.Emit(turn, "SteeringRim", Mat("CarTrim"), false, Generated);
+            rim.Emit(turn, "SteeringRim", Mat("CarRim"), false, Generated);
+            horn.Emit(turn, "SteeringHorn", Mat("CarPad"), false, Generated);
             hub.Emit(turn, "SteeringHub", Mat("CarSteel"), false, Generated);
         }
 
         /// <summary>輪の周りの割り数と、管の周りの割り数</summary>
         public const int RimSegments = 32, TubeSegments = 10;
+        /// <summary>輪の革の絵（1 枚 26 cm）を輪の周りで繰り返す数</summary>
+        const int RimWraps = 4;
 
         /// <summary>輪（管を円に曲げた形）を面で張る。管の断面は丸い</summary>
         static void Torus(Bank bank, WheelPart part)
@@ -2362,7 +2407,10 @@ namespace HalfAware.EditorTools
                     var b = TorusPoint(part, i + 1, j);
                     var c = TorusPoint(part, i + 1, j + 1);
                     var d = TorusPoint(part, i, j + 1);
-                    bank.Quad(a, d, c, b);
+                    // 絵は横が管の周り、縦が輪に沿う向き。升ごとに振り直すと、輪が同じ模様の節の並びに見える
+                    float u0 = j / (float)TubeSegments, u1 = (j + 1) / (float)TubeSegments;
+                    float v0 = i * RimWraps / (float)RimSegments, v1 = (i + 1) * RimWraps / (float)RimSegments;
+                    bank.Patch(a, d, c, b, new Vector2(u0, v0), new Vector2(u1, v0), new Vector2(u1, v1), new Vector2(u0, v1));
                 }
         }
 

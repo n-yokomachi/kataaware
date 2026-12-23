@@ -233,38 +233,142 @@ def save(im, name):
     print('%-24s %dx%d' % (os.path.basename(path), im.size[0], im.size[1]))
 
 
-# ---- 内装。計器盤・内張り・天井・ハンドルの輪 ---------------------------
+# ---- 内装 ---------------------------------------------------------------
+#
+# 車内は面ごとに素材を分ける。前は計器盤も内張りも天井もハンドルの輪も同じ灰色の樹脂の絵 1 枚で、
+# 5 画素おきの横の目が画面ではちょうど 5 画素の筋になり、どこを見ても畝のある布に見えた。
+# 1 枚が 0.83 m（Texel 1.2）なので、運転席の目からは絵の 1 画素がほぼ画面の 1 画素に当たる。
+# 規則正しい線は筋に見える。素材の目は粒の揺れで出し、線は縫い目や板の継ぎ目のように理由のある所だけに引く
 
-def trim():
+def leather(seed, lo, hi, grain, creases):
     """
-    艶の引けた黒い樹脂。型で押した梨地と、擦れて地の出た筋。
+    革と、革に似せた樹脂の地。細かいしぼの粒と、ゆるい擦れのむらと、向きの揃わない浅い皺。
 
-    **明るさの幅を広く取る。** 夜の帯では明暗しか手掛かりが無いので、
-    一様な黒で塗ると計器盤が板一枚に潰れる
+    grain はしぼの深さ（0〜1）、creases は皺の数
     """
     size = (SIZE, SIZE)
-    base = Image.blend(noise(size, 5501, 100, 156, 0.7), clouds(size, 1207, 5, 2.0), 0.5)
-    im = tint(size, base, (62, 60, 63), (122, 120, 125))
-    w = Wrap(im)
-    rng = random.Random(8821)
-    # 型の梨地。粗い横の目を薄く入れると、押し出した板に見える
-    for y in range(0, SIZE, 5):
-        w.line([(0, y), (SIZE, y)], fill=(150, 148, 156), width=1)
-        w.line([(0, y + 2), (SIZE, y + 2)], fill=(74, 72, 78), width=1)
-    im = Image.blend(im, tile_blur(im, 1.4), 0.7)
-    w = Wrap(im)
-    # 擦り傷。手の当たる所だけ地が出る
-    for _ in range(16):
+    # 明るさの大きなむら。手や腕の当たる所が磨かれて明るい
+    im = tint(size, spread(clouds(size, seed, 5, 5.0), 1.7), lo, hi)
+    # しぼ。大小の粒を重ねると、砂ではなく革の目に見える
+    im = shade(im, spread(noise(size, seed + 11, 40, 216, 0.9), 2.2), grain)
+    im = shade(im, spread(noise(size, seed + 23, 40, 216, 2.2), 3.2), grain * 0.8)
+    rng = random.Random(seed + 37)
+    crease = Image.new('L', size, 128)
+    w = Wrap(crease)
+    for _ in range(creases):
         x, y = rng.randrange(SIZE), rng.randrange(SIZE)
-        ln = rng.randint(10, 38)
-        a = rng.uniform(-0.35, 0.35)
-        w.line([(x, y), (x + ln * math.cos(a), y + ln * math.sin(a))],
-               fill=(126, 124, 128), width=1)
-    im = tile_blur(im, 0.45)
-    # 汚れの溜まりと、擦れて明るくなった所
-    im = shade(im, blot(size, 3301, 14, 30, 74, 9.0, -1), 0.55)
-    im = shade(im, blot(size, 4402, 9, 26, 46, 11.0, +1), 0.40)
-    return aim(im, (100, 99, 102))
+        a = rng.uniform(0, math.pi)
+        pts = [(x, y)]
+        for _ in range(rng.randint(3, 6)):
+            a += rng.uniform(-0.5, 0.5)
+            step = rng.uniform(5, 13)
+            pts.append((pts[-1][0] + step * math.cos(a), pts[-1][1] + step * math.sin(a)))
+        w.line(pts, fill=74, width=1)
+        w.line([(px + 1, py + 1) for px, py in pts], fill=164, width=1)
+    return shade(im, tile_blur(crease, 0.6), 0.34)
+
+
+def pad():
+    """計器盤の天板・計器の塊・窓の下の縁。黒に近い焦げ茶の、手の跡の付いた柔らかい樹脂"""
+    size = (SIZE, SIZE)
+    im = leather(5501, (52, 48, 47), (96, 90, 87), 0.20, 14)
+    # 拭き残しの埃。天板は掃除の手が届かない
+    im = shade(im, blot(size, 4402, 9, 34, 46, 14.0, +1), 0.34)
+    return aim(im, (70, 65, 63))
+
+
+def trim():
+    """ドアと側面の内張り。使い込んだ鞍の色の革。明るさは前の灰色の樹脂（100 前後）より少しだけ下げる"""
+    size = (SIZE, SIZE)
+    im = leather(8821, (100, 72, 54), (146, 110, 84), 0.12, 14)
+    im = shade(im, blot(size, 3301, 7, 34, 60, 14.0, -1), 0.32)
+    im = shade(im, blot(size, 4411, 6, 30, 40, 14.0, +1), 0.26)
+    return aim(im, (114, 84, 65))
+
+
+def rim():
+    """
+    ハンドルの輪に巻いた革。横（u）が管の周り、縦（v）が輪に沿う向き。
+
+    u の真ん中が輪の内側の縁で、縫い目はそこに斜めの糸で走る。
+    輪の長さは 1.03 m で、絵を縦に 4 回繰り返すので 1 枚が 0.26 m（1 画素 1 mm）
+    """
+    size = (SIZE, SIZE)
+    im = leather(6113, (62, 40, 31), (126, 84, 63), 0.16, 10)
+    # 握る所の照り
+    im = shade(im, blot(size, 6121, 6, 60, 52, 20.0, +1), 0.36)
+    groove = Image.new('L', size, 128)
+    w = Wrap(groove)
+    # 縫い合わせの窪み
+    w.rect([116, 0, 140, SIZE], fill=70)
+    # 巻き革の継ぎ目。絵の上下の境で 1 か所
+    w.rect([0, -3, SIZE, 2], fill=52)
+    im = shade(im, tile_blur(groove, 3.0), 0.55)
+    w = Wrap(im)
+    for y in range(4, SIZE, 14):
+        w.line([(112, y), (144, y + 7)], fill=(176, 142, 108), width=4)
+    return aim(tile_blur(im, 0.7), (94, 63, 48))
+
+
+def wood():
+    """
+    物入れの蓋と計器の下の板。艶の残る胡桃の突板。
+
+    木目は横（u）に走らせる。横の波を粗い斑で曲げて、山形の杢を中ほどに出す
+    """
+    size = (SIZE, SIZE)
+    bend = clouds(size, 2207, 6, 9.0).load()
+    fine = noise(size, 2213, 0, 255, 0.0).resize(size).load()
+    im = Image.new('RGB', size)
+    px = im.load()
+    for y in range(SIZE):
+        for x in range(SIZE):
+            t = x * math.pi * 2 / SIZE
+            v = y * math.pi * 2 / SIZE
+            # 上下左右で繋がるよう、曲げも波も絵の幅の整数倍で回す
+            sway = 0.55 * math.sin(t + 0.6) + 0.30 * math.sin(2 * t + 2.0) + (bend[x, y] - 128) / 15.0
+            ring = math.sin(4 * v + 2.2 * sway) * 0.5 + 0.5
+            fibre = math.sin(17 * v + 3.4 * sway) * 0.5 + 0.5
+            thin = math.sin(43 * v + 6.0 * sway) * 0.5 + 0.5
+            k = 0.40 + 0.26 * ring + 0.20 * fibre + 0.14 * thin
+            # 導管。横に短く伸びた暗い点
+            pore = fine[(x // 9) % SIZE, y]
+            if pore > 226:
+                k *= 0.72
+            px[x, y] = (int(74 + 92 * k), int(44 + 60 * k), int(26 + 40 * k))
+    im = tile_blur(im, 0.5)
+    im = shade(im, blot(size, 2221, 5, 40, 34, 16.0, -1), 0.30)
+    return aim(im, (96, 65, 46))
+
+
+def cloth():
+    """天井と柱に張った布。煙草のやにで黄ばんだ生成り。皺と、柱の際に溜まった煤"""
+    size = (SIZE, SIZE)
+    im = tint(size, spread(clouds(size, 9011, 5, 6.0), 2.6), (112, 106, 94), (168, 161, 146))
+    im = shade(im, spread(noise(size, 9013, 60, 196, 0.6), 1.6), 0.16)
+    im = shade(im, blot(size, 9029, 9, 46, 60, 17.0, -1), 0.34)
+    return aim(im, (138, 131, 117))
+
+
+def mat():
+    """
+    床と変速機の覆いに敷いたゴム。前後（v）へ走る浅い畝と、乾いた泥。
+
+    畝は 16 画素（5 cm）おきに太く取る。細かくすると画面の画素とうなりを起こす
+    """
+    size = (SIZE, SIZE)
+    im = tint(size, clouds(size, 7001, 4, 3.0), (44, 43, 44), (78, 76, 76))
+    rib = Image.new('L', size, 128)
+    w = Wrap(rib)
+    for x in range(0, SIZE, 16):
+        w.rect([x, 0, x + 5, SIZE], fill=84)
+        w.rect([x + 7, 0, x + 9, SIZE], fill=166)
+    im = shade(im, tile_blur(rib, 1.4), 0.50)
+    mud = Image.composite(Image.new('RGB', size, (112, 94, 74)), im, blot(size, 7019, 14, 30, 90, 9.0, +1).point(
+        lambda v: max(0, min(255, (v - 128) * 2))))
+    im = Image.blend(im, mud, 0.55)
+    im = shade(im, noise(size, 7027, 70, 186, 0.6), 0.18)
+    return aim(im, (66, 62, 59))
 
 
 def steel():
@@ -300,34 +404,90 @@ def steel():
     return aim(im, (104, 107, 112))
 
 
-# ---- 座席 ---------------------------------------------------------------
+# ---- 座席と荷 -----------------------------------------------------------
 
 def seat():
     """
-    擦り切れた布張り。縦の縫い目と、腰と腿の当たる所の照り。
-    座面と背もたれで同じ絵を使うので、織りには向きを付けない
+    縦に畝を縫った革の座席。畝は 32 画素（10 cm）おき。座面では前後、背もたれでは上下に走る。
+
+    縫い目は細い窪みと、畝の丸みの陰影で出す。前は太い黒の破線を 28 cm おきに引いていて、
+    座席よりも布の袋の縫い代に見えた
     """
     size = (SIZE, SIZE)
-    base = Image.blend(noise(size, 4409, 104, 152, 0.5), clouds(size, 2903, 5, 2.4), 0.5)
-    im = tint(size, base, (60, 52, 47), (140, 125, 114))
+    im = leather(4409, (128, 108, 90), (154, 132, 112), 0.12, 6)
+    roll = Image.new('L', size)
+    px = roll.load()
+    for x in range(SIZE):
+        # 畝の中ほどが高く、縫い目へ落ちる。明るい側を少し片寄せて、上からの光に見せる
+        t = (x % 32) / 32.0
+        v = math.sin(math.pi * t) ** 0.55
+        tone = 40 + 104 * v + 14 * math.cos(math.pi * t)
+        for y in range(SIZE):
+            px[x, y] = int(max(0, min(255, tone)))
+    im = shade(im, tile_blur(roll, 1.4), 0.46)
     w = Wrap(im)
-    # 織り目。縦横の粗い格子。ぼかして糸の束に均す
-    for x in range(0, SIZE, 4):
-        w.line([(x, 0), (x, SIZE)], fill=(158, 142, 130), width=1)
-    for y in range(0, SIZE, 6):
-        w.line([(0, y), (SIZE, y)], fill=(70, 60, 54), width=1)
-    im = Image.blend(im, tile_blur(im, 2.0), 0.82)
-    w = Wrap(im)
-    # 縫い目。窪んだ筋の上を糸が渡る
-    for x in (42, 128, 214):
-        w.line([(x, 0), (x, SIZE)], fill=(58, 49, 44), width=5)
-        for y in range(0, SIZE, 11):
-            w.line([(x - 4, y), (x + 4, y + 2)], fill=(146, 133, 119), width=2)
-    im = tile_blur(im, 1.1)
-    # 毛羽の落ちた照りと、染み
-    im = shade(im, blot(size, 1733, 10, 40, 58, 13.0, +1), 0.42)
-    im = shade(im, blot(size, 1907, 12, 22, 70, 8.0, -1), 0.50)
-    return aim(im, (105, 98, 92))
+    # 糸。縫い目の底に、間を空けて明るい点
+    for x in range(0, SIZE, 32):
+        for y in range(0, SIZE, 6):
+            w.line([(x, y), (x, y + 2)], fill=(134, 108, 84), width=1)
+    im = tile_blur(im, 0.45)
+    # 腰と腿の当たる所の照りと、染み
+    im = shade(im, blot(size, 1733, 5, 60, 50, 22.0, +1), 0.30)
+    im = shade(im, blot(size, 1907, 5, 26, 56, 12.0, -1), 0.30)
+    return aim(im, (130, 110, 92))
+
+
+def crate():
+    """荷室の木箱。乾いた松の板を横に四枚。板ごとに色が違い、継ぎ目の両端に釘"""
+    size = (SIZE, SIZE)
+    rng = random.Random(1207)
+    im = Image.new('RGB', size)
+    d = ImageDraw.Draw(im)
+    px = im.load()
+    for b in range(4):
+        bright = rng.uniform(0.88, 1.12)
+        base = (132 * bright, 107 * bright, (80 + rng.uniform(-3, 3)) * bright)
+        waves = rng.uniform(5, 8)
+        lean = rng.uniform(0, 6.28)
+        for y in range(b * 64, b * 64 + 64):
+            for x in range(SIZE):
+                t = x * math.pi * 2 / SIZE
+                g = math.sin((y - b * 64) / 64.0 * waves * 6.28 + 1.6 * math.sin(t + lean)) * 0.5 + 0.5
+                k = 0.80 + 0.22 * g
+                px[x, y] = tuple(int(c * k) for c in base)
+        # 継ぎ目の隙間と、上の角の欠けた明るい縁
+        d.rectangle([0, b * 64, SIZE, b * 64 + 2], fill=(34, 27, 21))
+        d.line([(0, b * 64 + 3), (SIZE, b * 64 + 3)], fill=(168, 142, 110), width=1)
+        for x in (14, 118, 138, 242):
+            for y in (b * 64 + 16, b * 64 + 48):
+                d.ellipse([x - 2, y - 2, x + 2, y + 2], fill=(58, 50, 46))
+    im = shade(im, noise(size, 1213, 60, 196, 0.7), 0.20)
+    im = tile_blur(im, 0.5)
+    im = shade(im, blot(size, 1217, 10, 30, 74, 10.0, -1), 0.40)
+    return aim(im, (112, 91, 68))
+
+
+def canvas():
+    """荷に掛けた帆布。色の褪せた灰緑。大きくたるんだ皺と、折り目の白い擦れ"""
+    size = (SIZE, SIZE)
+    im = tint(size, spread(clouds(size, 1301, 6, 9.0), 4.0), (70, 74, 60), (134, 138, 116))
+    im = shade(im, noise(size, 1303, 56, 200, 0.6), 0.20)
+    fold = Image.new('L', size, 128)
+    w = Wrap(fold)
+    rng = random.Random(1307)
+    for k in range(6):
+        # 荷の角から垂れる皺。ほぼ縦に、幅を変えて並べる
+        x, y = k * 43 + rng.randint(-10, 10), rng.randrange(SIZE)
+        a = math.pi * 0.5 + rng.uniform(-0.25, 0.25)
+        pts = [(x, y)]
+        for _ in range(9):
+            a += rng.uniform(-0.12, 0.12)
+            pts.append((pts[-1][0] + 18 * math.cos(a), pts[-1][1] + 18 * math.sin(a)))
+        wide = rng.randint(6, 14)
+        w.line(pts, fill=72, width=wide)
+        w.line([(px + wide, py) for px, py in pts], fill=182, width=wide)
+    im = shade(im, tile_blur(fold, 6.0), 0.60)
+    return aim(im, (96, 99, 82))
 
 
 # ---- ボンネット ---------------------------------------------------------
@@ -1183,9 +1343,16 @@ def save_plain(im, name):
 def main():
     if not os.path.isdir(OUT):
         raise SystemExit('テクスチャの置き場が無い: ' + OUT)
+    save(pad(), 'CarPad')
     save(trim(), 'CarTrim')
+    save(rim(), 'CarRim')
+    save(wood(), 'CarWood')
+    save(cloth(), 'CarCloth')
+    save(mat(), 'CarMat')
     save(steel(), 'CarSteel')
     save(seat(), 'CarSeat')
+    save(crate(), 'CarCrate')
+    save(canvas(), 'CarCanvas')
     save(body(), 'CarBody')
     save(dials(), 'CarDials')
     save(wheat(), 'Wheat')
