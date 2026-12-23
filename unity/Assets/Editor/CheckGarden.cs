@@ -77,7 +77,7 @@ namespace HalfAware.EditorTools
             if (at < 0 || at + 1 >= args.Length) throw new System.ArgumentException("-shots <フォルダ> が要る");
             var dir = args[at + 1];
             System.IO.Directory.CreateDirectory(dir);
-            var log = Shoot(dir);
+            var log = Shoot(dir) + Astray(dir);
             Debug.Log(log);
             System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "log.txt"), log);
             if (log.Contains("例外: ")) throw new System.Exception("撮る途中で止まった");
@@ -156,6 +156,38 @@ namespace HalfAware.EditorTools
                 sb.AppendLine(run.Note("13 途切れる直前") + "・下げ " + run.D.Duck.ToString("0.00") + " → " + run.Shot(dir + "/g6_13_before_cut.png"));
                 run.Until(() => run.D.Current == GardenMemoryDirector.Beat.Cut || run.D.Garden >= 75f, false);
                 sb.AppendLine(run.Note("14 途切れ") + "・下げ " + run.D.Duck.ToString("0.00"));
+                sb.AppendLine(run.Timeline());
+                return null;
+            });
+        }
+
+        /// <summary>
+        /// 花を最後に読んで、女性へ目を戻さない道を回す。保険で目が女性へ向き、板が出てから気づくかを見る。
+        /// ピンの出た画面と、板の出た画面を撮る
+        /// </summary>
+        public static string Astray(string dir)
+        {
+            return InVillage(sb =>
+            {
+                var run = new Run();
+                if (!run.Ready(sb)) return null;
+                run.Until(() => run.D.CanAsk, true);
+                run.Step(true);
+                // 女性の板を出さないうちに横を向き、足元・空・花の順に読む
+                run.Until(() => run.D.Current == GardenMemoryDirector.Beat.Garden && !run.D.Reading, false);
+                run.Hold(20f, -10f, 0.1f);
+                sb.AppendLine(run.Note("a1 ピン") + " → " + run.Shot(dir + "/g6_a1_pins.png"));
+                foreach (var s in GardenSight.All())
+                {
+                    run.Hold(Mathf.DeltaAngle(run.Seat, s.Yaw), s.Pitch, 0.3f);
+                    for (var n = 0; n < 10 && (n == 0 || run.D.Reading); n++) run.Step(true);
+                }
+                sb.AppendLine("  花を読み終えた: " + run.D.FlowersRead + "・板を見せた秒 " + run.D.BoardSeen.ToString("0.00"));
+                run.Until(() => run.D.TurnedToHer || run.D.Garden >= 90f, false);
+                sb.AppendLine(run.Note("a2 目が女性へ向く"));
+                run.Until(() => run.D.NoticeAt >= 0f || run.D.Garden >= 90f, true);
+                sb.AppendLine(run.Note("a3 気づいた") + "・板を見せた秒 " + run.D.BoardSeen.ToString("0.00") + " → " + run.Shot(dir + "/g6_a3_board.png"));
+                run.Until(() => run.D.Current == GardenMemoryDirector.Beat.Cut || run.D.Garden >= 120f, true);
                 sb.AppendLine(run.Timeline());
                 return null;
             });

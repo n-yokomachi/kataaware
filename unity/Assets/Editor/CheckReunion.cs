@@ -126,6 +126,8 @@ namespace HalfAware.EditorTools
                     run.Until(() => run.D.CanAsk, true);
                     sb.AppendLine(run.Note("7b 聞き返す案内") + " → " + run.Shot(dir + "/r10_7b_ask.png"));
                     run.Step(true);
+                    run.Hold(1.1f);
+                    sb.AppendLine(run.Note("7b2 名が入る途中") + " → " + run.Shot(dir + "/r10_7b_name.png"));
                     run.Until(() => run.D.CanClose, true);
                     sb.AppendLine(run.Note("7c 2度目の呼びかけと右上の行") + " → " + run.Shot(dir + "/r10_7c_again.png"));
                 }

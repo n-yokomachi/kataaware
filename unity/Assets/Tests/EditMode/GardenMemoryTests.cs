@@ -49,6 +49,54 @@ namespace HalfAware.Tests
         }
 
         [Test]
+        public void ReadingDoesNotUseUpTheTimeToLookAround()
+        {
+            var go = new GameObject("GardenMemoryDirector");
+            try
+            {
+                var d = go.AddComponent<GardenMemoryDirector>();
+                d.Begin();
+                d.Step(5f, false);
+                d.Step(0.1f, true);
+                d.Step(3f, false);
+                Assert.IsTrue(d.Reading);
+                // 最初の考えを出したまま長く読んでも、花の考えはすぐには出ない
+                d.Step(100f, false);
+                d.Step(0.1f, true);
+                Assert.IsFalse(d.Reading);
+                d.Step(20f, false);
+                Assert.IsFalse(d.Reading, "読んでいた時間まで数えている");
+                d.Step(20f, false);
+                Assert.IsTrue(d.Reading);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void ThePinsPointToTheSights()
+        {
+            const float fov = 60f, aspect = 16f / 9f;
+            Vector2 tip;
+            Assert.AreEqual(0f, SightPins.Place(Vector3.forward, fov, aspect, out tip).magnitude, 1e-4f);
+            Assert.AreEqual(Vector2.down, tip);
+            // 椅子の正面を向いている時、右の花は右の端、足元は下の端に出て、先が外を向く
+            var turn = Quaternion.Inverse(Quaternion.Euler(0f, 318f, 0f));
+            foreach (var s in GardenSight.All())
+            {
+                var at = SightPins.Place(turn * s.Direction, fov, aspect, out tip);
+                Assert.That(Mathf.Abs(at.x), Is.LessThanOrEqualTo(SightPins.Edge.x + 1e-4f), s.Label);
+                Assert.That(Mathf.Abs(at.y), Is.LessThanOrEqualTo(SightPins.Edge.y + 1e-4f), s.Label);
+                if (s.Label == GardenMemory.FlowersLabel) { Assert.AreEqual(SightPins.Edge.x, at.x, 1e-4f); Assert.Greater(tip.x, 0.5f); }
+                if (s.Label == GardenMemory.FeetLabel) { Assert.AreEqual(-SightPins.Edge.y, at.y, 1e-4f); Assert.Less(tip.y, -0.9f); }
+            }
+            // 後ろにある所も、近い方の端に出る
+            Assert.Greater(SightPins.Place(new Vector3(0.5f, 0f, -1f), fov, aspect, out tip).x, 0.9f);
+        }
+
+        [Test]
         public void ASightIsPickedOnceAndThenGone()
         {
             var all = GardenSight.All();
@@ -241,6 +289,10 @@ namespace HalfAware.Tests
                 Assert.Less(d.NoticeAt, 0f);
                 foreach (var _ in GardenMemory.FlowersLines) d.Step(0.1f, true);
                 Assert.IsTrue(d.FlowersRead);
+                // 自分で女性へ目を戻す間を残してから、目を向けて同じ流れを始める
+                Assert.Less(d.NoticeAt, 0f);
+                d.Step(7f, false);
+                Assert.IsTrue(d.TurnedToHer);
                 Assert.GreaterOrEqual(d.NoticeAt, 0f);
                 // 女性が繋がっていなくても、いつかは途切れる
                 d.Step(120f, false);

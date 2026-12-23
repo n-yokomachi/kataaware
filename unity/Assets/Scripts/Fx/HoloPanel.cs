@@ -40,6 +40,9 @@ namespace HalfAware
         /// <summary>押せないあいだの `切断` の色。端末の緑から彩りを抜いたもの</summary>
         static readonly Color Dead = new Color(0.46f, 0.50f, 0.47f);
 
+        /// <summary>潜れない板の二行目の色。薄い字のまま、板の地の上で読める明るさにする</summary>
+        static readonly Color Barred = new Color(0.74f, 0.80f, 0.76f);
+
         [Tooltip("主の目。板はここへ表を向ける")]
         [SerializeField] Transform eye;
         [Tooltip("一行目。その人の行")]
@@ -127,6 +130,7 @@ namespace HalfAware
         public void Show(Transform beside, string row, string targetRow)
         {
             host = beside;
+            if (IsLocked) Backing(avoid != null ? DenseBacking : -1f);
             locked = null;
             Underlay();
             glow = 0f;
@@ -172,6 +176,8 @@ namespace HalfAware
         {
             locked = text;
             index = 0;
+            // 庭の木と塀に重なっても字が読めるよう、地を濃くする
+            Backing(DenseBacking);
             Paint();
         }
 
@@ -783,7 +789,7 @@ namespace HalfAware
 
         string Compose()
         {
-            if (IsLocked) return "<color=#" + ColorUtility.ToHtmlStringRGB(Color.Lerp(Dead, Lit, glow)) + ">" + locked + "</color>";
+            if (IsLocked) return "<color=#" + ColorUtility.ToHtmlStringRGB(Color.Lerp(Barred, Lit, glow)) + ">" + locked + "</color>";
             var cut = "<size=" + Mathf.RoundToInt(Mathf.Clamp01(size) * 100f) + "%>"
                 + (index == 1 ? Choice.Cursor : "") + Cut + "</size>";
             if (!Ready) cut = "<color=#" + ColorUtility.ToHtmlStringRGB(Dead) + ">" + cut + "</color>";

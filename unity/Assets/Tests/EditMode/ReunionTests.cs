@@ -406,6 +406,20 @@ namespace HalfAware.Tests
             }
         }
 
+        [Test]
+        public void TheNameEntersTheSubtitleAndTheRowTogether()
+        {
+            var empty = Reunion.TwinSaysUpTo(0);
+            StringAssert.DoesNotContain(Reunion.HeroineName.Substring(0, 1), empty);
+            Assert.AreEqual(Reunion.TwinSays.Length, empty.Length, "名が入っても字の幅が動かない");
+            Assert.AreEqual(GardenMemory.TwinName, Speech.Who(empty));
+            Assert.IsFalse(ListFormat.IsList(empty));
+            for (var n = 0; n <= Reunion.HeroineName.Length; n++)
+                StringAssert.Contains("「" + Reunion.HeroineName.Substring(0, n), Reunion.TwinSaysUpTo(n));
+            Assert.AreEqual(Reunion.TwinSays, Reunion.TwinSaysUpTo(Reunion.HeroineName.Length));
+            Assert.AreEqual(Reunion.HeroineName.Length, RowType.NameLength(Reunion.Row));
+        }
+
         /// <summary>右上の行だけを繋いで片割れが名を呼び始めた所まで進めた演出</summary>
         static ReunionDirector AtTheCall(GameObject go, GameObject text, bool askAgain, out TMPro.TMP_Text caption)
         {

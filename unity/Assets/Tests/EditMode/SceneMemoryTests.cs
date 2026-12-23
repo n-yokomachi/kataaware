@@ -603,5 +603,96 @@ namespace HalfAware.Tests
             Assert.That(Quaternion.Angle(leafA.localRotation, leafB.localRotation), Is.LessThan(0.01f), "開き切った形");
             Assert.That(Quaternion.Angle(Quaternion.identity, leafB.localRotation), Is.GreaterThan(90f));
         }
+
+        // 「唐突に見覚えのある庭が現れた」は、パラソルを読んでも読まなくても、格子戸の文より前に一度だけ出る
+        const string Appears = "見覚えのある庭が現れた";
+
+        Interactable VillageItem(string id)
+        {
+            var item = Make(id).AddComponent<Interactable>();
+            Text(item, "id", id);
+            Wire(item, "script", AssetDatabase.LoadAssetAtPath<RoomScript>("Assets/Data/VillageScript.asset"));
+            return item;
+        }
+
+        static object Hidden(object target, string field)
+        {
+            return target.GetType().GetField(field, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(target);
+        }
+
+        VillageSights Sights(out Interactable parasol, out SwingGate gate)
+        {
+            Transform leaf;
+            BoxCollider shut;
+            gate = MakeGate(out leaf, out shut);
+            Wire(gate, "item", VillageItem("village.gate"));
+            var sights = Make("Sights").AddComponent<VillageSights>();
+            parasol = VillageItem(VillageSights.GardenId);
+            WireAll(sights, "items", new Object[] { VillageItem("village.houses"), parasol });
+            typeof(VillageSights).GetField("gates", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(sights, new[] { gate });
+            return sights;
+        }
+
+        void Walk(VillageSights sights)
+        {
+            // 目の無いプレイヤーなので何も狙わない。選べる物の並びだけが進む
+            Wire(sights, "player", Player());
+            Wire(sights, "hud", Make("Hud").AddComponent<HudView>());
+            sights.Step(false);
+        }
+
+        [Test]
+        public void TheGardenAppearsOnceWhenTheParasolIsReadFirst()
+        {
+            Interactable parasol;
+            SwingGate gate;
+            var sights = Sights(out parasol, out gate);
+            sights.Read(parasol);
+            StringAssert.Contains(Appears, sights.Reading.Lines[0]);
+            typeof(VillageSights).GetMethod("Finish", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(sights, null);
+            Walk(sights);
+            var list = (List<IInteractable>)Hidden(sights, "list");
+            Assert.AreEqual(1, list.Count, "読んだパラソルはもう選べない");
+            gate.Set(false);
+            gate.Open();
+            gate.Read(false);
+            var lines = (List<string>)Hidden(gate, "lines");
+            Assert.AreEqual(1, lines.Count, "格子戸は庭の文を繰り返さない");
+            StringAssert.DoesNotContain(Appears, lines[0]);
+        }
+
+        [Test]
+        public void TheGardenAppearsBeforeTheGateLineWhenTheParasolIsSkipped()
+        {
+            Interactable parasol;
+            SwingGate gate;
+            var sights = Sights(out parasol, out gate);
+            gate.Open();
+            // 戸が開き切るまでの間にも村の対象は回る。そこで読んだ事にすると、庭の文が消える
+            Walk(sights);
+            var list = (List<IInteractable>)Hidden(sights, "list");
+            Assert.AreEqual(1, list.Count, "格子戸を開けた後はパラソルを選べない");
+            gate.Read(false);
+            var lines = (List<string>)Hidden(gate, "lines");
+            Assert.AreEqual(2, lines.Count);
+            StringAssert.Contains(Appears, lines[0]);
+            StringAssert.DoesNotContain(Appears, lines[1]);
+            Assert.IsNull(sights.TakeGarden(), "二度は渡さない");
+        }
+
+        [Test]
+        public void TheGardenStaysSeenAfterRemembering()
+        {
+            Interactable parasol;
+            SwingGate gate;
+            var a = Sights(out parasol, out gate);
+            Assert.IsNull(a.Capture());
+            Assert.IsNotNull(a.TakeGarden());
+            var memo = new SceneMemo { parts = SceneMemory.Capture(new List<ISceneMemory> { a }) };
+            memo = ThroughTheStore(memo, 9, "Village");
+            var b = Sights(out parasol, out gate);
+            SceneMemory.Restore(new List<ISceneMemory> { b }, memo);
+            Assert.IsNull(b.TakeGarden());
+        }
     }
 }
