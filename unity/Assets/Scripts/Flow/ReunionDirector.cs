@@ -286,6 +286,9 @@ namespace HalfAware
         float frameClock;
         GameObject montageRoot;
         RawImage picture;
+        GardenReel reel;
+        string voice;
+        int voiceShown;
         readonly List<AudioSource> quieted = new List<AudioSource>();
         readonly List<float> quietFrom = new List<float>();
         readonly List<float> lifeFrom = new List<float>();
@@ -307,6 +310,16 @@ namespace HalfAware
 
         /// <summary>モンタージュのどの一枚か（0 が (a)、1 が (b)、2 が (c)）。出していなければ -1</summary>
         public int MontageFrame { get { return beat == Beat.Montage ? frame : -1; } }
+
+        /// <summary>
+        /// モンタージュの三枚目を流す連続したコマ。再生中は場面の頭で<c>Resources</c>から読む。使えないコマ（<see cref="GardenReel.Usable"/>）は受けない。
+        /// nullなら三枚目は静止画の一枚（<see cref="gardenShot"/>）になる
+        /// </summary>
+        public GardenReel Reel
+        {
+            get { return reel; }
+            set { reel = value != null && value.Usable ? value : null; }
+        }
 
         /// <summary>独白・言葉のページ（段の中で 0 から）。出していなければ -1</summary>
         public int Page { get { return page; } }
@@ -415,7 +428,12 @@ namespace HalfAware
         IEnumerator Start()
         {
             if (beat == Beat.Off) yield break;
-            if (Application.isPlaying) Montage();
+            if (Application.isPlaying)
+            {
+                Montage();
+                // 連続したコマは場面の頭で読んでおく。三枚目に替わるフレームでは読まない
+                if (reel == null) Reel = Resources.Load<GardenReel>(GardenReel.Path);
+            }
             if (!fromHead) yield break;
             // テーブルの脇に立たせて、黒から明ける。戸は明け切ってから開く
             OpenAtTable();
@@ -898,7 +916,7 @@ namespace HalfAware
 
         /// <summary>
         /// (a) は決まった秒だけ出して (b) へ。(b) は替わって少し置いてから独白を出し、E で送る。送り終えたら (c)。
-        /// (c) は替わって少し置いてから聞こえた言葉を出し、E で送ると今の場面へ戻る
+        /// (c) は替わって少し置いてから聞こえた言葉を出し、E で送ると今の場面へ戻る。連続したコマ（<see cref="Reel"/>）があれば (c) は <see cref="Resume"/> が流す
         /// </summary>
         void Flash(float dt, bool press)
         {
@@ -912,7 +930,7 @@ namespace HalfAware
                     if (Words(press, Reunion.SameFaceLines)) Frame(2);
                     break;
                 case 2:
-                    if (Words(press, new[] { Reunion.Voice })) Back();
+                    if (reel != null ? Resume(press) : Words(press, new[] { Reunion.Voice })) Back();
                     break;
             }
         }
@@ -936,7 +954,10 @@ namespace HalfAware
             frame = n;
             frameClock = 0f;
             page = -1;
-            Show(n == 0 ? mirrorShot : n == 1 ? twinShot : gardenShot);
+            voice = null;
+            voiceShown = 0;
+            if (n == 2 && reel != null) Show(reel.Sheet, reel.Cell(0));
+            else Show(n == 0 ? mirrorShot : n == 1 ? twinShot : gardenShot);
         }
 
         /// <summary>今の場面へ戻る（頬の手のまま）。最後の独白の一ページ目を出す</summary>
@@ -953,9 +974,35 @@ namespace HalfAware
         /// <summary>モンタージュの絵を出す。null で伏せる（その場の絵に戻る）</summary>
         void Show(Texture2D shot)
         {
+            Show(shot, new Rect(0f, 0f, 1f, 1f));
+        }
+
+        /// <summary>絵のuvの範囲だけを出す。連続したコマは1枚のテクスチャに並んでいるので写す範囲だけを替える</summary>
+        void Show(Texture2D shot, Rect uv)
+        {
             if (montageRoot == null || picture == null) return;
             picture.texture = shot;
+            picture.uvRect = uv;
             montageRoot.SetActive(shot != null);
+        }
+
+        /// <summary>
+        /// 三枚目を場面6の続きとして流す。途切れたコマから女性が歩き終えるまでを流す。その後で最後のコマの上へ聞き取れなかった言葉を左から一字ずつ出す。
+        /// 出している途中のpressは受けない。出し終えてからのpressでtrueを返す
+        /// </summary>
+        bool Resume(bool press)
+        {
+            Show(reel.Sheet, reel.Cell(GardenReel.Frame(frameClock, reel.Frames)));
+            if (voice == null) voice = Reunion.Voice;
+            var n = GardenReel.Shown(frameClock, reel.Frames, wordsAfter, reel.VoiceSeconds, voice.Length);
+            var whole = n >= voice.Length;
+            if (n == voiceShown) return whole && press;
+            voiceShown = n;
+            page = 0;
+            // 出している途中は送れないので送りの印を付けない
+            if (hud != null) hud.SetSubtitle(GardenReel.Upto(voice, n), SubtitleKind.Line, whole);
+            if (whole) ConsoleLog.Said(voice);
+            return false;
         }
 
         /// <summary>
