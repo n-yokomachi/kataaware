@@ -98,6 +98,52 @@ namespace HalfAware.Tests
             Assert.That(PersonMotion.GazeAt(new Vector2(0f, -PersonMotion.GazeUpRelease - 1f), rest), Is.EqualTo(rest));
         }
 
+        // ---- 瞬き ------------------------------------------------------------------------
+
+        // 閉じる → 半分 → 開く。三こま目からは開いたまま
+        [Test]
+        public void ABlinkClosesThenHalfOpensThenOpens()
+        {
+            Assert.That(PersonMotion.BlinkWeight(0), Is.EqualTo(1f));
+            Assert.That(PersonMotion.BlinkWeight(1), Is.EqualTo(0.45f));
+            for (var i = 2; i < 10; i++) Assert.That(PersonMotion.BlinkWeight(i), Is.EqualTo(0f));
+            Assert.That(PersonMotion.BlinkWeight(-1), Is.EqualTo(0f));
+        }
+
+        [Test]
+        public void BlinksComeWithinTheGapAndSometimesTwice()
+        {
+            var state = PersonMotion.BlinkSeed("Mei", 0.3f);
+            var twices = 0;
+            for (var i = 0; i < 1000; i++)
+            {
+                bool twice;
+                Assert.That(PersonMotion.BlinkGap(ref state, out twice),
+                    Is.InRange(PersonMotion.BlinkGapLeast, PersonMotion.BlinkGapMost));
+                if (twice) twices++;
+            }
+            Assert.That(twices, Is.InRange(100, 200), "続けて瞬く割合がおよそ 15% から外れた");
+        }
+
+        // 同じ人はいつも同じ列。名前かこまの頭のずらしが違えば、列も違う
+        [Test]
+        public void EachPersonBlinksToTheirOwnRow()
+        {
+            var first = Gaps("Walker 1", 0.25f);
+            Assert.That(Gaps("Walker 1", 0.25f), Is.EqualTo(first));
+            Assert.That(Gaps("Walker 2", 0.25f), Is.Not.EqualTo(first));
+            Assert.That(Gaps("Walker 1", 0.5f), Is.Not.EqualTo(first));
+        }
+
+        static float[] Gaps(string name, float lag)
+        {
+            var state = PersonMotion.BlinkSeed(name, lag);
+            var row = new float[8];
+            bool twice;
+            for (var i = 0; i < row.Length; i++) row[i] = PersonMotion.BlinkGap(ref state, out twice);
+            return row;
+        }
+
         // ---- 動かしてみる ----------------------------------------------------------------
 
         static AnimationClip Clip(float length)
@@ -215,6 +261,164 @@ namespace HalfAware.Tests
                 motion.Close();
                 Object.DestroyImmediate(go);
             }
+        }
+
+        /// <summary>瞼のボーンを持つ頭を付けた人。上瞼から下瞼まで 0.02 m</summary>
+        static PersonMotion Blinker(out GameObject go, out Transform top, out Transform bottom)
+        {
+            var motion = Walker(out go);
+            var head = new GameObject("Bip01 Head").transform;
+            head.SetParent(go.transform, false);
+            top = new GameObject("Bip01 LEyeBlinkTop").transform;
+            top.SetParent(head, false);
+            top.localPosition = new Vector3(0.03f, 0.1f, 0.1f);
+            bottom = new GameObject("Bip01 LEyeBlinkBottom").transform;
+            bottom.SetParent(head, false);
+            bottom.localPosition = new Vector3(0.03f, 0.08f, 0.1f);
+            var so = new SerializedObject(motion);
+            so.FindProperty("head").objectReferenceValue = head;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return motion;
+        }
+
+        /// <summary>一こま進めてボーンを置き直す。動きのグラフを持たない人なので、上書きは直に呼ぶ</summary>
+        static void OneTick(PersonMotion motion)
+        {
+            motion.Step(PersonMotion.Tick);
+            motion.Late();
+            motion.Settle();
+        }
+
+        // 演出が頼むと次のこまで閉じ、二こまで開く。何度置き直しても同じ所
+        [Test]
+        public void TheLidsMeetAndOpenAgain()
+        {
+            GameObject go;
+            Transform top, bottom;
+            var motion = Blinker(out go, out top, out bottom);
+            try
+            {
+                motion.Restart();
+                motion.Late();
+                motion.Blink();
+                motion.Settle();
+                Assert.That(top.localPosition.y, Is.EqualTo(0.1f).Within(1e-5f), "こまの頭を待たずに閉じた");
+                OneTick(motion);
+                motion.Settle();
+                Assert.That(motion.Blinking, Is.EqualTo(1f));
+                Assert.That(top.localPosition.y, Is.EqualTo(0.1f - 0.02f * PersonMotion.LidTopShare).Within(1e-5f));
+                Assert.That(bottom.localPosition.y, Is.EqualTo(0.08f + 0.02f * PersonMotion.LidBottomShare).Within(1e-5f));
+                OneTick(motion);
+                Assert.That(motion.Blinking, Is.EqualTo(0.45f));
+                OneTick(motion);
+                Assert.That(motion.Blinking, Is.EqualTo(0f));
+                Assert.That(top.localPosition.y, Is.EqualTo(0.1f).Within(1e-5f));
+                Assert.That(bottom.localPosition.y, Is.EqualTo(0.08f).Within(1e-5f));
+            }
+            finally
+            {
+                motion.Close();
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        // 表情が上瞼を下げていても、閉じ切る所は同じ。上瞼が下瞼を通り越さない
+        [Test]
+        public void ALoweredLidShutsAtTheSamePlace()
+        {
+            GameObject go;
+            Transform top, bottom;
+            var motion = Blinker(out go, out top, out bottom);
+            var so = new SerializedObject(motion);
+            so.FindProperty("faced").arraySize = 1;
+            so.FindProperty("faced").GetArrayElementAtIndex(0).objectReferenceValue = top;
+            so.FindProperty("faceRest").arraySize = 1;
+            so.FindProperty("faceRest").GetArrayElementAtIndex(0).vector3Value = top.localPosition;
+            so.FindProperty("faceShift").arraySize = 1;
+            so.FindProperty("faceShift").GetArrayElementAtIndex(0).vector3Value = new Vector3(0f, -0.006f, 0f);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            try
+            {
+                motion.Restart();
+                motion.Late();
+                motion.Mood(0, 1f);
+                OneTick(motion);
+                Assert.That(top.localPosition.y, Is.EqualTo(0.094f).Within(1e-5f));
+                motion.Blink();
+                OneTick(motion);
+                Assert.That(top.localPosition.y, Is.EqualTo(0.1f - 0.02f * PersonMotion.LidTopShare).Within(1e-5f));
+                OneTick(motion);
+                OneTick(motion);
+                Assert.That(top.localPosition.y, Is.EqualTo(0.094f).Within(1e-5f));
+            }
+            finally
+            {
+                motion.Close();
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        // 瞬きの途中で伏せても、瞼は閉じたまま残らない
+        [Test]
+        public void ClosingMidBlinkLeavesTheEyesOpen()
+        {
+            GameObject go;
+            Transform top, bottom;
+            var motion = Blinker(out go, out top, out bottom);
+            try
+            {
+                motion.Restart();
+                motion.Late();
+                motion.Blink();
+                OneTick(motion);
+                Assert.That(top.localPosition.y, Is.LessThan(0.09f));
+                motion.Close();
+                Assert.That(motion.Blinking, Is.EqualTo(0f));
+                Assert.That(top.localPosition.y, Is.EqualTo(0.1f).Within(1e-5f));
+                Assert.That(bottom.localPosition.y, Is.EqualTo(0.08f).Within(1e-5f));
+            }
+            finally
+            {
+                motion.Close();
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        // 演出が止めている間と、表情が動いている間は瞬かない。終われば瞬く
+        [Test]
+        public void BlinksWaitForTheStageAndTheMood()
+        {
+            GameObject go;
+            Transform top, bottom;
+            var motion = Blinker(out go, out top, out bottom);
+            try
+            {
+                motion.Restart();
+                motion.Late();
+                motion.Blinks = false;
+                Assert.That(Closings(motion, 240, false), Is.EqualTo(0), "止めているのに瞬いた");
+                motion.Blinks = true;
+                Assert.That(Closings(motion, 240, true), Is.EqualTo(0), "表情が動いている間に瞬いた");
+                Assert.That(Closings(motion, 240, false), Is.InRange(3, 18), "二十秒の瞬きの数");
+            }
+            finally
+            {
+                motion.Close();
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        /// <summary>ticks こま進める間に瞼が閉じた回数。moody なら毎こま表情の効きを変える</summary>
+        static int Closings(PersonMotion motion, int ticks, bool moody)
+        {
+            var n = 0;
+            for (var i = 0; i < ticks; i++)
+            {
+                if (moody) motion.Mood(0, i % 2 == 0 ? 1f : 0f);
+                OneTick(motion);
+                if (motion.Blinking >= 1f) n++;
+            }
+            return n;
         }
     }
 }

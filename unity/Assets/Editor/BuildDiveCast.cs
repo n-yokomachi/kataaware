@@ -309,7 +309,7 @@ namespace HalfAware.EditorTools
                 head = Save(BuildRocketboxProtagonist.Lit(m.Id + "_Head", head, 0.22f, false), Folder + m.Id + "_Head.mat"),
             };
             if (hair != null) look.hair = Save(BuildRocketboxProtagonist.Lit(m.Id + "_Hair", hair, 0.34f, true), Folder + m.Id + "_Hair.mat");
-            if (who.HasGlasses) look.glasses = Save(BuildRocketboxProtagonist.Lit(m.Id + "_Glasses", Load(who.GlassesSrc), 0.5f, true), Folder + m.Id + "_Glasses.mat");
+            if (who.HasGlasses) look.glasses = Save(BuildRocketboxProtagonist.Lit(m.Id + "_Glasses", Load(who.GlassesSrc), 0.5f, true, true), Folder + m.Id + "_Glasses.mat");
             note = notes.Count > 0 ? string.Join("\n  ", notes.ToArray()) : "塗り替え無し";
             return look;
         }
@@ -407,6 +407,7 @@ namespace HalfAware.EditorTools
             old.shaderKeywords = m.shaderKeywords;
             old.renderQueue = m.rawRenderQueue;
             old.SetOverrideTag("RenderType", m.GetTag("RenderType", false));
+            PersonMaterial.CopyShadow(m, old);
             EditorUtility.SetDirty(old);
             Object.DestroyImmediate(m);
             return old;

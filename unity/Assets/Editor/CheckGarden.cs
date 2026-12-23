@@ -461,7 +461,7 @@ namespace HalfAware.EditorTools
                 D.Open();
                 var an = motion != null ? motion.GetComponentInChildren<Animator>() : null;
                 face = an != null ? an.GetBoneTransform(HumanBodyBones.Head) : null;
-                if (motion != null) { motion.Restart(); motion.Late(); }
+                if (motion != null) { motion.Blinks = false; motion.Restart(); motion.Late(); }
                 if (hose != null) hose.Refresh();
                 last = D.Current;
                 return true;
