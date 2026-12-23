@@ -620,6 +620,7 @@ namespace HalfAware
             if (hud != null) hud.SetPrompt(null);
             prompting = false;
             if (caption != null) caption.text = string.Empty;
+            RowShade.Under(caption);
             if (player != null)
             {
                 player.HoldMove(this);
