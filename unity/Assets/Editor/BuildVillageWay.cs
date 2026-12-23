@@ -5,18 +5,18 @@ namespace HalfAware.EditorTools
     /// <summary>
     /// 村の名の札から家並みまでの道の節目。歩くにつれて、左右に違う物が開ける。
     /// <list type="number">
-    /// <item><description>札を過ぎた右（南）に牧場。低い塀と五本桟の門越しに、羊・池・白い屋根の石の納屋（<see cref="Meadow"/>）</description></item>
-    /// <item><description>村に入った左（北）に、生け垣を窪ませた小さな広場。石段の上に村の十字、脇に湧き水の石の水桶（<see cref="Green"/>）</description></item>
+    /// <item><description>札を過ぎた右（南）に、塀を窪ませた小さな広場。石段の上に村の十字、奥に湧き水の石の水桶（<see cref="Green"/>）</description></item>
+    /// <item><description>その先に牧場。低い塀と五本桟の門越しに、羊・池・白い屋根の石の納屋（<see cref="Meadow"/>）</description></item>
     /// <item><description>最初の家（家 C）の脇の庭に、綱に干した洗濯物（<see cref="WashingLine"/>）</description></item>
     /// </list>
     /// 前は同じ高さの生け垣が両側に 20 m 続き、看板から家並みまで景色が変わらなかった
     /// </summary>
     public static partial class BuildVillage
     {
-        /// <summary>北の広場の口（x）と奥の生け垣（z）</summary>
-        const float GreenWest = -58.2f;
-        const float GreenEast = -51.8f;
-        const float GreenBack = NorthEdge + 3.9f;
+        /// <summary>牧場の塀を窪ませた広場の口（x）と奥の塀（z）。東の端は牧場の門の柱に付く</summary>
+        const float GreenWest = -69.6f;
+        const float GreenEast = -64.75f;
+        const float GreenBack = -NorthEdge - 3.9f;
 
         /// <summary>南の牧場の西の縁・奥の縁・門の口。東の縁は家 C の敷地</summary>
         const float MeadowWest = -70.4f;
@@ -43,7 +43,7 @@ namespace HalfAware.EditorTools
             for (var i = 0; i < 150; i++)
             {
                 var at = new Vector3(Mathf.Lerp(MeadowWest + 0.6f, PlotCWest - 0.8f, Hash(1101, i)), 0f, Mathf.Lerp(MeadowBack + 1f, -NorthEdge - 0.9f, Hash(1102, i)));
-                if (OnPond(at, 1.15f)) continue;
+                if (OnPond(at, 1.15f) || (at.x < GreenEast + 0.5f && at.z > GreenBack - 0.4f)) continue;
                 var patch = Mathf.PerlinNoise(at.x * 0.19f + 3f, at.z * 0.19f + 43f);
                 var pick = Hash(1103, i);
                 var k = patch < 0.36f ? (pick < 0.5f ? Wild.Rush : Wild.GrassTall) : patch > 0.6f ? (pick < 0.6f ? Wild.Buttercups : Wild.Daisies)
@@ -154,71 +154,68 @@ namespace HalfAware.EditorTools
         // ---- 広場 -----------------------------------------------------------------------
 
         /// <summary>
-        /// 北の小さな広場。生け垣を奥へ折って、三段の石段に村の十字（マーカット・クロス）を立てる。
-        /// 脇に湧き水の石の水桶、石のベンチ、花を植えた樽。中へは入れない（口に見えない壁。LaneFronts の当たりと揃える）
+        /// 牧場の塀を窪ませた小さな広場。三段の石段に村の十字（マーカット・クロス）を立てる。
+        /// 奥の塀ぎわに湧き水の石の水桶、口の両脇に花の樽。中へは入れない（口に見えない壁。LaneFronts）。
+        ///
+        /// **道の南に置く。** 朝日は東北東から低く差すので、道の北は家 A の長い影に入り、十字も花も暗く沈んだ。
+        /// 塀を低くして、十字の後ろに羊と納屋を見せる
         /// </summary>
         static void Green(Banks b)
         {
-            var zn = NorthEdge + 0.45f;
-            Clipped(b, null, null, Shrub.Thorn, new Vector3(GreenWest, 0f, zn), new Vector3(GreenWest, 0f, GreenBack), 1.5f, 0.8f, 1201);
-            Clipped(b, null, null, Shrub.Thorn, new Vector3(GreenEast, 0f, zn), new Vector3(GreenEast, 0f, GreenBack), 1.5f, 0.8f, 1203);
-            Clipped(b, null, null, Shrub.Thorn, new Vector3(GreenWest, 0f, GreenBack), new Vector3(GreenEast, 0f, GreenBack), 1.7f, 0.9f, 1205);
+            var z0 = -NorthEdge - 0.3f;
+            FieldWallBare(b, new Vector3(GreenWest, 0f, z0), new Vector3(GreenWest, 0f, GreenBack), 0.8f);
+            FieldWallBare(b, new Vector3(GreenEast, 0f, z0), new Vector3(GreenEast, 0f, GreenBack), 0.8f);
+            FieldWallBare(b, new Vector3(GreenWest, 0f, GreenBack), new Vector3(GreenEast, 0f, GreenBack), 0.8f);
 
-            var at = new Vector3(-55.2f, 0f, 5.15f);
-            b.Flag.FaceY(0.025f, at.x - 2.0f, at.x + 2.0f, NorthEdge - 0.55f, at.z + 1.5f, 1);
+            var at = new Vector3(-67.7f, 0f, -5.2f);
+            b.Flag.FaceY(0.025f, GreenWest + 0.25f, GreenEast - 0.25f, GreenBack + 0.25f, -NorthEdge + 0.5f, 1);
             for (var i = 0; i < 3; i++) Prism(b.Stone, at + Vector3.up * (i * 0.24f), 1.35f - i * 0.36f, 0.24f, 8);
             // 台石と、先の細る八角の柱、頭の飾りと十字
             b.Dressed.Box(at + Vector3.up * 0.95f, new Vector3(0.62f, 0.46f, 0.62f));
             Prism(b.Dressed, at + Vector3.up * 1.18f, 0.17f, 2.05f, 8, 0.12f);
             b.Dressed.Box(at + Vector3.up * 3.28f, new Vector3(0.40f, 0.14f, 0.40f));
-            b.Dressed.Box(at + Vector3.up * 3.70f, new Vector3(0.17f, 0.76f, 0.15f));
-            b.Dressed.Box(at + Vector3.up * 3.80f, new Vector3(0.66f, 0.17f, 0.15f));
+            // 十字は道の西から来る目に正面を向ける
+            var turn = Quaternion.Euler(0f, 62f, 0f);
+            b.Dressed.Box(at + Vector3.up * 3.70f, new Vector3(0.17f, 0.76f, 0.15f), turn);
+            b.Dressed.Box(at + Vector3.up * 3.80f, new Vector3(0.66f, 0.17f, 0.15f), turn);
             foreach (var s in new[] { -1f, 1f })
-                b.Dressed.Box(at + new Vector3(s * 0.31f, 3.80f, 0f), new Vector3(0.09f, 0.27f, 0.17f));
-            // 台石の苔
-            Tint(b.Swatch, at + new Vector3(-0.1f, 1.19f, -0.2f), new Vector3(0.4f, 0.03f, 0.2f), Quaternion.identity, SwBarrow);
-            Tint(b.Swatch, at + new Vector3(0.62f, 0.485f, -0.38f), new Vector3(0.36f, 0.03f, 0.22f), Quaternion.Euler(0f, 40f, 0f), SwBarrow);
+                b.Dressed.Box(at + Vector3.up * 3.80f + turn * new Vector3(s * 0.31f, 0f, 0f), new Vector3(0.09f, 0.27f, 0.17f), turn);
+            // 台石と石段の苔
+            Tint(b.Swatch, at + new Vector3(-0.1f, 1.19f, 0.2f), new Vector3(0.4f, 0.03f, 0.2f), Quaternion.identity, SwBarrow);
+            Tint(b.Swatch, at + new Vector3(0.62f, 0.485f, 0.38f), new Vector3(0.36f, 0.03f, 0.22f), Quaternion.Euler(0f, -40f, 0f), SwBarrow);
 
             // 湧き水。奥の石の立ち上がりから管で落ちる水を、長い石の桶が受ける
-            var trough = new Vector3(-52.95f, 0f, 5.1f);
-            b.Stone.Box(trough + new Vector3(0.42f, 0.6f, 0f), new Vector3(0.36f, 1.2f, 1.5f));
-            b.Dressed.Box(trough + new Vector3(0.42f, 1.24f, 0f), new Vector3(0.46f, 0.1f, 1.62f));
+            var trough = new Vector3(-65.75f, 0f, GreenBack + 0.75f);
+            b.Stone.Box(trough + new Vector3(0f, 0.6f, -0.42f), new Vector3(1.5f, 1.2f, 0.36f));
+            b.Dressed.Box(trough + new Vector3(0f, 1.24f, -0.42f), new Vector3(1.62f, 0.1f, 0.46f));
             foreach (var s in new[] { -1f, 1f })
             {
-                b.Dressed.Box(trough + new Vector3(0f, 0.27f, s * 0.82f), new Vector3(0.72f, 0.54f, 0.14f));
-                b.Dressed.Box(trough + new Vector3(s * 0.31f, 0.27f, 0f), new Vector3(0.12f, 0.54f, 1.6f));
+                b.Dressed.Box(trough + new Vector3(s * 0.70f, 0.27f, 0f), new Vector3(0.14f, 0.54f, 0.72f));
+                b.Dressed.Box(trough + new Vector3(0f, 0.27f, s * 0.31f), new Vector3(1.4f, 0.54f, 0.12f));
             }
-            b.Water.FaceY(0.46f, trough.x - 0.26f, trough.x + 0.26f, trough.z - 0.76f, trough.z + 0.76f, 1);
-            b.Iron.Box(trough + new Vector3(0.12f, 0.86f, 0f), new Vector3(0.28f, 0.06f, 0.06f));
-            Tint(b.Swatch, trough + new Vector3(-0.02f, 0.65f, 0f), new Vector3(0.03f, 0.40f, 0.03f), Quaternion.identity, SwPane);
+            b.Water.FaceY(0.46f, trough.x - 0.64f, trough.x + 0.64f, trough.z - 0.26f, trough.z + 0.26f, 1);
+            b.Iron.Box(trough + new Vector3(0f, 0.86f, -0.12f), new Vector3(0.06f, 0.06f, 0.28f));
+            Tint(b.Swatch, trough + new Vector3(0f, 0.65f, 0.02f), new Vector3(0.03f, 0.40f, 0.03f), Quaternion.identity, SwPane);
 
-            // 石のベンチ
-            var seat = new Vector3(-57.25f, 0f, 5.3f);
-            foreach (var s in new[] { -1f, 1f })
-                b.Stone.Box(seat + new Vector3(0f, 0.2f, s * 0.6f), new Vector3(0.36f, 0.4f, 0.22f));
-            b.Dressed.Box(seat + Vector3.up * 0.45f, new Vector3(0.46f, 0.1f, 1.6f));
-
-            // 花を植えた樽を口の両脇に、野の花を石段の根元と奥に
+            // 花を植えた樽を口の両脇に、野の花を石段の根元と塀ぎわに
             var f = b.Leaf;
-            foreach (var x in new[] { GreenWest + 0.95f, GreenEast - 0.95f })
+            foreach (var x in new[] { GreenWest + 0.6f, GreenEast - 0.6f })
             {
-                var tub = new Vector3(x, 0f, NorthEdge + 0.35f);
+                var tub = new Vector3(x, 0f, -NorthEdge - 0.45f);
                 TintPrism(b.Swatch, tub, 0.30f, 0.42f, 10, Quaternion.identity, SwLog, 0.36f);
                 TintPrism(b.Swatch, tub + Vector3.up * 0.30f, 0.352f, 0.05f, 10, Quaternion.identity, SwBlack, -1f, false);
                 Tuft(f, Wild.Poppies, tub + Vector3.up * 0.38f, 0.48f, 20f, 3);
-                Tuft(f, Wild.Daisies, tub + new Vector3(0.05f, 0.38f, -0.1f), 0.34f, 70f, 3);
-                Tuft(f, Wild.Harebells, tub + new Vector3(-0.08f, 0.36f, -0.16f), 0.36f, 110f, 2);
+                Tuft(f, Wild.Daisies, tub + new Vector3(0.05f, 0.38f, 0.1f), 0.34f, 70f, 3);
+                Tuft(f, Wild.Harebells, tub + new Vector3(-0.08f, 0.36f, 0.16f), 0.36f, 110f, 2);
             }
-            for (var i = 0; i < 46; i++)
+            for (var i = 0; i < 34; i++)
             {
-                var a = Hash(1211, i);
-                var p = new Vector3(Mathf.Lerp(GreenWest + 0.6f, GreenEast - 0.6f, a), 0f, Mathf.Lerp(NorthEdge + 0.5f, GreenBack - 0.55f, Mathf.Sqrt(Hash(1212, i))));
-                var flat = p - at;
-                if (flat.x * flat.x + flat.z * flat.z < 2.0f || Mathf.Abs(p.x - trough.x) < 0.75f || Mathf.Abs(p.x - seat.x) < 0.45f) continue;
-                var back = p.z > GreenBack - 1.3f;
+                // 奥と西の塀の根元に沿わせる
+                var west = i % 3 == 0;
+                var p = west ? new Vector3(GreenWest + 0.42f + Hash(1211, i) * 0.2f, 0f, Mathf.Lerp(GreenBack + 0.4f, -NorthEdge - 1.0f, Hash(1212, i)))
+                    : new Vector3(Mathf.Lerp(GreenWest + 0.5f, trough.x - 0.95f, Hash(1211, i)), 0f, GreenBack + 0.42f + Hash(1212, i) * 0.25f);
                 var pick = Hash(1213, i);
-                Tuft(f, back ? (pick < 0.4f ? Wild.Willowherb : pick < 0.7f ? Wild.Parsley : Wild.Fern) : pick < 0.4f ? Wild.Daisies : pick < 0.6f ? Wild.Clover : Wild.GrassTuft,
-                    p, back ? 0.6f + Hash(1214, i) * 0.4f : 0.2f + Hash(1214, i) * 0.1f, Hash(1215, i) * 180f);
+                Tuft(f, pick < 0.3f ? Wild.Daisies : pick < 0.5f ? Wild.Harebells : pick < 0.7f ? Wild.Fern : Wild.GrassSeed, p, 0.34f + Hash(1214, i) * 0.26f, Hash(1215, i) * 180f);
             }
         }
 

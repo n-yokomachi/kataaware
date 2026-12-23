@@ -566,10 +566,7 @@ namespace HalfAware.EditorTools
             FieldWall(b, bounds, "WallNW0", new Vector3(LaneWest, 0f, (zn0 + zn1) * 0.5f), new Vector3(ArriveGateWest - 0.25f, 0f, (zn0 + zn1) * 0.5f));
             FieldWall(b, bounds, "WallNW1", new Vector3(ArriveGateEast + 0.25f, 0f, (zn0 + zn1) * 0.5f), new Vector3(VillageWest, 0f, (zn0 + zn1) * 0.5f));
             FieldGate(b, bounds, "GateArrive", ArriveGateWest, ArriveGateEast, (zn0 + zn1) * 0.5f, true);
-            // 生け垣の途中を窪ませて、村の十字の立つ小さな広場を開ける（BuildVillageWay.Green）
-            Clipped(b, bounds, "HedgeNW", Shrub.Thorn, new Vector3(VillageWest, 0f, zn + 0.1f), new Vector3(GreenWest, 0f, zn + 0.1f), 1.5f, 0.9f, 11);
-            Clipped(b, bounds, "HedgeNW1", Shrub.Thorn, new Vector3(GreenEast, 0f, zn + 0.1f), new Vector3(PlotAWest, 0f, zn + 0.1f), 1.5f, 0.9f, 12);
-            Wall(bounds, "GreenShut", new Vector3(GreenWest, 0f, zn), new Vector3(GreenEast, 0f, zn), 2.2f, 0.3f);
+            Clipped(b, bounds, "HedgeNW", Shrub.Thorn, new Vector3(VillageWest, 0f, zn + 0.1f), new Vector3(PlotAWest, 0f, zn + 0.1f), 1.5f, 0.9f, 11);
 
             // 家 A。路地の側はブナ（1.15 m。西の脇の庭が垣越しに覗ける高さ）、口は翼の玄関へ一つ。西の境はイチイ（1.9 m）、東はフットパスとの生け垣
             var aDoor = -34.0f;
@@ -597,7 +594,9 @@ namespace HalfAware.EditorTools
 
             // 南の西の端（車の着く所）は野石の塀。牧場（BuildVillageWay.Meadow）の前は低い塀と門にして、羊と池を見せる
             FieldWall(b, bounds, "WallSW", new Vector3(LaneWest, 0f, (zs0 + zs1) * 0.5f), new Vector3(MeadowWest, 0f, (zs0 + zs1) * 0.5f));
-            FieldWall(b, bounds, "WallMeadow0", new Vector3(MeadowWest, 0f, (zs0 + zs1) * 0.5f), new Vector3(MeadowGateWest - 0.25f, 0f, (zs0 + zs1) * 0.5f), PastureWallHigh);
+            // 塀の途中を窪ませて、村の十字の立つ小さな広場を開ける（BuildVillageWay.Green）
+            FieldWall(b, bounds, "WallMeadow0", new Vector3(MeadowWest, 0f, (zs0 + zs1) * 0.5f), new Vector3(GreenWest, 0f, (zs0 + zs1) * 0.5f), PastureWallHigh);
+            Wall(bounds, "GreenShut", new Vector3(GreenWest, 0f, (zs0 + zs1) * 0.5f), new Vector3(MeadowGateWest, 0f, (zs0 + zs1) * 0.5f), 2.2f, 0.3f);
             FieldWall(b, bounds, "WallMeadow1", new Vector3(MeadowGateEast + 0.25f, 0f, (zs0 + zs1) * 0.5f), new Vector3(PlotCWest, 0f, (zs0 + zs1) * 0.5f), PastureWallHigh);
             FieldGate(b, bounds, "GateMeadow", MeadowGateWest, MeadowGateEast, (zs0 + zs1) * 0.5f, false);
 

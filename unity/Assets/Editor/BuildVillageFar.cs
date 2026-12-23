@@ -144,9 +144,7 @@ namespace HalfAware.EditorTools
         static readonly Vector4[] WheatFields =
         {
             new Vector4(-131f, LaneWest - 0.5f, RoadHalf + 1.0f, 100f),
-            new Vector4(LaneWest, GreenWest - 0.6f, NorthEdge + 0.9f, 100f),
-            new Vector4(GreenWest - 0.6f, GreenEast + 0.6f, GreenBack + 0.8f, 100f),
-            new Vector4(GreenEast + 0.6f, PlotAWest - 0.6f, NorthEdge + 0.9f, 100f),
+            new Vector4(LaneWest, PlotAWest - 0.6f, NorthEdge + 0.9f, 100f),
             new Vector4(PlotAWest + 0.6f, 20f, BackHedge + 0.8f, 100f),
             new Vector4(-131f, LaneWest - 0.5f, -98f, -RoadHalf - 1.0f),
             // 村の入り口の南は牧場（BuildVillageWay.Meadow）

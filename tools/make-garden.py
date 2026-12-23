@@ -1383,7 +1383,7 @@ def slate():
             low = y + course - rng.choice((0, 0, 1, 3))
             w.rect([x + 1.5, y, x + ww - 1.5, low], fill=base)
             # 上の段の落とす影
-            w.rect([x, y, x + ww, y + 8], fill=mix(base, (62, 64, 66), 0.78))
+            w.rect([x, y, x + ww, y + 8], fill=mix(base, (92, 94, 96), 0.62))
             w.rect([x + 1.5, y + 8, x + ww - 1.5, y + 13], fill=mix(base, (96, 98, 98), 0.42))
             # 下の縁の明るい角
             w.rect([x + 2, low - 4, x + ww - 2, low - 1], fill=mix(base, (255, 255, 250), 0.6))

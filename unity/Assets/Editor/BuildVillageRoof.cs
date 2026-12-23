@@ -7,6 +7,7 @@ namespace HalfAware.EditorTools
     ///
     /// **段は形でも出す。** 平らな一枚に淡い段の絵を貼っていた頃は、陰の側を持ち上げる放射（RoofFill）で段が消え、
     /// 粗い画では屋根に雪が積もったように見えた。下の縁の小口を灰色にすると、下から見上げた時に段の線が通る。
+    /// 小口は低く淡くする。高さ 6.5 cm の濃い灰では、浅い角度で見上げた屋根が小口だけになり、白と黒の縞が波打った。
     /// 絵（VillageSlate.png）は 5 段で一回りなので、一段の面に一列を丸ごと貼る
     /// </summary>
     public static partial class BuildVillage
@@ -14,7 +15,7 @@ namespace HalfAware.EditorTools
         /// <summary>絵の中の段の数</summary>
         const int SlateRows = 5;
         /// <summary>段の下の縁の持ち上がり。m</summary>
-        const float SlateLip = 0.065f;
+        const float SlateLip = 0.028f;
 
         /// <summary>
         /// 斜面を一枚葺く。e0 と e1 が軒、k1 と k0 が棟（e0 の上が k0）。軒の段を大きく、棟へ向かって小さくする
@@ -24,7 +25,7 @@ namespace HalfAware.EditorTools
             var n = outward.normalized;
             var up = (k0 - e0).normalized;
             var slope = (Vector3.Distance(e0, k0) + Vector3.Distance(e1, k1)) * 0.5f;
-            var count = Mathf.Max(2, Mathf.RoundToInt(slope / 0.42f));
+            var count = Mathf.Max(2, Mathf.RoundToInt(slope / 0.55f));
             var total = 0f;
             for (var i = 0; i < count; i++) total += Course(i, count);
             var t0 = 0f;
@@ -47,7 +48,7 @@ namespace HalfAware.EditorTools
                 Vector2 uv0 = new Vector2(u0, v0), uv1 = new Vector2(u1, v0), uv2 = new Vector2(u1, v1), uv3 = new Vector2(u0, v1);
                 if (Vector3.Dot(Vector3.Cross(p1 - p0, q1 - p0), n) >= 0f) b.Slate.Patch(p0, p1, q1, q0, uv0, uv1, uv2, uv3);
                 else b.Slate.Patch(p1, p0, q0, q1, uv1, uv0, uv3, uv2);
-                TintFace(b.Swatch, a0, a1, p1, p0, -up, SwCarPaint);
+                TintFace(b.Swatch, a0, a1, p1, p0, -up, SwGalv);
                 t0 = t1;
             }
         }

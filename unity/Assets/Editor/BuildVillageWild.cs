@@ -216,8 +216,8 @@ namespace HalfAware.EditorTools
             foreach (var g in GravelPools) yield return new Vector4(g.x - g.z * 0.95f, g.x + g.z * 0.95f, g.y, 1.2f);
             yield return new Vector4(PhoneBoxAt.x - 0.75f, PhoneBoxAt.x + 0.75f, -1f, 1.2f);
             yield return new Vector4(PostBoxAt.x - 0.4f, PostBoxAt.x + 0.4f, -1f, 1.2f);
-            yield return new Vector4(-67.0f, -65.8f, -1f, 0.9f);
-            yield return new Vector4(GreenWest + 0.4f, GreenEast - 0.4f, 1f, 0.7f);
+            yield return new Vector4(-59.1f, -57.9f, 1f, 0.9f);
+            yield return new Vector4(GreenWest + 0.2f, GreenEast - 0.1f, -1f, 1.2f);
             yield return new Vector4(MeadowGateWest - 0.2f, MeadowGateEast + 0.2f, -1f, 1.2f);
             yield return new Vector4(-21.1f, -19.7f, 1f, 0.8f);
             yield return new Vector4(BenchAt.x - 1.1f, BenchAt.x + 1.1f, -1f, 0.75f);
@@ -580,8 +580,8 @@ namespace HalfAware.EditorTools
             for (var i = 0; i < 6; i++)
                 Blob(b.Swatch, stall + new Vector3(-0.36f + (i % 3) * 0.14f, 0.42f, -0.07f + (i / 3) * 0.13f), Vector3.one * 0.065f, Quaternion.identity, i % 2 == 0 ? SwPlastic : SwToyRed);
 
-            // 凍結防止の砂の箱。村の入り口の塀の前
-            var grit = new Vector3(-66.4f, 0f, -3.08f);
+            // 凍結防止の砂の箱。村の入り口の北の生け垣の前
+            var grit = new Vector3(-58.5f, 0f, 3.02f);
             Tint(b.Swatch, grit + Vector3.up * 0.30f, new Vector3(0.95f, 0.60f, 0.55f), Quaternion.identity, SwYellow);
             Tint(b.Swatch, grit + new Vector3(0f, 0.66f, 0f), new Vector3(1.02f, 0.10f, 0.64f), Quaternion.Euler(7f, 0f, 0f), SwYellow);
             Tint(b.Swatch, grit + new Vector3(0f, 0.03f, 0f), new Vector3(0.99f, 0.06f, 0.59f), Quaternion.identity, SwBlack);

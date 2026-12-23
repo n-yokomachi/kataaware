@@ -47,13 +47,13 @@ namespace HalfAware.EditorTools
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
 
-            // ミヤマガラス。牧場の低い塀と、広場の生け垣の角
+            // ミヤマガラス。牧場の低い塀と、広場の十字の上
             var rook = new[] { BirdShape("RookUp", 42f, true), BirdShape("RookMid", 4f, true), BirdShape("RookDown", -30f, true) };
             var perched = PerchShape();
             var perches = new[]
             {
-                new Vector4(-69.3f, 1.06f, -3.67f, 30f), new Vector4(-68.5f, 1.04f, -3.70f, 330f), new Vector4(-66.9f, 1.05f, -3.65f, 80f),
-                new Vector4(-55.2f, 4.08f, 5.15f, 200f),
+                new Vector4(-60.2f, 1.06f, -3.67f, 30f), new Vector4(-59.4f, 1.04f, -3.70f, 330f), new Vector4(-57.6f, 1.05f, -3.65f, 80f),
+                new Vector4(-67.7f, 4.08f, -5.2f, 200f),
             };
             for (var i = 0; i < perches.Length; i++)
             {
@@ -63,7 +63,7 @@ namespace HalfAware.EditorTools
                 Meshes(so.FindProperty("wings"), rook);
                 so.FindProperty("circles").boolValue = false;
                 so.FindProperty("near").floatValue = 5.2f + i * 0.35f;
-                so.FindProperty("flight").vector3Value = i < 3 ? new Vector3(0.75f - i * 0.25f, 0.42f, -0.8f) : new Vector3(0.6f, 0.3f, 0.8f);
+                so.FindProperty("flight").vector3Value = i < 3 ? new Vector3(0.75f - i * 0.25f, 0.42f, -0.8f) : new Vector3(0.7f, 0.3f, -0.7f);
                 so.FindProperty("speed").floatValue = 6.5f + Hash(1303, i) * 1.5f;
                 so.FindProperty("phase").floatValue = i * 0.23f;
                 so.ApplyModifiedPropertiesWithoutUndo();
@@ -76,7 +76,7 @@ namespace HalfAware.EditorTools
                 PostBoxAt + new Vector3(0.05f, 1.58f, 0.02f), 20f, 5, 1.6f, 5.5f);
 
             // 門の近くの羊。草を食んでは頭を上げる
-            var ewes = new[] { new Vector4(-65.4f, -6.6f, 60f, 0f), new Vector4(-60.9f, -8.2f, 300f, 0f), new Vector4(-66.9f, -8.6f, 140f, 0f) };
+            var ewes = new[] { new Vector4(-63.4f, -7.2f, 60f, 0f), new Vector4(-60.9f, -8.2f, 300f, 0f), new Vector4(-67.4f, -9.2f, 140f, 0f) };
             var graze = SheepShape("EweGraze", 1);
             var raised = SheepShape("EweRaised", 0);
             for (var i = 0; i < ewes.Length; i++)
