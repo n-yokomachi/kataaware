@@ -258,7 +258,7 @@ namespace HalfAware.EditorTools
             text.transform.SetPositionAndRotation(c + new Vector3(-0.03f, 0f, 0f), Quaternion.Euler(0f, 90f, 0f));
             var font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(BuildDive.FontPath);
             if (font != null) text.font = font;
-            text.text = "LOWER HATHERWICK";
+            text.text = "LAMMERKIRK";
             text.fontSize = 1.1f;
             text.color = new Color(0.06f, 0.06f, 0.06f);
             text.alignment = TextAlignmentOptions.Center;

@@ -176,6 +176,16 @@ namespace HalfAware
         [Tooltip("きっかけの対象。帯と同じ並び。その帯に入るまで伏せておく")]
         [SerializeField] GameObject[] triggers = new GameObject[0];
 
+        [Header("記憶の霞（最後の景色の独白の最後の行）")]
+        [Tooltip("霞の濃さの上限。0から1。0で掛けない。場面4の記憶の霞が1で場面9の弱い反応が0.45")]
+        [SerializeField, Range(0f, 1f)] float scentHaze = 0.6f;
+        [Tooltip("霞を上限まで上げる時間。秒")]
+        [SerializeField] float scentRise = 0.8f;
+        [Tooltip("霞を上限で保つ時間。秒")]
+        [SerializeField] float scentHold = 1.2f;
+        [Tooltip("霞を0へ戻す時間。秒")]
+        [SerializeField] float scentFall = 2.5f;
+
         DriveRoute route;
         readonly BandClock clock = new BandClock();
         /// <summary>最後の景色の余韻が明けてから村へ着くまでの段取り</summary>
@@ -198,6 +208,13 @@ namespace HalfAware
         /// 積んでから出るまで（チップそのものの文を送るまで）持つ。無ければ null
         /// </summary>
         string musicCue;
+        /// <summary>
+        /// 最後の景色の独白の最後の行。記憶の中で嗅いだ匂いだと気づく行である。この行が字幕に出たフレームから記憶の霞を1度だけ掛ける。
+        /// 積んでから出るまで持つ。無ければnull
+        /// </summary>
+        string scentCue;
+        /// <summary>記憶の霞を掛け始めてからの秒。掛けていない間は負の値</summary>
+        float scentClock = -1f;
 
         /// <summary>
         /// i 番目の帯の値。DriveRoute は並びの問い合わせにだけ使い、秒数はここから直に読む。
@@ -247,10 +264,40 @@ namespace HalfAware
         /// </summary>
         void LateUpdate()
         {
-            if (musicCue == null) return;
-            if (flow.CurrentLine != musicCue) return;
-            musicCue = null;
-            MusicBed.Play(MusicCue.Drive);
+            if (musicCue != null && flow.CurrentLine == musicCue)
+            {
+                musicCue = null;
+                MusicBed.Play(MusicCue.Drive);
+            }
+            Scent();
+        }
+
+        /// <summary>いまの記憶の霞の形</summary>
+        public EchoPulse ScentPulse { get { return new EchoPulse(scentHaze, scentRise, scentHold, scentFall); } }
+
+        /// <summary>
+        /// 最後の景色の独白の最後の行が字幕に出た時に記憶の霞（<see cref="HudView.SetHaze"/>）を1度だけ上げて戻す。
+        /// 現実の景色に記憶の霞が掛かるのはここが最初になる。場面9の村の反応（<see cref="MemoryEcho"/>）はこの続きに当たる。
+        /// この場面のHUDは霞の膜を持たないので掛ける時に作る（<see cref="HudView.NeedHaze"/>）
+        /// </summary>
+        void Scent()
+        {
+            if (scentCue != null && flow.CurrentLine == scentCue)
+            {
+                scentCue = null;
+                scentClock = 0f;
+                hud.NeedHaze();
+            }
+            if (scentClock < 0f) return;
+            var pulse = ScentPulse;
+            scentClock += Time.deltaTime;
+            if (scentClock >= pulse.Length)
+            {
+                scentClock = -1f;
+                hud.SetHaze(0f);
+                return;
+            }
+            hud.SetHaze(pulse.At(scentClock));
         }
 
         /// <summary>
@@ -497,6 +544,8 @@ namespace HalfAware
             flow.Say(page.Lines);
             // チップの帯の独白なら、一行目が字幕に出たところで曲を入れる（LateUpdate）
             if (band == route.BandOf(DriveIds.Chips) && page.Lines.Count > 0) musicCue = page.Lines[0];
+            // 最後の景色の独白なら最後の行が字幕に出たところで記憶の霞を掛ける（LateUpdate）
+            if (route.IsLast(band) && page.Lines.Count > 0 && scentHaze > 0f) scentCue = page.Lines[page.Lines.Count - 1];
         }
 
         /// <summary>乗り込む。一連の演出は Boarding が持つ</summary>

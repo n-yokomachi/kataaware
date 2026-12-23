@@ -394,7 +394,7 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>眩暈の強さ。遊んでいる間は DazeVolume が毎こま入れるシェーダのグローバル変数</summary>
-        static void Daze(float blur, float wobble)
+        internal static void Daze(float blur, float wobble)
         {
             Shader.SetGlobalFloat("_DazeBlur", blur);
             Shader.SetGlobalFloat("_DazeWobble", wobble);
