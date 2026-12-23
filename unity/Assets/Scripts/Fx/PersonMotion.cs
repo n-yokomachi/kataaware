@@ -91,6 +91,8 @@ namespace HalfAware
         /// 一こまで解くと、身を乗り出した形から立った形へ跳ねて見える
         /// </summary>
         public const float LetGoSeconds = 0.5f;
+        /// <summary>立ち方を、歩き出してから解くのにかける秒。長いと、据えた脚のまま足が床を滑る</summary>
+        public const float StanceOffSeconds = 0.25f;
 
         /// <summary>
         /// 瞬きで閉じる幅。撮った絵で合わせる値。上瞼と下瞼のボーンの間に対する比で、上瞼は下へ、下瞼は上へ寄せる。
@@ -147,6 +149,8 @@ namespace HalfAware
         [SerializeField] Quaternion[] holds = new Quaternion[0];
         [Tooltip("据えた形は、歩き出したら解く（Mover が動き出したら）。手すりから身を乗り出していて、呼んだあと戸口へ戻る人")]
         [SerializeField] bool letsGo;
+        [Tooltip("据えた形は立ち方なので、歩くあいだだけ解いて、止まったら戻す（場面 4 の記憶の人の一人ずつの立ち方）")]
+        [SerializeField] bool stance;
         [Tooltip("足首を脛の先へ付け直す骨。足が脛の子でない模型（Quaternius）のためで、Rocketbox の人には入れない")]
         [SerializeField] Transform[] feet = new Transform[0];
         [SerializeField] Transform[] ankles = new Transform[0];
@@ -298,6 +302,10 @@ namespace HalfAware
         /// <summary>有効になってから置き直した回数</summary>
         public int Ticks { get { return ticks; } }
         public bool Attends { get { return attends; } }
+        /// <summary>据えた形が立ち方で、歩くあいだだけ解くか</summary>
+        public bool Stance { get { return stance; } }
+        /// <summary>据えた形をどれだけ解いたか。0 で据えたまま、1 で動きのまま</summary>
+        public float Released { get { return letGo; } }
         /// <summary>今の首と頭の向けぶん（度。x 横・右が正、y 縦・下が正）</summary>
         public Vector2 Look { get { return look; } }
 
@@ -669,7 +677,8 @@ namespace HalfAware
             turnTicks = n;
             TickBlink(n);
             // 歩き出したら、据えた形をこまごとに少しずつ解く
-            if (LetGo()) letGo = Mathf.Min(1f, letGo + span / LetGoSeconds);
+            if (stance) letGo = Mathf.MoveTowards(letGo, gait == Gait.Stand ? 0f : 1f, span / (gait == Gait.Stand ? LetGoSeconds : StanceOffSeconds));
+            else if (LetGo()) letGo = Mathf.Min(1f, letGo + span / LetGoSeconds);
             travelled = 0f;
             moved = Vector3.zero;
         }
@@ -750,7 +759,7 @@ namespace HalfAware
                 for (var i = 0; i < bent.Length && i < bends.Length; i++)
                     if (bent[i] != null) bent[i].rotation = Quaternion.AngleAxis(bends[i], right) * bent[i].rotation;
                 var frame = body.rotation;
-                var keep = LetGo() ? 1f - letGo : 1f;
+                var keep = stance || LetGo() ? 1f - letGo : 1f;
                 if (keep >= 1f)
                 {
                     for (var i = 0; i < held.Length && i < holds.Length; i++)
@@ -1069,8 +1078,8 @@ namespace HalfAware
             // 見る先を渡してあれば、首と頭は向け切った形で置く
             look = Vector2.zero;
             gazeBudget = 360f;
-            // 据えた形も、解き始めていれば解き切った形で置く（確かめの道具が歩き終えた所に置いて撮る）
-            letGo = LetGo() ? 1f : 0f;
+            // 据えた形も、解き始めていれば解き切った形で置く（確認の道具が歩き終えた所に置いて撮る）。立ち方は、立ちの動きなら据え、歩きなら解く
+            letGo = stance ? (clip == idle ? 0f : 1f) : LetGo() ? 1f : 0f;
             // 瞬きの途中でも、目を開いた形で置く
             blinkWeight = 0f;
             Settle();

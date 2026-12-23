@@ -198,6 +198,42 @@ namespace HalfAware.Tests
             }
         }
 
+        // 立ち方は歩き出すと解け、止まると戻る
+        [Test]
+        public void TheStanceLetsGoWhileWalkingAndComesBack()
+        {
+            GameObject go;
+            var motion = Walker(out go);
+            try
+            {
+                var so = new SerializedObject(motion);
+                so.FindProperty("stance").boolValue = true;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                motion.Restart();
+                motion.Late();
+                Assert.That(motion.Released, Is.EqualTo(0f));
+                for (var i = 0; i < 12; i++)
+                {
+                    go.transform.position += Vector3.forward * PersonMotion.Tick;
+                    motion.Step(PersonMotion.Tick);
+                    motion.Late();
+                }
+                Assert.That(motion.Released, Is.EqualTo(1f));
+                for (var i = 0; i < 12; i++)
+                {
+                    motion.Step(PersonMotion.Tick);
+                    motion.Late();
+                }
+                Assert.That(motion.Current, Is.EqualTo(PersonMotion.Gait.Stand));
+                Assert.That(motion.Released, Is.EqualTo(0f));
+            }
+            finally
+            {
+                motion.Close();
+                Object.DestroyImmediate(go);
+            }
+        }
+
         // こまのあいだは模型が止まっている。根が進んでも模型はこまの頭の置き場に留まる
         [Test]
         public void TheBodyWaitsForTheNextTick()

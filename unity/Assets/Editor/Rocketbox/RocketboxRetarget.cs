@@ -72,18 +72,76 @@ namespace HalfAware.EditorTools.Rocketbox
         public const float StandPalmTurn = 25f;
         /// <summary>立ち: 肘の曲げ（度。前腕が上腕の延長から前へ出る角度）</summary>
         public const float StandElbow = 8f;
+        /// <summary>両手の指の形。Humanoid の指の筋肉の値。並びは人差し指・中指・薬指・小指</summary>
+        public sealed class Fingers
+        {
+            /// <summary>指ごとの曲げ（Stretched。付け根・中・先）</summary>
+            public float[][] Stretch;
+            /// <summary>指ごとの開き（Spread）</summary>
+            public float[] Spread;
+            /// <summary>親指の曲げ（付け根・中・先）と開き</summary>
+            public float[] Thumb;
+            public float ThumbSpread;
+
+            /// <summary>筋肉の名前（<see cref="HumanTrait.MuscleName"/>）の値。指の筋肉でなければ false</summary>
+            public bool Of(string muscle, out float value)
+            {
+                value = 0f;
+                if (!muscle.StartsWith("Left ", StringComparison.Ordinal) && !muscle.StartsWith("Right ", StringComparison.Ordinal)) return false;
+                var thumb = muscle.Contains(" Thumb ");
+                var i = muscle.Contains(" Index ") ? 0 : muscle.Contains(" Middle ") ? 1 : muscle.Contains(" Ring ") ? 2 : muscle.Contains(" Little ") ? 3 : -1;
+                if (!thumb && i < 0) return false;
+                if (muscle.EndsWith("Spread", StringComparison.Ordinal))
+                {
+                    value = thumb ? ThumbSpread : Spread[i];
+                    return true;
+                }
+                var joint = muscle.Contains(" 1 ") ? 0 : muscle.Contains(" 2 ") ? 1 : 2;
+                value = thumb ? Thumb[joint] : Stretch[i][joint];
+                return true;
+            }
+
+            /// <summary>動きの写しに、指の値だけをこの形で書く。返した写しは呼ぶ側が壊す</summary>
+            public AnimationClip On(AnimationClip clip)
+            {
+                var copy = Object.Instantiate(clip);
+                foreach (var muscle in HumanTrait.MuscleName)
+                {
+                    float value;
+                    if (!Of(muscle, out value)) continue;
+                    AnimationUtility.SetEditorCurve(copy, EditorCurveBinding.FloatCurve("", typeof(Animator), ClipAttribute(muscle)),
+                        AnimationCurve.Constant(0f, clip.length, value));
+                }
+                return copy;
+            }
+        }
+
         /// <summary>
-        /// 立ち・歩き: 指の曲げ（Humanoid の指の Stretched の筋肉の値。人差し指・中指・薬指・小指の順）。
-        /// Humanoid の指の筋肉は 0 でも一つの関節で 35° ほど曲がっていて、-0.35 では 52° ずつ曲がって握りこぶしに見えた。
-        /// 0.3 で一つの関節 20° ほど。小指ほど少し深く曲げる
+        /// 立ち・歩き・走り: 力を抜いて下ろした手。
+        /// Stretched は 0 でも一つの関節が 35 度ほど曲がっていて、値が小さいほど深く曲がる。人差し指から小指へ行くほど深く、先の関節は浅くする。
+        /// Spread は小さいほど中指へ寄る。Rocketbox の薬指と小指は、筋肉の値の範囲（-1）まで寄せても外へ開いて見えるので、範囲を越えて寄せる。
+        /// 親指は付け根を深く畳んで人差し指の横へ寄せ、中と先は伸ばし気味にする
         /// </summary>
-        public static readonly float[] FingerStretch = { 0.30f, 0.25f, 0.20f, 0.15f };
-        /// <summary>立ち・歩き: 親指の曲げ（Stretched）。正では親指が前へ突き出るので、負にして人差し指の横へ下ろす</summary>
-        public const float FingerStretchThumb = -0.4f;
-        /// <summary>立ち・歩き: 人差し指から小指の開き（Humanoid の指の Spread の筋肉の値）。0 では指の間が空いて見えたので少し寄せる</summary>
-        public const float FingerSpread = -0.4f;
-        /// <summary>立ち・歩き: 親指の開き（Spread）</summary>
-        public const float ThumbSpread = 0f;
+        public static readonly Fingers Relaxed = new Fingers
+        {
+            Stretch = new[] { new[] { 0.28f, 0.26f, 0.38f }, new[] { 0.16f, 0.18f, 0.30f }, new[] { 0.05f, 0.08f, 0.22f }, new[] { 0.02f, 0.05f, 0.15f } },
+            Spread = new[] { -0.6f, -0.4f, -1.3f, -1.4f },
+            Thumb = new[] { -2.0f, 0.3f, 0.4f },
+            ThumbSpread = 0.4f,
+        };
+
+        /// <summary>
+        /// 主人公の据えた形（煙草・ハンドル・膝の上の手など）を組む土台の指。伸ばし気味で、指の間が少し開いている。
+        /// 物を握る形（<see cref="BodyPoser.Wrap"/>・<see cref="BodyPoser.Grip"/>）はここから何度曲げるかで決めてあるので、
+        /// 土台を <see cref="Relaxed"/> に替えると握りが変わる
+        /// </summary>
+        public static readonly Fingers Straight = new Fingers
+        {
+            Stretch = new[] { new[] { 0.30f, 0.30f, 0.30f }, new[] { 0.25f, 0.25f, 0.25f }, new[] { 0.20f, 0.20f, 0.20f }, new[] { 0.15f, 0.15f, 0.15f } },
+            Spread = new[] { -0.4f, -0.4f, -0.4f, -0.4f },
+            Thumb = new[] { -0.4f, -0.4f, -0.4f },
+            ThumbSpread = 0f,
+        };
         /// <summary>立ち: 膝の曲げ（度。0 でまっすぐ）</summary>
         public const float StandKnee = 2f;
         /// <summary>立ち: 顔の向き。眉間から下唇への線が真下から前へ出る角度（度）。Rocketbox の束ねた姿勢は 8.8° で、顎が上がって見えた</summary>
@@ -440,7 +498,7 @@ namespace HalfAware.EditorTools.Rocketbox
                 ResetSource();
                 return string.Format(CultureInfo.InvariantCulture,
                     "立ちの形（Rocketbox の骨の上で決めた）: 胴と首は束ねた姿勢、膝 {0:0}°、頭を {1:0.0}° 下へ、上腕の開き {2:0}°・肘 {3:0}°・手のひらを太ももへ（{7:0}° 後ろ寄り）・中指の筋肉 {4:0.00}。直す前 {5} → 直した後 {6}",
-                    StandKnee, head, StandArmOpen, StandElbow, FingerStretch[1], before, after, StandPalmTurn);
+                    StandKnee, head, StandArmOpen, StandElbow, Relaxed.Stretch[1][0], before, after, StandPalmTurn);
             }
 
             Transform JointDst(string name)
@@ -911,11 +969,8 @@ namespace HalfAware.EditorTools.Rocketbox
                         for (var m = 0; m < pose.muscles.Length; m++)
                         {
                             var mn = HumanTrait.MuscleName[m];
-                            var finger = (mn.StartsWith("Left", StringComparison.Ordinal) || mn.StartsWith("Right", StringComparison.Ordinal)) && (mn.Contains("Thumb") || mn.Contains("Index") || mn.Contains("Middle") || mn.Contains("Ring") || mn.Contains("Little"));
-                            if (!finger) continue;
-                            if (mn.EndsWith("Stretched", StringComparison.Ordinal))
-                                pose.muscles[m] = mn.Contains("Thumb") ? FingerStretchThumb : FingerStretch[mn.Contains("Index") ? 0 : mn.Contains("Middle") ? 1 : mn.Contains("Ring") ? 2 : 3];
-                            else if (mn.EndsWith("Spread", StringComparison.Ordinal)) pose.muscles[m] = mn.Contains("Thumb") ? ThumbSpread : FingerSpread;
+                            float value;
+                            if (Relaxed.Of(mn, out value)) pose.muscles[m] = value;
                         }
                         muscles.Add((float[])pose.muscles.Clone());
                         bodyP.Add(pose.bodyPosition);
