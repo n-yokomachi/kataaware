@@ -796,21 +796,22 @@ namespace HalfAware.EditorTools
             her.Script.smooth = true;
             var hold = V(-0.30f, 1.08f, 0.50f);
             Do(me, Hand(true, me.transform, hold + V(0.02f, 0f, -0.03f), V(-0.45f, 0.05f, 1f), V(0.5f, 0.8f, 0f), V(-0.5f, -1f, 0f), 0.75f, 0.5f));
+            // 指の曲げはクリップの形に重なる。歩きの軽く握った形から開くには負にする
             // 抜けた瞬間に指が開き、そのまま先へ伸ばす。指を起こして甲を目へ向けると、開いた手に見える
-            Do(me, Hand(true, me.transform, V(-0.34f, 1.18f, 0.66f), V(-0.35f, 0.55f, 0.75f), V(0.1f, 0.75f, -0.65f), V(-0.5f, -1f, 0f), 0.02f, 0f, split, 0.12f));
-            Do(me, Hand(true, me.transform, V(-0.40f, 1.26f, 0.80f), V(-0.35f, 0.70f, 0.62f), V(0.1f, 0.65f, -0.75f), V(-0.5f, -1f, 0f), 0.0f, 0f, 1.35f, 0.3f));
-            Do(me, Hand(true, me.transform, V(-0.36f, 1.19f, 0.76f), V(-0.35f, 0.35f, 0.9f), V(0.1f, 0.9f, -0.4f), V(-0.5f, -1f, 0f), 0.30f, 0.15f, 2.4f, 0.4f));
+            Do(me, Hand(true, me.transform, V(-0.34f, 1.18f, 0.66f), V(-0.35f, 0.55f, 0.75f), V(0.1f, 0.75f, -0.65f), V(-0.5f, -1f, 0f), -0.35f, -0.3f, split, 0.12f));
+            Do(me, Hand(true, me.transform, V(-0.40f, 1.26f, 0.80f), V(-0.35f, 0.70f, 0.62f), V(0.1f, 0.65f, -0.75f), V(-0.5f, -1f, 0f), -0.40f, -0.35f, 1.35f, 0.3f));
+            Do(me, Hand(true, me.transform, V(-0.36f, 1.19f, 0.76f), V(-0.35f, 0.35f, 0.9f), V(0.1f, 0.9f, -0.4f), V(-0.5f, -1f, 0f), 0.10f, 0.05f, 2.4f, 0.4f));
             Do(her, A(StagedActor.Kind.Lean, -1f, 0f, V(4f, 6f, 10f)));
             Do(her, A(StagedActor.Kind.Head, -1f, 0f, V(35f, 0f, 0f)));
             Do(her, Hand(false, me.transform, hold, V(0.5f, -0.05f, -0.9f), V(-0.4f, 0.8f, 0f), V(0.3f, -1f, 0f), 0.8f, 0.5f));
             Do(her, Hand(false, her.transform, V(0.45f, 1.15f, -0.35f), V(0.6f, 0.1f, -1f), V(0f, 1f, 0f), V(0.4f, -1f, 0f), 0.08f, 0.05f, split, 0.15f));
             Do(her, A(StagedActor.Kind.Lean, split, 0.25f, V(-14f, 10f, 8f), 1f, 0.3f, 0.5f));
-            // x, z = 0.9 に着く秒, 速さ, 前のめり。一人目が握った手の所を抜ける
+            // x, z = 0.9 に着く秒, 速さ, 前のめり。三人目が握った手の所を抜け、手が離れた時には目の後ろへ回っている。姉妹の流される道には重ねない
             var who = new[] { "Male_Adult_16", "Female_Adult_09", "Male_Adult_01", "Business_Male_02", "Female_Adult_04", "Male_Adult_09", "Business_Male_06", "Female_Adult_11", "Male_Adult_10" };
             var way = new[]
             {
-                new Vector4(0.95f, 0.3f, 3.5f, 12f), new Vector4(1.0f, 0.62f, 3.4f, 16f), new Vector4(-0.32f, split - 0.05f, 3.7f, 14f), new Vector4(-0.75f, 1.3f, 3.5f, 14f), new Vector4(-1.05f, 1.6f, 3.4f, 16f),
-                new Vector4(-0.55f, 1.95f, 3.6f, 12f), new Vector4(-1.3f, 2.2f, 3.3f, 14f), new Vector4(-0.8f, 2.5f, 3.5f, 15f), new Vector4(-0.42f, 2.85f, 3.6f, 12f),
+                new Vector4(0.95f, 0.3f, 3.5f, 12f), new Vector4(1.0f, 0.62f, 3.4f, 16f), new Vector4(-0.32f, split - 0.15f, 4.2f, 14f), new Vector4(0.55f, 1.35f, 3.5f, 14f), new Vector4(-1.9f, 1.6f, 3.4f, 16f),
+                new Vector4(-0.85f, 2.15f, 3.6f, 12f), new Vector4(0.6f, 1.9f, 3.3f, 14f), new Vector4(0.8f, 2.5f, 3.5f, 15f), new Vector4(-0.9f, 2.95f, 3.6f, 12f),
             };
             for (var i = 0; i < who.Length; i++)
             {
@@ -952,7 +953,7 @@ namespace HalfAware.EditorTools
             var me = Stander(c, "Me", 0f, 0f, 180f);
             var port = Port();
             var eye = V(0.05f, 1.58f, -0.10f);
-            // 差込口が目を向く手の向きを探す。差込口の +z は腕の中を向く
+            // 差込口が目を向く手の向きを探す。差込口の +z は肌の外を向く
             var best = float.MinValue;
             var back = Vector3.up;
             var fingers = V(-0.62f, 0.12f, 1f).normalized;
@@ -962,7 +963,7 @@ namespace HalfAware.EditorTools
                 var way = Quaternion.AngleAxis(roll, fingers) * Vector3.up;
                 me.Script.acts = new[] { Hand(false, me.transform, place, fingers, way, V(1f, -0.7f, 0f), 0.4f, 0.3f) };
                 me.Pose(0f);
-                var see = Vector3.Dot(-port.forward, (c.root.TransformPoint(eye) - port.position).normalized);
+                var see = Vector3.Dot(port.forward, (c.root.TransformPoint(eye) - port.position).normalized);
                 if (see <= best) continue;
                 best = see;
                 back = way;

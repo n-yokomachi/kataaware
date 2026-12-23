@@ -78,7 +78,7 @@ namespace HalfAware
                 float a = Hash(i, 0), b = Hash(i, 1), c = Hash(i, 2), d = Hash(i, 3);
                 if (spec.shape == Shape.Rain)
                 {
-                    Fall(i * 4, a, b, c, d, t, right);
+                    Fall(i * 4, a, b, c, d, t, right, from);
                     continue;
                 }
                 var s = Mathf.Lerp(spec.size.x, spec.size.y, d * d);
@@ -98,13 +98,15 @@ namespace HalfAware
             mesh.RecalculateBounds();
         }
 
-        void Fall(int k, float a, float b, float c, float d, float t, Vector3 right)
+        void Fall(int k, float a, float b, float c, float d, float t, Vector3 right, Vector3 from)
         {
             var high = spec.extent.y * 2f;
             var gone = Mathf.Repeat(b * high - spec.drift.y * t, high);
             var p = spec.centre + new Vector3((a * 2f - 1f) * spec.extent.x, spec.extent.y - gone, (c * 2f - 1f) * spec.extent.z);
             var x = right * (spec.size.x * 0.5f);
             var y = spec.drift.normalized * (-spec.size.y * (0.6f + d * 0.8f));
+            // 目のすぐ前の筋は、画を縦に切る太い棒に見えるので伏せる
+            if ((p + y * 0.5f - from).sqrMagnitude < 1.8f * 1.8f) x = y = Vector3.zero;
             at[k] = p - x;
             at[k + 1] = p - x + y;
             at[k + 2] = p + x + y;

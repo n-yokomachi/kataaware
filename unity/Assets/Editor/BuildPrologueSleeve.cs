@@ -10,9 +10,9 @@ namespace HalfAware.EditorTools
     public static partial class BuildPrologue
     {
         /// <summary>肘から手首までを 1 として、ここから先の布を寄せる</summary>
-        const float RollFrom = 0.42f;
+        const float RollFrom = 0.34f;
         /// <summary>寄せた後の袖口の所</summary>
-        const float RollTo = 0.68f;
+        const float RollTo = 0.56f;
         /// <summary>寄せた布の、腕の軸からの広がり</summary>
         const float RollWide = 1.12f;
 
@@ -55,6 +55,16 @@ namespace HalfAware.EditorTools
                 v[i] = elbow + axis * (along * length) + (v[i] - foot) * wide;
                 // 手首を曲げても袖口が引かれないよう、手の重みを前腕へ移す
                 if (hand >= 0) w[i] = Move(w[i], hand, lower);
+            }
+            // 袖口のジッパーの金具は、寄せると潰れて布から突き出るので外す
+            var ms = jacket.sharedMaterials;
+            for (var m = 0; m < mesh.subMeshCount && m < ms.Length; m++)
+            {
+                if (ms[m] == null || !(ms[m].name.Contains("Metal") || ms[m].name.Contains("Zipper"))) continue;
+                var tris = new System.Collections.Generic.List<int>(mesh.GetTriangles(m));
+                for (var i = tris.Count - 3; i >= 0; i -= 3)
+                    if (on[tris[i]] > RollFrom || on[tris[i + 1]] > RollFrom || on[tris[i + 2]] > RollFrom) tris.RemoveRange(i, 3);
+                mesh.SetTriangles(tris, m, false);
             }
             mesh.vertices = v;
             mesh.boneWeights = w;
