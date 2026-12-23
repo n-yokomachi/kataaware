@@ -7,7 +7,7 @@ namespace HalfAware
     {
         /// <summary>まだ始まっていない。最後の景色の余韻が明けるまでここ</summary>
         Waiting,
-        /// <summary>黒のまま、車を止めてハンドブレーキを引く音が鳴っている</summary>
+        /// <summary>車を止めてハンドブレーキを引く音が鳴っている。自分で停めた時は停めた景色を見せたまま、余韻の秒で終わる時は黒のまま</summary>
         Stopping,
         /// <summary>止まる音が終わってから、ドアを閉めるまでの間</summary>
         Pause,
@@ -40,13 +40,16 @@ namespace HalfAware
     /// 走行音と麦の風は、黒へ入ったところから <see cref="ArrivalTimes.settle"/> 秒かけて下げる（<see cref="Level"/>）。
     /// 音が鳴るのは <see cref="TakeStop"/> と <see cref="TakeDoor"/> が true を返した一度だけ。
     ///
+    /// 手動で運転する帯で自分で停めた時も同じ段を使う。その時は止まる音が鳴っている間は景色を見せたままにして、
+    /// 鳴り終わる所で黒へ切り替える。麦の風の大きさは <see cref="ParkedLevel"/>。黒を置くのは呼ぶ側（<see cref="DriveDirector"/>）
+    ///
     /// <see cref="BandClock"/> と同じく MonoBehaviour の外に出してあるのは、テストで丸ごと確かめたいため
     /// </summary>
     public sealed class ArrivalClock
     {
         /// <summary>今の段に入ってから</summary>
         float since;
-        /// <summary>黒へ入ってから</summary>
+        /// <summary>始まってから</summary>
         float elapsed;
         bool stopDue;
         bool doorDue;
@@ -55,6 +58,9 @@ namespace HalfAware
 
         /// <summary>始まっていて、まだ村へ着いていない</summary>
         public bool Underway { get { return Beat != ArrivalBeat.Waiting && Beat != ArrivalBeat.Arrived; } }
+
+        /// <summary>始まってからの秒。始まる前は0</summary>
+        public float Elapsed { get { return elapsed; } }
 
         /// <summary>黒へ入った。ここから止まる音を鳴らす。二度目以降は何もしない</summary>
         public void Begin()
@@ -134,6 +140,19 @@ namespace HalfAware
             if (times.settle <= 0f) return 0f;
             var k = Mathf.Clamp01(elapsed / times.settle);
             return 1f - k * k * (3f - 2f * k);
+        }
+
+        /// <summary>
+        /// 自分で車を停めた時に麦の風へ掛ける大きさ。1で元のまま、0で消える。
+        /// 停めた景色を見せている間（<see cref="ArrivalTimes.stop"/> 秒）は元のまま鳴らし、黒へ切り替えた所からドアを閉めるまでの間（<see cref="ArrivalTimes.gap"/> 秒）で消す。
+        /// 走行音は車が止まった時にもう消えているので、<see cref="Level"/> のように止まる音に合わせて下げる物が無い
+        /// </summary>
+        public float ParkedLevel(ArrivalTimes times)
+        {
+            if (Beat == ArrivalBeat.Waiting) return 1f;
+            var into = elapsed - Mathf.Max(0f, times.stop);
+            if (into <= 0f) return 1f;
+            return times.gap > 0f ? 1f - Mathf.Clamp01(into / times.gap) : 0f;
         }
 
         /// <summary>
