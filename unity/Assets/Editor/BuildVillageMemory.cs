@@ -589,6 +589,12 @@ namespace HalfAware.EditorTools
         /// <summary>襟の開いた向きで、ふさぐ面を余分に外へ出す長さと、襟にも肌にも当たらない時の半径。m</summary>
         const float OpenReach = 0.01f, LidRadius = 0.06f;
 
+        /// <summary>胸元の肌の切り口を、ふさぐ面の縁よりどれだけ下へ揃えるか。m</summary>
+        const float LidUnder = 0.002f;
+
+        /// <summary>ふさぐ面の縁を、胸元の肌の下へもぐらせる幅と深さ。m</summary>
+        const float LidTuck = 0.015f;
+
         /// <summary>首の切り口をふさぐ面の、真ん中の盛り上がり。m</summary>
         const float LidRise = 0.02f;
 
@@ -625,10 +631,12 @@ namespace HalfAware.EditorTools
 
             // ふさぐ面の縁は、首の付け根の高さで真ん中から外へ見て、襟か胸元の肌に当たる所
             var walls = new List<int>(mesh.GetTriangles(mesh.subMeshCount - 1));
+            var cloth = walls.Count;
             walls.AddRange(kept);
             var level = neck.y + LidRim;
             const int sides = 32;
             var reach = new float[sides];
+            var meets = new bool[sides];
             for (var t = 0; t < walls.Count; t += 3)
                 for (var e = 0; e < 3; e++)
                 {
@@ -646,7 +654,7 @@ namespace HalfAware.EditorTools
                         if (dp * dq > 0f || dp == dq) continue;
                         var s = dp / (dp - dq);
                         var far = Mathf.Lerp(x * p.x + z * p.z, x * q.x + z * q.z, s);
-                        if (far > 0.02f && (reach[i] == 0f || far < reach[i])) reach[i] = far;
+                        if (far > 0.02f && (reach[i] == 0f || far < reach[i])) { reach[i] = far; meets[i] = t >= cloth; }
                     }
                 }
             // 襟の開いた向きは、両どなりの当たった所のあいだをつなぐ
@@ -686,6 +694,13 @@ namespace HalfAware.EditorTools
                     var u = r / (float)rings;
                     add(new Vector3(neck.x, level + LidRise * (1f - u * u), neck.z) + way * (edge[i] * u), Vector3.up + way * u);
                 }
+            // 縁が胸元の肌に当たる向きは、肌の下へもう一周もぐらせて、すき間を出さない。襟に当たる向きと襟の開いた向きは、襟の外へ出ないように縁のまま
+            for (var i = 0; i < sides; i++)
+            {
+                var turn = 2f * Mathf.PI * i / sides;
+                var tuck = meets[i] ? LidTuck : 0f;
+                add(new Vector3(neck.x, level - tuck, neck.z) + new Vector3(Mathf.Cos(turn), 0f, Mathf.Sin(turn)) * (edge[i] + tuck), Vector3.up);
+            }
             // 裏返した模型では面の巻きの向きも裏返る
             var flip = body.transform.localToWorldMatrix.determinant < 0f;
             System.Action<int, int, int> face3 = (a, b, c) => kept.AddRange(flip ? new[] { a, b, c } : new[] { a, c, b });
@@ -693,12 +708,23 @@ namespace HalfAware.EditorTools
             {
                 var j = (i + 1) % sides;
                 face3(first, first + 1 + i, first + 1 + j);
-                for (var r = 0; r < rings - 1; r++)
+                for (var r = 0; r < rings; r++)
                 {
                     int a = first + 1 + r * sides + i, b = first + 1 + r * sides + j;
                     face3(a, a + sides, b + sides);
                     face3(a, b + sides, b);
                 }
+            }
+            // 頭を隠した体なので、襟の中には本来落ちる頭とあごの影が落ちない。夕日の反対の空へ向きを揃えて、日の当たらない肌に見せる。
+            // 向きがそろうので、面の折れ目も線に見えない。絵も一点から取り、胸元の絵の端の暗い線を出さない
+            var away = body.transform.InverseTransformDirection(Quaternion.Euler(42f, EveningSunAzimuth, 0f) * Vector3.back).normalized;
+            foreach (var i in kept)
+            {
+                n[i] = away;
+                uv[i] = uv[like];
+                if (tan.Count > 0) tan[i] = tan[like];
+                // 残した肌の切り口がふたの上へ出ると、段の影が線になる。ふたのすぐ下へ揃える
+                if (i < at.Count && at[i].y > level - LidUnder) v[i] = body.transform.InverseTransformPoint(new Vector3(at[i].x, level - LidUnder, at[i].z));
             }
             mesh.SetVertices(v);
             mesh.SetNormals(n);
@@ -736,13 +762,45 @@ namespace HalfAware.EditorTools
             var mats = body.sharedMaterials;
             Material skin;
             var bust = HeadSkin(her, body, out skin);
-            if (bust >= 0) mats[bust] = skin;
+            if (bust >= 0) mats[bust] = ShadedBust(skin);
             // 服は座った主だけの複製にして、陰を少し持ち上げる（SeatedDressFill）
             mats[mats.Length - 1] = FilledDress(mats[mats.Length - 1], SeatedDressPath, SeatedDressFill);
             r.sharedMaterials = mats;
             r.shadowCastingMode = body.shadowCastingMode;
             r.receiveShadows = body.receiveShadows;
             body.enabled = false;
+        }
+
+        /// <summary>襟の中の肌の明るさ。頭とあごが空の光を遮る分だけ、膝の上の手より明るくならない所まで落とす</summary>
+        const float BustTone = 0.8f;
+
+        const string SeatedBustPath = "Assets/Materials/Village/HostSeatedBust.mat";
+
+        /// <summary>
+        /// 主の襟の中の肌のマテリアル。頭の肌のマテリアルを写し、陰に残す日の光（_SkinShadeColor）を除く。
+        /// 人のシェーダーは日の当たらない側にも日の色を少し残す。襟の中は頭とあごの影の中なので、残すと橙に光って見える
+        /// </summary>
+        public static Material ShadedBust(Material skin)
+        {
+            var m = AssetDatabase.LoadAssetAtPath<Material>(SeatedBustPath);
+            if (m == null)
+            {
+                m = new Material(skin) { name = System.IO.Path.GetFileNameWithoutExtension(SeatedBustPath) };
+                AssetDatabase.CreateAsset(m, SeatedBustPath);
+            }
+            else
+            {
+                m.shader = skin.shader;
+                m.CopyPropertiesFromMaterial(skin);
+                m.shaderKeywords = skin.shaderKeywords;
+            }
+            m.SetColor("_ShadeColor", Color.black);
+            m.SetColor("_SkinShadeColor", Color.black);
+            var tone = skin.GetColor("_BaseColor") * BustTone;
+            tone.a = 1f;
+            m.SetColor("_BaseColor", tone);
+            EditorUtility.SetDirty(m);
+            return m;
         }
 
         const string SeatedDressPath = "Assets/Materials/Village/HostSeatedDress.mat";
