@@ -57,6 +57,7 @@ namespace HalfAware.EditorTools
             WaterMat("WetRoad", "AlleyAsphalt");
             WaterMat("WetStone", "AlleyCobble");
             var casters = Casters(root);
+            var dimmed = Expose(root, shaded);
 
             var moon = GameObject.Find("Directional Light");
             var sky = moon != null ? moon.GetComponent<Light>() : null;
@@ -74,7 +75,130 @@ namespace HalfAware.EditorTools
             for (var i = 0; i < shaded.Count; i++) row.GetArrayElementAtIndex(i).objectReferenceValue = shaded[i];
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(run);
-            return "路地裏の光: 下へ向けた灯り " + shaded.Count + "、影を落とす物 " + casters;
+            return "路地裏の光: 下へ向けた灯り " + shaded.Count + "、影を落とす物 " + casters + "、色を抑えた人 " + dimmed;
+        }
+
+        /// <summary>人の服と肌がいちばん明るい所で返す光の上限。これより上は色が抜け、1 を越えるとにじみ（ブルーム）で周りまで白くなる</summary>
+        const float PersonPeak = 0.95f;
+
+        /// <summary>
+        /// 灯りのすぐ下に立つ人の色を、受ける光に合わせて抑える。裸電球から 3 m の頭と肩は、5 m 離れた床の 3 倍の光を受けるので、
+        /// 白い服と明るい肌はテクスチャの色のままでは白く飛ぶ。灯りを弱めると市の床と壁が沈むので、人の側で合わせる。
+        /// 体と頭は、それぞれの絵の明るい所から別に決める（白いシャツの人の顔まで暗くしない）。抑えた人の数を返す
+        /// </summary>
+        static int Expose(Transform root, List<Light> lights)
+        {
+            var bright = new Dictionary<string, float>();
+            var n = 0;
+            var people = root.Find("Crowd/People");
+            if (people != null)
+                foreach (Transform who in people)
+                {
+                    var walk = who.GetComponent<CrowdWalk>();
+                    if (Expose(who, walk != null ? Along(walk, people, lights) : Falling(Shoulder(who), lights), bright)) n++;
+                }
+            // 買い手は卓の向こうで止まった所で合わせる
+            foreach (var buyer in root.GetComponentsInChildren<BuyerWalk>(true))
+            {
+                var path = buyer.Path;
+                if (path.Length == 0) continue;
+                var stop = buyer.transform.parent.TransformPoint(path[path.Length - 1]);
+                if (Expose(buyer.transform, Falling(stop + Vector3.up * 1.6f, lights), bright)) n++;
+            }
+            return n;
+        }
+
+        static bool Expose(Transform who, float light, Dictionary<string, float> bright)
+        {
+            var changed = false;
+            foreach (var r in who.GetComponentsInChildren<Renderer>(true))
+                foreach (var m in r.sharedMaterials)
+                {
+                    if (m == null || !m.HasProperty("_BaseMap")) continue;
+                    // 髪の房は群衆で使い回すので触らない。煙草と火も外す
+                    if (!m.name.EndsWith("_Body") && !m.name.EndsWith("_Head") && !m.name.EndsWith("_Buyer_Hair")) continue;
+                    var tone = Mathf.Clamp(PersonPeak / Mathf.Max(0.01f, light * Bright(m.GetTexture("_BaseMap"), bright)), 0.25f, 1f);
+                    // _BaseColor は sRGB の色なので、掛けたいリニアの倍率から直す
+                    var c = Mathf.LinearToGammaSpace(tone);
+                    m.SetColor("_BaseColor", new Color(c, c, c, 1f));
+                    EditorUtility.SetDirty(m);
+                    changed |= tone < 1f;
+                }
+            return changed;
+        }
+
+        /// <summary>立つ人も座る人も、肩と頭のあたり</summary>
+        static Vector3 Shoulder(Transform who)
+        {
+            var top = who.position.y;
+            foreach (var r in who.GetComponentsInChildren<Renderer>(true)) top = Mathf.Max(top, r.bounds.max.y);
+            return new Vector3(who.position.x, Mathf.Min(top, who.position.y + 1.9f) - 0.25f, who.position.z);
+        }
+
+        /// <summary>歩く人は灯りの下を出入りするので、道筋のいちばん明るい所と平均の真ん中に合わせる</summary>
+        static float Along(CrowdWalk walk, Transform parent, List<Light> lights)
+        {
+            var points = new SerializedObject(walk).FindProperty("points");
+            var most = 0f;
+            var sum = 0f;
+            var n = 0;
+            for (var i = 0; i + 1 < points.arraySize; i++)
+            {
+                var a = parent.TransformPoint(points.GetArrayElementAtIndex(i).vector3Value);
+                var b = parent.TransformPoint(points.GetArrayElementAtIndex(i + 1).vector3Value);
+                var steps = Mathf.Max(1, Mathf.CeilToInt(Vector3.Distance(a, b) / 0.5f));
+                for (var k = 0; k < steps; k++)
+                {
+                    var e = Falling(Vector3.Lerp(a, b, k / (float)steps) + Vector3.up * 1.6f, lights);
+                    most = Mathf.Max(most, e);
+                    sum += e;
+                    n++;
+                }
+            }
+            return n == 0 ? 0f : (most + sum / n) * 0.5f;
+        }
+
+        /// <summary>at の上を向いた面が、下へ向けた灯りから受ける光（リニア）。減り方は URP のスポット光と同じ式</summary>
+        static float Falling(Vector3 at, List<Light> lights)
+        {
+            var sum = 0f;
+            foreach (var l in lights)
+            {
+                var to = l.transform.position - at;
+                var far = to.sqrMagnitude;
+                if (to.y <= 0f || far >= l.range * l.range) continue;
+                var edge = 1f - far * far / (l.range * l.range * l.range * l.range);
+                var down = to.y / Mathf.Sqrt(far);
+                var outer = Mathf.Cos(l.spotAngle * 0.5f * Mathf.Deg2Rad);
+                var inner = Mathf.Cos(l.innerSpotAngle * 0.5f * Mathf.Deg2Rad);
+                var cone = Mathf.Clamp01((down - outer) / Mathf.Max(0.001f, inner - outer));
+                sum += l.intensity * l.color.linear.grayscale * edge * edge * cone * cone * down / Mathf.Max(0.01f, far);
+            }
+            return sum;
+        }
+
+        /// <summary>絵の明るい所（上から 5% の所）の明るさ。リニア</summary>
+        static float Bright(Texture texture, Dictionary<string, float> known)
+        {
+            var path = AssetDatabase.GetAssetPath(texture);
+            float v;
+            if (known.TryGetValue(path, out v)) return v;
+            v = 0.5f;
+            if (path.EndsWith(".png"))
+            {
+                var read = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                read.LoadImage(System.IO.File.ReadAllBytes(path));
+                var pixels = read.GetPixels32();
+                Object.DestroyImmediate(read);
+                var levels = new int[256];
+                foreach (var p in pixels) levels[(p.r * 54 + p.g * 183 + p.b * 19) >> 8]++;
+                var left = pixels.Length / 20;
+                var level = 255;
+                while (level > 0 && (left -= levels[level]) > 0) level--;
+                v = Mathf.GammaToLinearSpace(level / 255f);
+            }
+            known[path] = v;
+            return v;
         }
 
         /// <summary>

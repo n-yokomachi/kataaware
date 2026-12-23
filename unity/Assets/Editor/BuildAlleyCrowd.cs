@@ -84,16 +84,6 @@ namespace HalfAware.EditorTools
         /// <summary>光の強さ（自己発光のテクスチャに掛ける）。ブルーム（しきい 0.85）に掛かって、2〜3 m で光の点や線として拾える強さ</summary>
         public const float GlowStrength = 3.0f;
 
-        /// <summary>
-        /// 買い手の色の濃さ（体・頭・髪の房の _BaseColor に掛ける）。
-        /// 買い手は自分の露店の卓の真上の豆電球（Bulb4、強さ 17）から 1.2〜1.5 m の所に立つ。群衆の人は豆電球から 3 m より遠いので、
-        /// 買い手の顔はその 5〜10 倍の光を受け、Rocketbox の肌や服（テクスチャの明るさ 0.4〜0.7）のままだと顔も服も白く飛んだ。
-        /// 前の Quaternius の買い手は 0.07〜0.09 の暗い色で、この明かりでちょうど見えていた。
-        /// 0.35 で、目鼻が読めて服の色も残り、群衆より少しはっきり見える（0.22 では沈み気味、0.14 では暗い灰色の人になる）。
-        /// 自己発光（インプラント）には掛からない
-        /// </summary>
-        public const float BuyerTone = 0.35f;
-
         /// <summary>光の色の並び（通りの看板のネオンの色）</summary>
         static readonly Color[] Palette =
         {
@@ -1114,7 +1104,7 @@ namespace HalfAware.EditorTools
 
         /// <summary>
         /// 一回分のテクスチャとマテリアルを作る（服の色は元のまま、肌にインプラントを描く）。面の組の順は FBX のマテリアルの順（体・頭・髪の房）。
-        /// n は描くテクスチャの大きさ（群衆は 256、売り手と買い手は 512）。buyer なら色を暗くする（<see cref="BuyerTone"/>）
+        /// n は描くテクスチャの大きさ（群衆は 256、売り手と買い手は 512）。buyer なら人物のシェーダーにする。色の濃さは灯りが決まってから合わせる（<see cref="BuildAlley"/> の Expose）
         /// </summary>
         static Material[] Materials(Appearance a, int n, bool buyer, string tag)
         {
@@ -1150,7 +1140,6 @@ namespace HalfAware.EditorTools
                 {
                     var hairTex = AssetDatabase.LoadAssetAtPath<Texture2D>(who.HairSrc);
                     var h = buyer ? BuildRocketboxProtagonist.Lit(hairName, hairTex, 0.34f, true) : BuildRocketboxProtagonist.PlainLit(hairName, hairTex, 0.34f, true);
-                    if (buyer) h.SetColor("_BaseColor", new Color(BuyerTone, BuyerTone, BuyerTone, 1f));
                     hair = Save(h, hairPath);
                     fresh.Add(hairPath);
                 }
@@ -1178,9 +1167,6 @@ namespace HalfAware.EditorTools
                 // None にすると、URP のマテリアルの見直し（取り込みのたびに走る）が _EMISSION を落とし、光らなくなった
                 m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
             }
-            // 卓の上の豆電球で白く飛ばないよう、買い手は色を暗くする（<see cref="BuyerTone"/>）。
-            // 浮かび上がるあいだは _BaseColor が全部の面の組に上書きされるので、どの組も同じ色にしておく
-            if (buyer) m.SetColor("_BaseColor", new Color(BuyerTone, BuyerTone, BuyerTone, 1f));
             return m;
         }
 
