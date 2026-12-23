@@ -445,7 +445,8 @@ namespace HalfAware.EditorTools
                 var flat = headOf(w) - eye.position; flat.y = 0f;
                 if (flat.sqrMagnitude > 1e-6f) pT.rotation = UnityEngine.Quaternion.LookRotation(flat);
                 UnityEngine.Physics.SyncTransforms();
-                eye.rotation = UnityEngine.Quaternion.LookRotation(headOf(w) - eye.position);
+                // 首はゲームと同じ限りまでしか下を向けない。限りを越えて見下ろすと、測る側（DiveDirector.Within）と食い違って `話す` が出ない
+                eye.rotation = UnityEngine.Quaternion.LookRotation(HalfAware.DiveDirector.Within(headOf(w) - eye.position, player.PitchDown));
                 UnityEngine.Physics.SyncTransforms(); };
             System.Func<string> state = () => "t=" + d.Clock.ToString("F1")
                 + " 帯=" + (band.activeSelf ? "「" + subText.text.Replace("\n", "/") + "」" : "なし")
