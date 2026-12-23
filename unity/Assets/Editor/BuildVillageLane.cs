@@ -147,7 +147,8 @@ namespace HalfAware.EditorTools
                 FrontWindows = new[] { new Vector4(-31.9f, 1.0f, 0.9f, 1.95f) },
                 RearWindows = new[] { new Vector4(-33.2f, 1.0f, 0.95f, 1.9f) },
                 EastWindows = new[] { new Vector4(11.0f, 0.7f, 1.0f, 1.9f) },
-                DoorX = -34.0f, DoorColour = SwOxblood, Hood = Hood.Porch, WindowBoxes = true,
+                // 正面の窓は外へ開くので（OpenWindow）、台に花箱を置かない
+                DoorX = -34.0f, DoorColour = SwOxblood, Hood = Hood.Porch, WindowBoxes = false,
             };
         }
 
