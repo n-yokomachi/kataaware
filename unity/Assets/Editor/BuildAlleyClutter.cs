@@ -42,16 +42,41 @@ namespace HalfAware.EditorTools
             YardWalls();
             YardLines();
             foreach (var c in Claims) Occupy(c.x, c.y, c.z);
-            junk.Emit(parent, "Junk", Tinted("AlleyJunk", new Color(0.80f, 0.80f, 0.82f), JunkSkin), false, Generated);
+            junk.Emit(parent, "Junk", JunkMat(), false, Generated);
+            shops.Emit(parent, "Shops", ShopMat(), false, Generated);
+        }
+
+        /// <summary>灯りを受ける小物のマテリアル。場面 8 の市街とガレージも同じ物を使う</summary>
+        internal static Material JunkMat() { return Tinted("AlleyJunk", new Color(0.80f, 0.80f, 0.82f), JunkSkin); }
+
+        /// <summary>自分で光る面のマテリアル</summary>
+        internal static Material ShopMat()
+        {
             var tex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/" + ShopSkin + ".png");
-            if (tex == null) { Debug.LogWarning("絵が無い。python tools/make-alley-clutter.py を走らせる"); return; }
-            shops.Emit(parent, "Shops", BoardMat(ShopSkin, tex), false, Generated);
+            if (tex == null) Debug.LogWarning("絵が無い。python tools/make-alley-clutter.py を走らせる");
+            return BoardMat(ShopSkin, tex);
+        }
+
+        /// <summary>ほかの場面の組み立てから小物を借りる。draw の間だけ、小物の溜め先を差し替える</summary>
+        internal static void Lend(Bank lit, Bank glowing, System.Action draw)
+        {
+            var keep = junk;
+            var keepShops = shops;
+            junk = lit;
+            shops = glowing;
+            try { draw(); }
+            finally
+            {
+                junk = keep;
+                shops = keepShops;
+                Claims.Clear();
+            }
         }
 
         // ---- 絵の升 ----------------------------------------------------------------------
 
         /// <summary>AlleyClutter の升。左上から数える（tools/make-alley-clutter.py の並びと揃える）</summary>
-        enum Junk
+        internal enum Junk
         {
             CrateRed, CrateBlue, CrateGreen, CrateTop, Carton, CartonPrint, CartonTop, Slats,
             BagBlack, BagBlue, BinFront, BinSide, Vent, Meter, Gas, Rubber,
@@ -66,35 +91,37 @@ namespace HalfAware.EditorTools
         const float Sheet1 = 1024f;
 
         /// <summary>絵の左上から画素で測った四角を uv にする。隣の升がにじまないよう 1.5 画素だけ内へ寄せる</summary>
-        static Rect Px(float x, float y, float w, float h)
+        internal static Rect Px(float x, float y, float w, float h)
         {
             const float inset = 1.5f;
             return Rect.MinMaxRect((x + inset) / Sheet1, 1f - (y + h - inset) / Sheet1, (x + w - inset) / Sheet1, 1f - (y + inset) / Sheet1);
         }
 
-        static Rect Uv(Junk k, int wide = 1)
+        internal static Rect Uv(Junk k, int wide = 1)
         {
             var i = (int)k;
             return Px(i % 8 * 128, i / 8 * 128, 128 * wide, 128);
         }
 
-        static Rect ShopWall(int kind) { return Px(kind % 4 * 256, kind / 4 * 256, 256, 256); }
-        static Rect ShopTall(int i) { return Px(i * 128, 512, 128, 256); }
-        static Rect ShopGoods(int i) { return Px(i * 128, 768, 128, 128); }
+        internal static Rect ShopWall(int kind) { return Px(kind % 4 * 256, kind / 4 * 256, 256, 256); }
+        internal static Rect ShopTall(int i) { return Px(i * 128, 512, 128, 256); }
+        internal static Rect ShopGoods(int i) { return Px(i * 128, 768, 128, 128); }
+        /// <summary>場面 8 の市街の上の階の窓</summary>
+        internal static Rect ShopWindow(int i) { return Px(i * 128, 896, 128, 128); }
 
-        static Rect Flip(Rect r) { return new Rect(r.xMax, r.y, -r.width, r.height); }
+        internal static Rect Flip(Rect r) { return new Rect(r.xMax, r.y, -r.width, r.height); }
 
         // ---- 形 --------------------------------------------------------------------------
 
         /// <summary>四隅で面を 1 枚。見る人から見た左下・右下・右上・左上の順に渡す</summary>
-        static void Pane(Bank b, Vector3 bl, Vector3 br, Vector3 tr, Vector3 tl, Rect uv)
+        internal static void Pane(Bank b, Vector3 bl, Vector3 br, Vector3 tr, Vector3 tl, Rect uv)
         {
             b.Patch(br, bl, tl, tr, new Vector2(uv.xMax, uv.yMin), new Vector2(uv.xMin, uv.yMin),
                 new Vector2(uv.xMin, uv.yMax), new Vector2(uv.xMax, uv.yMax));
         }
 
         /// <summary>壁に貼る面。n は表の向き、up は絵の上</summary>
-        static void Stuck(Bank b, Vector3 centre, Vector3 n, Vector3 up, float wide, float high, Rect uv, float roll = 0f)
+        internal static void Stuck(Bank b, Vector3 centre, Vector3 n, Vector3 up, float wide, float high, Rect uv, float roll = 0f)
         {
             up = Quaternion.AngleAxis(roll, n) * up;
             var right = Vector3.Cross(n, up) * (wide * 0.5f);
@@ -103,7 +130,7 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>面ごとに絵を貼る箱。front は -z、back は +z。taper は下の細り。底は張らない</summary>
-        static void Case(Bank b, Vector3 centre, Vector3 size, Quaternion rot, Rect side, Rect front, Rect top, float taper = 1f)
+        internal static void Case(Bank b, Vector3 centre, Vector3 size, Quaternion rot, Rect side, Rect front, Rect top, float taper = 1f)
         {
             var h = size * 0.5f;
             System.Func<Vector3, Vector3> at = p =>
@@ -121,7 +148,7 @@ namespace HalfAware.EditorTools
             Pane(b, at(new Vector3(-1f, 1f, -1f)), at(new Vector3(1f, 1f, -1f)), at(new Vector3(1f, 1f, 1f)), at(new Vector3(-1f, 1f, 1f)), top);
         }
 
-        static void Case(Bank b, Vector3 centre, Vector3 size, Quaternion rot, Junk k)
+        internal static void Case(Bank b, Vector3 centre, Vector3 size, Quaternion rot, Junk k)
         {
             var uv = Uv(k);
             Case(b, centre, size, rot, uv, uv, uv);
@@ -130,7 +157,7 @@ namespace HalfAware.EditorTools
         /// <summary>
         /// 回した形。rings は (半径, 高さ) を下から。lumpy を渡すと半径を面ごとに崩す（ごみ袋・葉の茂み）
         /// </summary>
-        static void Turned(Bank b, Vector3 at, Quaternion rot, Vector2[] rings, int seg, Rect uv, float lumpy = 0f, int seed = 0)
+        internal static void Turned(Bank b, Vector3 at, Quaternion rot, Vector2[] rings, int seg, Rect uv, float lumpy = 0f, int seed = 0)
         {
             System.Func<int, int, Vector3> p = (r, s) =>
             {
@@ -280,7 +307,7 @@ namespace HalfAware.EditorTools
             else if (kind == 3 || kind == 4) Planters(stand, gz1 - gz0, rng);
         }
 
-        static readonly Junk[][] Wares =
+        internal static readonly Junk[][] Wares =
         {
             new[] { Junk.Oranges, Junk.Greens, Junk.Tomatoes, Junk.Aubergines, Junk.Mushrooms, Junk.Greens },
             new[] { Junk.Fish, Junk.Spices, Junk.Buns, Junk.Mushrooms, Junk.Fish, Junk.Spices },
@@ -305,7 +332,7 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>品を盛った浅い箱ひとつ。手前（-z）へ傾ける</summary>
-        static void Tray(Vector3 at, Quaternion spin, Junk ware, System.Random rng)
+        internal static void Tray(Vector3 at, Quaternion spin, Junk ware, System.Random rng)
         {
             var side = Uv(rng.Next(3) == 0 ? Junk.SlatsBlue : Junk.Slats);
             side = Rect.MinMaxRect(side.xMin, side.yMin, side.xMax, side.yMin + side.height * 0.26f);
@@ -336,7 +363,7 @@ namespace HalfAware.EditorTools
             }
         }
 
-        static void Bush(Vector3 at, float r, float high, int seed)
+        internal static void Bush(Vector3 at, float r, float high, int seed)
         {
             Turned(junk, at, Quaternion.identity, new[] { new Vector2(r * 0.6f, 0f), new Vector2(r * 1.05f, high * 0.30f), new Vector2(r * 0.9f, high * 0.65f), new Vector2(0.02f, high) },
                 8, Uv(Junk.Leaves), 0.22f, seed);
@@ -378,7 +405,7 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>貼り重ねた紙。大きさと傾きを少しずつ変え、手前の物ほど壁から離す</summary>
-        static void Posters(Vector3 at, Vector3 n, float wide, System.Random rng)
+        internal static void Posters(Vector3 at, Vector3 n, float wide, System.Random rng)
         {
             var along = Vector3.Cross(n, Vector3.up);
             var lift = 0.012f;
@@ -393,7 +420,7 @@ namespace HalfAware.EditorTools
                 }
         }
 
-        static void Vending(Vector3 at, int inward, int which)
+        internal static void Vending(Vector3 at, int inward, int which)
         {
             var spin = Quaternion.LookRotation(new Vector3(-inward, 0f, 0f), Vector3.up);
             var side = Uv(Junk.Rubber);
@@ -403,7 +430,7 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>壁の計器と配管</summary>
-        static void Meters(Vector3 at, Vector3 n, float rise)
+        internal static void Meters(Vector3 at, Vector3 n, float rise)
         {
             var spin = Quaternion.LookRotation(-n, Vector3.up);
             Case(junk, at + n * 0.09f, new Vector3(0.52f, 0.58f, 0.18f), spin, Uv(Junk.Rubber), Uv(Junk.Meter), Uv(Junk.Rubber));
@@ -483,7 +510,7 @@ namespace HalfAware.EditorTools
             Claim(at + Vector3.forward * 0.36f, 0.8f);
         }
 
-        static void Prop(Vector3 at, int inward, System.Random rng)
+        internal static void Prop(Vector3 at, int inward, System.Random rng)
         {
             var yaw = inward > 0 ? -90f : 90f;
             var roll = rng.NextDouble();
@@ -499,7 +526,7 @@ namespace HalfAware.EditorTools
             }
         }
 
-        static void CrateStack(Vector3 at, float yaw, System.Random rng, int n)
+        internal static void CrateStack(Vector3 at, float yaw, System.Random rng, int n)
         {
             var y = 0f;
             for (var i = 0; i < n; i++)
@@ -511,7 +538,7 @@ namespace HalfAware.EditorTools
             }
         }
 
-        static void CartonStack(Vector3 at, System.Random rng, int n)
+        internal static void CartonStack(Vector3 at, System.Random rng, int n)
         {
             var y = 0f;
             var w = F(rng, 0.50f, 0.62f);
@@ -526,7 +553,7 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>口を縛ったごみ袋。下が広く、上でつまんで首が立つ</summary>
-        static void Bags(Vector3 at, System.Random rng, int n)
+        internal static void Bags(Vector3 at, System.Random rng, int n)
         {
             for (var i = 0; i < n; i++)
             {
@@ -543,7 +570,7 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>車輪の付いたごみ箱。下が細く、蓋が前へ張り出す</summary>
-        static void Wheelie(Vector3 at, float yaw, System.Random rng)
+        internal static void Wheelie(Vector3 at, float yaw, System.Random rng)
         {
             // 背（+z）を壁へ向ける
             var spin = Quaternion.Euler(0f, yaw + F(rng, -8f, 8f), 0f);
@@ -556,7 +583,7 @@ namespace HalfAware.EditorTools
             if (open) Bags(at + Vector3.up * 0.78f, rng, 1);
         }
 
-        static void Cylinders(Vector3 at, System.Random rng)
+        internal static void Cylinders(Vector3 at, System.Random rng)
         {
             var n = 2 + rng.Next(2);
             for (var i = 0; i < n; i++)

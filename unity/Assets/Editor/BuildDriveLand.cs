@@ -912,6 +912,10 @@ namespace HalfAware.EditorTools
             /// <summary>点いている窓。暖色（白熱灯）と寒色（蛍光灯）</summary>
             public readonly Bank Warm = new Bank { Texel = 0.5f };
             public readonly Bank Cool = new Bank { Texel = 0.5f };
+            /// <summary>店の中と、絵の付いた窓（AlleyShops の絵）</summary>
+            public readonly Bank Room = new Bank();
+            /// <summary>歩道の荷と貼り紙（AlleyClutter の絵）</summary>
+            public readonly Bank Junk = new Bank();
         }
 
         /// <summary>
@@ -958,8 +962,8 @@ namespace HalfAware.EditorTools
             // 色を 0.5 まで上げても陰の側の面は luma 14 にしかならない。
             // 倫敦の建物はポートランド石と塗った塑塢で、実物もこの辺りに明るい。
             // 手前を温かく明るく、奥を冷たく暗くして、色の側からも遠近を読ませる
-            var brick = CityMat("CityBrick", new Color(0.560f, 0.492f, 0.424f), 0.10f);
-            var stucco = CityMat("CityStucco", new Color(0.390f, 0.396f, 0.424f), 0.08f);
+            var brick = CityMat("CityBrick", new Color(0.560f, 0.492f, 0.424f), 0.10f, "CityBrickWall");
+            var stucco = CityMat("CityStucco", new Color(0.390f, 0.396f, 0.424f), 0.08f, "CityStuccoWall");
             var deep = CityMat("CityDeep", new Color(0.250f, 0.262f, 0.310f), 0.06f);
             // 消えている窓。壁より暗く、艶だけ高くする。映り込みは切ってあるので
             // 何も映らないが、暗い面が格子に並ぶだけで壁の絵柄になる
@@ -969,8 +973,13 @@ namespace HalfAware.EditorTools
             var warm = Glow(new Color(1f, 0.80f, 0.55f), 0.42f);
             var cool = Glow(new Color(0.78f, 0.86f, 1f), 0.34f);
 
+            CityDressing(banks);
+            var junk = BuildAlley.JunkMat();
+            var rooms = BuildAlley.ShopMat();
             for (var i = 0; i < slices.Length; i++)
             {
+                banks[i].Junk.Emit(slices[i], "CityJunk" + i, junk, false, Generated);
+                banks[i].Room.Emit(slices[i], "CityRoom" + i, rooms, false, Generated);
                 // 路肩の地面（GroundMesh の ±24）の外を塞ぐ。二列目から先はその外に建つので、
                 // 塞がないと建物の足元に空の色が抜けて、地平の手前に暗い帯が一本入る
                 for (var s = 0; s < 2; s++)
@@ -1108,7 +1117,8 @@ namespace HalfAware.EditorTools
             var foot = row == 0 ? 3.45f : 5.0f;
             var face = xIn - side * CityProud;
             var look = side < 0f ? 1 : -1;
-            Panes(c, rnd, true, face, look, z0, z1, foot, high, pitch, floor, lit);
+            Panes(c, rnd, true, face, look, z0, z1, foot, high, pitch, floor, lit, row == 0);
+            if (row == 0) Relief(c, new System.Random((int)(z0 * 37f) + pick), cap, face, look, z0, z1, foot, high, pitch, floor);
             Panes(c, rnd, false, z0 - CityProud, -1, x0, x1, foot, high, pitch, floor, lit);
 
             if (row == 0)
@@ -1123,8 +1133,10 @@ namespace HalfAware.EditorTools
                 for (var p = 0; p < 3 && run > 0.4f; p++)
                 {
                     var b0 = z0 + 0.8f + p * (run + 0.40f);
-                    pane.FaceX(face, b0, b0 + run, sill, head, look);
+                    if (shop) ShopPane(c, face, look, b0, b0 + run, WalkY + 0.35f, head, (int)(z0 * 3f + from) & 7, p);
+                    else pane.FaceX(face, b0, b0 + run, sill, head, look);
                 }
+                if (shop) Lettering(pane, new System.Random((int)(z0 * 11f)), face - side * 0.012f, look, z0 + 0.8f, z1 - 0.8f, head + 0.20f, head + 0.56f);
                 // 看板の地。**点いた硝子の帯をここで切る。**
                 // 店先を一階ぶんそのまま立ち上げると、隣り合う二軒が点いただけで
                 // 幅 20 m の光る板になり、店ではなく行燈に見える。
@@ -1188,7 +1200,7 @@ namespace HalfAware.EditorTools
         /// false なら z が一定の面（a0〜a1 は x の範囲）
         /// </summary>
         static void Panes(CityBanks c, System.Random rnd, bool wallX, float plane, int sign,
-            float a0, float a1, float low, float high, float pitch, float floor, float lit)
+            float a0, float a1, float low, float high, float pitch, float floor, float lit, bool near = false)
         {
             var cols = Mathf.FloorToInt((a1 - a0) / pitch);
             var rows = Mathf.FloorToInt((high - low - CityCap) / floor);
@@ -1207,7 +1219,9 @@ namespace HalfAware.EditorTools
                     var bank = c.Dark;
                     if (!dark && rnd.NextDouble() < lit)
                         bank = rnd.NextDouble() < CityCool ? c.Cool : c.Warm;
-                    if (wallX) bank.FaceX(plane, b0, b0 + wide, y0, y0 + tall, sign);
+                    // 手前の列の道向きの窓は、点いていれば中の見える絵を貼る
+                    if (near && bank != c.Dark) RoomPane(c, plane, sign, b0, b0 + wide, y0, y0 + tall, (int)(Mathf.Abs(plane) * 7f) + r * 5 + k * 3 + (bank == c.Cool ? 3 : 0));
+                    else if (wallX) bank.FaceX(plane, b0, b0 + wide, y0, y0 + tall, sign);
                     else bank.FaceZ(plane, b0, b0 + wide, y0, y0 + tall, sign);
                 }
             }
@@ -1257,7 +1271,7 @@ namespace HalfAware.EditorTools
         /// **絵は貼らない。** 描画解像度 427 × 240 では、窓の格子より細かい絵柄は
         /// 画素に届かず、繰り返しの継ぎ目だけが残る。壁の絵柄は窓が持つ
         /// </summary>
-        static Material CityMat(string name, Color col, float smooth)
+        static Material CityMat(string name, Color col, float smooth, string skin = null)
         {
             var shader = Shader.Find("Universal Render Pipeline/Lit");
             var path = Materials + name + ".mat";
@@ -1270,7 +1284,7 @@ namespace HalfAware.EditorTools
             }
             // 組み直すたびに結び直す。手で触った値は残らない
             m.shader = shader;
-            m.SetTexture("_BaseMap", null);
+            m.SetTexture("_BaseMap", skin == null ? null : AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/" + skin + ".png"));
             m.SetColor("_BaseColor", col);
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smooth);
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);

@@ -45,3 +45,8 @@ Village v_seat6 -1.66 1.25 17.95 -58 -6 e
 Alley alley_shop_w 1.0 1.6 2 270 2
 Alley alley_shop_e -1.0 1.6 18 90 2
 Alley alley_market -21 1.65 33.6 330 4
+Drive d_city 0 1.6 20 0 -4
+Drive d_city_l 0 1.6 28 310 -4
+Drive d_city_r 0 1.6 40 50 -4
+Drive d_garage_n 3.5 1.7 -4 20 0
+Drive d_garage_s 2.5 1.7 -3 190 4

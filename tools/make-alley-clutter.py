@@ -4,7 +4,8 @@
 AlleyClutter は灯りを受ける物の絵で、128 画素の升を 8×8 に並べる。荷の箱、ごみ箱、露店の品、
 前垂れの布、棚、貼り紙、吊るした束を入れる。
 AlleyShops は自分で光る面の絵で、上の 2 段が店の奥の壁（256 画素の升を 4×2）、
-3 段目が自動販売機と冷蔵の棚と横の壁（128×256）、いちばん下が窓辺に飾る品（128 画素の升）。
+3 段目が自動販売機と冷蔵の棚と横の壁（128×256）、その下が窓辺に飾る品、いちばん下が
+場面 8 の市街の上の階の窓（どちらも 128 画素の升）。
 文字は読ませない。線の並びで文字らしく見せる。
 
 割り付けを変えたら BuildAlleyClutter.cs の Junk と Lit の表も直す。
@@ -922,6 +923,59 @@ def lit_goods(seed, kind):
     return src
 
 
+def window(seed, kind):
+    """上の階の点いた窓。窓掛け・日除け・鉢・人影・画面の光・本棚"""
+    warm = kind % 4 != 3
+    base = (226, 170, 100) if warm else (134, 170, 206)
+    k = Cell(base=base, seed=seed)
+    k.rect(0, 0, 128, 40, dim(base, 1.12))
+    k.rect(0, 92, 128, 36, dim(base, 0.62))
+    if kind == 0:
+        for x, w in ((0, 40), (92, 36)):
+            for i in range(0, w, 8):
+                k.rect(x + i, 0, 8, 128, dim((186, 92, 62), 0.75 + 0.35 * (i // 8 % 2)))
+    elif kind == 1:
+        for y in range(0, 84, 9):
+            k.rect(0, y, 128, 5, dim(base, 0.6))
+    elif kind == 2:
+        k.d.ellipse([54, 40, 80, 70], fill=(48, 34, 30))
+        k.d.rounded_rectangle([42, 68, 92, 128], 12, fill=(48, 34, 30))
+        k.rect(0, 0, 24, 128, dim(base, 0.7))
+    elif kind == 3:
+        k.rect(0, 0, 128, 128, (38, 52, 78))
+        k.block(30, 58, 60, 38, (150, 200, 236))
+        k.d.ellipse([4, 68, 30, 96], fill=(18, 22, 32))
+    elif kind == 4:
+        for i in range(3):
+            x = 14 + i * 38
+            k.block(x, 100, 24, 22, (120, 62, 40))
+            for j in range(9):
+                a = k.rng.uniform(-1, 1)
+                k.d.line([(x + 12, 100), (x + 12 + math.sin(a) * 26, 100 - math.cos(a) * 34)], fill=(52, 82, 44), width=4)
+    elif kind == 5:
+        for row in range(3):
+            x = 6
+            while x < 118:
+                w = k.rng.randint(5, 12)
+                h = k.rng.randint(18, 30)
+                k.rect(x, 38 + row * 40 - h, w, h, k.rng.choice([(130, 56, 44), (70, 72, 90), (90, 96, 60), (190, 150, 90)]))
+                x += w + 1
+            k.rect(0, 38 + row * 40, 128, 4, (96, 60, 38))
+    elif kind == 6:
+        k.rect(62, 0, 3, 34, (60, 44, 34))
+        k.d.polygon([(44, 52), (84, 52), (72, 32), (56, 32)], fill=(255, 232, 180))
+        k.rect(0, 92, 128, 6, (110, 70, 44))
+        k.block(20, 98, 88, 30, (120, 74, 46))
+    else:
+        for i in range(0, 128, 10):
+            k.rect(i, 0, 10, 128, dim((96, 128, 146), 0.75 + 0.4 * (i // 10 % 2)))
+    # 窓枠
+    c = (30, 28, 30)
+    for x, y, w, h in ((0, 0, 128, 6), (0, 122, 128, 6), (0, 0, 6, 128), (122, 0, 6, 128), (61, 0, 6, 128), (0, 58, 128, 5)):
+        k.rect(x, y, w, h, c)
+    return k.dirt(0.04, 0.1)
+
+
 def clutter():
     im = Image.new('RGB', (1024, 1024), (40, 40, 42))
     fruit = lambda base, tones, r, s, q=1.0: heap(base, tones, r, s, q).dirt(0.05, 0.25)
@@ -959,6 +1013,7 @@ def shops():
         im.paste(cell, (i * 128, 512))
     for i in range(8):
         im.paste(lit_goods(300 + i, i), (i * 128, 768))
+        im.paste(window(400 + i, i), (i * 128, 896))
     return im
 
 
