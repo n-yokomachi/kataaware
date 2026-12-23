@@ -795,36 +795,55 @@ namespace HalfAware.EditorTools
             Hillside(p, az, us, far, height, col);
         }
 
+        /// <summary>斜面の一枚の幅の上限。度。畑より細かく割って、丘の天のうねりを拾う</summary>
+        const float Facet = 3.2f;
+
+        /// <summary>
+        /// 斜面の升目の曲がり。x は方位、y は奥への割合。目から真っすぐ奥へ延びる境は必ず垂直の筋に見え、
+        /// 横の境と合わせて方眼になるので、奥へ行くほど左右へ振り、横の境もうねらせる。手前の端では動かさず、環の地面と合わせる
+        /// </summary>
+        static Vector2 Bend(float a, float u)
+        {
+            return new Vector2(
+                a + u * (4f * Mathf.Sin(a * 0.09f + 2f) + 1.2f * Mathf.Sin(u * 8f + a * 0.15f)),
+                u + 0.2f * u * (1f - u) * Mathf.Sin(a * 0.17f + u * 5f));
+        }
+
         /// <summary>方位の境 az（度）と、端から奥への割合の境 us（0〜1）を列で渡す形。細い升を挟めば、畑の境の生け垣や石垣の筋になる</summary>
         static void Hillside(Paint p, float[] az, float[] us, float far,
             System.Func<float, float, float, float> height, System.Func<int, int, Swatch> col)
         {
+            System.Func<float, float, Vector3> P = (a, u) =>
+            {
+                var at = Bend(a, u);
+                var e = RingEdge(at.x);
+                var r = Mathf.Lerp(e, Mathf.Max(e + 5f, far), at.y);
+                var d = new Vector3(Mathf.Sin(at.x * Mathf.Deg2Rad), 0f, Mathf.Cos(at.x * Mathf.Deg2Rad));
+                return d * r + Vector3.up * height(at.x, at.y, e);
+            };
             for (var i = 0; i + 1 < az.Length; i++)
             {
-                float a0 = az[i], a1 = az[i + 1];
-                float e0 = RingEdge(a0), e1 = RingEdge(a1);
-                for (var j = 0; j + 1 < us.Length; j++)
+                var parts = Mathf.Max(1, Mathf.CeilToInt((az[i + 1] - az[i]) / Facet));
+                for (var k = 0; k < parts; k++)
                 {
-                    float u0 = us[j], u1 = us[j + 1];
-                    System.Func<float, float, float, Vector3> P = (a, e, u) =>
+                    var a0 = Mathf.Lerp(az[i], az[i + 1], k / (float)parts);
+                    var a1 = Mathf.Lerp(az[i], az[i + 1], (k + 1) / (float)parts);
+                    for (var j = 0; j + 1 < us.Length; j++)
                     {
-                        var r = Mathf.Lerp(e, Mathf.Max(e + 5f, far), u);
-                        var d = new Vector3(Mathf.Sin(a * Mathf.Deg2Rad), 0f, Mathf.Cos(a * Mathf.Deg2Rad));
-                        return d * r + Vector3.up * height(a, u, e);
-                    };
-                    var q0 = P(a0, e0, u0);
-                    var q1 = P(a1, e1, u0);
-                    var q2 = P(a1, e1, u1);
-                    var q3 = P(a0, e0, u1);
-                    var mid = (q0 + q2) * 0.5f;
-                    var inward = new Vector3(-mid.x, 0f, -mid.z).normalized * 0.3f + Vector3.up;
-                    Face4(p, q0, q1, q2, q3, inward, col(i, j));
-                    if (j > 0) continue;
-                    // 裾。環の地面は波打つので、端の高さが斜面の始まりより低い所では隙間から空が覗いた。
-                    // 環の端の少し内側へ、5 m 下まで垂らして塞ぐ
-                    var k0 = new Vector3(q0.x * 0.975f, q0.y - 5f, q0.z * 0.975f);
-                    var k1 = new Vector3(q1.x * 0.975f, q1.y - 5f, q1.z * 0.975f);
-                    Face4(p, k0, k1, q1, q0, new Vector3(-mid.x, 0f, -mid.z).normalized, col(i, j));
+                        var q0 = P(a0, us[j]);
+                        var q1 = P(a1, us[j]);
+                        var q2 = P(a1, us[j + 1]);
+                        var q3 = P(a0, us[j + 1]);
+                        var mid = (q0 + q2) * 0.5f;
+                        var inward = new Vector3(-mid.x, 0f, -mid.z).normalized * 0.3f + Vector3.up;
+                        Face4(p, q0, q1, q2, q3, inward, col(i, j));
+                        if (j > 0) continue;
+                        // 裾。環の地面は波打つので、端の高さが斜面の始まりより低い所では隙間から空が覗いた。
+                        // 環の端の少し内側へ、5 m 下まで垂らして塞ぐ
+                        var k0 = new Vector3(q0.x * 0.975f, q0.y - 5f, q0.z * 0.975f);
+                        var k1 = new Vector3(q1.x * 0.975f, q1.y - 5f, q1.z * 0.975f);
+                        Face4(p, k0, k1, q1, q0, new Vector3(-mid.x, 0f, -mid.z).normalized, col(i, j));
+                    }
                 }
             }
         }
@@ -868,17 +887,25 @@ namespace HalfAware.EditorTools
             return list.ToArray();
         }
 
-        /// <summary>石垣の丘の遠景の高さ。左は丘の頂へ、右は谷の肩から底（-16 m）へ下りて、向こうの丘へ上がる</summary>
+        /// <summary>
+        /// 石垣の丘の遠景の高さ。左は丘の頂へ、右は谷の肩から底（-16 m）へ下りて、向こうの丘へ上がる。
+        /// 丘の天は方位でうねらせる（一定の高さだと、定規で引いた板に見えた）。村の立つ前の右 20 度までは平らに保つ
+        /// </summary>
         static float PastureFar(float a, float u, float e)
         {
             var side = a < 0f ? -1 : 1;
             var d = Mathf.Min(170f, e * Mathf.Abs(Mathf.Sin(a * Mathf.Deg2Rad)));
             var edge = WoldProfile(side, d);
-            if (side < 0) return edge + 18f * Mathf.SmoothStep(0f, 1f, u) + 2f * Mathf.Sin(a * 0.3f + u * 3f);
+            if (side < 0)
+            {
+                var swell = 5f * Mathf.Sin(a * 0.11f + 0.7f) * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-4f, -25f, a));
+                return edge + (18f + swell) * Mathf.SmoothStep(0f, 1f, u) + 2f * Mathf.Sin(a * 0.3f + u * 3f);
+            }
             var valley = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(2f, 12f, a));
             var floor = Mathf.Lerp(edge, -16f, valley * Mathf.SmoothStep(0f, 1f, u / 0.3f));
             var far = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.2f, 0.8f, u));
-            return floor + (valley * 34f + (1f - valley) * 16f) * far;
+            var roll = (6f * Mathf.Sin(a * 0.09f + 1.3f) + 3f * Mathf.Sin(a * 0.23f + 0.4f)) * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(20f, 45f, a));
+            return floor + (valley * 34f + (1f - valley) * 16f + roll) * far;
         }
 
         /// <summary>石垣の丘の遠景の、方位 deg・隔たり r の地面の高さ</summary>
@@ -952,9 +979,9 @@ namespace HalfAware.EditorTools
                 {
                     // 左は丘の頂へ、右は谷の肩から底へ下りて向こうの丘へ。畑の境に遠い石垣の淡い筋。
                     // 村は前の右 6 度の向こうの丘の裾（地面がほぼ道の高さ）。谷の底に置くと、道の脇の石垣と谷の肩に隠れて見えなかった
-                    var az = Fields(-FrontEdge, FrontEdge, 10f, 0.5f, rnd);
-                    var us = Fields(0f, 1f, 0.16f, 0.015f, rnd);
-                    FieldHills(p, az, us, 10f, 0.5f, PastureFar, (i, j) =>
+                    var az = Fields(-FrontEdge, FrontEdge, 10f, 0.3f, rnd);
+                    var us = Fields(0f, 1f, 0.16f, 0.010f, rnd);
+                    FieldHills(p, az, us, 10f, 0.3f, PastureFar, (i, j) =>
                     {
                         if ((i & 1) == 1 || (j & 1) == 1) return Swatch.Stone;
                         var f = Hash01(i / 2, j / 2, 23);
@@ -1083,7 +1110,9 @@ namespace HalfAware.EditorTools
             }
             m.shader = shader;
             m.SetTexture("_BaseMap", Atlas(BuildEnding.Textures + "EndingMist.png", false));
-            m.SetColor("_BaseColor", new Color(0.10f, 0.11f, 0.14f, 1f));
+            // リニアの値（[HDR] の色）。横から見ると岸に沿った帯が 5〜10 枚重なるので、一枚は薄くする。
+            // 0.10 では重なった所が真っ白な雲になり、月の光の道より明るかった
+            m.SetColor("_BaseColor", new Color(0.026f, 0.031f, 0.045f, 1f));
             EditorUtility.SetDirty(m);
             return m;
         }

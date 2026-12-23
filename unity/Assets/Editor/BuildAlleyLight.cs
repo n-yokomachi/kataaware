@@ -46,8 +46,10 @@ namespace HalfAware.EditorTools
         static string Lighting(Transform root)
         {
             var shaded = new List<Light>();
-            Hoods(root.Find("Lamps"), "Lamp", 38f, 146f, 100f, shaded);
-            Hoods(root.Find("Market/Bulbs"), "Bulb", 24f, 154f, 114f, shaded);
+            Hoods(root.Find("Lamps"), "Lamp", 38f, 14f, 146f, 100f, 0f, shaded);
+            // 裸電球は 3 m の高さに吊ってあり、頭まで 1.4 m しかない。玉の所から照らすと、頭と肩は床の 5 倍の光を受けて白く飛ぶ。
+            // 1.6 m 上から照らすと 2.5 倍に収まる。真下の床は暗くなるが、離れた床と壁へは同じくらい届く
+            Hoods(root.Find("Market/Bulbs"), "Bulb", 30f, 10.5f, 150f, 114f, 1.6f, shaded);
             // 笠のぶん横へ届く光が減り、灯りの真下を外れた人の顔が読めなくなるので、回り込む光を持ち上げる
             RenderSettings.ambientSkyColor = new Color(0.100f, 0.094f, 0.138f);
             RenderSettings.ambientEquatorColor = new Color(0.084f, 0.084f, 0.112f);
@@ -77,9 +79,10 @@ namespace HalfAware.EditorTools
 
         /// <summary>
         /// parent の下の name で始まる灯りを、下へ向けた灯りに替える。灯りの物は回さず、子（Down）に持たせる
-        /// （光る玉が同じ物の子なので、回すと玉まで倒れる）
+        /// （光る玉が同じ物の子なので、回すと玉まで倒れる）。reach は届く距離、lift は玉より上へ離す高さ。
+        /// 玉より上にある物は影を落とさせない
         /// </summary>
-        static void Hoods(Transform parent, string name, float power, float angle, float inner, List<Light> into)
+        static void Hoods(Transform parent, string name, float power, float reach, float angle, float inner, float lift, List<Light> into)
         {
             if (parent == null) { Debug.LogWarning("灯りの束が無い: " + name); return; }
             foreach (Transform head in parent)
@@ -98,18 +101,18 @@ namespace HalfAware.EditorTools
                 if (was != null)
                 {
                     l.color = was.color;
-                    l.range = was.range;
                     var extra = head.GetComponent<UniversalAdditionalLightData>();
                     if (extra != null) Object.DestroyImmediate(extra);
                     Object.DestroyImmediate(was);
                 }
-                t.rotation = Quaternion.Euler(90f, 0f, 0f);
+                t.SetPositionAndRotation(head.position + Vector3.up * lift, Quaternion.Euler(90f, 0f, 0f));
                 l.type = LightType.Spot;
                 l.intensity = power;
+                l.range = reach;
                 l.spotAngle = angle;
                 l.innerSpotAngle = inner;
                 l.shadows = LightShadows.None;
-                l.shadowNearPlane = 0.35f;
+                l.shadowNearPlane = lift + 0.35f;
                 l.shadowBias = 0.05f;
                 l.shadowNormalBias = 0.4f;
                 var data = l.GetUniversalAdditionalLightData();
