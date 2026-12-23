@@ -33,7 +33,7 @@ namespace HalfAware.EditorTools.Rocketbox
         const float ShellClear = 0.003f, Sink = 0.003f, OverFace = 0.002f;
 
         /// <summary>まつ毛の房: 目の玉の中心から 2.5 cm 以内で、目の中心より 1.2 cm 上までの物（眉の上へ垂れる前髪を入れない）</summary>
-        static bool IsLash(Vector3 c, RocketboxPaint.Anchors a)
+        internal static bool IsLash(Vector3 c, RocketboxPaint.Anchors a)
         {
             foreach (var e in new[] { a.eyeL, a.eyeR })
                 if (Vector3.Distance(c, e) < 0.025f && c.y < e.y + 0.012f) return true;
