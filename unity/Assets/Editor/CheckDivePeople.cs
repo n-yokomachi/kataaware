@@ -360,6 +360,29 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>
+        /// batchmode から呼ぶ。-memory の番号（カンマ区切り。無ければ全部）をなぞり、-shots のフォルダへ絵と結果の文（log.txt）を書く。
+        /// -animate を付けると人の動きも回す
+        /// </summary>
+        public static void Batch()
+        {
+            var args = System.Environment.GetCommandLineArgs();
+            var at = System.Array.IndexOf(args, "-shots");
+            if (at < 0 || at + 1 >= args.Length) throw new System.ArgumentException("-shots <フォルダ> が要る");
+            var dir = args[at + 1];
+            System.IO.Directory.CreateDirectory(dir);
+            UnityEditor.SceneManagement.EditorSceneManager.OpenScene(BuildDive.ScenePath, UnityEditor.SceneManagement.OpenSceneMode.Single);
+            var which = new List<int>();
+            at = System.Array.IndexOf(args, "-memory");
+            if (at >= 0 && at + 1 < args.Length) foreach (var n in args[at + 1].Split(',')) which.Add(int.Parse(n));
+            else foreach (var take in Takes()) which.Add(int.Parse(take.name));
+            var animate = System.Array.IndexOf(args, "-animate") >= 0;
+            var sb = new StringBuilder();
+            foreach (var n in which) sb.AppendLine(Walkthrough(n, dir, animate));
+            System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "log.txt"), sb.ToString());
+            if (sb.ToString().Contains("例外: ")) throw new System.Exception("なぞる途中で止まった");
+        }
+
+        /// <summary>
         /// <paramref name="animate"/> なら、人の動き（<see cref="PersonMotion"/>）も再生中と同じにこまごとに回す。
         /// 骨は動きのグラフが置き、模型はこまの頭の置き場に据わる。エディタのままの立ちの形とは顔と胸の置き場が変わる
         /// </summary>
@@ -422,7 +445,8 @@ namespace HalfAware.EditorTools
                 var flat = headOf(w) - eye.position; flat.y = 0f;
                 if (flat.sqrMagnitude > 1e-6f) pT.rotation = UnityEngine.Quaternion.LookRotation(flat);
                 UnityEngine.Physics.SyncTransforms();
-                eye.rotation = UnityEngine.Quaternion.LookRotation(headOf(w) - eye.position);
+                // 首はゲームと同じ限りまでしか下を向けない。限りを越えて見下ろすと、測る側（DiveDirector.Within）と食い違って `話す` が出ない
+                eye.rotation = UnityEngine.Quaternion.LookRotation(HalfAware.DiveDirector.Within(headOf(w) - eye.position, player.PitchDown));
                 UnityEngine.Physics.SyncTransforms(); };
             System.Func<string> state = () => "t=" + d.Clock.ToString("F1")
                 + " 帯=" + (band.activeSelf ? "「" + subText.text.Replace("\n", "/") + "」" : "なし")
@@ -436,6 +460,21 @@ namespace HalfAware.EditorTools
                 var c1 = blockHead(w); var c2 = blockChest(w);
                 return w.name + " 頭" + headOf(w).y.ToString("F2") + ":" + (c1 == null ? "通る" : "遮り " + c1.name) + " 胸" + chestOf(w).y.ToString("F2") + ":" + (c2 == null ? "通る" : "遮り " + c2.name);
             };
+            System.Func<HalfAware.Take> take0 = () => takes[which].GetComponent<HalfAware.Take>();
+            System.Func<UnityEngine.Transform, UnityEngine.Transform, bool> crosses = (w, p) => {
+                UnityEngine.Vector3 f, c, h; HalfAware.DiveDirector.Aims(p, out f, out c, out h);
+                return HalfAware.DiveDirector.Crosses(eye.position, headOf(w), h, f, HalfAware.DiveDirector.BodyRadius)
+                    && HalfAware.DiveDirector.Crosses(eye.position, chestOf(w), h, f, HalfAware.DiveDirector.BodyRadius); };
+            // `話す` が出ない時に、DiveDirector のどの条件で落ちたかを並べる
+            System.Func<UnityEngine.Transform, string> why = w => {
+                System.Func<string, object[], object> ask = (n, a) => T.GetMethod(n, flags | System.Reflection.BindingFlags.Static).Invoke(d, a);
+                var near = (UnityEngine.Transform)ask("Nearest", null);
+                var held = (UnityEngine.Transform)F("aimed").GetValue(d);
+                var line = "角 " + ((float)ask("Apart", new object[] { eye, w, player.PitchDown })).ToString("F1") + " 見える=" + ask("Visible", new object[] { w })
+                    + " 画面の中=" + ask("OnScreen", new object[] { w }) + " 話せる=" + ask("Talkable", new object[] { w }) + " 来た=" + F("came").GetValue(d) + " いちばん近い=" + (near != null ? near.name : "-")
+                    + " 狙い=" + (held != null ? held.name : "-") + " 留めた秒=" + F("dwell").GetValue(d) + " 目の高さ " + eye.position.y.ToString("F2") + " " + sight(w);
+                foreach (var p in take0().People) if (p != null && p != w && p.gameObject.activeInHierarchy) line += " " + p.name + "の体越し=" + crosses(w, p);
+                return line; };
             System.Func<UnityEngine.Transform, bool> seen = w => blockHead(w) == null || blockChest(w) == null;
             System.Func<float> pitchOf = () => { var x = eye.eulerAngles.x; if (x > 180f) x -= 360f; return -x; };
             try
@@ -558,6 +597,7 @@ namespace HalfAware.EditorTools
                     fromStart = false;
                     for (var i = 0; i < 7; i++) { aim(w); S(0.1f, false); }
                     sb.AppendLine("[会話 " + k + " " + w.name + " を留める] " + state());
+                    if (d.Shown != w) sb.AppendLine("   出ない訳: " + why(w));
                     HalfAware.EditorTools.CheckDiveSky.Pair(eye.position, eye.eulerAngles.y, pitchOf(), clear, psky.flat, System.IO.Path.Combine(shotDir, "m" + which + "_talk" + k + "_" + w.name));
                     S(0.02f, true); sb.AppendLine("   E: " + state());
                     var guard = 0;
@@ -643,7 +683,7 @@ namespace HalfAware.EditorTools
                             for (var i = 0; i < 8; i++) { aim(w); S(0.1f, false); }
                             tried++;
                             if (d.Shown == w) { ok++; continue; }
-                            var apart = (float)T.GetMethod("Apart", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).Invoke(null, new object[] { eye, w });
+                            var apart = (float)T.GetMethod("Apart", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).Invoke(null, new object[] { eye, w, player.PitchDown });
                             fails.AppendLine("   出ない " + place.InverseTransformPoint(hit.point).ToString("F1") + " 先に " + held + " → 板=" + (d.Shown != null ? d.Shown.name : "-") + " 角 " + apart.ToString("F1") + " " + sight(w));
                         }
                     sb.AppendLine("[囲いの中から " + sweep + "] " + ok + "/" + tried + " で板が出た");
