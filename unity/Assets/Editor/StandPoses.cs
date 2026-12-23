@@ -287,18 +287,36 @@ namespace HalfAware.EditorTools
             BodyPoser.Arm(an, left, new Vector3(side * 0.05f, y, back - 0.05f), pole, new Vector3(-side * 0.6f, -0.6f, -0.2f), Vector3.forward);
         }
 
-        /// <summary>両腕を体から少し離し、肘を軽く曲げる（子どもの立ち方）。front の側の腕を前へ、反対を後ろへ少し振る</summary>
-        public static void Loose(Animator an, float front, float away = 14f, float bend = 26f)
+        /// <summary>
+        /// 両腕を体の脇へ力を抜いて下ろす（子どもの立ち方）。front の側の腕を前へ、反対を少し後ろへ振り、肘の曲げと手首の向きも変える。
+        /// 立ちの動きの腕の開きは体ごとに違うので、角度を加えずに、体の線（首から腰）からの向きで決める
+        /// </summary>
+        public static void Loose(Animator an, float front)
         {
+            var down = (an.GetBoneTransform(HumanBodyBones.Hips).position - an.GetBoneTransform(HumanBodyBones.Neck).position).normalized;
             foreach (var s in new[] { -1f, 1f })
             {
                 var left = IsLeft(an, s);
-                var swing = s == front ? -10f : 8f;
+                var ahead = s == front;
                 var upper = Shoulder(an, left);
                 var lower = Elbow(an, left);
-                upper.rotation = Quaternion.AngleAxis(s * away, Vector3.forward) * Quaternion.AngleAxis(swing, Vector3.right) * upper.rotation;
-                lower.rotation = Quaternion.AngleAxis(-bend, Vector3.right) * Quaternion.AngleAxis(-s * away * 0.6f, Vector3.forward) * lower.rotation;
+                var hand = Hand(an, left);
+                // 上腕は外へ away 度、前へ swing 度。前腕はそこから前へ bend 度曲げて、わずかに内へ入れる
+                var away = ahead ? 8f : 9.5f;
+                var swing = ahead ? 7f : -4f;
+                var bend = ahead ? 18f : 12f;
+                var arm = Lean(down, s * away, swing);
+                upper.rotation = Quaternion.FromToRotation(lower.position - upper.position, arm) * upper.rotation;
+                var fore = Lean(down, s * (away - 4f), swing + bend);
+                lower.rotation = Quaternion.FromToRotation(hand.position - lower.position, fore) * lower.rotation;
+                hand.rotation = Quaternion.AngleAxis(s * (ahead ? -14f : 6f), fore) * hand.rotation;
             }
+        }
+
+        /// <summary>下の向き down を、+x へ side 度、+z へ ahead 度だけ振った向き</summary>
+        static Vector3 Lean(Vector3 down, float side, float ahead)
+        {
+            return Quaternion.AngleAxis(-ahead, Vector3.right) * Quaternion.AngleAxis(side, Vector3.forward) * down;
         }
 
         // ---- 体の面 ------------------------------------------------------------------
