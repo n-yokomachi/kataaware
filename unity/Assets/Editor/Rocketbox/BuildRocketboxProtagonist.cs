@@ -1018,6 +1018,8 @@ namespace HalfAware.EditorTools.Rocketbox
 
         static void SaveMaterial(Material m, string path)
         {
+            // 人物のシェーダーは _BaseMap を読む。空や、ファイルになっていないテクスチャのまま保存すると、頭が白く写る
+            if (!EditorUtility.IsPersistent(m.GetTexture("_BaseMap"))) throw new InvalidOperationException("ファイルのテクスチャが _BaseMap に入っていない: " + path);
             PersonMaterial.TuneFor(m, path);
             var old = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (old != null)
