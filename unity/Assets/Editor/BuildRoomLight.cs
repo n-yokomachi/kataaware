@@ -40,10 +40,10 @@ namespace HalfAware.EditorTools
         static readonly Color SunHue = new Color(1f, 0.37f, 0.24f);
 
         /// <summary>天井の明かりの強さの合計。場面 1 は日が入る分だけ下げる</summary>
-        const float LampDusk = 7f;
-        const float LampNight = 10f;
+        const float LampDusk = 8f;
+        const float LampNight = 11.5f;
         /// <summary>そのうち影を落とす側の割合</summary>
-        const float LampDown = 0.66f;
+        const float LampDown = 0.56f;
 
         static readonly string[] RoomScenes =
         {
@@ -106,10 +106,12 @@ namespace HalfAware.EditorTools
             foreach (Transform t in view)
                 if (t.name.StartsWith("ShadowStop.") && t.name != "ShadowStop.Window")
                 {
-                    t.gameObject.SetActive(!dusk);
+                    // 夕暮れは日、夜は通りの車の前照灯が北の窓から入る。どちらの時刻も窓を塞がない
+                    t.gameObject.SetActive(false);
                     EditorUtility.SetDirty(t.gameObject);
                 }
             notes.Add(dusk ? "日 " + sun.eulerAngles.ToString("F0") : "日は消す");
+            notes.Add(Eaves(view, room));
             // 部屋の対角は 9 m ほど。窓の外の景色は影を受けない
             ShadowReachKit.Give(view.gameObject, 16f, 1);
 
@@ -122,8 +124,9 @@ namespace HalfAware.EditorTools
                 SunAirKit.Place(view, AirName, new Vector3(-1f, 1.35f, 0.75f), Quaternion.identity, new Vector3(8.2f, 3.1f, 4.9f), new SunAirKit.Look
                 {
                     tint = Color.white,
-                    density = 0.075f,
-                    forward = 0.45f,
+                    // 日が強く部屋が暗いので、ごく薄くても窓から伸びる筋が読める。0.075 では部屋が赤い霧で埋まった
+                    density = 0.0045f,
+                    forward = 0.55f,
                     edge = 0.10f,
                     motes = 260,
                     gain = 0.55f,
@@ -206,6 +209,49 @@ namespace HalfAware.EditorTools
             MirrorKit.Use(picture, 1f);
             notes.Add(picture != null ? "映り込み " + name0 : "映り込みが無い");
             return string.Join("、", notes.ToArray());
+        }
+
+        /// <summary>
+        /// 壁の上の端の外に、影だけを落とす箱を渡す。壁の頭と天井の下面は同じ高さで触れ合っているだけなので、
+        /// 低い日がその境目を抜けて、窓と関係の無い細い帯が南と東の壁に出ていた
+        /// </summary>
+        static string Eaves(Transform view, Transform room)
+        {
+            var old = view.Find("Eaves");
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+            var ceiling = Reach(room.Find("Ceiling"));
+            var walls = Reach(room.Find("Walls"));
+            if (ceiling.size == Vector3.zero || walls.size == Vector3.zero) return "天井か壁が無い。境目を塞げない";
+            var root = new GameObject("Eaves").transform;
+            root.SetParent(view, false);
+            var y = ceiling.min.y;
+            const float deep = 0.3f;
+            Eave(root, "North", new Vector3(walls.center.x, y, walls.max.z + deep * 0.5f), new Vector3(walls.size.x + deep * 2f, 0.6f, deep));
+            Eave(root, "West", new Vector3(walls.min.x - deep * 0.5f, y, walls.center.z), new Vector3(deep, 0.6f, walls.size.z + deep * 2f));
+            return "天井の境目を塞ぐ 高さ " + y.ToString("0.00") + " 北 " + walls.max.z.ToString("0.00") + " 西 " + walls.min.x.ToString("0.00");
+        }
+
+        static Bounds Reach(Transform of)
+        {
+            var all = of != null ? of.GetComponentsInChildren<Renderer>() : new Renderer[0];
+            if (all.Length == 0) return new Bounds();
+            var b = all[0].bounds;
+            for (var i = 1; i < all.Length; i++) b.Encapsulate(all[i].bounds);
+            return b;
+        }
+
+        static void Eave(Transform root, string name, Vector3 at, Vector3 size)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = name;
+            Object.DestroyImmediate(go.GetComponent<Collider>());
+            go.transform.SetParent(root, false);
+            go.transform.position = at;
+            go.transform.localScale = size;
+            var r = go.GetComponent<MeshRenderer>();
+            r.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Room/Concrete.mat");
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+            r.receiveShadows = false;
         }
 
         /// <summary>parent の子の灯りを引く。無ければ作る。on が偽なら捨てて null</summary>

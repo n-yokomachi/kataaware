@@ -3812,7 +3812,9 @@ namespace HalfAware.EditorTools
             }
             var most = 0f;
             var wide = Vector3.Cross(Vector3.up, into).normalized;
-            for (var u = -0.45f; u <= 0.46f; u += 0.15f)
+            // 店先の柱は 12 cm しか無い。15 cm おきの線では間をすり抜けて、柱の裏に板が掛かった。
+            // 斜めから読んでも柱が重ならないよう、板の幅より少し外まで見る
+            for (var u = -0.62f; u <= 0.621f; u += 0.04f)
                 for (var v = -0.45f; v <= 0.46f; v += 0.15f)
                 {
                     var on = at + wide * (u * size.x) + Vector3.up * (v * size.y);

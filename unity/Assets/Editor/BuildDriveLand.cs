@@ -1726,7 +1726,7 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>街灯の橙。頭も溜まりも同じ色から出す</summary>
-        static readonly Color LampHue = new Color(1f, 0.72f, 0.36f);
+        static readonly Color LampHue = new Color(1f, 0.63f, 0.25f);
         /// <summary>街灯の間隔。m。180 を割り切ること。28 m/s で 1.3 秒ごとに 1 本すれ違う</summary>
         const float LampStep = 36f;
         /// <summary>街灯の柱の、道の中心からの距離</summary>
