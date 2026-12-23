@@ -271,14 +271,14 @@ namespace HalfAware.EditorTools
             // 島。水際から低く盛り上がる岩と木、その上に崩れかけた四角い塔
             Ridge(p, rnd, 150f, 52f, 67f, 1.6f, 4.2f, Swatch.HillNight2, LakeY - 0.4f, false, 4f);
             var tower = Bearing(TowerAt) * 151f;
-            p.Box(tower + Vector3.up * 6f, new Vector3(6f, 14f, 6f), TowerAt, Swatch.HillNight3, Swatch.HillNight3);
+            p.Box(tower + Vector3.up * 6f, new Vector3(6f, 14f, 6f), TowerAt, Swatch.GraniteDark, Swatch.GraniteDark);
             for (var k = -1; k <= 1; k += 2)
-                p.Box(tower + Quaternion.Euler(0f, TowerAt, 0f) * new Vector3(k * 2.2f, 13.6f, 0f), new Vector3(1.6f, 1.8f, 6f), TowerAt, Swatch.HillNight3, Swatch.HillNight3);
+                p.Box(tower + Quaternion.Euler(0f, TowerAt, 0f) * new Vector3(k * 2.2f, 13.6f, 0f), new Vector3(1.6f, 1.8f, 6f), TowerAt, Swatch.GraniteDark, Swatch.GraniteDark);
             Face(glow, Bearing(TowerAt) * 146f + Vector3.up * 7.5f, 1.4f, 2.2f, Swatch.Lamp);
             Streak(glow, rnd, TowerAt, 140f, 30f, 0.0115f);
         }
 
-        /// <summary>島の塔の方位。後ろの丘より淡い色にして、丘の影の前に立たせる</summary>
+        /// <summary>島の塔の方位。石の色にする。夜の丘の升の色では、月明かりを受けても後ろの丘に溶けた</summary>
         const float TowerAt = 59f;
 
         static Vector3 Bearing(float deg)

@@ -687,7 +687,7 @@ namespace HalfAware.EditorTools
                     DryWall(s, new Vector3(side * 3.65f, 0f, z), new Vector3(side * 170f, 0f, z), p => h(Mathf.Abs(p), s.Offset + zz), false);
                 }
                 // 羊
-                Flock(s, side, 3 + s.rnd.Next(5), 6f, 40f, h, Swatch.Wool);
+                Flock(s, side, 3 + s.rnd.Next(5), side < 0 ? 6f : 12f, 40f, h, Swatch.Wool);
                 if (s.Next() < 0.5f) Flock(s, side, 2 + s.rnd.Next(4), 48f, 95f, h, Swatch.Wool);
                 // 石垣の脇のトネリコ
                 if (s.index % 5 == (side < 0 ? 0 : 2))
