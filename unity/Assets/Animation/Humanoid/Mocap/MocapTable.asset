@@ -1,0 +1,103 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe63618f4ea1eb34cb7e2a614fca22c8, type: 3}
+  m_Name: MocapTable
+  m_EditorClassIdentifier: HalfAware::HalfAware.MocapTable
+  entries:
+  - clip: {fileID: 7400000, guid: 7b0dad56868148e46a1e0d0efbb4a31c, type: 2}
+    loop: 0
+    stride: 0
+    travel: {x: 0.011920493, y: 1.4314642}
+    turn: 0
+    stand: {x: 0, y: 0}
+    yaw: 0
+    humanScale: 1.0433284
+  - clip: {fileID: 7400000, guid: e27a8214b82a2ed429ea18d2a8b46f6a, type: 2}
+    loop: 0
+    stride: 0
+    travel: {x: 0.009975839, y: 1.4873797}
+    turn: 0
+    stand: {x: 0, y: 0}
+    yaw: 0
+    humanScale: 1.0355341
+  - clip: {fileID: 7400000, guid: 5dd43231a0ff7cf4ea96074ae4f774f6, type: 2}
+    loop: 1
+    stride: 2.7539394
+    travel: {x: 0, y: 2.7539394}
+    turn: 0
+    stand: {x: 0, y: 0}
+    yaw: 0
+    humanScale: 1.0355341
+  - clip: {fileID: 7400000, guid: 10bfd6d926bb8ad4b829644cc7d901ce, type: 2}
+    loop: 1
+    stride: 2.2167158
+    travel: {x: 0, y: 2.2167158}
+    turn: 0
+    stand: {x: 0, y: 0}
+    yaw: 0
+    humanScale: 1.0355341
+  - clip: {fileID: 7400000, guid: 339fb178f406785499288e1ee0ad8994, type: 2}
+    loop: 0
+    stride: 0
+    travel: {x: 0.033920757, y: 1.2648246}
+    turn: 2.4822276
+    stand: {x: 0, y: 0}
+    yaw: 0
+    humanScale: 1.0433284
+  - clip: {fileID: 7400000, guid: e5c2e20f3d6f8db4991c48d5f04c3f89, type: 2}
+    loop: 0
+    stride: 0
+    travel: {x: 0.029702341, y: 1.3115897}
+    turn: 2.4576616
+    stand: {x: 0, y: 0}
+    yaw: 0
+    humanScale: 1.0355341
+  - clip: {fileID: 7400000, guid: 3919f87b73c191441bb54537fccfdab4, type: 2}
+    loop: 1
+    stride: 2.5365875
+    travel: {x: 0, y: 2.5365875}
+    turn: 0
+    stand: {x: 0, y: 0}
+    yaw: 0
+    humanScale: 1.0355341
+  - clip: {fileID: 7400000, guid: 2e807eb7f73ab244298a9f935fc5591f, type: 2}
+    loop: 1
+    stride: 2.2455964
+    travel: {x: 0, y: 2.2455964}
+    turn: 0
+    stand: {x: 0, y: 0}
+    yaw: 0
+    humanScale: 1.0355341
+  - clip: {fileID: 7400000, guid: dc2328acaaedee4478b23fac8715b2c6, type: 2}
+    loop: 1
+    stride: 2.4067323
+    travel: {x: 0, y: 2.4067323}
+    turn: 0
+    stand: {x: 0, y: 0}
+    yaw: 0
+    humanScale: 1.0355341
+  - clip: {fileID: 7400000, guid: 5f30bb36ac55de74f8762ffc4c031a3c, type: 2}
+    loop: 0
+    stride: 0
+    travel: {x: 0.011076892, y: 3.1288595}
+    turn: -6.5931168
+    stand: {x: 0, y: 0}
+    yaw: 0
+    humanScale: 1.0355341
+  - clip: {fileID: 7400000, guid: d4110289c32716447aff39fe0799854d, type: 2}
+    loop: 0
+    stride: 0
+    travel: {x: 0.73273194, y: 6.1670747}
+    turn: 16.625584
+    stand: {x: 0, y: 0}
+    yaw: 0
+    humanScale: 1.0355341
