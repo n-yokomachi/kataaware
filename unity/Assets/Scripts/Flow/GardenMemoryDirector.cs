@@ -201,7 +201,7 @@ namespace HalfAware
         [SerializeField] float rimIntensity = 9f;
         [Tooltip("口元だけを照らす灯り（テラスの照り返しの見立て）。寄ってくると上がる。口元が影から少し出る程度にする（2.2 では顔の下半分が白く浮いて、面を当てたように見えた）")]
         [SerializeField] Light mouthLight;
-        [SerializeField] float mouthIntensity = 1.1f;
+        [SerializeField] float mouthIntensity = 0.75f;
         [Tooltip("口元の灯りが点き始める隔たりと、上がりきる隔たり。m")]
         [SerializeField] float mouthFrom = 3.0f;
         [SerializeField] float mouthFull = 1.8f;

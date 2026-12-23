@@ -328,7 +328,7 @@ namespace HalfAware.EditorTools
             foreach (var r in her.GetComponentsInChildren<Renderer>(true)) r.renderingLayerMask |= TwinLayer;
             var lamp = new GameObject("FaceLight").AddComponent<Light>();
             lamp.transform.SetParent(root, false);
-            lamp.transform.localPosition = new Vector3(0f, FaceLightHeight, FaceLightAhead);
+            lamp.transform.localPosition = new Vector3(FaceLightAside, FaceLightHeight, FaceLightAhead);
             lamp.type = LightType.Point;
             lamp.range = FaceLightRange;
             lamp.intensity = FaceLightIntensity;
@@ -342,7 +342,10 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>顔を起こす灯りの置き場（片割れの根から、上と前）と、届く所と強さ</summary>
-        const float FaceLightHeight = 2.1f, FaceLightAhead = 0.15f, FaceLightRange = 1.3f, FaceLightIntensity = 1.0f;
+        const float FaceLightHeight = 2.05f, FaceLightAhead = 0.3f, FaceLightRange = 1.4f, FaceLightIntensity = 0.55f;
+
+        /// <summary>顔を起こす灯りを横へずらす幅。真上の真ん中から当てると、額も両の頬も同じ明るさで平らに見える</summary>
+        const float FaceLightAside = 0.35f;
 
         /// <summary>片割れだけを照らす Rendering Layer（7 番）。場面 6 の女性の縁の光（<see cref="RimLayer"/>、6 番）と分ける</summary>
         public const uint TwinLayer = 1u << 7;
