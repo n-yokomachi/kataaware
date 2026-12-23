@@ -104,7 +104,8 @@ namespace HalfAware.Tests
             var monitor = script.Find(ConnectIds.Monitor);
             Assert.That(monitor.Lines.Count, Is.GreaterThanOrEqualTo(3), "monitor に三ページ目が無い");
 
-            var rows = monitor.Lines[2].Split('\n');
+            // ページの頭のリストの印は画面に出ない字なので、落としてから比べる
+            var rows = monitor.Lines[2].TrimStart(ListFormat.Mark).Split('\n');
             Assert.That(rows.Length, Is.EqualTo(DiveIds.Listed.Length), "列の行数と DiveIds.Listed の数が違う");
 
             var roster = Load();
