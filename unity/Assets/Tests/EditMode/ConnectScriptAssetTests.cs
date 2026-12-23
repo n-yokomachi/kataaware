@@ -50,7 +50,7 @@ namespace HalfAware.Tests
         public void TheLondonLineKeepsItsRubyAsPlainText()
         {
             var script = Load();
-            var line = script.Find(ConnectIds.List).Lines[3];
+            var line = script.Find(ConnectIds.List).Lines[4];
             StringAssert.Contains(Ruby.Head.ToString(), line);
 
             int baseFrom, baseTo, rubyFrom, rubyTo;

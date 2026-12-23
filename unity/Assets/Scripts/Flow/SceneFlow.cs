@@ -295,7 +295,7 @@ namespace HalfAware
             // 字幕と印は HudView が伏せ、秒はコンソールが止めている
             if (ImplantConsole.IsOpen) return;
             if (Completed) return;
-            var frozen = Frozen;
+            var frozen = Frozen || hud.Rewriting;
             var interact = (player.InteractPressed || pendingInteract) && !frozen;
             // 止まっている間に届いた PressInteract は捨てずに持ち越す。実キー入力はその場限りなので落ちる
             if (!frozen) pendingInteract = false;
@@ -340,6 +340,7 @@ namespace HalfAware
                 attending = selected;
                 Attended();
             }
+            Linger();
             // 調べた先の演出が Freeze を呼ぶので、止まっているかは調べた後に見直す
             var frozenNow = Frozen;
             Unattend();
@@ -353,6 +354,21 @@ namespace HalfAware
             hud.SetChoice(choice);
             if (progress.IsComplete && !subtitles.IsTalking && choice == null && !frozenNow && !Held) StartCoroutine(Complete());
             Keep();
+        }
+
+        /// <summary>空いた名の欄だけのページが出てから送れるようになるまでの秒。カーソルが2度点滅しても名が入らないのを見せる</summary>
+        const float BlankNameSeconds = 2f;
+
+        /// <summary>前のフレームに出ていた行</summary>
+        string lingered;
+
+        /// <summary>空いた名の欄だけのページが出た所で一度だけ止める</summary>
+        void Linger()
+        {
+            var line = subtitles.Current;
+            if (line == lingered) return;
+            lingered = line;
+            if (ListFormat.OnlyBlankName(line)) Freeze(BlankNameSeconds);
         }
 
         // ---- 記憶する・思い出す（設計書 5 節） ------------------------------------
