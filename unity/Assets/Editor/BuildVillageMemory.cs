@@ -511,7 +511,12 @@ namespace HalfAware.EditorTools
                 m = new Material(dress) { name = System.IO.Path.GetFileNameWithoutExtension(path) };
                 AssetDatabase.CreateAsset(m, path);
             }
-            else m.CopyPropertiesFromMaterial(dress);
+            else
+            {
+                m.shader = dress.shader;
+                m.CopyPropertiesFromMaterial(dress);
+                m.shaderKeywords = dress.shaderKeywords;
+            }
             FillDress(m, dress.GetTexture("_BaseMap"), fill);
             EditorUtility.SetDirty(m);
             return m;

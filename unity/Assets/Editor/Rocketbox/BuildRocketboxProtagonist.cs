@@ -237,7 +237,7 @@ namespace HalfAware.EditorTools.Rocketbox
         ///   鼻の下の面（鼻の穴のまわり）も鼻先と同じだけ下げ、上唇との間（鼻の骨の 1.8〜2.4 cm 下）で弱める
         ///   （鼻の骨の 1.2 cm 下で弱めていたので、鼻の下の面が前を向いて、鼻の穴が暗い点に見えた）
         /// - 小鼻: 鼻の骨の高さから 2 cm 下まで、真ん中へ noseNarrow の割合だけ寄せる
-        /// 動かした頂点の法線は、となりの三角から付け直す
+        /// 法線は、元の法線を面の傾きが変わった分だけ回す（<see cref="RocketboxHeadNormals"/>）
         /// </summary>
         static void ShapeNose(GameObject her, Skin skin)
         {
@@ -255,7 +255,6 @@ namespace HalfAware.EditorTools.Rocketbox
             // アセットにするときはファイルの名前と揃える（揃えないと、読み込みのたびに Unity が名前を直してファイルが変わる）
             mesh.name = persist ? skin.Person.Name + "_nose_mesh" : smr.sharedMesh.name + "_nose";
             var v = mesh.vertices;
-            var nrm = mesh.normals;
             var tris = mesh.GetTriangles(headSlot);
             var root = her.transform;
             Func<Vector3, Vector3> toRoot = q => root.InverseTransformPoint(smr.transform.TransformPoint(q));
@@ -315,29 +314,8 @@ namespace HalfAware.EditorTools.Rocketbox
                 moved.Add(kv.Key);
             }
             if (moved.Count == 0) return;
-            var acc = new Dictionary<int, Vector3>();
-            for (var t = 0; t < tris.Length; t += 3)
-            {
-                int i0 = tris[t], i1 = tris[t + 1], i2 = tris[t + 2];
-                if (!moved.Contains(i0) && !moved.Contains(i1) && !moved.Contains(i2)) continue;
-                var fn = Vector3.Cross(v[i1] - v[i0], v[i2] - v[i0]);
-                foreach (var i in new[] { i0, i1, i2 })
-                {
-                    if (!moved.Contains(i)) continue;
-                    Vector3 s;
-                    acc.TryGetValue(i, out s);
-                    acc[i] = s + fn;
-                }
-            }
-            foreach (var kv in acc)
-            {
-                var n = kv.Value.normalized;
-                // 元の法線と逆を向いたら（三角の向きが逆の面）、裏返す
-                if (Vector3.Dot(n, nrm[kv.Key]) < 0f) n = -n;
-                nrm[kv.Key] = n;
-            }
             mesh.vertices = v;
-            mesh.normals = nrm;
+            RocketboxHeadNormals.Fix(mesh, smr.sharedMesh, headSlot);
             mesh.RecalculateBounds();
             if (persist)
             {
@@ -906,8 +884,17 @@ namespace HalfAware.EditorTools.Rocketbox
             return t;
         }
 
-        /// <summary>URP の Lit。環境の映り込みは切る（場面の空の色が髪や目に乗るため）</summary>
-        public static Material Lit(string name, Texture tex, float smooth, bool clip)
+        /// <summary>
+        /// 近くで見る人物のマテリアル（<see cref="PersonMaterial"/>）。clip は髪の房とまつ毛で、影を落とさない（casts で変えられる）。
+        /// 滑らかさは値だけ残る（人物のシェーダーは目の玉のほかに照り返しを持たない）
+        /// </summary>
+        public static Material Lit(string name, Texture tex, float smooth, bool clip, bool casts = false)
+        {
+            return PersonMaterial.Put(PlainLit(name, tex, smooth, clip), casts || !clip);
+        }
+
+        /// <summary>URP の Lit。路地裏の群衆に使う。環境の映り込みは切る（場面の空の色が髪や目に乗るため）</summary>
+        public static Material PlainLit(string name, Texture tex, float smooth, bool clip)
         {
             var m = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = name };
             m.SetTexture("_BaseMap", tex);
@@ -939,12 +926,12 @@ namespace HalfAware.EditorTools.Rocketbox
         }
 
         /// <summary>
-        /// 頭のマテリアル。Specular の流儀で、照り返しの強さと滑らかさを絵（spec）で持つ。
-        /// 髪の所は照り返しを 0 にする（長い髪の面が横の強い光で灰色のフードのように光るため）。肌は 0.04、目の玉は滑らか
+        /// 頭のマテリアル。照り返しの強さと滑らかさをテクスチャ（spec）で持つ。
+        /// 人物のシェーダーはこのうち滑らかさだけを読み、滑らかな所（目の玉）に艶を出す
         /// </summary>
         public static Material LitHead(string name, Texture tex, Texture spec, bool clip = false)
         {
-            var m = Lit(name, tex, 1f, false);
+            var m = PlainLit(name, tex, 1f, false);
             m.SetFloat("_WorkflowMode", 0f);
             m.EnableKeyword("_SPECULAR_SETUP");
             m.SetTexture("_SpecGlossMap", spec);
@@ -961,7 +948,7 @@ namespace HalfAware.EditorTools.Rocketbox
                 m.SetOverrideTag("RenderType", "TransparentCutout");
                 m.renderQueue = (int)RenderQueue.AlphaTest;
             }
-            return m;
+            return PersonMaterial.Put(m, true);
         }
 
         static void WritePainted(Color[] px, int n, string path, bool alpha, int maxSize)
@@ -990,6 +977,7 @@ namespace HalfAware.EditorTools.Rocketbox
 
         static void SaveMaterial(Material m, string path)
         {
+            PersonMaterial.TuneFor(m, path);
             var old = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (old != null)
             {
@@ -999,6 +987,7 @@ namespace HalfAware.EditorTools.Rocketbox
                 // 描き直すたびに差分が出ないよう、列はシェーダーの既定（-1）のままにし、URP が新しいマテリアルで切る MotionVectors のパスも切る
                 old.renderQueue = m.rawRenderQueue;
                 old.SetShaderPassEnabled("MotionVectors", false);
+                PersonMaterial.CopyShadow(m, old);
                 old.SetOverrideTag("RenderType", m.GetTag("RenderType", false));
                 EditorUtility.SetDirty(old);
                 Object.DestroyImmediate(m);

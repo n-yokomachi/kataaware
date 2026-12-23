@@ -1134,7 +1134,8 @@ namespace HalfAware.EditorTools
                 hair = AssetDatabase.LoadAssetAtPath<Material>(hairPath);
                 if (hair == null || !fresh.Contains(hairPath))
                 {
-                    var h = BuildRocketboxProtagonist.Lit(hairName, AssetDatabase.LoadAssetAtPath<Texture2D>(who.HairSrc), 0.34f, true);
+                    var hairTex = AssetDatabase.LoadAssetAtPath<Texture2D>(who.HairSrc);
+                    var h = buyer ? BuildRocketboxProtagonist.Lit(hairName, hairTex, 0.34f, true) : BuildRocketboxProtagonist.PlainLit(hairName, hairTex, 0.34f, true);
                     if (buyer) h.SetColor("_BaseColor", new Color(BuyerTone, BuyerTone, BuyerTone, 1f));
                     hair = Save(h, hairPath);
                     fresh.Add(hairPath);
@@ -1153,7 +1154,8 @@ namespace HalfAware.EditorTools
 
         static Material Mat(string name, Texture2D tex, Texture2D glow, float smooth, bool buyer)
         {
-            var m = BuildRocketboxProtagonist.Lit(name, tex, smooth, false);
+            // 買い手は卓を挟んで近くで見るので、人物のシェーダーにする。群衆は URP の Lit のまま
+            var m = buyer ? BuildRocketboxProtagonist.Lit(name, tex, smooth, false) : BuildRocketboxProtagonist.PlainLit(name, tex, smooth, false);
             if (glow != null)
             {
                 m.EnableKeyword("_EMISSION");
@@ -1182,6 +1184,7 @@ namespace HalfAware.EditorTools
             old.globalIlluminationFlags = m.globalIlluminationFlags;
             old.renderQueue = m.rawRenderQueue;
             old.SetOverrideTag("RenderType", m.GetTag("RenderType", false));
+            PersonMaterial.CopyShadow(m, old);
             EditorUtility.SetDirty(old);
             Object.DestroyImmediate(m);
             return old;

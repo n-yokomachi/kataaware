@@ -253,7 +253,7 @@ namespace HalfAware.EditorTools.Rocketbox
                 mat = BuildRocketboxProtagonist.Lit("Hat", tex, 0.05f, false);
                 var mp = persistDir + "Painted/Hat.mat";
                 var old = AssetDatabase.LoadAssetAtPath<Material>(mp);
-                if (old != null) { old.CopyPropertiesFromMaterial(mat); old.shaderKeywords = mat.shaderKeywords; EditorUtility.SetDirty(old); Object.DestroyImmediate(mat); mat = old; }
+                if (old != null) { old.shader = mat.shader; old.CopyPropertiesFromMaterial(mat); old.shaderKeywords = mat.shaderKeywords; EditorUtility.SetDirty(old); Object.DestroyImmediate(mat); mat = old; }
                 else AssetDatabase.CreateAsset(mat, mp);
             }
             else

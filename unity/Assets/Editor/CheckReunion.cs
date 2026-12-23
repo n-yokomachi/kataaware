@@ -268,7 +268,7 @@ namespace HalfAware.EditorTools
                 played += Dt;
                 if (twin != null && twin.isActiveAndEnabled)
                 {
-                    if (twin.Ticks == 0 && !fresh) { twin.Restart(); twin.Late(); fresh = true; }
+                    if (twin.Ticks == 0 && !fresh) { twin.Blinks = false; twin.Restart(); twin.Late(); fresh = true; }
                     twin.Step(Dt);
                     twin.Late();
                 }

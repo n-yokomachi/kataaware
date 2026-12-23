@@ -1,0 +1,355 @@
+// 近くで見る人物（主人公、片割れ、記憶の人、買い手）の肌と服と髪。
+//
+// プロパティの名前は URP の Lit に揃える（場面の道具と再生中のコードが _BaseColor や _EmissionColor を書くため）。
+//
+// - 光は明るい側から暗い側へ広く回り込ませる（_Wrap）。階調は段にしない
+// - 照り返しは持たない。目の玉だけ、_SpecGlossMap の α（滑らかさ）が高い所に小さく光らせる（_EyeGloss）
+// - 光の当たらない側は黒へ落とさず、当たっている光の色に陰の色を掛けて残す。
+//   陰の色は、テクスチャの色が肌に近い所で _SkinShadeColor、ほかで _ShadeColor。
+//   体のテクスチャは一枚に肌と服を持つので、マテリアルではなく画素で分ける（首や手首の継ぎ目で陰の色が変わらない）
+// - 受ける影は _ShadowStrength まで弱める（主な光と、点光源やスポットライトの両方）
+//
+// 髪の房のマテリアルは ShadowCaster のパスを切って使う（PersonMaterial）。房の影が顔に硬い帯で落ちるため。
+// DepthNormals のパスは持たない。法線を求める機能（SSAO など）が PC_Renderer で動いていない
+Shader "HalfAware/Person"
+{
+    Properties
+    {
+        [MainTexture] _BaseMap ("テクスチャ", 2D) = "white" {}
+        [MainColor] _BaseColor ("色", Color) = (1, 1, 1, 1)
+        [Toggle(_ALPHATEST_ON)] _AlphaClip ("α で切り抜く", Float) = 0
+        _Cutoff ("α を抜く閾値", Range(0, 1)) = 0.5
+        [Enum(UnityEngine.Rendering.CullMode)] _Cull ("描かない面", Float) = 2
+        [Toggle] _AlphaToMask ("α を MSAA へ渡す", Float) = 0
+        [HDR] _EmissionColor ("放射の色", Color) = (0, 0, 0, 1)
+        _EmissionMap ("放射のテクスチャ", 2D) = "white" {}
+        _SpecGlossMap ("照り返しの色と滑らかさ（α）", 2D) = "black" {}
+
+        _Wrap ("光の回り込み", Range(0, 1)) = 0.35
+        _ShadeColor ("服と髪の陰の色", Color) = (0.20, 0.22, 0.27, 1)
+        _SkinShadeColor ("肌の陰の色", Color) = (0.23, 0.18, 0.165, 1)
+        _ShadowStrength ("受ける影の強さ", Range(0, 1)) = 0.92
+        _EyeGloss ("目の艶", Range(0, 2)) = 0.6
+        [HDR] _RimColor ("縁の光の色", Color) = (1, 1, 1, 1)
+        _RimStrength ("縁の光の強さ", Range(0, 1)) = 0
+    }
+
+    SubShader
+    {
+        Tags { "RenderType" = "Opaque" "Queue" = "Geometry" "RenderPipeline" = "UniversalPipeline" "IgnoreProjector" = "True" }
+
+        HLSLINCLUDE
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        #include "PersonSkin.hlsl"
+
+        TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
+        TEXTURE2D(_EmissionMap); SAMPLER(sampler_EmissionMap);
+        TEXTURE2D(_SpecGlossMap); SAMPLER(sampler_SpecGlossMap);
+
+        CBUFFER_START(UnityPerMaterial)
+            float4 _BaseMap_ST;
+            float4 _EmissionMap_ST;
+            float4 _SpecGlossMap_ST;
+            half4 _BaseColor;
+            half4 _EmissionColor;
+            half4 _ShadeColor;
+            half4 _SkinShadeColor;
+            half4 _RimColor;
+            half _AlphaClip;
+            half _Cutoff;
+            half _Cull;
+            half _AlphaToMask;
+            half _Wrap;
+            half _ShadowStrength;
+            half _EyeGloss;
+            half _RimStrength;
+        CBUFFER_END
+
+        half4 PersonBase(float2 uv)
+        {
+            half4 c = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv) * _BaseColor;
+        #if defined(_ALPHATEST_ON)
+            clip(c.a - _Cutoff);
+        #endif
+            return c;
+        }
+        ENDHLSL
+
+        Pass
+        {
+            Name "ForwardLit"
+            Tags { "LightMode" = "UniversalForward" }
+            Cull [_Cull]
+            AlphaToMask [_AlphaToMask]
+
+            HLSLPROGRAM
+            #pragma target 2.0
+            #pragma vertex Vert
+            #pragma fragment Frag
+
+            #pragma shader_feature_local_fragment _ALPHATEST_ON
+            #pragma shader_feature_local_fragment _EMISSION
+            #pragma shader_feature_local_fragment _METALLICSPECGLOSSMAP
+
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS
+            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile _ _LIGHT_LAYERS
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            #pragma multi_compile_instancing
+            #pragma instancing_options renderinglayer
+            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
+
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS : NORMAL;
+                float2 uv : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float3 positionWS : TEXCOORD0;
+                float3 normalWS : TEXCOORD1;
+                float2 uv : TEXCOORD2;
+                half fogFactor : TEXCOORD3;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            Varyings Vert(Attributes v)
+            {
+                Varyings o = (Varyings)0;
+                UNITY_SETUP_INSTANCE_ID(v);
+                UNITY_TRANSFER_INSTANCE_ID(v, o);
+                PersonVertex p = ReadPersonVertex(v.positionOS.xyz, v.normalOS);
+                o.positionWS = p.positionWS;
+                o.normalWS = p.normalWS;
+                o.positionCS = TransformWorldToHClip(p.positionWS);
+                o.uv = TRANSFORM_TEX(v.uv, _BaseMap);
+            #if !defined(_FOG_FRAGMENT)
+                o.fogFactor = ComputeFogFactor(o.positionCS.z);
+            #endif
+                return o;
+            }
+
+            struct Person
+            {
+                half3 normal;
+                half3 view;
+                half3 shade;
+                half gloss;
+            };
+
+            // 一つの光の受け方。diffuse はテクスチャの色に掛け、gloss はそのまま足す
+            void AddLight(Light light, Person p, inout half3 diffuse, inout half3 gloss, inout half3 around)
+            {
+                half3 color = light.color * light.distanceAttenuation;
+                half shadow = lerp(1.0h, light.shadowAttenuation, _ShadowStrength);
+                half ndl = dot(p.normal, light.direction);
+                // 回り込ませた分だけ傾きをゆるめ、正面の明るさは変えない
+                half lit = pow(saturate((ndl + _Wrap) / (1.0h + _Wrap)), 1.0h + _Wrap);
+                // 陰に残す光は色を半分抜く。夕日や看板の強い色のままだと、陰の肌が赤や緑に染まる
+                half3 bounce = lerp(color, Luminance(color).xxx, 0.5h) * p.shade;
+                diffuse += shadow * (color * lit + bounce * (1.0h - lit));
+                around += color * shadow;
+            #if defined(_METALLICSPECGLOSSMAP)
+                half ndh = saturate(dot(p.normal, SafeNormalize(light.direction + p.view)));
+                gloss += color * (p.gloss * pow(ndh, 160.0h) * step(0.0h, ndl) * light.shadowAttenuation);
+            #endif
+            }
+
+            half4 Frag(Varyings i) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(i);
+                half4 base = PersonBase(i.uv);
+
+                InputData inputData = (InputData)0;
+                inputData.positionWS = i.positionWS;
+                inputData.normalWS = NormalizeNormalPerPixel(i.normalWS);
+                inputData.viewDirectionWS = GetWorldSpaceNormalizeViewDir(i.positionWS);
+                inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(i.positionCS);
+                inputData.fogCoord = InitializeInputDataFog(float4(i.positionWS, 1.0), i.fogFactor);
+            #if defined(_MAIN_LIGHT_SHADOWS_SCREEN)
+                inputData.shadowCoord = ComputeScreenPos(TransformWorldToHClip(i.positionWS));
+            #else
+                inputData.shadowCoord = TransformWorldToShadowCoord(i.positionWS);
+            #endif
+
+                Person p;
+                p.normal = inputData.normalWS;
+                p.view = inputData.viewDirectionWS;
+                // 肌らしさ。赤が青よりどれだけ強いかで見分ける。黒や灰や青の布は 0 になる
+                half skin = smoothstep(0.15h, 0.45h, (base.r - base.b) / max(base.r, 0.02h));
+                p.shade = lerp(_ShadeColor.rgb, _SkinShadeColor.rgb, skin);
+                p.gloss = 0.0h;
+            #if defined(_METALLICSPECGLOSSMAP)
+                // 滑らかさは肌が 0.22、目の玉が 0.55（RocketboxPaint.Look）。目の玉だけを残す
+                p.gloss = smoothstep(0.35h, 0.5h, SAMPLE_TEXTURE2D(_SpecGlossMap, sampler_SpecGlossMap, i.uv).a) * _EyeGloss;
+            #endif
+
+                half3 diffuse = SampleSH(p.normal);
+                half3 around = diffuse;
+                half3 gloss = 0.0h;
+                half4 shadowMask = half4(1.0h, 1.0h, 1.0h, 1.0h);
+                uint layers = GetMeshRenderingLayer();
+
+                Light sun = GetMainLight(inputData.shadowCoord, inputData.positionWS, shadowMask);
+            #if defined(_LIGHT_LAYERS)
+                if (IsMatchingLightLayer(sun.layerMask, layers))
+            #endif
+                    AddLight(sun, p, diffuse, gloss, around);
+
+            #if defined(_ADDITIONAL_LIGHTS)
+                uint count = GetAdditionalLightsCount();
+                #if USE_CLUSTER_LIGHT_LOOP
+                [loop] for (uint lightIndex = 0; lightIndex < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); lightIndex++)
+                {
+                    CLUSTER_LIGHT_LOOP_SUBTRACTIVE_LIGHT_CHECK
+                    Light light = GetAdditionalLight(lightIndex, i.positionWS, shadowMask);
+                    #if defined(_LIGHT_LAYERS)
+                    if (IsMatchingLightLayer(light.layerMask, layers))
+                    #endif
+                        AddLight(light, p, diffuse, gloss, around);
+                }
+                #endif
+
+                LIGHT_LOOP_BEGIN(count)
+                    Light light = GetAdditionalLight(lightIndex, i.positionWS, shadowMask);
+                    #if defined(_LIGHT_LAYERS)
+                    if (IsMatchingLightLayer(light.layerMask, layers))
+                    #endif
+                        AddLight(light, p, diffuse, gloss, around);
+                LIGHT_LOOP_END
+            #endif
+
+                half3 color = base.rgb * diffuse + gloss;
+                half edge = 1.0h - saturate(dot(p.normal, p.view));
+                color += around * _RimColor.rgb * (_RimStrength * edge * edge * edge);
+            #if defined(_EMISSION)
+                color += SAMPLE_TEXTURE2D(_EmissionMap, sampler_EmissionMap, i.uv).rgb * _EmissionColor.rgb;
+            #endif
+                color = MixFog(color, inputData.fogCoord);
+                return half4(color, 1.0h);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode" = "ShadowCaster" }
+            ZWrite On
+            ZTest LEqual
+            ColorMask 0
+            Cull [_Cull]
+
+            HLSLPROGRAM
+            #pragma target 2.0
+            #pragma vertex ShadowVert
+            #pragma fragment ShadowFrag
+            #pragma shader_feature_local _ALPHATEST_ON
+            #pragma multi_compile_instancing
+            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
+
+            float3 _LightDirection;
+            float3 _LightPosition;
+
+            struct ShadowIn
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS : NORMAL;
+                float2 uv : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct ShadowOut
+            {
+                float4 positionCS : SV_POSITION;
+                float2 uv : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            ShadowOut ShadowVert(ShadowIn v)
+            {
+                ShadowOut o;
+                UNITY_SETUP_INSTANCE_ID(v);
+                UNITY_TRANSFER_INSTANCE_ID(v, o);
+                PersonVertex p = ReadPersonVertex(v.positionOS.xyz, v.normalOS);
+            #if _CASTING_PUNCTUAL_LIGHT_SHADOW
+                float3 toLight = normalize(_LightPosition - p.positionWS);
+            #else
+                float3 toLight = _LightDirection;
+            #endif
+                o.positionCS = ApplyShadowClamping(TransformWorldToHClip(ApplyShadowBias(p.positionWS, p.normalWS, toLight)));
+                o.uv = TRANSFORM_TEX(v.uv, _BaseMap);
+                return o;
+            }
+
+            half4 ShadowFrag(ShadowOut i) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(i);
+                PersonBase(i.uv);
+                return 0;
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode" = "DepthOnly" }
+            ZWrite On
+            ColorMask R
+            Cull [_Cull]
+
+            HLSLPROGRAM
+            #pragma target 2.0
+            #pragma vertex DepthVert
+            #pragma fragment DepthFrag
+            #pragma shader_feature_local _ALPHATEST_ON
+            #pragma multi_compile_instancing
+
+            struct DepthIn
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS : NORMAL;
+                float2 uv : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct DepthOut
+            {
+                float4 positionCS : SV_POSITION;
+                float2 uv : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            DepthOut DepthVert(DepthIn v)
+            {
+                DepthOut o;
+                UNITY_SETUP_INSTANCE_ID(v);
+                UNITY_TRANSFER_INSTANCE_ID(v, o);
+                o.positionCS = TransformWorldToHClip(ReadPersonVertex(v.positionOS.xyz, v.normalOS).positionWS);
+                o.uv = TRANSFORM_TEX(v.uv, _BaseMap);
+                return o;
+            }
+
+            half DepthFrag(DepthOut i) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(i);
+                PersonBase(i.uv);
+                return i.positionCS.z;
+            }
+            ENDHLSL
+        }
+    }
+
+    Fallback Off
+}
