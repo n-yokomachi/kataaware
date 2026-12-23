@@ -58,7 +58,12 @@ namespace HalfAware.EditorTools
                 var d = UnityEngine.Object.FindFirstObjectByType<PrologueDirector>(FindObjectsInactive.Include);
                 if (d == null) return "例外: PrologueDirector が無い";
                 var hud = UnityEngine.Object.FindFirstObjectByType<HudView>(FindObjectsInactive.Include);
-                if (hud != null) hud.SetMemory(true);
+                if (hud != null)
+                {
+                    // 組み立てた形では字幕の帯が出ている。再生では HudView.Awake が伏せる
+                    hud.SetSubtitle(null);
+                    hud.SetMemory(true);
+                }
                 // 同じフレームの中で何枚も撮るので、描くたびにボーンを読み直させる。無いと一つ前のカットの姿勢が写る
                 foreach (var smr in UnityEngine.Object.FindObjectsByType<SkinnedMeshRenderer>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                     smr.forceMatrixRecalculationPerRender = true;
@@ -101,6 +106,10 @@ namespace HalfAware.EditorTools
         {
             var clock = PrologueBeats.From(PrologueCut.Night) + 0.8f;
             var full = Path.Combine(dir, "afterimage.png");
+            // Grab はカメラを写し取ってから refresh を呼ぶので、先に当てておく
+            d.Apply(clock);
+            CheckEnding.Grab(Path.Combine(dir, "warm.png"), () => d.Apply(clock));
+            d.Apply(clock);
             var said = CheckEnding.Grab(full, () => d.Apply(clock));
             var from = new Texture2D(2, 2, TextureFormat.RGBA32, false);
             from.LoadImage(File.ReadAllBytes(full));

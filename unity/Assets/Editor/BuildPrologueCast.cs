@@ -971,12 +971,10 @@ namespace HalfAware.EditorTools
             me.Script.acts = new[] { Hand(false, me.transform, place, fingers, back, V(1f, -0.7f, 0f), 0.4f, 0.3f) };
             me.Pose(0f);
             var at = c.root.InverseTransformPoint(port.position);
-            var grab = me.transform.InverseTransformPoint(port.position);
             Do(me, A(StagedActor.Kind.Tremble, -1f, 0f, V(0.5f, 0f, 0f)));
             Do(me, A(StagedActor.Kind.Tremble, 0.9f, 0.1f, V(0.7f, 0f, 0f), 1f, 1.4f, 0.4f));
-            // 入り始めると握りしめ、左の手で腕を掴んで止めようとする。やがて力が抜けて落ちる
+            // 入り始めると握りしめ、やがて力が抜けて落ちる
             Do(me, Hand(false, me.transform, place, fingers, back, V(1f, -0.7f, 0f), 1.1f, 0.9f, 1.2f, 0.2f));
-            Do(me, new StagedActor.Act { kind = StagedActor.Kind.Reach, left = true, space = me.transform, a = grab + V(-0.03f, 0.045f, -0.12f), b = V(1f, -0.05f, 0.2f), c = V(0f, 0.8f, -0.6f), d = V(-0.6f, -1f, 0f), curl = 0.9f, grip = 0.7f, at = 1.4f, rise = 0.25f, hold = 0.65f, fall = 0.4f, amount = 1f });
             Do(me, Hand(false, me.transform, place + V(0.04f, -0.16f, -0.02f), fingers + V(0f, -0.5f, 0f), back, V(1f, -0.7f, 0f), 0.25f, 0.2f, 2.35f, 0.6f));
             Lamp(c.root, "Glint", at + V(0.15f, 0.40f, 0.25f), Hex(0xc4ccff), 0.55f, 1.6f);
             Swarm(c, "Stream", Mote(), new SwarmMesh.Spec
