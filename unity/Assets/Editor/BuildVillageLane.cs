@@ -794,13 +794,11 @@ namespace HalfAware.EditorTools
             }
         }
 
-        /// <summary>フットパスの口の木の小門（キッシングゲート）。U の字の柵の中で振る戸。黄色い矢印の札を柱に</summary>
+        /// <summary>フットパスの口の木の小門（キッシングゲート）。U の字の柵の中で振る戸は、朝に通る人が開けるので別に置く（BuildVillageFolk の FootpathLeaf）。黄色い矢印の札を柱に</summary>
         static void KissingGate(Banks b, float x, float z)
         {
             foreach (var dx in new[] { -0.55f, 0.55f })
                 b.Boards.Box(new Vector3(x + dx, 0.6f, z), new Vector3(0.12f, 1.2f, 0.12f));
-            b.Boards.Box(new Vector3(x, 1.05f, z), new Vector3(1.2f, 0.08f, 0.06f));
-            b.Boards.Box(new Vector3(x, 0.55f, z), new Vector3(1.2f, 0.08f, 0.06f));
             foreach (var dz in new[] { 0.45f, 0.9f })
             {
                 b.Boards.Box(new Vector3(x - 0.55f, 0.6f, z + dz), new Vector3(0.1f, 1.2f, 0.1f));

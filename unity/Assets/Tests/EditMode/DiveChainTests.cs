@@ -136,5 +136,19 @@ namespace HalfAware.Tests
                 last = chain.CutSize;
             }
         }
+
+        [Test]
+        public void SheKnowsWhoseHeadsSheHasBorrowed()
+        {
+            var chain = Fresh();
+            Assert.IsTrue(chain.Visited(0), "最初の一人");
+            Assert.IsFalse(chain.Visited(4));
+            chain.Hop(4);
+            chain.Hop(9);
+            Assert.IsTrue(chain.Visited(4), "渡った後も残る");
+            Assert.IsTrue(chain.Visited(9), "いま借りている人");
+            Assert.IsFalse(chain.Visited(1));
+            Assert.IsFalse(chain.Visited(-1));
+        }
     }
 }

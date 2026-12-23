@@ -49,6 +49,9 @@ namespace HalfAware
 
         public bool CanCut { get { return Hops >= threshold; } }
 
+        /// <summary>i 番の人の頭をもう借りたか。いま借りている人も含む</summary>
+        public bool Visited(int i) { return visited.Contains(i); }
+
         public float CutSize { get { return Mathf.Lerp(CutStart, 1f, Mathf.Clamp01((float)Hops / threshold)); } }
 
         /// <summary>
