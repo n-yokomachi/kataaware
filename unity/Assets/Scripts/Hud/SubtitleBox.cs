@@ -105,49 +105,80 @@ namespace HalfAware
         const string BreakAfter = "、。！？…」』）";
 
         /// <summary>行の頭に置きたくない字</summary>
-        const string NeverStarts = "、。！？…」』）";
+        const string NeverStarts = "、。！？…」』）ー々・ぁぃぅぇぉっゃゅょァィゥェォッャュョ";
 
         /// <summary>行の尻に置きたくない字。開き括弧だけ残すと次の行と切れて読めない</summary>
         const string NeverEnds = "「『（";
 
-        /// <summary>この字の後ろは切りやすい。助詞で切ると文が途切れて見えない</summary>
-        const string BreakAfterKana = "をにはがのへとでもや";
-
         /// <summary>
-        /// 片仮名の語と欧字の語。この並びの途中では切らない。
-        /// 「ファイアウォ／ール」のような割り方は、読めはしても目に付く
+        /// 助詞になりやすい字。漢字の後ろにこの一字が来て、次が平仮名でなければ、そこは文節の切れ目と見てよい。
+        /// 平仮名の並びの中では「なんと／か」「回るのをや／められない」のように語の途中にも出るので、切れ目の根拠にしない
         /// </summary>
-        static bool Joined(char a, char b)
-        {
-            return Runs(a) && Runs(b);
-        }
+        const string Particles = "をにはがのへとでもやて";
 
+        /// <summary>体言の前に付く平仮名。後ろで切ると「お／茶」になる</summary>
+        const string Prefixes = "おご";
+
+        /// <summary>片仮名の語と欧字の語。この並びの途中では切らない</summary>
         static bool Runs(char c)
         {
             if (c >= '゠' && c <= 'ヿ') return true;    // 片仮名・長音符・中黒
-            if (c >= '0' && c <= '9') return true;
             if (c >= 'A' && c <= 'Z') return true;
             if (c >= 'a' && c <= 'z') return true;
-            if (c >= '０' && c <= '９') return true;    // 全角の数字
             if (c >= 'Ａ' && c <= 'Ｚ') return true;
             if (c >= 'ａ' && c <= 'ｚ') return true;
-            return false;
+            return Digit(c);
         }
 
-        /// <summary>漢字どうしの境目。熟語を割りやすいので、切るなら他を先に探す</summary>
+        static bool Digit(char c)
+        {
+            return (c >= '0' && c <= '9') || (c >= '０' && c <= '９');
+        }
+
         static bool Kanji(char c)
         {
-            return c >= '一' && c <= '鿿';
+            return (c >= '一' && c <= '鿿') || c == '々';
         }
 
-        /// <summary>
-        /// 平仮名どうしの境目。「ほと／んど」のような割り方になりやすい。
-        /// 助詞の後ろは別に見るので、ここでは残りだけを避ける
-        /// </summary>
         static bool Hira(char c)
         {
             return c >= 'ぁ' && c <= 'ゟ';
         }
+
+        /// <summary>
+        /// 字 a と b の間で切るときの悪さ。半角いくつぶん狙いから外れるのと同じ重さかで表す。小さいほど切りたい。
+        ///
+        /// 日本語の文節は、たいてい漢字か片仮名で始まって平仮名で終わる。平仮名から漢字・片仮名・開き括弧へ移る所を切れ目とし、
+        /// 平仮名の並びの中と送り仮名の前では切らない。before は a の一つ前の字（無ければ 0）
+        /// </summary>
+        static int Cost(char before, char a, char b)
+        {
+            if (a == '」' || a == '』' || a == '）') return Hira(b) || Kanji(b) ? Bad : -8;   // 「『追憶売ります』／の看板」にしない
+            if (a == '。') return -12;
+            if (BreakAfter.IndexOf(a) >= 0) return -8;
+            if (a == '　' || a == ' ') return -4;
+            if (NeverEnds.IndexOf(b) >= 0) return Kanji(a) || Runs(a) ? 2 : -3;
+            if (a == 'を') return -2;                                                         // 「を」は助詞にしか使わない
+            if (a == 'は' && before != '\0' && !Hira(before)) return 4;                       // 「私は／もっぱら」
+            if (Hira(b)) return Bad;                                                          // 平仮名の途中と送り仮名の前
+            if (Hira(a))
+            {
+                if (Prefixes.IndexOf(a) >= 0 && !Hira(before)) return Bad;
+                // 「引き／抜く」「書き／込み」。漢字に平仮名が一字だけ付いて次も漢字なら、一つの動詞のことが多い
+                if (Kanji(b) && Kanji(before) && Particles.IndexOf(a) < 0) return Poor;
+                return a == 'の' ? 4 : 0;                                                     // 「大人の／姿」は繋がって読みたい
+            }
+            if (Digit(a) || Digit(b)) return Digit(a) ? Bad : Poor;                           // 「200／年」にしない
+            if (Runs(a) && Runs(b)) return Bad;
+            if (Kanji(a) && Kanji(b)) return Bad;                                             // 熟語の途中
+            return Poor;                                                                      // 漢字と片仮名の境目
+        }
+
+        /// <summary>語を割る切り口</summary>
+        const int Bad = 40;
+
+        /// <summary>割れて見えることのある切り口</summary>
+        const int Poor = 10;
 
         /// <summary>
         /// 字ごとの幅（半角いくつぶん）と、その後ろで切ってはいけないかを拾う。
@@ -183,45 +214,49 @@ namespace HalfAware
                     wide[k] = k >= baseFrom && k < baseTo ? ListFormat.Units(text.Substring(k, 1)) : 0;
                     joined[k] = k < rubyTo;
                 }
-                // 指定の直前でも切らない。行末に ｜ だけが残ると読めない
-                if (i > 0) joined[i - 1] = true;
                 i = rubyTo + 1;
             }
         }
 
+        /// <summary>画面に出る字のうち、at から step の向きで最初の字。無ければ 0</summary>
+        static char Seen(string text, int[] wide, int at, int step)
+        {
+            for (var i = at; i >= 0 && i < text.Length; i += step) if (wide[i] > 0) return text[i];
+            return '\0';
+        }
+
         /// <summary>
-        /// この行の切り口を選ぶ。start から fits に収まる範囲で、
-        /// 幅が want に近いところ。strict なら語の途中と熟語の境目を避ける。
+        /// この行の切り口を選ぶ。start から fits に収まる範囲で、幅が want に近く、切れ目として良い（<see cref="Cost"/>）ところ。
         /// 切った後の残り（全体 total から切り口までを引いた幅）が room を超える所は選ばない（残りの行に入らない）。
-        /// 見つからなければ -1
+        /// worst は選んだ切り口の悪さ。見つからなければ -1
         /// </summary>
         static int Pick(string text, int[] wide, bool[] joined,
-            int start, int carried, int fits, int want, bool strict, int total, int room)
+            int start, int carried, int fits, int want, int total, int room, out int worst)
         {
+            worst = 0;
             var best = -1;
-            var bestGap = int.MaxValue;
+            var least = int.MaxValue;
             var at = carried;
             for (var i = start; i < text.Length - 1; i++)
             {
                 at += wide[i];
                 if (at - carried > fits) break;                       // この行にはもう入らない
+                if (at == carried) continue;                          // まだ何も入っていない
                 if (total - at > room) continue;                      // 残りが後の行に入らない
-                if (joined[i]) continue;                              // ルビの指定の途中では切らない
-                var a = text[i];
-                var b = text[i + 1];
+                if (joined[i]) continue;                              // ルビと書式の指定の途中では切らない
+                var b = Seen(text, wide, i + 1, 1);
+                if (b == '\0') break;
+                var a = Seen(text, wide, i, -1);
                 if (NeverStarts.IndexOf(b) >= 0) continue;            // 行頭に来る字を避ける
                 if (NeverEnds.IndexOf(a) >= 0) continue;              // 行末に残す字を避ける
-                if (strict && Joined(a, b)) continue;                 // 語の途中で切らない
-                var gap = Mathf.Abs(at - want);
-                // 句読点の直後は優先する。多少 狙いから外れても切りたい
-                var particle = BreakAfterKana.IndexOf(a) >= 0;
-                if (BreakAfter.IndexOf(a) >= 0) gap -= 8;
-                else if (particle) gap -= 3;
-                if (strict && Kanji(a) && Kanji(b)) gap += 5;
-                if (strict && !particle && Hira(a) && Hira(b)) gap += 5;
-                if (gap >= bestGap) continue;
-                bestGap = gap;
+                var from = i;
+                while (from > 0 && wide[from] == 0) from--;
+                var cost = Cost(Seen(text, wide, from - 1, -1), a, b);
+                var sum = Mathf.Abs(at - want) + cost;
+                if (sum >= least) continue;
+                least = sum;
                 best = i + 1;
+                worst = cost;
             }
             return best;
         }
@@ -266,21 +301,28 @@ namespace HalfAware
             for (var i = 0; i < wide.Length; i++) units += wide[i];
             if (units <= fits) return text;
 
-            // 行数はまず幅で割り切れる数。句読点を優先して切った結果、最後の行が入りきらない時だけ 1 行増やす
+            // 行数はまず幅で割り切れる数。語を割らないと入らない時と、最後の行が入りきらない時だけ 1 行増やす
             var least = Mathf.CeilToInt((float)units / fits);
             string made = null;
-            for (var rows = least; rows <= least + 2; rows++)
+            var bad = int.MaxValue;
+            for (var rows = least; rows <= least + 1; rows++)
             {
                 bool fitted;
-                made = Cut(text, wide, joined, units, fits, rows, out fitted);
-                if (fitted) break;
+                int worst;
+                var tried = Cut(text, wide, joined, units, fits, rows, out fitted, out worst);
+                if (!fitted) worst += Bad * 10;
+                if (worst >= bad) continue;
+                made = tried;
+                bad = worst;
+                if (bad < Bad) break;
             }
             return made;
         }
 
         /// <summary>rows 行に割る。各行が同じくらいの長さになる所を狙う。最後の行まで fits に入ったら fitted</summary>
-        static string Cut(string text, int[] wide, bool[] joined, int units, int fits, int rows, out bool fitted)
+        static string Cut(string text, int[] wide, bool[] joined, int units, int fits, int rows, out bool fitted, out int worst)
         {
+            worst = 0;
             var target = (float)units / rows;
             var made = new System.Text.StringBuilder();
             var start = 0;      // 今の行の頭
@@ -289,11 +331,12 @@ namespace HalfAware
             {
                 var want = Mathf.RoundToInt(target * row);
                 var room = fits * (rows - row);
-                // まず語を割らずに探し、どうしても無ければ禁則だけ守って切る。残りが後の行に入る所を先に探す
-                var best = Pick(text, wide, joined, start, carried, fits, want, true, units, room);
-                if (best <= start) best = Pick(text, wide, joined, start, carried, fits, want, false, units, room);
-                if (best <= start) best = Pick(text, wide, joined, start, carried, fits, want, false, units, int.MaxValue);
+                // 残りが後の行に入る所を先に探し、無ければ入らなくても切る
+                int cost;
+                var best = Pick(text, wide, joined, start, carried, fits, want, units, room, out cost);
+                if (best <= start) best = Pick(text, wide, joined, start, carried, fits, want, units, int.MaxValue, out cost);
                 if (best <= start || best >= text.Length) break;
+                worst = Mathf.Max(worst, cost);
                 made.Append(text, start, best - start).Append('\n');
                 for (var k = start; k < best; k++) carried += wide[k];
                 start = best;
