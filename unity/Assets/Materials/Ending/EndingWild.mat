@@ -30,11 +30,16 @@ Material:
     m_Ints: []
     m_Floats:
     - _Cutoff: 0.5
+    - _Dapple: 1
+    - _DappleFrom: 1.6
+    - _DappleRide: 1
+    - _DappleScale: 2.6
     - _Glow: 0.32
     - _Shade: 0.35
     - _SkyLift: 0.25
     - _Sway: 0.03
     - _SwayRate: 1.1
+    - _Through: 1.1
     - _Wrap: 0.5
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
