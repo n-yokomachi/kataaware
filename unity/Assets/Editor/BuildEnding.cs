@@ -109,6 +109,7 @@ namespace HalfAware.EditorTools
             var car = Child(root, "Car");
             BuildDrive.CarInto(car);
             Cabin(car, note);
+            Gauges(car);
             Twin(Child(root, "Twin"), car, note);
             BuildEndingLand.Build(root, note);
 
@@ -250,6 +251,17 @@ namespace HalfAware.EditorTools
             }
             note.AppendFormat("車: 場面 8 の車を組み、助手席を {0:0.000} m 下ろした（頂点 {1}）。雨は伏せた。{2}", PassengerDrop,
                 moved.Length > 0 ? moved.ToString().TrimEnd('、') : "無し", RoadBeam(car)).AppendLine();
+        }
+
+        /// <summary>
+        /// 速度計と回転計の針を、走っている所へ振る。帯の速さは 9〜11 m/s で針の差が 10 度しか無いので、平均で止めておく
+        /// </summary>
+        static void Gauges(Transform car)
+        {
+            var speed = 0f;
+            foreach (var leg in BuildEndingLand.Route) speed += leg.speed / BuildEndingLand.Route.Length;
+            car.Find(BuildDrive.SpeedNeedleName).GetComponent<GaugeNeedle>().Show(GaugeNeedle.OfSpeed(speed));
+            car.Find(BuildDrive.RevNeedleName).GetComponent<GaugeNeedle>().Show(0.36f);
         }
 
         /// <summary>
