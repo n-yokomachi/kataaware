@@ -272,6 +272,8 @@ namespace HalfAware.EditorTools
             }
             Moon(glow);
             Stars(glow, rnd);
+            // 左の林の奥の丘。無いと、幹の間に地平の空の明るみが点々と覗く
+            Ridge(p, rnd, 330f, -150f, 4f, 12f, 30f, Swatch.HillNight2, -20f, false, 10f);
         }
     }
 }
