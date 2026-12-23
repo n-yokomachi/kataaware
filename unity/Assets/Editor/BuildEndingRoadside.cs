@@ -4,7 +4,7 @@ namespace HalfAware.EditorTools
 {
     /// <summary>
     /// 帯 3・5・7 の沿道に、道の先まで目を送る物を加える。元の帯（<c>BuildEndingFarm</c>、<c>BuildEndingDusk</c>）からは一行ずつ呼ぶ。
-    /// 面は区切りの入れ物（<see cref="Slice"/>）へ溜めるので、描く回数は増えない（帯 5 と 7 の遠景の木だけ一つ増える）。
+    /// 面は区切りの入れ物（<see cref="Slice"/>）へ溜めるので、描く回数は増えない（帯 3 だけ、石垣の面のある区切りで一つ増える）。
     ///
     /// - 帯 3 荒野: 道に沿う電柱と電線、雪の杭、風に傾いた木、石塚、崩れた石垣、石の農家、奥の高い丘
     /// - 帯 5 羊の丘: 近い斜面の草花、丘を登る石垣、道の近くの羊、石垣の脇の木、石の小屋
@@ -51,7 +51,7 @@ namespace HalfAware.EditorTools
             // 道の縁で草を食む羊
             if (s.index % 2 == 1)
                 for (var i = 0; i < 3; i++)
-                    Sheep(s, new Vector3(-s.Range(2.9f, 4.3f), VergeY, s.Range(2f, 18f)), s.Next() * 360f, Swatch.Face);
+                    Sheep(s, new Vector3(-s.Range(2.9f, 4.3f), VergeY, 3f + i * 5.5f + s.Range(0f, 3f)), s.Next() * 360f, Swatch.Face);
             if (s.index == 2 || s.index == 9) Cairn(s, new Vector3(s.index == 2 ? -7.6f : 7.2f, VergeY - 0.15f, 12f));
             // 所々で切れた古い石垣
             if (s.index >= 4 && s.index <= 7)
@@ -65,7 +65,8 @@ namespace HalfAware.EditorTools
             if (s.index == 11) Croft(s, 1, 17f, 9f);
         }
 
-        /// <summary>道に沿う電柱と二本の電線。電線は柱の間で 0.7 m たるみ、区切りの継ぎ目でも高さがつながる</summary>
+        /// <summary>道に沿う電柱と二本の電線。電線は柱の間で 0.7 m たるみ、区切りの継ぎ目でも高さがつながる。
+        /// 太さは実物より太い 10 cm。実物の太さでは 1 画素を切って点線に見えた</summary>
         static void Wires(Slice s)
         {
             var even = s.index % 2 == 0;
@@ -81,7 +82,7 @@ namespace HalfAware.EditorTools
                 var z0 = TileLength * k / parts;
                 var z1 = TileLength * (k + 1) / parts;
                 for (var w = -1; w <= 1; w += 2)
-                    s.paint.Log(new Vector3(PoleAt + w * 0.65f, Sag(z0, even), z0), new Vector3(PoleAt + w * 0.65f, Sag(z1, even), z1), 0.022f, 3, Swatch.Face, Swatch.Face);
+                    s.paint.Log(new Vector3(PoleAt + w * 0.65f, Sag(z0, even), z0), new Vector3(PoleAt + w * 0.65f, Sag(z1, even), z1), 0.05f, 3, Swatch.Face, Swatch.Face);
             }
         }
 
@@ -181,11 +182,13 @@ namespace HalfAware.EditorTools
                     Plant(s.farm, F.Tuft, new Vector3(side * d, WoldHeight(s, side, d, s.Offset + z), z), s.Range(0.9f, 1.4f), s.Next() * 180f, Vector3.zero);
                 }
                 // 石垣のすぐ向こうの羊
-                for (var i = 0; i < (side < 0 ? 4 : 2); i++)
+                var flock = side < 0 ? 4 : 2;
+                for (var i = 0; i < flock; i++)
                 {
-                    var d = s.Range(6.5f, 19f);
-                    var z = s.Next() * TileLength;
-                    Sheep(s, new Vector3(side * d, WoldHeight(s, side, d, s.Offset + z), z), s.Next() * 360f, Swatch.Wool);
+                    // 右は窓のすぐ外に来ると石垣から胴だけが覗くので、離して立たせる
+                    var d = side < 0 ? s.Range(6.5f, 19f) : s.Range(11f, 20f);
+                    var z = (i + s.Range(0.1f, 0.9f)) * TileLength / flock;
+                    Sheep(s, new Vector3(side * d, WoldHeight(s, side, d, s.Offset + z), z), s.Next() * 360f, Swatch.StoneDark);
                 }
             }
             // 丘を登る石垣を間に一本ずつ。畑の境が斜面の上で見える
@@ -232,25 +235,25 @@ namespace HalfAware.EditorTools
                 for (var k = 0; k < 5; k++)
                 {
                     var at = new Vector3(Shore + 2.8f + k * 1.5f, LakeY - 0.6f, 5f + k * 0.5f);
-                    s.paint.Prism(at, 0.11f, 0.09f, s.Range(1.3f, 1.7f), 5, s.Next() * 70f, Swatch.Wood, Swatch.Wood);
+                    s.paint.Prism(at, 0.11f, 0.09f, s.Range(1.3f, 1.7f), 5, s.Next() * 70f, Swatch.Wood, Swatch.Line);
                 }
             // 沖に浮かぶ小舟
             if (s.index % 5 == 2)
             {
                 var at = new Vector3(s.Range(14f, 24f), LakeY + 0.18f, s.Range(4f, 16f));
                 var yaw = s.Range(-30f, 30f);
-                s.paint.Box(at, new Vector3(1.3f, 0.5f, 4.2f), yaw, Swatch.Wood, Swatch.GraniteDark);
+                s.paint.Box(at, new Vector3(1.3f, 0.5f, 4.2f), yaw, Swatch.Line, Swatch.GraniteDark);
                 s.paint.Prism(at, 0.05f, 0.04f, 3.4f, 4, 0f, Swatch.Wood, null);
             }
         }
 
         /// <summary>
-        /// 向こう岸の集落と、島の古い塔。灯りは 246 m 先で 1 画素を下回らない大きさにし、水に映る筋は目へ向けて手前まで伸ばす
+        /// 向こう岸の集落と、島の古い塔。灯りは 246 m 先で 1〜2 画素になる大きさ（1 画素はおよそ 1.9 m）にし、水に映る筋は目へ向けて手前まで伸ばす
         /// （奥の短い筋は、低い目からは厚みが無くなって見えない）
         /// </summary>
         static void LakeShoreLights(Paint p, Paint glow, System.Random rnd)
         {
-            float[] towns = { 13f, 36f, 74f };
+            float[] towns = { 8f, 46f, 72f };
             for (var c = 0; c < towns.Length; c++)
             {
                 var count = c == 1 ? 7 : 5;
@@ -261,19 +264,22 @@ namespace HalfAware.EditorTools
                     var foot = dir * 247f + Vector3.up * (LakeY + 0.3f);
                     var high = 5f + (float)rnd.NextDouble() * 3f;
                     Gable(p, foot, 8f, 6f, high, high + 3.5f, deg + 90f, Swatch.HillNight, Swatch.HillNight);
-                    Face(glow, dir * 242f + Vector3.up * (2.2f + (float)rnd.NextDouble() * 2.6f), 1.5f, 1.3f, Swatch.Lamp);
-                    if (i % 2 == 0) Streak(glow, rnd, deg, 235f, 62f, 0.0034f);
+                    Face(glow, dir * 242f + Vector3.up * (2.2f + (float)rnd.NextDouble() * 2.6f), 2.9f, 2.6f, Swatch.Lamp);
+                    if (i % 2 == 0) Streak(glow, rnd, deg, 235f, 30f, 0.0115f);
                 }
             }
             // 島。水際から低く盛り上がる岩と木、その上に崩れかけた四角い塔
-            Ridge(p, rnd, 150f, 46f, 60f, 1.6f, 4.2f, Swatch.HillNight, LakeY - 0.4f, false, 4f);
-            var tower = Bearing(52f) * 151f;
-            p.Box(tower + Vector3.up * 6f, new Vector3(5f, 14f, 5f), 52f, Swatch.HillNight, Swatch.HillNight);
+            Ridge(p, rnd, 150f, 52f, 67f, 1.6f, 4.2f, Swatch.HillNight2, LakeY - 0.4f, false, 4f);
+            var tower = Bearing(TowerAt) * 151f;
+            p.Box(tower + Vector3.up * 6f, new Vector3(6f, 14f, 6f), TowerAt, Swatch.HillNight3, Swatch.HillNight3);
             for (var k = -1; k <= 1; k += 2)
-                p.Box(tower + Quaternion.Euler(0f, 52f, 0f) * new Vector3(k * 1.9f, 13.6f, 0f), new Vector3(1.2f, 1.5f, 5f), 52f, Swatch.HillNight, Swatch.HillNight);
-            Face(glow, Bearing(52f) * 147f + Vector3.up * 7.5f, 0.9f, 1.4f, Swatch.Lamp);
-            Streak(glow, rnd, 52f, 140f, 48f, 0.0034f);
+                p.Box(tower + Quaternion.Euler(0f, TowerAt, 0f) * new Vector3(k * 2.2f, 13.6f, 0f), new Vector3(1.6f, 1.8f, 6f), TowerAt, Swatch.HillNight3, Swatch.HillNight3);
+            Face(glow, Bearing(TowerAt) * 146f + Vector3.up * 7.5f, 1.4f, 2.2f, Swatch.Lamp);
+            Streak(glow, rnd, TowerAt, 140f, 30f, 0.0115f);
         }
+
+        /// <summary>島の塔の方位。後ろの丘より淡い色にして、丘の影の前に立たせる</summary>
+        const float TowerAt = 59f;
 
         static Vector3 Bearing(float deg)
         {

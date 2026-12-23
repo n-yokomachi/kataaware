@@ -243,7 +243,7 @@ namespace HalfAware.EditorTools
 
         /// <summary>
         /// 帯 7 の遠景。向こう岸の丘の影を三重に重ね（近いほど暗く、遠いほど月明かりの靄で淡い）、近い丘の裾に家の窓の灯りと、
-        /// 水に映った灯りの縦の筋。月と、湖に伸びる月の光の道、星。丘は月（前の右 22 度・11 度の高さ）より低く抑える
+        /// 水に映った灯りの縦の筋。月と、湖に伸びる月の光の道、星。丘は月（前の右 37 度・13 度の高さ）より低く抑える
         /// </summary>
         static void LakeBackdrop(Paint p, Paint glow, System.Random rnd)
         {
