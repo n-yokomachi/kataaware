@@ -306,8 +306,9 @@ namespace HalfAware
             {
                 if (Time.frameCount % 20 == 0) 
                 {
+                    // ブラウザでは本物のクリックでも掴む。Mouse.current は仮想のマウスになるので、そちらも押す
                     if (Grab != null) Grab();
-                    else click = true;
+                    click = true;
                     Log("click（カーソルを掴む）");
                 }
                 return;
