@@ -46,8 +46,8 @@ namespace HalfAware.EditorTools
                     if (Of(who, "walk") == null) continue;
                     for (var t = who.transform; t != take; t = t.parent) t.gameObject.SetActive(true);
                     var an = (Animator)Of(who, "animator");
-                    // 子どもだけが頭の骨を 1.2 倍より大きくしている
-                    var clips = BuildDive.FigureClips(((AnimationClip)Of(who, "idle")).name.StartsWith("Female", StringComparison.Ordinal), an.GetBoneTransform(HumanBodyBones.Head).localScale.x > 1.2f);
+                    // 子どもの動きに替えた後のシーンは今の動きで見分ける。替える前のシーンは頭の骨の縮尺で見分ける
+                    var clips = BuildDive.FigureClips(((AnimationClip)Of(who, "idle")).name.StartsWith("Female", StringComparison.Ordinal), UnityEditor.AssetDatabase.GetAssetPath((AnimationClip)Of(who, "walk")) == Rocketbox.BvhMotion.GaitPath(true, "Walk") || an.GetBoneTransform(HumanBodyBones.Head).localScale.x > 1.2f);
                     Put(who, "walk", clips[1]);
                     Put(who, "run", clips[2]);
                     // 歩幅は、据えた形と座面を外した立ち姿で測る（組み立てと同じ）
