@@ -17,6 +17,11 @@ namespace HalfAware
     /// 手動で運転する帯では、車が道の上で左右へ動いた量と向き（<see cref="Lateral"/> と <see cref="Heading"/>）を受け取り、
     /// 道と沿道と対向車の入れ物を逆へ動かして見せる。車と車に付いた灯りは動かさない。
     ///
+    /// 道の曲がり（<see cref="Bend"/>）を受け取った帯では、タイルと沿道と対向車の区切りを曲がった線に沿って横へずらす。
+    /// 区切りは前後の位置を真っ直ぐな道のまま保ち、手前の端と奥の端が線の上に乗るように横へ歪める（<see cref="RoadSkew"/>）。
+    /// 端は横へ動くだけなので隣の区切りと隙間も重なりも無く繋がる。車の所の道の向きはいつも前を向く。
+    /// 歪めている間は区切りに回転と拡大が入り、区切りの直下の子に逆の回転が入る。区切り自身のメッシュは代わりの子が描く。
+    ///
     /// 車体の揺れもここが出す。走った距離を持っているのがここだけで、
     /// 揺れの位相はその距離から取るため。場面 8 では EyeSway を付けないので、
     /// PlayerController.EyeOffset を書くのはここひとつだけになる。
@@ -87,6 +92,20 @@ namespace HalfAware
         /// <summary>目の位置に追加するずれ。m。加速やハンドルで体が傾く分。揺れに重ねて渡す</summary>
         public Vector3 Lean { get; set; }
 
+        /// <summary>
+        /// 道の曲がり。距離は <see cref="Travelled"/> で読む。null なら真っ直ぐな道。
+        /// null へ戻すと歪めた区切りを組み立てた時の形へ戻す。道のタイルはどの帯でも同じ物を使うので歪めたまま次の帯へ渡さない
+        /// </summary>
+        public RoadBend Bend
+        {
+            get { return bend; }
+            set
+            {
+                if (value == null && bend != null) Straighten();
+                bend = value;
+            }
+        }
+
         /// <summary>今の帯に入ってから走った距離。帯を跨ぐと 0 に戻る。揺れがこれを位相に使う</summary>
         public float Travelled { get; private set; }
 
@@ -117,6 +136,25 @@ namespace HalfAware
 
         /// <summary>左右へ動かす入れ物。最初に並べる時に拾う</summary>
         Rest[] rests;
+
+        /// <summary>歪めた区切りの組み立てた時の形。区切り自身と直下の子の位置と向きを持つ</summary>
+        sealed class Laid
+        {
+            public Rest slice;
+            public Vector3 scale;
+            public Rest[] parts;
+
+            /// <summary>区切り自身のレンダラー。歪めている間は止めて <see cref="stand"/> に描かせる。区切り自身がメッシュを持たなければ null</summary>
+            public MeshRenderer own;
+
+            /// <summary>区切り自身のメッシュを代わりに描く子。歪めている間だけ居る</summary>
+            public GameObject stand;
+        }
+
+        RoadBend bend;
+
+        /// <summary>歪めた区切り。初めて歪める時に組み立てた時の形を覚える。曲がりを外す時に戻す</summary>
+        readonly System.Collections.Generic.Dictionary<Transform, Laid> laid = new System.Collections.Generic.Dictionary<Transform, Laid>();
 
         /// <summary>止まったままの震えの位相。時間で進める。走っているあいだは触らない</summary>
         float idlePhase;
@@ -222,7 +260,7 @@ namespace HalfAware
         void Keep(System.Collections.Generic.List<Rest> found, Transform at)
         {
             if (at == null || at == transform) return;
-            found.Add(new Rest { at = at, position = at.localPosition, rotation = at.localRotation });
+            found.Add(Pose(at));
         }
 
         /// <summary>
@@ -234,8 +272,109 @@ namespace HalfAware
         {
             if (what == null) return;
             var z = RoadRing.Slot(i, n, tileLength, travelled, behind);
-            var at = what.localPosition;
-            what.localPosition = new Vector3(at.x, at.y, z);
+            if (bend == null)
+            {
+                var at = what.localPosition;
+                what.localPosition = new Vector3(at.x, at.y, z);
+                return;
+            }
+            // 手前の端と奥の端を曲がった線の横の位置へ合わせる。隣の区切りも同じ線から端を取るので端どうしが合う
+            var rest = Rested(what);
+            var near = bend.Shift(Travelled, Travelled + z);
+            var far = bend.Shift(Travelled, Travelled + z + tileLength);
+            float outer, inner;
+            Vector3 scale;
+            RoadSkew.Split((far - near) / tileLength, out outer, out scale, out inner);
+            what.localPosition = new Vector3(rest.slice.position.x + near, rest.slice.position.y, z);
+            what.localRotation = Quaternion.Euler(0f, outer, 0f);
+            what.localScale = scale;
+            var turn = Quaternion.Euler(0f, inner, 0f) * rest.slice.rotation;
+            for (var c = 0; c < rest.parts.Length; c++)
+            {
+                var part = rest.parts[c];
+                if (part.at == null) continue;
+                part.at.localPosition = turn * part.position;
+                part.at.localRotation = turn * part.rotation;
+            }
+        }
+
+        /// <summary>
+        /// 区切りの組み立てた時の形。初めて歪める時に覚える。区切りは拡大していない物として扱う。
+        /// 直下の子は覚えた時に居た物だけを動かす。後から入れた子は歪みの逆の回転を受けない。
+        ///
+        /// 区切り自身がメッシュを描いている時は同じメッシュを描く子を作って区切り自身のレンダラーを止める。
+        /// 歪みは区切りの回転と拡大に子の回転を重ねて作るので、区切り自身のメッシュは子の分の回転を受けられない
+        /// </summary>
+        Laid Rested(Transform what)
+        {
+            Laid rest;
+            if (laid.TryGetValue(what, out rest)) return rest;
+            var kids = what.childCount;
+            var own = what.GetComponent<MeshRenderer>();
+            var shape = what.GetComponent<MeshFilter>();
+            var drawn = own != null && own.enabled && shape != null && shape.sharedMesh != null;
+            rest = new Laid
+            {
+                slice = Pose(what),
+                scale = what.localScale,
+                parts = new Rest[kids + (drawn ? 1 : 0)],
+            };
+            for (var c = 0; c < kids; c++) rest.parts[c] = Pose(what.GetChild(c));
+            if (drawn)
+            {
+                rest.own = own;
+                rest.stand = Stand(what, shape.sharedMesh, own);
+                rest.parts[kids] = Pose(rest.stand.transform);
+                own.enabled = false;
+            }
+            laid.Add(what, rest);
+            return rest;
+        }
+
+        /// <summary>区切り自身のメッシュを同じ見た目で描く子を作る。区切りの原点に重ねて置く。シーンには保存しない</summary>
+        static GameObject Stand(Transform slice, Mesh mesh, MeshRenderer own)
+        {
+            var go = new GameObject(slice.name + "Skewed") { hideFlags = HideFlags.DontSave, layer = slice.gameObject.layer };
+            go.transform.SetParent(slice, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var copy = go.AddComponent<MeshRenderer>();
+            copy.sharedMaterials = own.sharedMaterials;
+            copy.shadowCastingMode = own.shadowCastingMode;
+            copy.receiveShadows = own.receiveShadows;
+            copy.lightProbeUsage = own.lightProbeUsage;
+            copy.reflectionProbeUsage = own.reflectionProbeUsage;
+            copy.renderingLayerMask = own.renderingLayerMask;
+            return go;
+        }
+
+        static Rest Pose(Transform at)
+        {
+            return new Rest { at = at, position = at.localPosition, rotation = at.localRotation };
+        }
+
+        /// <summary>歪めた区切りと直下の子を組み立てた時の形へ戻す。前後の位置は次に並べる時に決まる</summary>
+        void Straighten()
+        {
+            foreach (var rest in laid.Values)
+            {
+                var slice = rest.slice.at;
+                if (slice == null) continue;
+                slice.localPosition = new Vector3(rest.slice.position.x, rest.slice.position.y, slice.localPosition.z);
+                slice.localRotation = rest.slice.rotation;
+                slice.localScale = rest.scale;
+                for (var c = 0; c < rest.parts.Length; c++)
+                {
+                    var part = rest.parts[c];
+                    if (part.at == null) continue;
+                    part.at.localPosition = part.position;
+                    part.at.localRotation = part.rotation;
+                }
+                if (rest.own != null) rest.own.enabled = true;
+                if (rest.stand == null) continue;
+                if (Application.isPlaying) Destroy(rest.stand);
+                else DestroyImmediate(rest.stand);
+            }
+            laid.Clear();
         }
 
         /// <summary>which 番目の帯の沿道と対向車だけ出す。-1 でどれも出さない</summary>
