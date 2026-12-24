@@ -106,6 +106,32 @@ namespace HalfAware
             for (var k = 0; k < 3; k++) Bend(thumb[k], axis, grip * (k == 0 ? 0.4f : 0.6f), weight);
         }
 
+        /// <summary>
+        /// 親指を、相手の手や物へ回して掛ける。first は付け根から先の節まで、tip は先の節の向きで、どちらも手から見た値
+        /// （x が親指の側、y が手のひらの側、z が指の向き）。
+        /// <see cref="Curl"/> の親指は四本の指と同じ軸で倒れるだけなので、握り合う手では外へ伸びたまま残る
+        /// </summary>
+        public void Wrap(Vector3 first, Vector3 tip, float weight)
+        {
+            if (!Valid || weight <= 0f || thumb[0] == null || thumb[1] == null || thumb[2] == null) return;
+            Vector3 f, b;
+            Read(out f, out b);
+            var side = Vector3.ProjectOnPlane(roots[0].position - roots[3].position, f).normalized;
+            var goal = (side * first.x - b * first.y + f * first.z).normalized;
+            var end = (side * tip.x - b * tip.y + f * tip.z).normalized;
+            // 付け根は手のひらの肉の中にあるので、半分だけ寄せる
+            Swing(thumb[0], thumb[1].position - thumb[0].position, goal, weight * 0.5f);
+            Swing(thumb[1], thumb[2].position - thumb[1].position, goal, weight);
+            // 先の節には先の点が無いので、手前の節と同じ向きに伸びているとみなす
+            Swing(thumb[2], thumb[2].position - thumb[1].position, end, weight);
+        }
+
+        static void Swing(Transform t, Vector3 along, Vector3 goal, float weight)
+        {
+            if (along.sqrMagnitude < 1e-10f) return;
+            t.rotation = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(along, goal), weight) * t.rotation;
+        }
+
         static void Bend(Transform t, Vector3 axis, float radians, float weight)
         {
             if (t == null) return;

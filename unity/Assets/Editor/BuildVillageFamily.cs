@@ -10,7 +10,7 @@ namespace HalfAware.EditorTools
     /// 場面 10 の後半（名を呼ばれてから手を取るまで。<see cref="FamilyDirector"/>）の物を村に置く。<see cref="Reunion"/> の終わりに呼ぶ。
     ///
     /// - 椅子に座った主人公の体（<c>Heroine</c>）と、ケーブルを手首へ挿すしぐさ（<see cref="JackPlug"/>。場面 3 と同じ部品）
-    /// - 朝のお茶の盆（<c>MorningTea</c>）。二客のカップを起こして茶を注いだ形。夕方の盆（<see cref="Tea"/>）と同じ所へ下ろす
+    /// - 朝のお茶の盆（<c>MorningTea</c>）。二客のカップを起こして茶を注いだ形。片割れが家から運んで卓へ下ろす
     /// - 巻いたケーブル（<c>Coil</c>）、差し出すジャック（<c>Offer</c>）、二人の手首をつなぐケーブル（<c>TwinCable</c>）、片割れの手首のジャック
     ///
     /// どれも <c>Village/Reunion</c> の子に置くので、場面 9 の間は伏せたまま。場面 10 でも、要る所まで演出が伏せておく
@@ -27,15 +27,18 @@ namespace HalfAware.EditorTools
 
         const string PlugClipPath = "Assets/Audio/JackPlug.wav";
 
-        /// <summary>盆を下ろす所（盆の底の真ん中）。夕方の盆と同じ</summary>
+        /// <summary>盆を下ろす所（盆の底の真ん中）。卓の、片割れが立つ側（<see cref="TrayStand"/>）の縁の寄り。夕方の盆の所は、立った片割れの手から遠い</summary>
         static Vector3 TeaSpot
         {
             get
             {
-                var a = TeaDeg * Mathf.Deg2Rad;
-                return TableAt + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * TeaReach + Vector3.up * TableTopY;
+                var to = Vector3.ProjectOnPlane(TrayStand - TableAt, Vector3.up).normalized;
+                return TableAt + to * MorningReach + Vector3.up * TableTopY;
             }
         }
+
+        /// <summary>朝の盆の、卓の中心からの隔たり。m。盆の手前の角が天板の縁に揃う</summary>
+        const float MorningReach = 0.27f;
 
         /// <summary>盆を卓へ出す時に立つ所。卓の西の北寄りで、座った主人公の左</summary>
         static readonly Vector3 TrayStand = new Vector3(-2.38f, TerraceTopY, 17.2f);

@@ -14,6 +14,9 @@ namespace HalfAware
         public float grip;
         /// <summary>曲げる前に、動きの付けた指の曲がりを伸ばす強さ。0 なら今の曲がりへ重ねる（<see cref="HandAim.Open"/>）</summary>
         public float open;
+        /// <summary>親指を回して掛ける強さと、手から見た付け根の向きと先の向き（<see cref="HandAim.Wrap"/>）。0 なら grip だけで曲げる</summary>
+        public float wrap;
+        public Vector3 thumb, tip;
 
         /// <summary>手首から手のひらの真ん中までと、手の芯から手のひらの面まで。m</summary>
         public const float PalmAhead = 0.085f, PalmDeep = 0.022f;
@@ -41,6 +44,10 @@ namespace HalfAware
                 curl = Mathf.Lerp(a.curl, b.curl, k),
                 grip = Mathf.Lerp(a.grip, b.grip, k),
                 open = Mathf.Lerp(a.open, b.open, k),
+                wrap = Mathf.Lerp(a.wrap, b.wrap, k),
+                // 片方だけが親指を掛ける時は、その向きのまま強さだけを変える
+                thumb = a.wrap <= 0f ? b.thumb : b.wrap <= 0f ? a.thumb : Vector3.Lerp(a.thumb, b.thumb, k),
+                tip = a.wrap <= 0f ? b.tip : b.wrap <= 0f ? a.tip : Vector3.Lerp(a.tip, b.tip, k),
             };
         }
     }
@@ -102,6 +109,7 @@ namespace HalfAware
             ArmReach.UntwistFrom(lower, hand, rest, forearm, wrist, ArmReach.TwistShare);
             aim.Open(weight * to.open);
             aim.Curl(to.curl, to.grip, weight);
+            aim.Wrap(to.thumb, to.tip, weight * to.wrap);
         }
 
         /// <summary>前かがみ（axis まわりに degrees 度）で一緒に傾いた腕を、肩から戻す</summary>

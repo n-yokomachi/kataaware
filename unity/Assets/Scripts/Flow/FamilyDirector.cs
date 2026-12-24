@@ -615,15 +615,15 @@ namespace HalfAware
             Watch(tray);
             yield return Wait(0.6f);
             var turn = Quaternion.Euler(0f, Bearing(traySpot - trayStand), 0f);
-            // 先に背を屈め始めてから下ろす。同時に始めると、盆に手が置いていかれる
-            Run(Over(1.1f, k => bend = 34f * k));
-            yield return Wait(0.4f);
-            Carry(tray, World, traySpot, turn, 1.1f, 0.05f);
-            yield return Wait(1.3f);
+            // 先に身を屈めきる手前まで屈めてから下ろす。同時に始めると、盆に手が置いていかれる
+            Run(Over(1.0f, k => bend = StoopMost * k));
+            yield return Wait(0.6f);
+            Carry(tray, World, traySpot, turn, 1.2f, 0.03f);
+            yield return Wait(1.35f);
             Drop(twinRight, 0.5f);
             Drop(twinLeft, 0.5f);
             LookFace(0.9f);
-            yield return Over(0.7f, k => bend = 34f * (1f - k));
+            yield return Over(0.9f, k => bend = StoopMost * (1f - k));
             yield return Go(walkSpeed * 0.8f, faceStand);
             FaceEye();
             Watch(null);
@@ -884,11 +884,11 @@ namespace HalfAware
             yield return Go(walkSpeed, trayStand);
             Face(Bearing(traySpot - trayStand));
             Watch(cup);
-            Run(Over(0.8f, k => bend = 32f * k));
+            Run(Over(0.9f, k => bend = StoopMost * k));
             Reach(twinRight, CupGrip(Twin), 0.9f);
             yield return Wait(1.25f);
             Carry(cup, Twin, new Vector3(0.16f, 1.0f, 0.34f), Quaternion.identity, 0.7f, 0.04f);
-            yield return Over(0.7f, k => bend = 32f * (1f - k));
+            yield return Over(0.8f, k => bend = StoopMost * (1f - k));
             yield return Go(walkSpeed * 0.8f, faceStand);
             FaceEye();
             Watch(null);
@@ -934,14 +934,14 @@ namespace HalfAware
             Look(() => Vector3.Lerp(ChairFrame(palm), stage.Face(), 0.12f), 0.7f);
             Reach(heroineLeft, Clasp(palm + new Vector3(0f, 0.03f, -0.01f), take, Vector3.up), 0.8f);
             yield return Wait(0.75f);
-            Reach(twinRight, Palm(palm, give, 0.65f), 0.3f);
+            Reach(twinRight, Held(palm, give), 0.3f);
             yield return Wait(claspHold);
             // 片割れが下がりながらつないだ手を引き上げ、手と片割れの顔が一緒に見える所まで目を上げる
             Want(GardenMemoryDirector.SmileMood, 1f);
             wants[ReunionDirector.NameMood] = 0.3f;
             var raised = new Vector3(-0.2f, 1.10f, 0.55f);
             Run(Steps(faceStand, 1.2f));
-            Reach(twinRight, Palm(raised, new Vector3(0.3f, -0.55f, -0.78f), 0.65f), 1.2f);
+            Reach(twinRight, Held(raised, new Vector3(0.3f, -0.55f, -0.78f)), 1.2f);
             Reach(heroineLeft, Clasp(raised + new Vector3(0f, 0.025f, -0.015f), new Vector3(-0.25f, 0.45f, 0.86f), new Vector3(0f, 1f, -0.2f)), 1.2f);
             Run(Over(1.0f, k => bend = 10f * (1f - k)));
             Look(() => Vector3.Lerp(stage.Face(), ChairFrame(raised), 0.65f), 1.2f);
@@ -965,10 +965,27 @@ namespace HalfAware
             return Grip(Chair, at, fingers, new Vector3(0f, -1f, 0.1f), new Vector3(0.25f, -0.4f, -0.1f), curl, curl * 0.8f, 1f);
         }
 
-        /// <summary>差し出された手のひらに、上から重ねて握る主人公の左手。肘を真下に近く落とし、袖で手を隠さない</summary>
+        /// <summary>重ねられた手を握り返す片割れの手。親指を主人公の手の甲へ回して掛ける</summary>
+        Hold Held(Vector3 at, Vector3 fingers)
+        {
+            var hold = Palm(at, fingers, 0.65f);
+            hold.wrap = 1f;
+            hold.thumb = new Vector3(0.2f, 0.85f, 0.45f);
+            hold.tip = new Vector3(-0.75f, 0.35f, 0.55f);
+            return hold;
+        }
+
+        /// <summary>
+        /// 差し出された手のひらに、上から重ねて握る主人公の左手。肘を真下に近く落とし、袖で手を隠さない。
+        /// 親指は片割れの手の縁へ沿わせて下へ回す
+        /// </summary>
         Hold Clasp(Vector3 at, Vector3 fingers, Vector3 back)
         {
-            return Grip(Chair, at, fingers, back, new Vector3(-0.4f, -0.9f, 0f), 0.55f, 0.5f);
+            var hold = Grip(Chair, at, fingers, back, new Vector3(-0.4f, -0.9f, 0f), 0.55f, 0.3f);
+            hold.wrap = 1f;
+            hold.thumb = new Vector3(0.25f, 0.7f, 0.65f);
+            hold.tip = new Vector3(-0.35f, 0.7f, 0.6f);
+            return hold;
         }
 
         /// <summary>
@@ -1323,13 +1340,17 @@ namespace HalfAware
         {
             public Func<Pose> frame;
             public Vector3 palm, fingers, back, pole;
-            public float curl, grip, open;
+            public float curl, grip, open, wrap;
+            public Vector3 thumb, tip;
 
             public HandHold World(Quaternion body)
             {
                 var f = frame();
                 var hold = HandHold.Palm(f.position + f.rotation * palm, f.rotation * fingers, f.rotation * back, body * pole, curl, grip);
                 hold.open = open;
+                hold.wrap = wrap;
+                hold.thumb = thumb;
+                hold.tip = tip;
                 return hold;
             }
         }
@@ -1426,6 +1447,12 @@ namespace HalfAware
         /// <summary>前かがみの角のうち、空いた腕を真下へ戻す割合</summary>
         const float HangShare = 0.9f;
         const float StretchMost = 34f, StretchRate = 90f, StretchBack = 40f;
+        /// <summary>卓の物を下ろす・取る時の前かがみと、手を届かせる分を足した前かがみの上限。度</summary>
+        const float StoopMost = 44f, BowMost = 64f;
+        /// <summary>前かがみと一緒に腰を落とす角の幅（度）と、落としきった深さ（m）。背だけを丸めると、低い卓まで手が届かない。膝はスカートの中</summary>
+        const float KneeFrom = 12f, KneeTo = 48f, KneeDrop = 0.10f;
+        /// <summary>前かがみの角のうち、首で起こして元の向きへ戻す分の上限。度。戻さないと、人を見ている顔が下を向く</summary>
+        const float LevelMost = 40f;
 
         /// <summary>
         /// 片割れの手が置き所へ届くだけの前かがみを決める。背を傾けた後の今の形で測り、足りない分を次のこまで足す。
@@ -1447,6 +1474,17 @@ namespace HalfAware
             if (need > 0f) stretch += Mathf.Min(need / 0.4f * Mathf.Rad2Deg, StretchRate * PersonMotion.Tick);
             else if (slack > 0.05f) stretch -= StretchBack * PersonMotion.Tick;
             stretch = Mathf.Clamp(stretch, 0f, StretchMost);
+        }
+
+        /// <summary>前かがみで下を向いた顔を、首と頭で半分ずつ degrees 度だけ起こす</summary>
+        void Level(Animator an, float degrees)
+        {
+            var turn = Quaternion.AngleAxis(-degrees * 0.5f, twin.Body.right);
+            foreach (var b in new[] { HumanBodyBones.Neck, HumanBodyBones.Head })
+            {
+                var t = an.GetBoneTransform(b);
+                if (t != null) t.rotation = turn * t.rotation;
+            }
         }
 
         // ---- 骨が置かれた後 -----------------------------------------------------------
@@ -1488,10 +1526,13 @@ namespace HalfAware
             {
                 var an = twin.GetComponentInChildren<Animator>(true);
                 var body = Twin().rotation;
-                var bow = bend + stretch;
+                var bow = Mathf.Min(bend + stretch, BowMost);
                 if (bow > 0f)
                 {
                     ArmReach.Lean(an, twin.Body, 0f, bow, 0f, 1f);
+                    Level(an, Mathf.Min(bow, LevelMost));
+                    var hips = an.GetBoneTransform(HumanBodyBones.Hips);
+                    if (hips != null) hips.position += Vector3.down * (KneeDrop * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(KneeFrom, KneeTo, bow)));
                     // 何も持たない腕は、傾けた背に付いて後ろへ跳ねずに真下へ下がる
                     foreach (var a in new[] { twinRight, twinLeft })
                         if (a != null) a.guide.Hang(twin.Body.right, bow * HangShare);
