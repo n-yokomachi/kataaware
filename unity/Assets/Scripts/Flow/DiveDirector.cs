@@ -1234,12 +1234,13 @@ namespace HalfAware
         /// <summary>
         /// もう読んだ行 said を流す時に出しておく秒。
         /// 目を移す行は、目が向き終える秒 turn の後に <see cref="skimLook"/> 秒は見ていられるようにする。
-        /// 動きを見せる行（<see cref="Said.hold"/>）は、その動きが済むまで残す
+        /// 動きを見せる行（<see cref="Said.hold"/>）は、その動きが済むまで残す。目が揺れる行（<see cref="Said.lurch"/>）は、揺れが戻るまで残す
         /// </summary>
         float Skim(Said said, float turn)
         {
             var seconds = DiveHeard.Seconds(said.line, skimPerLetter, skimLeast, skimMost);
             if (turn > 0f) seconds = Mathf.Max(seconds, turn + skimLook);
+            if (said.lurch > 0f) seconds = Mathf.Max(seconds, LurchOut + LurchBack);
             return Mathf.Max(seconds, said.hold);
         }
 
