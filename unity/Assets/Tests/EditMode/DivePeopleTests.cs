@@ -67,6 +67,20 @@ namespace HalfAware.Tests
             Assert.AreEqual("　中断", DivePeople.Dropped(null));
         }
 
+        // 会話を全部終えた記憶で端末が名を入れる時は、名の出ていない人を頭から1人ずつ選ぶ
+        [Test]
+        public void TheFirstPersonWithoutANameIsFoundFromTheFront()
+        {
+            Assert.AreEqual(0, DivePeople.Missing(3, 0));
+            Assert.AreEqual(1, DivePeople.Missing(3, 1 | 4));
+            Assert.AreEqual(2, DivePeople.Missing(3, 1 | 2));
+            Assert.AreEqual(-1, DivePeople.Missing(3, 7));
+            Assert.AreEqual(-1, DivePeople.Missing(0, 0), "人が居ない記憶");
+            Assert.IsTrue(DivePeople.All(3, 7));
+            Assert.IsFalse(DivePeople.All(3, 5));
+            Assert.IsFalse(DivePeople.All(0, 0), "人が居なければ照合は始まらない");
+        }
+
         [Test]
         public void TheBoardSaysHowManyPeopleAreNotYetMatched()
         {

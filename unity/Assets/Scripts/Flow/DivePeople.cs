@@ -62,10 +62,15 @@ namespace HalfAware
         /// <summary>count人の全員の名が出ているか。shownは名の出ている人（名が分かった人と頭を借りた人）の桁。人が居なければfalse</summary>
         public static bool All(int count, int shown)
         {
-            if (count <= 0) return false;
+            return count > 0 && Missing(count, shown) < 0;
+        }
+
+        /// <summary>count人のうち、まだ名の出ていない最初の人の番号。全員の名が出ていれば -1。shownは<see cref="All"/>と同じ桁</summary>
+        public static int Missing(int count, int shown)
+        {
             for (var i = 0; i < count && i < Most; i++)
-                if (!Has(shown, i)) return false;
-            return true;
+                if (!Has(shown, i)) return i;
+            return -1;
         }
 
         /// <summary>

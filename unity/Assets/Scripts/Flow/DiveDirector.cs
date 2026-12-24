@@ -73,9 +73,7 @@ namespace HalfAware
         [SerializeField] Transform[] takes = new Transform[0];
 
         [Header("渡り歩き")]
-        [Tooltip("利用者と何人照合すれば `切断` が `潜る` と同じ大きさになって押せるか")]
-        [SerializeField] int cutPeople = DiveChain.Goal;
-        [Tooltip("`切断` が押せるようになってから、何人渡ると目の疲れと眩暈が出きるか")]
+        [Tooltip("`切断` が押せるようになってから、何人渡ると目の疲れと眩暈が出きるか。押せるようになる照合の人数は DiveChain.Goal")]
         [SerializeField] int cutAfter = 6;
         [Tooltip("会話を全部終えた記憶で、まだ名の分からない人の名を端末が入れるまでの、歩ける秒。1人ごと")]
         [SerializeField] float nameAfter = 5f;
@@ -167,7 +165,7 @@ namespace HalfAware
 
         DiveChain chain;
         DiveEntry entry;
-        /// <summary>行き止まりか。今の記憶から新しい人へ辿れず、`切断` もまだ押せない。記憶に入る時に決める</summary>
+        /// <summary>行き止まりか（<see cref="DiveChain.Stranded"/>）。記憶に入る時と照合を終えた時に決める</summary>
         bool stranded;
         /// <summary>記憶ごとの、見える人の飛び先（<see cref="Links"/>）。場面の頭で1回組む</summary>
         int[][] links = new int[0][];
@@ -359,7 +357,7 @@ namespace HalfAware
             if (!resumed)
             {
                 Ready();
-                chain = new DiveChain(roster.Count, DiveIds.Listed, cutAfter, new System.Random(), DiveHandoff.First, cutPeople);
+                chain = new DiveChain(roster.Count, DiveIds.Listed, cutAfter, new System.Random(), DiveHandoff.First);
                 path.Clear();
                 path.Add(chain.Current);
                 Shut();
@@ -503,7 +501,7 @@ namespace HalfAware
             entry = roster[i];
             // 再生せずに撮る道具は Start を通らずにここへ来るので、見える人の飛び先はここでも組む
             if (links.Length != roster.Count) links = Links(roster);
-            stranded = chain != null && chain.Stranded(links, matched);
+            stranded = chain != null && chain.Stranded(links, Counted());
             place = Where(entry.place);
             take = i < takes.Length && takes[i] != null ? takes[i].GetComponent<Take>() : null;
             if (take == null) { Debug.LogWarning("DiveDirector: 記憶 " + i + " が無い", this); return; }
@@ -689,7 +687,7 @@ namespace HalfAware
         {
             if (chain == null || !Application.isPlaying) return;
             MusicBed.Play(Music(chain.CanCut));
-            if (Readies(chain.CanCut, chain.People, chain.Target)) MusicBed.Warm(MusicCue.DiveLate);
+            if (Readies(chain.People, chain.Target)) MusicBed.Warm(MusicCue.DiveLate);
         }
 
         /// <summary>
@@ -709,7 +707,7 @@ namespace HalfAware
             }
             ambience.volume = ambienceVolume * match.Gain;
             if (ring == null) ring = Source("Ring", true);
-            var level = chain != null ? RingLevel(chain.CanCut, chain.People, chain.Target, ringNear, ringOn) : 0f;
+            var level = chain != null ? RingLevel(chain.People, chain.Target, ringNear, ringOn) : 0f;
             ring.volume = level;
             if (level > 0f && ringSound != null && !ring.isPlaying) { ring.clip = ringSound; ring.Play(); }
             if (level <= 0f && ring.isPlaying) ring.Stop();
@@ -767,9 +765,9 @@ namespace HalfAware
         public const int MostInAMemory = 3;
 
         /// <summary>後半の曲を先に読んでおくか。まだ押せず、次の記憶の照合で押せるようになるかも知れない所。people は照合した人の数、goal は押せるようになる数</summary>
-        public static bool Readies(bool canCut, int people, int goal)
+        public static bool Readies(int people, int goal)
         {
-            return !canCut && people + MostInAMemory >= goal;
+            return people < goal && people + MostInAMemory >= goal;
         }
 
         /// <summary>
@@ -934,10 +932,10 @@ namespace HalfAware
         /// <summary>
         /// 耳鳴りの大きさ。「切断」が押せる手前（次の記憶の照合で押せるようになるかも知れない所、<see cref="Readies"/>）で near、押せるようになってから on、それより前は 0
         /// </summary>
-        public static float RingLevel(bool canCut, int people, int goal, float near, float on)
+        public static float RingLevel(int people, int goal, float near, float on)
         {
-            if (canCut) return on;
-            return Readies(canCut, people, goal) ? near : 0f;
+            if (people >= goal) return on;
+            return Readies(people, goal) ? near : 0f;
         }
 
         /// <summary>場所の既定の足音。表に無い場所は空（Footsteps はそのとき何も鳴らさない。見直しが気づく）</summary>
@@ -1414,25 +1412,29 @@ namespace HalfAware
             if (seenNames.Length == 0 || !DiveEntry.AllDone(talks, done)) return;
             unnamed += dt;
             if (unnamed < nameAfter) return;
-            var shownNames = known[playing] | Dived();
-            for (var i = 0; i < seenNames.Length && i < DivePeople.Most; i++)
-                if (!DivePeople.Has(shownNames, i)) { Know(i); return; }
+            var who = DivePeople.Missing(seenNames.Length, known[playing] | Dived());
+            if (who >= 0) Know(who);
         }
 
         /// <summary>
         /// 照合を終えた記憶が増えた所。照合した人の数を数え直して `切断` の大きさへ渡す（<see cref="DiveChain.Collated"/>）。
-        /// この照合で `切断` が押せるようになったら、曲と耳鳴りをその場で後半へ替える。
+        /// この照合で `切断` が押せるようになったら、曲と耳鳴りがその場で後半へ替わる（<see cref="Tune"/>、<see cref="Hear"/>）。
         /// 照合が増える先がもう無ければ、板の案内はリストになる（<see cref="DiveChain.Stranded"/>）
         /// </summary>
         void Count()
         {
             if (chain == null) return;
-            var could = chain.CanCut;
-            chain.Collated(DiveChain.Checked(links, matched).Count);
-            stranded = chain.Stranded(links, matched);
-            if (could == chain.CanCut && !Readies(chain.CanCut, chain.People, chain.Target)) return;
+            var people = Counted();
+            chain.Collated(people.Count);
+            stranded = chain.Stranded(links, people);
             Tune();
             Hear();
+        }
+
+        /// <summary>利用者と照合した人。照合を終えた記憶に居た人で、一覧の番号（<see cref="DiveChain.Checked"/>）</summary>
+        System.Collections.Generic.HashSet<int> Counted()
+        {
+            return DiveChain.Checked(links, matched);
         }
 
         /// <summary>照合の途中で渡る時に、利用者の行の <see cref="DivePeople.Broken"/> を見せておく秒</summary>
@@ -1467,7 +1469,7 @@ namespace HalfAware
         /// </summary>
         string Waiting(int target)
         {
-            return DivePeople.Waiting(DiveChain.Fresh(target, links, DiveChain.Checked(links, matched)));
+            return DivePeople.Waiting(DiveChain.Fresh(target, links, Counted()));
         }
 
         /// <summary>照合の結果が出た後の環境音。少し引いてからゆっくり戻す（<see cref="DiveMatch.Gain"/>）。会話の間もコンソールを開いている間も進める</summary>
@@ -1479,7 +1481,7 @@ namespace HalfAware
         }
 
         /// <summary>照合した人の名。照合を終えた記憶の順に並べる。同じ名は1回だけ入れる</summary>
-        string[] Collated()
+        string[] MatchedNames()
         {
             var names = new System.Collections.Generic.List<string>();
             foreach (var m in matched) DivePeople.Gather(names, DivePeople.Names(roster[m].seen));
@@ -2223,16 +2225,7 @@ namespace HalfAware
         /// </summary>
         public static int FirstNew(int[][] links, System.Collections.Generic.ICollection<int> people)
         {
-            var row = 0;
-            var near = -1;
-            for (var i = 0; i < DiveIds.Listed.Length; i++)
-            {
-                var far = DiveChain.ToFresh(DiveIds.Listed[i], links, people);
-                if (far < 0 || (near >= 0 && far >= near)) continue;
-                row = i;
-                near = far;
-            }
-            return row;
+            return Mathf.Max(0, DiveChain.Nearest(DiveIds.Listed, links, people));
         }
 
         /// <summary>リストの行に、もう頭を借りた印を付ける。印の字と大きさは右上の行（<see cref="DivePeople"/>）と同じ</summary>
@@ -2248,7 +2241,7 @@ namespace HalfAware
         void OpenList()
         {
             relist = Choice.Rows(HoloPanel.Dive, ListRows(roster, chain));
-            relist.Hover(FirstNew(links, DiveChain.Checked(links, matched)));
+            relist.Hover(FirstNew(links, Counted()));
             relist.Hold(player.ChoiceRowStep);
             pointer.Reset();
             if (panel != null) panel.Hide();
@@ -2314,15 +2307,15 @@ namespace HalfAware
 
         // ---- 切断 ------------------------------------------------------------
 
-        /// <summary>ケーブルを抜く。渡った人数だけを場面 5 へ持ち越す</summary>
+        /// <summary>ケーブルを抜く。`切断` が押せるようになってから渡った人数を場面 5 へ持ち越す（明けの眩暈の濃さになる）</summary>
         void Cut()
         {
             if (cutting) return;
             cutting = true;
             Abandon();
-            DiveHandoff.Hops = chain.Hops;
+            DiveHandoff.Hops = chain.Beyond;
             DiveHandoff.FromDive = true;
-            DiveHandoff.KeepMatches(matched.Count, Collated());
+            DiveHandoff.KeepMatches(matched.Count, MatchedNames());
             // 右上の行も持ち越す。自室で字が抜けて消える（LingerRow）
             if (caption != null) DiveHandoff.KeepRow(entry.row ?? "", caption.fontSize);
             // 曲は裂け目で断つ。借りた頭から抜けた瞬間に、記憶の曲も途切れる（ごく短く消して、波形の段で弾けないようにする）
@@ -2478,9 +2471,9 @@ namespace HalfAware
         /// 同じ人へ戻っても人数は増えないので、`切断` の大きさも目の疲れも、渡った時と同じになる。
         /// into があれば、辿り直した順をそこへ書く
         /// </summary>
-        public static DiveChain Retrace(int count, int span, int[] trail, System.Collections.Generic.List<int> into, int goal = DiveChain.Goal)
+        public static DiveChain Retrace(int count, int span, int[] trail, System.Collections.Generic.List<int> into)
         {
-            var c = new DiveChain(count, DiveIds.Listed, span, new System.Random(), trail != null && trail.Length > 0 ? trail[0] : -1, goal);
+            var c = new DiveChain(count, DiveIds.Listed, span, new System.Random(), trail != null && trail.Length > 0 ? trail[0] : -1);
             if (into != null)
             {
                 into.Clear();
@@ -2601,7 +2594,7 @@ namespace HalfAware
             if (lens == null && player.Eye != null) lens = player.Eye.GetComponent<Camera>();
             Ready();
             links = Links(roster);
-            chain = Retrace(roster.Count, cutAfter, m.path, path, cutPeople);
+            chain = Retrace(roster.Count, cutAfter, m.path, path);
             finished.Clear();
             if (m.finished != null) foreach (var f in m.finished) finished.Add(f);
             heard.Restore(m.heard);
@@ -2611,7 +2604,7 @@ namespace HalfAware
             // 照合を終えた記憶は、途中で渡った記憶に数えない
             Refill(dropped, m.dropped, roster.Count, matched);
             // `切断` の大きさは照合した人の数で、目の疲れと眩暈は押せるようになった時からの人数で戻る
-            chain.Collated(DiveChain.Checked(links, matched).Count, m.opened);
+            chain.Collated(Counted().Count, m.opened);
             Shut();
             turnDelay = 0f;
             Play(chain.Current, false);

@@ -16,11 +16,8 @@ namespace HalfAware.Tests
     {
         const string Path = "Assets/Data/DiveRoster.asset";
 
-        /// <summary>
-        /// `切断` が押せるようになってから目の疲れが出きるまでに渡る人数。<c>DiveDirector.cutAfter</c> の既定値。
-        /// 場面の Director は組み立てが置くので、ここからは読めない。`切断` が押せるようになる照合の人数は <see cref="DiveChain.Goal"/>
-        /// </summary>
-        const int CutAfter = 6;
+        /// <summary>`切断` が押せるようになってから目の疲れが出きるまでに渡る人数。ここで見る道には効かない</summary>
+        const int Span = 6;
 
         static DiveRoster Load()
         {
@@ -138,7 +135,7 @@ namespace HalfAware.Tests
         static int Walk(DiveRoster roster, int first, bool most, out DiveChain chain, out int memories)
         {
             var links = DiveDirector.Links(roster);
-            chain = new DiveChain(roster.Count, DiveIds.Listed, CutAfter, new System.Random(1), first);
+            chain = new DiveChain(roster.Count, DiveIds.Listed, Span, new System.Random(1), first);
             var matched = new List<int>();
             var lists = 0;
             memories = 0;
@@ -149,7 +146,7 @@ namespace HalfAware.Tests
                 var people = DiveChain.Checked(links, matched);
                 chain.Collated(people.Count);
                 if (chain.CanCut) return lists;
-                if (chain.Stranded(links, matched))
+                if (chain.Stranded(links, people))
                 {
                     lists++;
                     chain.Hop(DiveIds.Listed[DiveDirector.FirstNew(links, people)]);
@@ -172,13 +169,9 @@ namespace HalfAware.Tests
                 if (best < 0 || (most ? fresh > had : fresh < had)) best = to;
             }
             if (best >= 0) return best;
-            foreach (var to in links[current])
-            {
-                var far = DiveChain.ToFresh(to, links, people);
-                if (far >= 0 && (best < 0 || far < DiveChain.ToFresh(best, links, people))) best = to;
-            }
-            Assert.That(best, Is.GreaterThanOrEqualTo(0), current + " 番から照合していない人の居る記憶へ辿れない");
-            return best;
+            var near = DiveChain.Nearest(links[current], links, people);
+            Assert.That(near, Is.GreaterThanOrEqualTo(0), current + " 番から照合していない人の居る記憶へ辿れない");
+            return links[current][near];
         }
 
         // 場面 3 のリストの 6 人のどこから始めても、選び方がどちらでも、切断が押せる所（照合した人が DiveChain.Goal 人）まで行ける。
@@ -214,9 +207,6 @@ namespace HalfAware.Tests
                 Assert.That(well, Is.LessThanOrEqualTo(poorly), first + " 番から: 多い人を選んだ方が記憶を多く要る");
                 Assert.That(poorly, Is.LessThan(8), first + " 番から: 少ない人を選び続けると " + poorly + " つの記憶が要る");
                 Assert.That(well, Is.GreaterThanOrEqualTo(4), first + " 番から: " + well + " つの記憶で切断が押せてしまう");
-                // 場面 5 の明けの眩暈は、渡った人数が RestDirector.DeepFrom を越えた分だけ濃くなる。押せるようになってすぐ切断した時はいちばん薄い
-                Assert.That(System.Math.Max(quick.Opened, slow.Opened), Is.LessThanOrEqualTo(RestDirector.DeepFrom),
-                    first + " 番から: 切断が押せるようになる前に明けの眩暈が濃くなり始める");
                 if (well < poorly) quicker++;
             }
             Assert.That(quicker, Is.GreaterThanOrEqualTo(4), "選び方で記憶の数が変わる始め方が少ない");
@@ -245,12 +235,21 @@ namespace HalfAware.Tests
             Assert.That(Walk(roster, last, true, out chain, out memories), Is.GreaterThan(0));
         }
 
+        // 曲の先読みと耳鳴りは、次の記憶の照合で切断が押せるようになり得る所から始める（DiveDirector.Readies）。1 つの記憶に居る人のいちばん多い数をそこで使う
+        [Test]
+        public void NoMemoryShowsMorePeopleThanTheRingAndTheMusicAllowFor()
+        {
+            var most = 0;
+            foreach (var seen in DiveDirector.Links(Load())) most = System.Math.Max(most, seen.Length);
+            Assert.AreEqual(DiveDirector.MostInAMemory, most);
+        }
+
         // 行き止まりのリストは場面 3 のモニターと同じ 6 行。もう潜った人の行にだけ印が付く
         [Test]
         public void TheListAtADeadEndMarksWhereSheHasBeen()
         {
             var roster = Load();
-            var chain = new DiveChain(roster.Count, DiveIds.Listed, CutAfter, new System.Random(1), DiveIds.Listed[5]);
+            var chain = new DiveChain(roster.Count, DiveIds.Listed, Span, new System.Random(1), DiveIds.Listed[5]);
             chain.Hop(DiveIds.Listed[3]);
             var rows = DiveDirector.ListRows(roster, chain);
             Assert.AreEqual(DiveIds.Listed.Length, rows.Length);

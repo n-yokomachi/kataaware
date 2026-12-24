@@ -143,7 +143,7 @@ namespace HalfAware.Tests
             var warmedAt = -1;
             for (var people = 1; people <= 12; people++)
             {
-                if (warmedAt < 0 && DiveDirector.Readies(chain.CanCut, chain.People, chain.Target)) warmedAt = chain.People;
+                if (warmedAt < 0 && DiveDirector.Readies(chain.People, chain.Target)) warmedAt = chain.People;
                 var before = DiveDirector.Music(chain.CanCut);
                 chain.Hop(people);
                 Assert.AreEqual(before, DiveDirector.Music(chain.CanCut), "人を渡っただけでは曲は替わらない: " + chain.Hops);

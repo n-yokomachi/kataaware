@@ -21,7 +21,10 @@ namespace HalfAware
         /// <summary>`切断` の初めの大きさ。`潜る` を 1 として</summary>
         public const float CutStart = 0.4f;
 
-        /// <summary>`切断` が押せるようになる、照合した人の数の既定。うまく選ぶと 4〜6 つの記憶、選ばなくても 8 つ目に入る前に届く数</summary>
+        /// <summary>
+        /// `切断` が押せるようになる、照合した人の数の既定。板の「未照合」の多い人を選び続けると 5〜7 つ、
+        /// 少ない人を選び続けても 6〜7 つの記憶で届く数（DiveRosterRouteTests）
+        /// </summary>
         public const int Goal = 9;
 
         readonly int count;
@@ -38,8 +41,7 @@ namespace HalfAware
         /// これまでに頭を借りた人の数。最初の一人を 0 として数える。
         ///
         /// **同じ人へ戻っても増えない。** 一度見た記憶をもう一度流し直しているだけなので、
-        /// 渡り歩いた距離にはならない。増える作りにしていたが、同じ相手を往復するだけで
-        /// 目が利かなくなるのはおかしいと差し戻された
+        /// 渡り歩いた距離にはならない。同じ相手を往復するだけでは目は疲れない
         /// </summary>
         public int Hops { get { return visited.Count - 1; } }
 
@@ -84,15 +86,17 @@ namespace HalfAware
             if (opened < 0 && CanCut) opened = at >= 0 ? Mathf.Min(at, Hops) : Hops;
         }
 
+        /// <summary>`切断` が押せるようになってから、さらに渡った人数。まだ押せなければ 0。場面 5 の明けの眩暈へ渡す</summary>
+        public int Beyond { get { return opened < 0 ? 0 : Hops - opened; } }
+
         /// <summary>
         /// `切断` が押せるようになってから、さらにどれだけ渡ったか。0 から 1。
         ///
-        /// **目の疲れはここからしか出さない。** `切断` が育つのに合わせて疲れも上げていたが、
-        /// 三度続けて「まだ早い」と差し戻された。押せるようになるまでは素のままで、
-        /// そこから先、もう span 人ぶん渡るあいだで 0 から 1 へ上がる。
+        /// **目の疲れはここからしか出さない。** 押せるようになるまでは素のままで、
+        /// そこから先、もう span 人ぶん渡るあいだで 0 から 1 へ上がる。早くから出すと記憶の中の物が見えない。
         /// 帰る口が開いてもなお潜り続けたぶんだけ目が利かなくなる、という形
         /// </summary>
-        public float Past { get { return opened < 0 ? 0f : Mathf.Clamp01((float)(Hops - opened) / span); } }
+        public float Past { get { return Mathf.Clamp01((float)Beyond / span); } }
 
         /// <summary>
         /// 照合を終えた記憶 matched に居た人。links[i] は i 番の記憶に見える人の飛び先。同じ人は1回だけ数える。
@@ -147,13 +151,31 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// 行き止まりか。`切断` がまだ押せず、今の記憶から見える人を辿っても、まだ照合していない人の居る記憶へ着けない。
-        /// 場面 3 のリストで台所や教室の人を選んで始めると、見える人を辿るだけでは `切断` の人数に届かない。
-        /// この時は場面 3 と同じリストを開いて選び直す（DiveDirector）。matched は照合を終えた記憶
+        /// from の記憶のうち、まだ照合していない人の居る記憶までがいちばん近い物の、from での位置（<see cref="ToFresh"/>）。
+        /// 同じ近さなら前の物。どれからも着けなければ -1
         /// </summary>
-        public bool Stranded(int[][] links, IEnumerable<int> matched)
+        public static int Nearest(IList<int> from, int[][] links, ICollection<int> people)
         {
-            return !CanCut && ToFresh(Current, links, Checked(links, matched)) < 0;
+            var best = -1;
+            var near = -1;
+            for (var i = 0; from != null && i < from.Count; i++)
+            {
+                var far = ToFresh(from[i], links, people);
+                if (far < 0 || (near >= 0 && far >= near)) continue;
+                best = i;
+                near = far;
+            }
+            return best;
+        }
+
+        /// <summary>
+        /// 行き止まりか。`切断` がまだ押せず、今の記憶から見える人を辿っても、まだ照合していない人の居る記憶へ着けない。
+        /// 場面 3 のリストで電車・台所・教室の人を選んで始めると、見える人を辿るだけでは `切断` の人数に届かない。
+        /// この時は場面 3 と同じリストを開いて選び直す（DiveDirector）。people はもう照合した人（<see cref="Checked"/>）
+        /// </summary>
+        public bool Stranded(int[][] links, ICollection<int> people)
+        {
+            return !CanCut && ToFresh(Current, links, people) < 0;
         }
 
         /// <summary>板で選んだ先へ</summary>

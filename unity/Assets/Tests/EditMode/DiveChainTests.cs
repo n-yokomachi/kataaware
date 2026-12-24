@@ -42,11 +42,11 @@ namespace HalfAware.Tests
         public void SheIsNotStrandedWhileSomeoneUnmatchedIsStillAhead()
         {
             var chain = new DiveChain(5, new[] { 0, 3 }, 3, new Random(1), -1, 3);
-            Assert.IsFalse(chain.Stranded(Lane(), new int[0]), "今いる 0 番の記憶に、まだ照合していない 1 番が居る");
-            Assert.IsFalse(chain.Stranded(Lane(), new[] { 0 }), "0 番の記憶は照合を終えたが、1 番の記憶に 2 番が居る");
+            Assert.IsFalse(chain.Stranded(Lane(), DiveChain.Checked(Lane(), new int[0])), "今いる 0 番の記憶に、まだ照合していない 1 番が居る");
+            Assert.IsFalse(chain.Stranded(Lane(), DiveChain.Checked(Lane(), new[] { 0 })), "0 番の記憶は照合を終えたが、1 番の記憶に 2 番が居る");
             chain.Hop(1);
             chain.Hop(0);
-            Assert.IsFalse(chain.Stranded(Lane(), new[] { 0 }), "戻っても、照合していない人の居る先へ着ける");
+            Assert.IsFalse(chain.Stranded(Lane(), DiveChain.Checked(Lane(), new[] { 0 })), "戻っても、照合していない人の居る先へ着ける");
         }
 
         // 見える人を辿っても照合していない人がもう居らず、切断もまだ押せない所が行き止まり。新しい人へ渡れるかでは決めない
@@ -54,13 +54,13 @@ namespace HalfAware.Tests
         public void SheIsStrandedWhenNoOneUnmatchedIsAheadAndTheCutIsStillShut()
         {
             var chain = new DiveChain(5, new[] { 0, 3 }, 3, new Random(1), -1, 3);
-            Assert.IsTrue(chain.Stranded(Lane(), new[] { 0, 1 }), "1 番と 2 番を照合した。2 番の記憶はまだだが誰も居ない");
+            Assert.IsTrue(chain.Stranded(Lane(), DiveChain.Checked(Lane(), new[] { 0, 1 })), "1 番と 2 番を照合した。2 番の記憶はまだだが誰も居ない");
             chain.Collated(2);
             Assert.IsFalse(chain.CanCut);
-            Assert.IsTrue(chain.Stranded(Lane(), new[] { 0, 1 }));
+            Assert.IsTrue(chain.Stranded(Lane(), DiveChain.Checked(Lane(), new[] { 0, 1 })));
             chain.Collated(3);
             Assert.IsTrue(chain.CanCut);
-            Assert.IsFalse(chain.Stranded(Lane(), new[] { 0, 1, 3 }), "切断が押せるなら行き止まりではない");
+            Assert.IsFalse(chain.Stranded(Lane(), DiveChain.Checked(Lane(), new[] { 0, 1, 3 })), "切断が押せるなら行き止まりではない");
         }
 
         // 照合していない人の居る記憶までの近さは、渡る人数で数える。今いる記憶に居れば 0、どこにも居なければ -1。行き止まりのリストはいちばん近い行を選んで開く
@@ -74,6 +74,13 @@ namespace HalfAware.Tests
             Assert.AreEqual(0, DiveChain.ToFresh(3, Lane(), new HashSet<int> { 1, 2 }));
             Assert.AreEqual(-1, DiveChain.ToFresh(4, Lane(), none), "誰も見えない記憶");
             Assert.AreEqual(-1, DiveChain.ToFresh(9, Lane(), none), "一覧に無い番号");
+
+            // 並べた記憶のうち、いちばん近い物の位置。同じ近さなら前の物。どれからも着けなければ -1
+            Assert.AreEqual(0, DiveChain.Nearest(new[] { 0, 3 }, Lane(), none));
+            Assert.AreEqual(1, DiveChain.Nearest(new[] { 0, 3 }, Lane(), new HashSet<int> { 1 }), "0 番からは 1 人渡る。3 番にはそのまま居る");
+            Assert.AreEqual(1, DiveChain.Nearest(new[] { 4, 1, 0 }, Lane(), none), "4 番からは着けない。1 番と 0 番は同じ近さなので前の 1 番");
+            Assert.AreEqual(-1, DiveChain.Nearest(new[] { 2, 4 }, Lane(), none));
+            Assert.AreEqual(-1, DiveChain.Nearest(null, Lane(), none));
         }
 
         // 照合した人は、照合を終えた記憶に居た人。同じ人が2つの記憶に居ても1回だけ数える。板の「未照合」はその記憶でまだ数えていない人の数
@@ -228,6 +235,9 @@ namespace HalfAware.Tests
             for (var i = 0; i < 4; i++) { early.Hop(4 + i); late.Hop(8 + i); }
             Assert.AreEqual(0.5f, early.Past, 1e-4f, "8 人で出きる所の 4 人目");
             Assert.AreEqual(early.Past, late.Past, 1e-4f);
+            Assert.AreEqual(4, early.Beyond, "場面 5 へ渡すのも、押せるようになってから渡った人数");
+            Assert.AreEqual(4, late.Beyond);
+            Assert.AreEqual(0, Fresh().Beyond, "まだ押せなければ 0");
             for (var i = 8; i < 16; i++) early.Hop(i);
             Assert.AreEqual(1f, early.Past, 1e-4f);
         }

@@ -7,7 +7,7 @@ namespace HalfAware
     /// 場面 5 の段の進行。潜ってきた眩暈を保ったまま明ける。煙草を取る操作で火を点けて押している間だけ吸う。吸っている間だけ眩暈が薄れる。
     /// 吸い終えて独白を出したら、モニターで「最後の一人を探す」を開く。
     ///
-    /// **眩暈は時間で減らさない。** 明けた濃さ（場面 4 で渡った人数で決める。<see cref="Depth"/>）のまま保ち、見回しは許す。
+    /// **眩暈は時間で減らさない。** 明けた濃さ（場面 4 で `切断` が押せるようになってから渡った人数で決める。<see cref="Depth"/>）のまま保ち、見回しは許す。
     /// 明けて <see cref="pinAfter"/> 秒で煙草（灰皿の脇の箱）を開く。調べると箱から一本取る音が鳴って煙草の 1 ページ（RestScript）が出る。
     /// そのページを送ると場面1と同じジッポが鳴って火が点く。そこから先は自動では吸わない。調べる操作の長押しを受ける（<see cref="SmokeInput"/>）。
     /// 眩暈は吸った長さの合計に比例して <see cref="afterBlow"/> の割合まで下がる。離している間は濃さを保つ。
@@ -85,12 +85,7 @@ namespace HalfAware
         [Tooltip("吸い終わってから言う独白。本文は WriteRestScript が持ち、組み立てが書き込む")]
         [SerializeField] string[] afterSmokeLines = new string[0];
 
-        /// <summary>
-        /// 渡った人数がこれに届いた所から濃くし始める。場面 4 の記憶を1つずつ照合して進むと、`切断` は 4〜6 人渡った所で押せるようになる。
-        /// そのいちばん遅い人数（DiveRosterRouteTests が見る）。押せるようになってすぐ切断した時は <see cref="Shallow"/> で明ける
-        /// </summary>
-        public const int DeepFrom = 6;
-        /// <summary>DeepFrom からさらにこれだけ渡ると、いちばん濃くなる</summary>
+        /// <summary>場面 4 で `切断` が押せるようになってからこれだけ渡ると、いちばん濃くなる</summary>
         public const int DeepSpan = 8;
         /// <summary>いちばん薄い明け。場面 4 を通らずに始めた時もこれ</summary>
         public const float Shallow = 0.6f;
@@ -124,13 +119,13 @@ namespace HalfAware
         public void HoldInteract(bool held) { input.Forced = held; }
 
         /// <summary>
-        /// 明けた時の眩暈の濃さ。場面 4 から来たなら渡った人数 hops で決め、<see cref="DeepFrom"/> 人で <see cref="Shallow"/>、
-        /// さらに <see cref="DeepSpan"/> 人渡ると <see cref="Deepest"/>。場面 4 を通らずに始めた時は Shallow
+        /// 明けた時の眩暈の濃さ。場面 4 から来たなら、`切断` が押せるようになってから渡った人数 hops（<see cref="DiveHandoff.Hops"/>）で決める。
+        /// 押せるようになってすぐ切断した時は <see cref="Shallow"/>、<see cref="DeepSpan"/> 人渡ると <see cref="Deepest"/>。場面 4 を通らずに始めた時は Shallow
         /// </summary>
         public static float Depth(bool fromDive, int hops)
         {
             if (!fromDive) return Shallow;
-            return Mathf.Lerp(Shallow, Deepest, Mathf.Clamp01((float)(hops - DeepFrom) / DeepSpan));
+            return Mathf.Lerp(Shallow, Deepest, Mathf.Clamp01((float)hops / DeepSpan));
         }
 
         void Awake()

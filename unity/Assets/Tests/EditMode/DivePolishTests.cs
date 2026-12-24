@@ -257,10 +257,10 @@ namespace HalfAware.Tests
         [Test]
         public void TheRingStartsOneMemoryBeforeTheCut()
         {
-            Assert.That(DiveDirector.RingLevel(false, 5, 9, 0.02f, 0.05f), Is.EqualTo(0f));
-            Assert.That(DiveDirector.RingLevel(false, 6, 9, 0.02f, 0.05f), Is.EqualTo(0.02f));
-            Assert.That(DiveDirector.RingLevel(false, 8, 9, 0.02f, 0.05f), Is.EqualTo(0.02f));
-            Assert.That(DiveDirector.RingLevel(true, 9, 9, 0.02f, 0.05f), Is.EqualTo(0.05f));
+            Assert.That(DiveDirector.RingLevel(5, 9, 0.02f, 0.05f), Is.EqualTo(0f));
+            Assert.That(DiveDirector.RingLevel(6, 9, 0.02f, 0.05f), Is.EqualTo(0.02f));
+            Assert.That(DiveDirector.RingLevel(8, 9, 0.02f, 0.05f), Is.EqualTo(0.02f));
+            Assert.That(DiveDirector.RingLevel(9, 9, 0.02f, 0.05f), Is.EqualTo(0.05f));
         }
     }
 }
