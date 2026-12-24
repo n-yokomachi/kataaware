@@ -41,6 +41,10 @@ namespace HalfAware
     /// **瞼のボーンを持つ人は瞬きをする。** 瞼は有効になるたびに名前で探すので（<see cref="FindLids"/>）、組み立てで繋がなくてよい。
     /// 間隔は人ごとに決まった乱数の列から取り、時計はこまで数える（<see cref="TickBlink"/>）。演出は <see cref="Blinks"/> で止め、
     /// <see cref="Blink"/> で今すぐ瞬かせる
+    ///
+    /// **立っている人は小さく揺れ続ける**（<see cref="Liven"/>）。息・頭の小さな動き・体の揺れと重心の移りを、
+    /// 動きを置いた後の姿勢へ重ねる。周期も始まりも人ごとに決まった乱数の列から取るので、隣の人と揃わない。
+    /// 着いた足は脚を曲げ直して元の所に留める（<see cref="Plant"/>）。歩く間と一度きりの動きの間は消える。大きさは <see cref="Life"/>
     /// </summary>
     [ExecuteAlways]
     [DisallowMultipleComponent]
@@ -137,6 +141,43 @@ namespace HalfAware
         /// </summary>
         static readonly string[] LidNames = { " LEyeBlinkTop", " REyeBlinkTop", " LEyeBlinkBottom", " REyeBlinkBottom" };
 
+        /// <summary>立っている時の揺れが、止まってから効き切るまでと、歩き出してから消えるまでの秒</summary>
+        public const float LifeInSeconds = 0.5f;
+        /// <summary>一息の秒の幅</summary>
+        public const float BreathLeast = 3.4f, BreathMost = 5.2f;
+        /// <summary>一息のうち、吸う割合。残りで吐く</summary>
+        public const float BreathIn = 0.4f;
+        /// <summary>一息で胸が起きて戻る角。度</summary>
+        public const float BreathChest = 1.1f;
+        /// <summary>息で胸が起きた分のうち、首で戻す割合。顔が息のたびにうなずかない</summary>
+        public const float BreathNeck = 0.6f;
+        /// <summary>頭の小さな動き。左右と上下の度</summary>
+        public const float HeadDriftYaw = 2.5f, HeadDriftPitch = 1.2f;
+        /// <summary>体の連続した揺れ。横と前後の m</summary>
+        public const float SwaySide = 0.005f, SwayFore = 0.0035f;
+        /// <summary>重心を次に移すまでの秒の幅。短いと、立っている人が皆で左右に揺れて見える</summary>
+        public const float ShiftGapLeast = 8f, ShiftGapMost = 18f;
+        /// <summary>有効になってから、最初に重心を移すまでの秒の幅</summary>
+        public const float ShiftFirstLeast = 3f, ShiftFirstMost = 9f;
+        /// <summary>重心を移し切るまでの秒</summary>
+        public const float ShiftSeconds = 1.1f;
+        /// <summary>重心を片側へ移す幅。m。反対の側へ移ると、頭はこの 2 倍まで動く</summary>
+        public const float ShiftSideLeast = 0.012f, ShiftSideMost = 0.022f;
+        /// <summary>有効になった時の重心の置き場。幅に対する比</summary>
+        public const float ShiftFirstShare = 0.6f;
+        /// <summary>反対側へ行かずに真ん中寄りへ戻る割合と、その時の置き場の幅に対する比</summary>
+        public const float ShiftHomeShare = 0.25f, ShiftHomeWidth = 0.3f;
+        /// <summary>重心を移し切った時の骨盤の傾き。度</summary>
+        public const float ShiftRoll = 2.2f;
+        /// <summary>骨盤の傾きに対して、肩の線を逆へ傾ける割合</summary>
+        public const float ShiftShoulder = 0.4f;
+        /// <summary>腰の高さが脚の長さのこの割合より低ければ、しゃがんだ人か床に座った人とみなして体を揺らさない</summary>
+        public const float SwayTall = 0.85f;
+        /// <summary>左右の足首の高さの差がこれ以上なら、段に片足を掛けた人とみなして体を揺らさない。m</summary>
+        public const float SwayLevel = 0.08f;
+        /// <summary>脚を伸ばし切る手前に残す長さ。m。伸ばし切ると膝の曲がる向きが決まらない</summary>
+        const float LegSlack = 1e-4f;
+
         [SerializeField] Animator animator;
         [Tooltip("模型の根。こまの頭でだけ根の位置へ追いつかせる")]
         [SerializeField] Transform body;
@@ -209,6 +250,10 @@ namespace HalfAware
         [Header("瞬き")]
         [Tooltip("瞬きをする。瞼のボーンは再生時に名前で探すので、繋がなくてよい")]
         [SerializeField] bool blinks = true;
+
+        [Header("立っている時の揺れ")]
+        [Tooltip("息・頭の小さな動き・体の揺れと重心の移りの大きさ。0 で揺らさない（手すりや人に触れている人）")]
+        [SerializeField] float life = 1f;
 
         [Header("もう一つの構え")]
         [Tooltip("演出が移らせる構え（座る・立つ）で向きを据える骨。親から順（場面 4 の、居間で座る夫と電車で立つ乗客）")]
@@ -312,6 +357,43 @@ namespace HalfAware
         int turnTicks;
         /// <summary>前のこまも、首と頭が瞬くほど大きく回っていた</summary>
         bool turning;
+
+        /// <summary>再生の流れ（<see cref="Evaluate"/>）から上書きしている。エディタの絵と組み立ての実測では揺らさない</summary>
+        bool living;
+        /// <summary>立っている時の揺れの効き。0〜1</summary>
+        float alive;
+        /// <summary>揺れの時計。こま。<see cref="Refresh"/> では進めないので、同じこまなら何度置き直しても同じ形になる</summary>
+        int lifeClock;
+        /// <summary>揺れの乱数の今の値</summary>
+        uint lifeState;
+        /// <summary>一息の秒と、息の始まりの位相</summary>
+        float breathSpan = BreathMost, breathStart;
+        /// <summary>揺れの正弦の周期（秒）と位相（0〜1）。<see cref="WaveSpans"/> の並び</summary>
+        readonly float[] waveSpan = new float[WaveSpans.Length], waveStart = new float[WaveSpans.Length];
+        /// <summary>重心の、前の置き場と次の置き場。m。右が正</summary>
+        float weightFrom, weightTo;
+        /// <summary>重心を最後に移した側。右が 1、左が -1</summary>
+        float weightSide = 1f;
+        /// <summary>重心の移り始めと、次の移りの予定。<see cref="lifeClock"/> のこま</summary>
+        int weightStart, weightNext;
+        /// <summary>最後に立っていたこまで、体を揺らしてよい姿勢だったか</summary>
+        bool swaying;
+        /// <summary>揺らすボーン。Humanoid でない人は <see cref="lifeHips"/> が null のまま</summary>
+        Transform lifeHips, lifeSpine, lifeChest, lifeNeck, lifeHead;
+        /// <summary>左右の腿・脛・足首。揃わなければ空で、体は揺らさない</summary>
+        Transform[] lifeLegs = new Transform[0];
+
+        /// <summary>
+        /// 揺れの正弦の周期の幅（秒）。頭の左右が二つ、頭の上下が一つ、体の横が二つ、体の前後が二つ。
+        /// 二つずつ周期の違う正弦を足すのは、同じ揺れが繰り返して見えないようにするため
+        /// </summary>
+        static readonly Vector2[] WaveSpans =
+        {
+            new Vector2(6f, 9f), new Vector2(11f, 15f),
+            new Vector2(7f, 12f),
+            new Vector2(5f, 7f), new Vector2(8f, 11f),
+            new Vector2(4.5f, 6.5f), new Vector2(7f, 10f),
+        };
 
         public Transform Body { get { return body; } }
         public AnimationClip Idle { get { return idle; } }
@@ -436,6 +518,16 @@ namespace HalfAware
         {
             blinkAsked = true;
             blinkAskedShut = Mathf.Max(1, shut);
+        }
+
+        /// <summary>
+        /// 立っている時の揺れの大きさ。1 でふつう、0 で揺らさない。手すりや人に触れている人は 0 にする。
+        /// 効くのは次のこまの頭から
+        /// </summary>
+        public float Life
+        {
+            get { return life; }
+            set { life = Mathf.Max(0f, value); }
         }
 
         /// <summary>頭を傾ける（roll、度。顔の向きを軸に、正で本人の右の耳が下がる）と、伏せる（bow、度。正で下を向く）。主の目へ向けた後に重ねる</summary>
@@ -571,6 +663,15 @@ namespace HalfAware
             return gap;
         }
 
+        /// <summary>息の吸い具合。phase は一息の中の位相（0〜1）で、0 と 1 で吐き切り、<see cref="BreathIn"/> で吸い切る</summary>
+        public static float Breath(float phase)
+        {
+            phase = Mathf.Clamp01(phase);
+            return phase < BreathIn
+                ? Mathf.SmoothStep(0f, 1f, phase / BreathIn)
+                : 1f - Mathf.SmoothStep(0f, 1f, (phase - BreathIn) / (1f - BreathIn));
+        }
+
         /// <summary>0 以上 1 未満の乱数（xorshift）</summary>
         static float Roll(ref uint state)
         {
@@ -657,6 +758,7 @@ namespace HalfAware
             Burden(LadenSeconds);
             DropLids();
             FindLids();
+            FindLife();
             Open();
             idleTime = idle != null ? lag * idle.length : 0f;
             phase = 0f;
@@ -766,6 +868,7 @@ namespace HalfAware
             gazeBudget = GazePerTick * n;
             turnTicks = n;
             TickBlink(n);
+            TickLife(span, n);
             // 歩き出したら、据えた形をこまごとに少しずつ解く
             if (stance) letGo = Mathf.MoveTowards(letGo, Upright ? 0f : 1f, span / (Upright ? LetGoSeconds : StanceOffSeconds));
             else if (LetGo()) letGo = Mathf.Min(1f, letGo + span / LetGoSeconds);
@@ -857,7 +960,9 @@ namespace HalfAware
                 if (act != null) acting.SetTime(actTime);
             }
             graph.Evaluate(0f);
+            living = true;
             Settle();
+            living = false;
             ticks++;
         }
 
@@ -875,7 +980,8 @@ namespace HalfAware
         /// <summary>
         /// 動きを置いたあとの上書き。縮尺 → 背の曲げ → 据えた向き → 足首の順。
         /// 据えた腕は背を曲げたあとに置くので、背の丸みにつられない。
-        /// 足首は脚が決まったあとで脛の先へ付け直す
+        /// 足首は脚が決まったあとで脛の先へ付け直す。
+        /// 立っている時の揺れは、その姿勢へ重ねる。再生の流れから来た時だけで、直に呼んだ時は揺らさない
         /// </summary>
         public void Settle()
         {
@@ -906,6 +1012,7 @@ namespace HalfAware
             }
             for (var i = 0; i < feet.Length && i < ankles.Length; i++)
                 if (feet[i] != null && ankles[i] != null) feet[i].position = ankles[i].position;
+            if (living) Liven();
             Shifting();
             Posed();
             // 首と頭は持ち物より先に回す（イヤホンは頭に付いてくる）
@@ -1419,6 +1526,183 @@ namespace HalfAware
             lidSkins = skins.ToArray();
             lidSlots = slots.ToArray();
             lidShown = Vector2.zero;
+        }
+
+        // ---- 立っている時の揺れ -----------------------------------------------------
+
+        /// <summary>
+        /// 揺らすボーンを取り、揺れを頭から数え直す。周期・位相・重心を移す時と幅は、名前とこまの頭のずらしから決めた乱数の列で決まるので、
+        /// 同じ人は入り直しても同じ揺れになる
+        /// </summary>
+        void FindLife()
+        {
+            // 立って始まるので、初めから揺れている
+            alive = 1f;
+            lifeClock = 0;
+            swaying = false;
+            // 瞬きと同じ種のままだと、瞬きの間隔と揺れの周期が連れ立って決まる
+            lifeState = BlinkSeed(name, lag) ^ 0x5bd1e995u;
+            breathSpan = Mathf.Lerp(BreathLeast, BreathMost, Roll(ref lifeState));
+            breathStart = Roll(ref lifeState);
+            for (var i = 0; i < WaveSpans.Length; i++)
+            {
+                waveSpan[i] = Mathf.Lerp(WaveSpans[i].x, WaveSpans[i].y, Roll(ref lifeState));
+                waveStart[i] = Roll(ref lifeState);
+            }
+            weightSide = Roll(ref lifeState) < 0.5f ? -1f : 1f;
+            weightFrom = weightTo = weightSide * ShiftFirstShare * Mathf.Lerp(ShiftSideLeast, ShiftSideMost, Roll(ref lifeState));
+            weightStart = 0;
+            weightNext = Mathf.RoundToInt(Mathf.Lerp(ShiftFirstLeast, ShiftFirstMost, Roll(ref lifeState)) * Fps);
+
+            lifeHips = lifeSpine = lifeChest = lifeNeck = lifeHead = null;
+            lifeLegs = new Transform[0];
+            if (animator == null || !animator.isHuman) return;
+            lifeHead = animator.GetBoneTransform(HumanBodyBones.Head);
+            if (lifeHead == null) return;
+            lifeHips = animator.GetBoneTransform(HumanBodyBones.Hips);
+            lifeSpine = animator.GetBoneTransform(HumanBodyBones.Spine);
+            lifeChest = animator.GetBoneTransform(HumanBodyBones.Chest);
+            if (lifeChest == null) lifeChest = lifeSpine;
+            lifeNeck = animator.GetBoneTransform(HumanBodyBones.Neck);
+            if (lifeNeck == null) lifeNeck = lifeHead;
+            var legs = new[]
+            {
+                animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg), animator.GetBoneTransform(HumanBodyBones.LeftLowerLeg),
+                animator.GetBoneTransform(HumanBodyBones.LeftFoot),
+                animator.GetBoneTransform(HumanBodyBones.RightUpperLeg), animator.GetBoneTransform(HumanBodyBones.RightLowerLeg),
+                animator.GetBoneTransform(HumanBodyBones.RightFoot),
+            };
+            foreach (var leg in legs)
+                if (leg == null) return;
+            lifeLegs = legs;
+        }
+
+        /// <summary>揺れの時計を n こま進め、効きを立っているかに合わせる。重心を移す時が来たら、次の置き場を決める</summary>
+        void TickLife(float span, int n)
+        {
+            lifeClock += n;
+            alive = Mathf.MoveTowards(alive, Upright ? 1f : 0f, span / LifeInSeconds);
+            if (lifeClock < weightNext) return;
+            var width = Mathf.Lerp(ShiftSideLeast, ShiftSideMost, Roll(ref lifeState));
+            if (Roll(ref lifeState) < ShiftHomeShare) width *= ShiftHomeWidth;
+            else weightSide = -weightSide;
+            weightFrom = weightTo;
+            weightTo = weightSide * width;
+            weightStart = lifeClock;
+            weightNext = lifeClock + Mathf.RoundToInt(Mathf.Lerp(ShiftGapLeast, ShiftGapMost, Roll(ref lifeState)) * Fps);
+        }
+
+        /// <summary><see cref="WaveSpans"/> の i 番の正弦の、今の値</summary>
+        float Wave(int i)
+        {
+            return Mathf.Sin(2f * Mathf.PI * Mathf.Repeat(lifeClock * Tick / waveSpan[i] + waveStart[i], 1f));
+        }
+
+        /// <summary>
+        /// 立っている時の揺れを、置いたばかりの姿勢へ重ねる。座った人は息と頭の小さな動きだけ。
+        /// 値はどれも <see cref="lifeClock"/> から決まる。動きがボーンを毎回書き直した後に掛けるので、足し込みにはならない。
+        /// ボーンは世界の向きで回す（裏返した模型でも、絵の上で同じ向きに回る）
+        /// </summary>
+        void Liven()
+        {
+            var w = alive * life;
+            if (w <= 0f || lifeHips == null || body == null) return;
+            // 歩き出した後は、立っていた時に揺らしていた分が効きと一緒に消えていく。一こまで外すと腰が横へ跳ぶ
+            if (Upright) swaying = CanSway();
+            // 形を掛けた人と、もう一つの構えへ移る人は、その効きの分だけ体の揺れを引く。移り始めの一こまで外すと腰が跳ぶ
+            if (swaying && act == null) Swaying(w * (pose >= 0 ? 1f - poseWeight : 1f) * (shifted.Length > 0 ? 1f - shift : 1f));
+
+            Vector3 right = body.right, up = body.up;
+            // 曲げは正が前なので、吸うと胸が後ろへ起きる
+            var breath = -BreathChest * (Breath(Mathf.Repeat(lifeClock * Tick / breathSpan + breathStart, 1f)) - 0.5f) * w;
+            Tilt(lifeChest, breath, right);
+            Tilt(lifeNeck, -breath * BreathNeck, right);
+            var yaw = HeadDriftYaw * (Wave(0) + Wave(1) * 0.5f) / 1.5f;
+            var pitch = HeadDriftPitch * Wave(2);
+            lifeHead.rotation = Quaternion.AngleAxis(yaw * w, up) * Quaternion.AngleAxis(pitch * w, right) * lifeHead.rotation;
+        }
+
+        /// <summary>
+        /// 体を揺らしてよい姿勢か。両足を床に着けて立っている人だけ。
+        /// しゃがんだ人・段に片足を掛けた人・手すりにもたれた形をまだ解いていない人は、腰をずらすと形が崩れる
+        /// </summary>
+        bool CanSway()
+        {
+            if (seated || feet.Length > 0 || lifeLegs.Length == 0 || (letsGo && letGo < 1f)) return false;
+            float left = lifeLegs[2].position.y, right = lifeLegs[5].position.y;
+            if (Mathf.Abs(left - right) >= SwayLevel * Mathf.Abs(body.lossyScale.y)) return false;
+            var leg = Vector3.Distance(lifeLegs[0].position, lifeLegs[1].position) + Vector3.Distance(lifeLegs[1].position, lifeLegs[2].position);
+            return lifeHips.position.y - Mathf.Min(left, right) >= leg * SwayTall;
+        }
+
+        /// <summary>
+        /// 体の揺れと重心の移り。腰をずらして骨盤を傾け、上体を立て直してから、脚を曲げ直して足首を元の所へ戻す。
+        /// 歩き出した後の消えていく間は、足を動きに任せる
+        /// </summary>
+        void Swaying(float w)
+        {
+            if (w <= 0f) return;
+            var scale = Mathf.Abs(body.lossyScale.y);
+            Vector3 right = body.right, forward = body.forward, up = body.up;
+            Vector3 ankleL = lifeLegs[2].position, ankleR = lifeLegs[5].position;
+            Quaternion turnL = lifeLegs[2].rotation, turnR = lifeLegs[5].rotation;
+
+            var lean = Mathf.Lerp(weightFrom, weightTo, Mathf.SmoothStep(0f, 1f, (lifeClock - weightStart) * Tick / ShiftSeconds));
+            var side = SwaySide * (Wave(3) + Wave(4) * 0.6f) / 1.6f + lean;
+            var fore = SwayFore * (Wave(5) + Wave(6) * 0.6f) / 1.6f;
+            lifeHips.position += (right * side + forward * fore) * (w * scale);
+            // 右へ移ると右の腰が上がる。肩の線は逆へ傾け、頭は水平へ戻す
+            var roll = ShiftRoll * lean / ShiftSideMost * w;
+            Tilt(lifeHips, roll, forward);
+            Tilt(lifeSpine, -roll, forward);
+            Tilt(lifeChest, -roll * ShiftShoulder, forward);
+            Tilt(lifeNeck, roll * ShiftShoulder, forward);
+
+            if (!Upright) return;
+            // 伸びた脚では、腰が横へ行った分と上がった分だけ足首へ届かなくなる。届く所まで腰を下げる
+            var over = Mathf.Max(Beyond(0, ankleL, up), Beyond(3, ankleR, up));
+            if (over > 0f) lifeHips.position -= up * over;
+            // 伸び切った脚は、膝が前へ出る向きに曲げる
+            Plant(lifeLegs[0], lifeLegs[1], lifeLegs[2], ankleL, turnL, -right);
+            Plant(lifeLegs[3], lifeLegs[4], lifeLegs[5], ankleR, turnR, -right);
+        }
+
+        /// <summary>脚（<see cref="lifeLegs"/> の at から三本）を伸ばし切っても ankle へ届くには、腿の付け根をどれだけ下げればよいか。m。届くなら負</summary>
+        float Beyond(int at, Vector3 ankle, Vector3 up)
+        {
+            Vector3 a = lifeLegs[at].position, b = lifeLegs[at + 1].position, c = lifeLegs[at + 2].position;
+            var most = Vector3.Distance(a, b) + Vector3.Distance(b, c) - LegSlack;
+            var gap = a - ankle;
+            var high = Vector3.Dot(gap, up);
+            return high - Mathf.Sqrt(Mathf.Max(0f, most * most - (gap.sqrMagnitude - high * high)));
+        }
+
+        /// <summary>ボーンを世界の軸で回す</summary>
+        static void Tilt(Transform bone, float degrees, Vector3 axis)
+        {
+            if (bone != null) bone.rotation = Quaternion.AngleAxis(degrees, axis) * bone.rotation;
+        }
+
+        /// <summary>
+        /// 腿と脛を回して、足首を世界の ankle へ、足の向きを turn へ置く。膝は今曲がっている向きのまま角だけを変える。
+        /// 脚がまっすぐで曲がる向きが決まらない時は hinge を軸にする。膝を体の前へ出すなら体の左（-body.right）を渡す。
+        /// 届かない所を渡すと、その方へ伸ばし切る手前で止まる
+        /// </summary>
+        public static void Plant(Transform upper, Transform lower, Transform foot, Vector3 ankle, Quaternion turn, Vector3 hinge)
+        {
+            Vector3 a = upper.position, b = lower.position, c = foot.position;
+            float la = Vector3.Distance(a, b), lb = Vector3.Distance(b, c);
+            if (la < LegSlack || lb < LegSlack) return;
+            var want = Mathf.Clamp(Vector3.Distance(ankle, a), Mathf.Abs(la - lb) + LegSlack, la + lb - LegSlack);
+            // 膝の内側の角。伸び切って 180 度
+            var now = Vector3.Angle(a - b, c - b);
+            var need = Mathf.Acos(Mathf.Clamp((la * la + lb * lb - want * want) / (2f * la * lb), -1f, 1f)) * Mathf.Rad2Deg;
+            var axis = Vector3.Cross(a - b, c - b);
+            // 0.5 度ほどまでの曲がりは、まっすぐとみなす
+            if (axis.magnitude < 0.01f * la * lb) axis = hinge;
+            lower.rotation = Quaternion.AngleAxis(need - now, axis) * lower.rotation;
+            upper.rotation = Quaternion.FromToRotation(foot.position - a, ankle - a) * upper.rotation;
+            foot.rotation = turn;
         }
 
         // ---- 瞬き -----------------------------------------------------------------
