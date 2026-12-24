@@ -741,9 +741,10 @@ namespace HalfAware.EditorTools
         {
             var ready = dive.Shown == who && lastPrompt.Contains(word);
             // 相手が歩いている間は待って見る。近すぎたら下がる。
-            // 手をつないで並んで歩く相手は、行き先が別にある間は待たずに一緒に進む
+            // 手をつないで並んで歩く相手は、行き先が別にある間は待たずに一緒に進む。着いた後も脇に付いて来るので、離れようとしない
             var apart = Flat(who.position - player.transform.position).magnitude;
-            var along = goal != who.position && apart < 1.2f;
+            var motion = who.GetComponent<PersonMotion>();
+            var along = (motion != null && motion.Led) || (goal != who.position && apart < 1.2f);
             var body = who.GetComponent<Mover>();
             var from = Flat(who.position - lastWho).magnitude;
             lastWho = who.position;

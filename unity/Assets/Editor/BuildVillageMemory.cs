@@ -1782,9 +1782,11 @@ namespace HalfAware.EditorTools
             if (tex != null) m.SetTexture("_BaseMap", tex);
             m.SetColor("_BaseColor", new Color(1.2f, 1.1f, 0.95f, 1f));
             m.SetFloat("_Surface", 1f);
-            m.SetFloat("_Blend", 0f);
+            // 加算（2）。0（アルファ）のままだと、URP が取り込みのたびに _DstBlend を 10 へ書き戻す
+            m.SetFloat("_Blend", 2f);
             m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
             m.SetFloat("_DstBlend", (float)BlendMode.One);
+            m.SetFloat("_DstBlendAlpha", (float)BlendMode.One);
             m.SetFloat("_ZWrite", 0f);
             m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             m.renderQueue = (int)RenderQueue.Transparent;

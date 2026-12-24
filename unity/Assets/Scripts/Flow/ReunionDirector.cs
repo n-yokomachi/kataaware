@@ -229,10 +229,10 @@ namespace HalfAware
         [SerializeField] float wordsAfter = 1.0f;
 
         [Header("終わり")]
-        [Tooltip("手を取ってから黒へ落とす秒。環境音も同じ秒で絞る")]
+        [Tooltip("手を取ってから黒へ落とす秒")]
         [SerializeField] float blackSeconds = 2.2f;
-        [Tooltip("黒のまま置いてから、エンディングを読むまでの秒")]
-        [SerializeField] float blackHold = 1.0f;
+        [Tooltip("黒のまま置いてから、エンディングを読むまでの秒。環境音と曲はここまで残し、エンディングを読む所で消えきる")]
+        [SerializeField] float blackHold = 0.8f;
         [Tooltip("暗転の後に読むシーン（エンディング、シナリオ設計書 13 節）。組み立ての一覧に無ければタイトルの画面へ戻る")]
         [SerializeField] string nextScene = EndingScene;
 
@@ -1135,9 +1135,10 @@ namespace HalfAware
             // 音を細くする動きが残っていてもここからは暗転の絞りだけが音源に書く
             thinClock = -1f;
             if (hud != null) hud.SetSubtitle(null);
-            // 場面 10 の曲も、黒へ落とすのと同じ秒で消す。エンディングの曲はエンディングの場面が鳴らす
-            MusicBed.FadeOut(blackSeconds);
-            // 環境音は黒へ落とすのに合わせて絞る。村の環境音は毎フレーム大きさを書くので止める
+            // 場面 10 の曲と環境音は、黒になった後も少し残して、エンディングを読む所で消えきる。黒と一緒に消すと、次のイグニッションの音まで何も無い間が空く。
+            // エンディングの曲はエンディングの場面が鳴らす
+            MusicBed.FadeOut(EndAt);
+            // 村の環境音は毎フレーム大きさを書くので止める
             if (ambience != null) ambience.enabled = false;
             quieted.Clear();
             quietFrom.Clear();
@@ -1159,9 +1160,10 @@ namespace HalfAware
             // 黒へ落とす（場面 10 の終わりだけ暗転を使う。ゲーム設計 8 節）
             var k = blackSeconds > 0f ? Mathf.Clamp01(t / blackSeconds) : 1f;
             if (hud != null) hud.SetFade(k);
+            var hush = EndAt > 0f ? Mathf.Clamp01(t / EndAt) : 1f;
             for (var i = 0; i < quieted.Count; i++)
-                if (quieted[i] != null) quieted[i].volume = quietFrom[i] * (1f - k);
-            if (k >= 1f && quieted.Count > 0)
+                if (quieted[i] != null) quieted[i].volume = quietFrom[i] * (1f - hush);
+            if (hush >= 1f && quieted.Count > 0)
             {
                 foreach (var s in quieted) if (s != null) s.Stop();
                 quieted.Clear();
