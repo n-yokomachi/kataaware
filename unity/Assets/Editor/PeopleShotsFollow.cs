@@ -64,6 +64,36 @@ namespace HalfAware.EditorTools
             }
         }
 
+        /// <summary>場面 6（garden）か場面 10 を、女性が歩き出す前から止まった後まで流し、一歩ごとに each へ段の名を渡す</summary>
+        static void Tread(bool garden, Action<string> each)
+        {
+            var run = new Puppet(garden ? typeof(CheckGarden) : typeof(CheckReunion));
+            try
+            {
+                var note = new StringBuilder();
+                if (!(bool)run.Call("Ready", note)) throw new InvalidOperationException(note.ToString());
+                var player = run.Get<PlayerController>("player");
+                var steer = typeof(PlayerController).GetMethod("Steer", Hid);
+                var aim = typeof(PlayerController).GetMethod("Aim", Hid);
+                Action<bool, bool> step = (press, shoot) =>
+                {
+                    run.Call("Step", press);
+                    steer.Invoke(player, new object[] { 1f / 60f });
+                    aim.Invoke(player, null);
+                    Physics.SyncTransforms();
+                    each(garden ? run.Get<GardenMemoryDirector>("D").Current.ToString() : run.Get<ReunionDirector>("D").Current.ToString());
+                };
+                if (garden) Approach(run, step, s => { });
+                else Meet(run, step, s => { });
+            }
+            finally
+            {
+                if (!garden) run.Call("Close");
+                GardenHandoff.Clear();
+                ReunionHandoff.Clear();
+            }
+        }
+
         /// <summary>中指の先のボーンの場所。mm</summary>
         static string Tip(Animator an, bool left)
         {
