@@ -746,6 +746,8 @@ namespace HalfAware
             Carry(tray, Twin, new Vector3(0f, 0.98f, 0.33f), Quaternion.identity, 0f);
             Reach(twinRight, TrayGrip(1f), 0f);
             Reach(twinLeft, TrayGrip(-1f), 0f);
+            // 盆を持つ間は、歩幅を詰めて肩を回さずに歩く
+            twin.Steady = 1f;
             Look(() => Vector3.Lerp(stage.Face(), tray.position, 0.45f), 0f);
             yield return Wait(teaBlack.y);
             Run(Over(teaBlack.z, k => { if (hud != null) hud.SetFade(1f - k); }));
@@ -763,6 +765,7 @@ namespace HalfAware
             yield return Wait(0.6f);
             Carry(tray, World, traySpot, turn, 1.2f, 0.03f);
             yield return Wait(1.35f);
+            twin.Steady = 0f;
             Drop(twinRight, 0.5f);
             Drop(twinLeft, 0.5f);
             LookFace(0.9f);

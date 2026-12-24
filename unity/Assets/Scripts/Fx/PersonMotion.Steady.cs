@@ -19,6 +19,9 @@ namespace HalfAware
         /// </summary>
         public float Steady { get; set; }
 
+        /// <summary>頭の所。組み立てで頭を渡していない人は、立った人の頭の高さ</summary>
+        public Vector3 HeadAt { get { return head != null ? head.position : transform.position + Vector3.up * 1.5f; } }
+
         float steadied;
         Transform chest, shoulderLeft, shoulderRight;
 

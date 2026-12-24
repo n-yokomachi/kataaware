@@ -31,7 +31,7 @@ namespace HalfAware.EditorTools
             // 七歳の背で、すぐそばの祖父の顔を見上げる
             LookUp(girl, 40f, 60f);
             // 「はーい。つかまって」（三行目）では、ベンチの主のそばへ来て空の手を出す。主が立って「ゆっくりでいいよ」（五行目）で下ろす
-            Offer(girl, 0, 3, 5, 0.70f, new Vector3(-0.12f, -0.06f, 0.86f));
+            Offer(girl, 0, 3, 5, 0.70f, new Vector3(-0.10f, 0.17f, 0.72f));
             Offer(girl, 1, 9, 11, 0.95f, new Vector3(-0.10f, 0.26f, 0.80f));
             PalmStone(girl, stone, 9);
             // 石は、池の縁の会話（七行目）まで手に無い
@@ -67,10 +67,21 @@ namespace HalfAware.EditorTools
             take = takes.GetChild(9);
             casting = roster[9];
             var husband = take.Find("Husband");
-            Rests(husband, new Vector3(-0.74f, 1.06f, 9.05f), Vector3.up, Vector3.forward);
+            Rests(husband, GatePalm, Vector3.up, Vector3.forward);
             Join(take, -1, take.Find("Granddaughter"), husband, false, 0, 0, new Vector3(0.25f, 0.84f, 0.20f), Vector2.zero, Vector3.zero, null, 26.6f);
             UnposeFigures(take);
+
+            // 記憶 11。門を閉めに来たアルベルトも、同じ柱に手を掛けたまま孫を振り返る
+            take = takes.GetChild(10);
+            casting = roster[10];
+            // 主は背の低い子どもで、腰の高さの手は台詞の窓に隠れる。肩の近くの高さに掛ける
+            Rests(take.Find("Grandfather"), GatePalm + Vector3.up * 0.24f, Vector3.up, Vector3.forward);
+            UnposeFigures(take);
+            Jolts(takes, roster);
         }
+
+        /// <summary>門の西の柱の、園の内の面。手のひらを面の 5 mm 手前に付ける</summary>
+        static readonly Vector3 GatePalm = new Vector3(-0.74f, 1.06f, GateZ - GatePost * 0.5f - 0.005f);
 
         /// <summary>座って始まり、until の行で立ち上がる人。根は立った所にあり、腰は back m 後ろの座面へ下ろす</summary>
         static void Rises(Transform who, int pose, float back, int until, float rise)
@@ -85,12 +96,21 @@ namespace HalfAware.EditorTools
         /// <summary>着いたとみなす長さ。DiveDirector の reach（1.6 m）より少し長くして、先に手を離して前へ出る</summary>
         const float LeadsWithin = 1.7f;
 
+        /// <summary>
+        /// 手をつないだ相手が立ち入らない所。門へ上がる小径の東の生け垣（ParkHedge の二つ目）と、門の外の歩道。
+        /// 生け垣には当たり判定が無く、門は開いているので、先回りの所に選ばれる
+        /// </summary>
+        static readonly Rect[] Shuns = { Rect.MinMaxRect(1.5f, 3.2f, 2.4f, 8.7f), Rect.MinMaxRect(-12f, GateZ - 0.45f, 12f, GateZ + 8f) };
+
         /// <summary>手をつないだ相手が知っている行き先。次の会話の行き先（<see cref="Take.Stop"/>）と揃える</summary>
         static void Leads(Transform joined, Vector3 goal)
         {
             var so = new SerializedObject(joined.GetComponent<HandInHand>());
             so.FindProperty("goal").vector3Value = goal;
             so.FindProperty("arrive").floatValue = LeadsWithin;
+            var shuns = so.FindProperty("shuns");
+            shuns.arraySize = Shuns.Length;
+            for (var i = 0; i < Shuns.Length; i++) shuns.GetArrayElementAtIndex(i).rectValue = Shuns[i];
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
@@ -284,15 +304,60 @@ namespace HalfAware.EditorTools
             motion.Still();
         }
 
-        /// <summary>角の取れた平たい石。5.2 × 4.2 × 2.6 cm</summary>
+        /// <summary>石を一回りする頂点の数と、上から下までの段の数。196 ポリゴン</summary>
+        const int PebbleRound = 14, PebbleRows = 8;
+
+        /// <summary>
+        /// 丸い小石。5.2 × 4.2 × 2.6 cm。頂点を隣の面と共有して、法線をなめらかにつなぐ。
+        /// 箱を重ねた形では面ごとに影が切れて、折れた紙に見えた。大きさのゆがみは、球に見えないだけの弱さにする
+        /// </summary>
         static Mesh Pebble(string name, Vector3 at, Quaternion turn)
         {
-            return Shape(name, 0.5f, b =>
+            Mesh mesh;
+            if (shapes.TryGetValue(name, out mesh) && mesh != null) return mesh;
+            var verts = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            var tris = new List<int>();
+            for (var r = 0; r <= PebbleRows; r++)
             {
-                b.Box(at, new Vector3(0.036f, 0.026f, 0.052f), turn);
-                b.Box(at, new Vector3(0.042f, 0.018f, 0.040f), turn * Quaternion.Euler(0f, 25f, 0f));
-                b.Box(at, new Vector3(0.032f, 0.022f, 0.046f), turn * Quaternion.Euler(0f, -35f, 0f));
-            });
+                var down = Mathf.PI * r / PebbleRows;
+                var count = r == 0 || r == PebbleRows ? 1 : PebbleRound;
+                for (var k = 0; k < count; k++)
+                {
+                    var round = 2f * Mathf.PI * k / PebbleRound;
+                    var way = new Vector3(Mathf.Sin(down) * Mathf.Cos(round), Mathf.Cos(down), Mathf.Sin(down) * Mathf.Sin(round));
+                    var bulge = 1f + 0.05f * Mathf.Sin(way.x * 2.1f + way.z * 1.3f + 0.6f) + 0.03f * Mathf.Cos(way.z * 3.1f - way.y * 1.7f);
+                    var p = Vector3.Scale(way, new Vector3(0.0200f, 0.0125f, 0.0250f)) * bulge;
+                    verts.Add(at + turn * p);
+                    uvs.Add(new Vector2(p.x, p.z));
+                }
+            }
+            for (var r = 0; r < PebbleRows; r++)
+                for (var k = 0; k < PebbleRound; k++)
+                {
+                    int a = PebbleAt(r, k), b = PebbleAt(r, k + 1), c = PebbleAt(r + 1, k), d = PebbleAt(r + 1, k + 1);
+                    if (a != b) tris.AddRange(new[] { a, b, c });
+                    if (c != d) tris.AddRange(new[] { b, d, c });
+                }
+            mesh = new Mesh { name = name };
+            mesh.SetVertices(verts);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            var path = Generated + name.Replace('.', '_') + ".asset";
+            ProcMesh.Save(mesh, path);
+            mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            shapes[name] = mesh;
+            return mesh;
+        }
+
+        /// <summary>石の段 row、一回りの round 番目の頂点。いちばん上と下は一点</summary>
+        static int PebbleAt(int row, int round)
+        {
+            if (row == 0) return 0;
+            if (row == PebbleRows) return 1 + (PebbleRows - 1) * PebbleRound;
+            return 1 + (row - 1) * PebbleRound + round % PebbleRound;
         }
 
         /// <summary>

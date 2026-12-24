@@ -157,6 +157,8 @@ namespace HalfAware
             skip = 0f;
             footTicks = 0;
             headLead = 0f;
+            greeting = false;
+            paceMost = 0f;
             leadWait = 0;
             turnTo = transform.eulerAngles.y;
             if (walk == null || !graph.IsValid() || !Steps) return;
@@ -335,9 +337,11 @@ namespace HalfAware
                 // 根がもう回り始めているので、頭が先に向くのを待たない
                 leadWait = LeadTicks + 1;
             }
+            var most = Greet(gap) ? GreetMost : LeadMost;
             if (gait != Gait.Stand || act != null || !Steps)
             {
-                headLead = 0f;
+                var ahead = greeting ? Mathf.Clamp(Mathf.DeltaAngle(heldYaw, transform.eulerAngles.y), -most, most) : 0f;
+                headLead = greeting ? Mathf.MoveTowards(headLead, ahead, most * 0.5f * n) : 0f;
                 leadWait = 0;
                 heldYaw = Mathf.MoveTowardsAngle(heldYaw, toward, (spinning ? SpinPerTick : TurnPerTick) * n);
                 return;
@@ -347,7 +351,35 @@ namespace HalfAware
             // 小さな向き直りは待たない
             if (Mathf.Abs(gap) < SettleTurn || leadWait > LeadTicks)
                 heldYaw = Mathf.MoveTowardsAngle(heldYaw, toward, Mathf.Min(standRate * n, Twist(gap)));
-            headLead = Mathf.MoveTowards(headLead, Mathf.Clamp(Mathf.DeltaAngle(heldYaw, toward), -LeadMost, LeadMost), LeadMost * 0.5f * n);
+            headLead = Mathf.MoveTowards(headLead, Mathf.Clamp(Mathf.DeltaAngle(heldYaw, toward), -most, most), most * 0.5f * n);
+        }
+
+        /// <summary>
+        /// 組み立てで頭を渡していない人（路地の買い手）が、体の向き直りより先に頭だけを相手へ向ける度と、そうする体のずれの下限。
+        /// 視線（<see cref="Gaze"/>）を持たないので、止まってすぐ話すと横を向いたまま声が出る
+        /// </summary>
+        public const float GreetMost = 60f, GreetFrom = 30f;
+        /// <summary>歩きがいちばん速かった時のこの割合まで緩んだら、止まる所とみなす</summary>
+        const float GreetSlow = 0.7f;
+        bool greeting;
+        float paceMost, paceNow;
+
+        /// <summary>体のずれ gap を残したまま、頭を先に相手へ向けるか。止まる少し前から、体が向き終わるまで</summary>
+        bool Greet(float gap)
+        {
+            if (head != null || act != null || !Steps) return greeting = false;
+            if (gait == Gait.Stand)
+            {
+                paceMost = 0f;
+                if (Mathf.Abs(gap) < 1f) greeting = false;
+                else if (Speaking && Mathf.Abs(gap) > GreetFrom) greeting = true;
+                return greeting;
+            }
+            paceMost = Mathf.Max(paceMost, paceNow);
+            // 歩き出しの遅いこまでは振り返らない
+            greeting = paceMost > Natural * 0.6f && paceNow < paceMost * GreetSlow
+                && Mathf.Abs(Mathf.DeltaAngle(heldYaw, transform.eulerAngles.y)) > GreetFrom;
+            return greeting;
         }
 
         /// <summary>留めた足のつま先を残したまま、体が gap の側へあと何度回ってよいか</summary>
@@ -406,6 +438,13 @@ namespace HalfAware
             if (headLead == 0f || (attends && gaze != null)) return;
             if (neck != null) Tilt(neck, headLead * NeckShare, body.up);
             if (lifeHead != null) Tilt(lifeHead, headLead * (neck != null ? 1f - NeckShare : 1f), body.up);
+        }
+
+        /// <summary>腕組みのように頭まで決めた形（<see cref="Pose"/>）は、先に向けた頭を体の向きへ戻す。戻した分だけもう一度向ける</summary>
+        void AimPosed()
+        {
+            if (!living || !Steps || headLead == 0f || pose < 0 || poseWeight <= 0f || lifeHead == null) return;
+            if (Among(posed, lifeHead)) Tilt(lifeHead, headLead * poseWeight, body.up);
         }
 
         /// <summary>足を今の留め方で置く。姿勢の移りが脚を動かした後に掛ける</summary>

@@ -394,6 +394,17 @@ namespace HalfAware.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
+        /// <summary>歩く人の道筋。一本目と二本目の途中で通る所を渡す（無い方は null）。**Move と Then の後に呼ぶ**</summary>
+        static void By(Transform who, Vector3[] first, Vector3[] second)
+        {
+            var mover = who != null ? who.GetComponent<Mover>() : null;
+            if (mover == null) return;
+            var so = new SerializedObject(mover);
+            Points(so.FindProperty("through"), first);
+            Points(so.FindProperty("nextThrough"), second);
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
         static void Points(SerializedProperty row, Vector3[] at)
         {
             row.arraySize = at != null ? at.Length : 0;
@@ -415,7 +426,7 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>記憶 12 の先輩が、一行目が出てから振り向くまでの秒。背中を一度見せてから回る</summary>
-        const float SeniorTurnsAfter = 0.8f;
+        const float SeniorTurnsAfter = 0.3f;
 
         /// <summary>
         /// <see cref="Move"/> の線の終わりから、もう一本続けて動かす（駆け出して戻ってくる人）。
@@ -492,7 +503,7 @@ namespace HalfAware.EditorTools
             // 水筒は母の手に提げる。「もう。ほら、それじゃあいってらっしゃい…」（九行目）で手から消える（主の手へ渡った）
             Bottle(mother, 10);
             // 五行目（ハンナ「投げません。いいから上がっておいで」）が出たら戸口へ戻る
-            Move(mother, rail, sill, 0.6f, 3.2f, true, true, 5);
+            Move(mother, rail, sill, 1.6f, 3.2f, true, true, 5);
             Face(mother, Toward(rail, sill), 320f);
             // 区切りの行き先は、A の戸口の前のデッキ
             Stop(4.60f, EstateTop, EstateWalk);
@@ -616,7 +627,7 @@ namespace HalfAware.EditorTools
             Stone(girl, 10);
             var wifeFrom = new Vector3(2.2f, 0f, 0.6f);
             var wifeTo = new Vector3(0.9f, 0f, 7.2f);
-            var wife = Cast(take, "Wife", wifeFrom, 8f, 0);
+            var wife = Cast(take, "Wife", wifeFrom, 310f, 0);
             Move(wife, wifeFrom, wifeTo, 1.5f, 11f, true, true, 6);
             // 門の前では、池の方から来る夫の方を向く
             Face(wife, Toward(wifeFrom, wifeTo), 215f);
@@ -656,7 +667,7 @@ namespace HalfAware.EditorTools
             // 鳩が飛び立って、石を祖父の手に握らせる
             // ベンチに掛けていて、「よっこらしょ」（三行目）で立つ。根は立った所
             var oldFrom = new Vector3(0.45f, 0f, 0.42f);
-            var oldTo = new Vector3(-0.5f, 0f, 4.9f);
+            var oldTo = new Vector3(-0.46f, 0f, 5.04f);
             var old = Cast(take, "Grandfather", oldFrom, 0f, 3);
             Rises(old, 3, 0.42f, 3, 1.3f);
             Move(old, oldFrom, oldTo, 0.5f, 8f, true, true, 5);
@@ -685,8 +696,9 @@ namespace HalfAware.EditorTools
             Aside(teen);
             Earphones(teen);
             // 会話を全部終えた後（最後の行、ソフィア「引っぱってないよ…」）、水飲み場の脇でイヤホンを耳に押し込む。
-            // 歩いて着く前（13 秒）には始めない。手は腰から耳まで約 85 cm 動く。0.35 秒で上げると 1 こまに 50 cm 跳ぶので 0.7 秒かける
-            ArmGesture(teen, Arm.Ear, 11, 0.6f, 0.7f, 0.9f, 13.5f);
+            // 歩いて着く前（13 秒）には始めない。最後の行の間は主の目がつないだ手にあるので、目がこの人へ向くのを待って上げる。
+            // 目が着いた時に手が耳まで来ているように、待った後はすぐ上げ始めて 0.5 秒で上げ、1.5 秒は耳に当てておく
+            Seen(ArmGesture(teen, Arm.Ear, 11, 0f, 0.5f, 1.5f, 13.5f), 20f);
             Move(teen, outside, gap, 3f, 2.4f, false);
             Then(teen, stop, 5.4f, 7.6f);
             Face(teen, Toward(outside, gap), Toward(outside, gap), Toward(gap, stop));
@@ -744,7 +756,7 @@ namespace HalfAware.EditorTools
         /// 最後に振り返った戸口の二人はぼやけたまま終わる
         /// </summary>
         /// <summary>台所の家の玄関の脇の廊下。送り出す妻（リンダ）が立つ所。夫が玄関の段へ出ていく線から 0.7 m 離す</summary>
-        static readonly Vector3 SeeOff = new Vector3(-1.15f, 0f, -1.35f);
+        static readonly Vector3 SeeOff = new Vector3(-0.98f, 0f, -1.20f);
         /// <summary>玄関の戸の前。主が靴を履いて振り返る所（〔区切り〕の行き先）</summary>
         static readonly Vector3 Doorstep = new Vector3(-1.75f, 0f, -1.9f);
 
@@ -755,7 +767,8 @@ namespace HalfAware.EditorTools
             // 流しの前（鍵打ちの頭）と袋を受け取る所（13 秒）のあいだへ向ける。廊下の灯りを背にするので顔は逆光のまま
             // **区切りの前の最後の行（ダニエル「知ってる」）で、妻は玄関の脇へ先に歩く**（設計書 2026-12-14 の 3.2 節の 4）。
             // 次に行く所（玄関）を目で追えるように。片脚に預けた形は歩き出したら解く
-            var wifeFrom = new Vector3(0f, 0f, 0.35f);
+            // 戸口の西寄りに立ち、廊下へ降りてくるダニエルが台所から見えるだけの幅を空ける
+            var wifeFrom = new Vector3(-0.30f, 0f, 0.42f);
             var wife = Cast(take, "Wife", wifeFrom, 335f, 1);
             LetGo(wife);
             Move(wife, wifeFrom, SeeOff, 0.5f, 2.2f, true, true, 13);
@@ -763,8 +776,15 @@ namespace HalfAware.EditorTools
             // ランチの紙袋は妻の手に。マーク「助かった。中身は？」（一行目）で手から消える（主の手へ渡った）
             Lunch(wife, 2, false);
             // 息子は、妻が二階へ声を掛けて返事をしたら（十行目、ダニエル「分かってる」）階段を降りてくる
-            var son = Cast(take, "Son", new Vector3(StairX, 0f, -0.7f), 190f, 0);
-            Move(son, new Vector3(StairX, 2.4f, -4.1f), new Vector3(StairX, 0f, -0.7f), 0.5f, 5f, true, true, 10);
+            // 階段の下では台所から戸口の柱に、玄関から親柱に隠れる。親柱を回って廊下の真ん中寄りまで出る
+            var sonFrom = new Vector3(StairX, 2.4f, -4.1f);
+            var sonTo = new Vector3(0.95f, 0f, -0.9f);
+            var foot = new Vector3(1.75f, 0f, -0.55f);
+            var round = new Vector3(1.35f, 0f, -0.45f);
+            var son = Cast(take, "Son", sonTo, 180f, 0);
+            Move(son, sonFrom, sonTo, 0.5f, 5.5f, true, true, 10);
+            By(son, new[] { foot, round }, null);
+            Face(son, Toward(sonFrom, foot), Toward(sonTo, new Vector3(-0.1f, 0f, -0.3f)));
             // 〔区切り〕の行き先は玄関。靴を履き、戸を開けて振り返ると、台所の戸口に妻がいる
             Stop(-1.75f, 0f, -1.9f);
             return new[]
@@ -793,7 +813,8 @@ namespace HalfAware.EditorTools
         {
             // **夫は「行ってくる」で、息子より先に玄関から出ていく**（設計書 6 節の 7、記憶 6 で振り返ると戸口に妻と息子がいる）。
             // 十三行目（マーク「行ってくる」）が出たら、台所の戸口を抜けて玄関へ歩き、開いた戸の外の段で止まる
-            var husband = Cast(take, "Husband", new Vector3(-1.05f, 0f, 2.2f), 350f, 0);
+            // 皿を手に流しから向き直り、戸口のリンダに聞く。流しを向いたままでは背中に話しかけられる
+            var husband = Cast(take, "Husband", new Vector3(-1.05f, 0f, 2.2f), 100f, 0);
             Leave(husband, 13);
             // 大皿を手にしている。リンダ「毎朝答えてるわよ」（三行目）の後で棚へ仕舞って手から消える
             Plate(husband, 4);
@@ -812,6 +833,8 @@ namespace HalfAware.EditorTools
             // ランチの紙袋は、リンダ「ダニエルのランチ。今日は残さないで」（九行目）で息子の手に現れる
             Lunch(son, 10, true);
             Then(son, sonOut, 0.5f, 3.5f, 15);
+            // 台所の戸口の前に立つリンダの顔の前を横切らないよう、廊下の南寄りを通る
+            By(son, null, new[] { new Vector3(0.8f, 0f, -1.45f), new Vector3(-0.4f, 0f, -1.6f) });
             Face(son, Toward(sonFrom, sonTo), 272f, Toward(sonTo, sonOut));
             // 階段の灯り（StairGlow）は真上から落ちるので、階段の下に立つ息子の顔は陰になる。
             // 台所の戸口からこぼれる朝の光を、見上げる側から当てる。母の記憶の間だけ点く
@@ -820,8 +843,9 @@ namespace HalfAware.EditorTools
             spill.transform.localRotation = Quaternion.LookRotation(sonTo + Vector3.up * 1.55f - door);
             spill.spotAngle = 75f;
             spill.innerSpotAngle = 30f;
-            // 〔区切り〕の行き先は台所の戸口の前。息子が降りてくるのを待つ
-            Stop(0.2f, 0f, -0.5f);
+            // 〔区切り〕の行き先は台所の戸口の東の前。息子が降りてくるのを待つ。
+            // 戸口の真ん前（0.2, -0.5）では、戸口の西寄りを抜けて出ていく夫が 30 cm の所を通り、背中が画面を塞ぐ
+            Stop(0.62f, 0f, -0.72f);
             return new[]
             {
                 K(0f,   0f,    0f,  0.25f, 182f,   4f, 1.58f),  // 戸口。出かけるところだった
@@ -914,9 +938,9 @@ namespace HalfAware.EditorTools
             // 駆け出すのは夫とのやりとりの中（三行目、アルベルト「ベンチに座りすぎたんだ」）、
             // 戻るのは返事（六行目、ルーカス「今行くって。鳩がすごいんだよ」）のあと。
             // 〔区切り〕の後の会話は、戻り切ってから
-            var home = new Vector3(0.15f, 0f, 6.15f);
+            var home = new Vector3(-0.05f, 0f, 6.08f);
             var pond = new Vector3(-1.5f, 0f, 4.75f);
-            var back = new Vector3(0.0f, 0f, 6.2f);
+            var back = new Vector3(-0.32f, 0f, 6.10f);
             var boy = Cast(take, "Grandson", home, 73f, 0);
             Move(boy, home, pond, 0.3f, 1.4f, true, true, 3);
             Then(boy, back, 0.5f, 3.0f, 6);
@@ -927,10 +951,10 @@ namespace HalfAware.EditorTools
             // 〔区切り〕の行き先は、夫の方を向いて立っていた所。孫が戻ってくるのを待つ
             Stop(0.6f, 0f, 6.35f);
             // 夫は右手を門の西の柱に置き、体を開いて妻の方を振り返っている（手は HandOver で付ける）
-            Cast(take, "Husband", new Vector3(-0.3f, 0f, 8.72f), 205f, 0);
+            Cast(take, "Husband", new Vector3(-0.37f, 0f, 8.80f), 205f, 0);
             // 孫娘は祖父の空いた手の側へ来て、手をつなぐ（HandOver）
             var girlFrom = new Vector3(-0.9f, 0f, 6.6f);
-            var girlTo = new Vector3(0.09f, 0f, 8.61f);
+            var girlTo = new Vector3(0.02f, 0f, 8.69f);
             var girl = Cast(take, "Granddaughter", girlTo, 205f, 0);
             Move(girl, girlFrom, girlTo, 20f, 7f, true);
             Face(girl, Toward(girlFrom, girlTo), 205f);
@@ -961,13 +985,14 @@ namespace HalfAware.EditorTools
             // 餌の袋を右手に提げていて、「餌の袋持ってて」（三行目）が出たら手から消える（主の手へ渡った）
             var gran = Cast(take, "Grandmother", new Vector3(0.95f, 0f, 6.3f), 240f, 0);
             FeedBag(gran, true, 3, false);
-            Cast(take, "Grandfather", new Vector3(-0.4f, 0f, 8.6f), 355f, 3);
+            // 祖父は門の西の柱に右手を掛け、体を開いて門の前の孫を振り返る（手は HandOver で付ける）
+            Cast(take, "Grandfather", new Vector3(-0.37f, 0f, 8.80f), 195f, 0);
             // **鳩は追いかけられて飛び立ち、門の前で撒くと足元へ寄ってくる**（設計書 6 節の 11）。
             // 寄ってくるのは区切りの後の最初の行（六行目、ルーカス「うわっ！　全部こっち来た」）が出てから
-            var gate = new Vector3(0.1f, 0f, 8.1f);
+            var gate = new Vector3(0.4f, 0f, 7.75f);
             DovesFed(take, 2f, gate, 6);
             // 〔区切り〕の行き先。一つ目は祖母のそば、二つ目は門の前
-            Stop(0.3f, 0f, 5.95f);
+            Stop(0.02f, 0f, 5.80f);
             Stop(gate.x, gate.y, gate.z);
             return new[]
             {
@@ -975,8 +1000,8 @@ namespace HalfAware.EditorTools
                 K(3f,  -1.7f, 0f, 4.6f, 240f,  30f, 1.32f),
                 K(6f,  -1.6f, 0f, 4.7f,  58f,  -3f, 1.32f),  // 振り向くと、祖母が門のほうで呼んでいる
                 K(11f, -0.6f, 0f, 5.4f,  56f,   0f, 1.32f),  // 戻る
-                K(15f,  0.3f, 0f, 5.95f, 62f,  30f, 1.32f),  // 餌の袋を渡される
-                K(19f,  0.3f, 0f, 5.95f, 345f, -5f, 1.32f),  // 門の前に祖父と妹
+                K(15f,  0.02f, 0f, 5.80f, 62f,  30f, 1.32f),  // 餌の袋を渡される
+                K(19f,  0.02f, 0f, 5.80f, 345f, -5f, 1.32f),  // 門の前に祖父と妹
                 K(22f, gate.x, 0f, gate.z, 250f, 40f, 1.32f), // 門の前で袋から撒くと、鳩がまた足元に寄ってくる
                 K(25f, gate.x, 0f, gate.z, 250f, 50f, 1.32f),
             };
@@ -1033,7 +1058,8 @@ namespace HalfAware.EditorTools
             Lunch(mother, 6, false);
             // **父は「行ってくる」で、息子より先に玄関から出ていく**（設計書 6 節の 13）。
             // 九行目（マーク「行ってくる」）が出たら、台所の戸口を抜けて玄関へ歩き、開いた戸の外の段で止まる
-            var father = Cast(take, "Father", new Vector3(-1.05f, 0f, 2.2f), 350f, 0);
+            // 「寝ぐせがすごいぞ」と声を掛けるので、流しから戸口の方へ向き直っている
+            var father = Cast(take, "Father", new Vector3(-1.05f, 0f, 2.2f), 120f, 0);
             Leave(father, 9);
             // 〔区切り〕の行き先。一つ目は階段の下（階段を降りる）、二つ目は玄関（靴を履く）
             Stop(1.5f, 0f, -1.4f);
@@ -1084,6 +1110,8 @@ namespace HalfAware.EditorTools
             Face(teacher, Toward(new Vector3(0.45f, 0f, 3.9f), aisle), 187f, 220f);
             // 隣（マテオ）は机に伏せて眠っている
             Aside(Cast(take, "Neighbour", new Vector3(DeskX[3], 0f, DeskZ[1] - 0.56f), 355f, 6));
+            // 起きて「いま何ページ？」（十五行目）と聞く時は、アイシャへ顔を向ける
+            Wakes(take.Find("Neighbour"), 15);
             var seat = new Vector3(DeskX[2], 0f, DeskZ[1] - 0.56f);
             return new[]
             {
@@ -1167,7 +1195,8 @@ namespace HalfAware.EditorTools
             // あいだを抜けて玄関の穴に入る、デッキの上で x 10.75〜11.25 の帯だけ。戸口の真ん中（11.15）に
             // 立たせると体の東半分が手すり壁に隠れるので、体の芯が帯の真ん中寄りに来る x 10.95 で止める。
             // 会話とは関わらないので記憶の時計で動く
-            var shopStop = new Vector3(DoorB - 0.20f, EstateTop, EstateWalk + 0.10f);
+            // **デッキの真ん中（z EstateWalk）では、叩く手が 2 画素に満たず、椅子のジョルジョの頭と板にも重なる。** 戸口のすぐ外まで寄る
+            var shopStop = new Vector3(DoorB - 0.13f, EstateTop, EstateFace + 0.34f);
             var shopper = Cast(take, "Shopper", shopStop, 90f, 0);
             Aside(shopper);
             ShopBags(shopper);
