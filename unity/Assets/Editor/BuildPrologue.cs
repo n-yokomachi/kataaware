@@ -149,6 +149,9 @@ namespace HalfAware.EditorTools
             put(Voice("Turned", "SignalCut", PrologueCut.Turned, 0f, PrologueCut.Burned, 0f, 0.75f));
             put(Voice("Still", "RoomTone", PrologueCut.Turned, 0.4f, PrologueCut.Stopped, 2.2f, 0.15f, 0.4f, 0.4f, true));
             put(Voice("Burned", "SignalGlitch", PrologueCut.Burned, 0f, PrologueCut.Burned, 0.9f, 0.5f, 0f, 0.3f, false, 0.7f));
+            // 看板が爆ぜる。遠いので低くこもらせる
+            put(Voice("Blast", "CarDoorShut", PrologueCut.Turned, 0.95f, PrologueCut.Stopped, 0f, 1f, 0f, 1f, false, 0.32f));
+            put(Voice("Rumble", "DriveSealed", PrologueCut.Turned, 0.95f, PrologueCut.Stopped, 1.5f, 0.5f, 0.1f, 2.4f, true, 0.35f));
             // 止まった街。車がぶつかった後に声が戻り、逃げる足音が増える
             put(Voice("Crash", "CarDoorShut", PrologueCut.Stopped, 2.15f, PrologueCut.Flight, 0f, 0.8f, 0f, 0.4f, false, 0.55f));
             put(Voice("Panic", "CrowdLoop", PrologueCut.Stopped, 2.2f, PrologueCut.Cloud, 0.5f, 0.7f, 1f, 1.5f, true, 1.22f));
@@ -162,24 +165,25 @@ namespace HalfAware.EditorTools
                     PrologueCut.Stopped, at + 0.9f, 0.18f + near * 0.4f, 0f, 0f, false, 1.05f + Mathf.Repeat(i * 0.37f, 1f) * 0.25f));
             }
             put(Voice("Breath", "Breathing", PrologueCut.Flight, 0f, PrologueCut.Cloud, 1.2f, 0.5f, 0.5f, 0.6f, true, 1.45f));
-            foreach (var at in new[] { 1.2f, 2.3f, 3.1f, 3.85f }) brush(PrologueCut.Flight, at, 0.5f, 0.8f);
-            brush(PrologueCut.Parted, 0.95f, 0.7f, 0.7f);
+            foreach (var at in new[] { 1.2f, 2.3f }) brush(PrologueCut.Flight, at, 0.5f, 0.8f);
+            brush(PrologueCut.Called, 2.55f, 0.25f, 1.1f);
+            brush(PrologueCut.Parted, 0.85f, 0.7f, 0.7f);
             brush(PrologueCut.Parted, 1.9f, 0.5f, 0.85f);
             brush(PrologueCut.Parted, 2.8f, 0.5f, 0.8f);
             // 黒い雲。日が消えた所から、低いうなりと高い音だけになる
             put(Voice("Swarm", "DriveSealed", PrologueCut.Flight, 0f, PrologueCut.Fallen, 3.5f, 0.42f, 3f, 2.5f, true, 0.42f));
             put(Voice("Hiss", "RoomTone", PrologueCut.Cloud, 1.6f, PrologueCut.Fading, 0.5f, 0.5f, 1.5f, 1f, true, 1.9f));
             // 路地へ逃げ込む。初めは大通りの路面、六つ目から壁の間
-            for (var i = 0; i < 17; i++)
-                put(Voice("Flee" + i, i < 5 ? "Concrete" + (1 + i % 4) : "HardFloor" + (1 + i % 7), PrologueCut.Refuge, i * 0.27f, PrologueCut.Refuge, Mathf.Min(4.5f, 0.9f + i * 0.27f),
+            for (var i = 0; i < 14; i++)
+                put(Voice("Flee" + i, i < 5 ? "Concrete" + (1 + i % 4) : "HardFloor" + (1 + i % 7), PrologueCut.Refuge, i * 0.25f, PrologueCut.Refuge, Mathf.Min(3.5f, 0.9f + i * 0.25f),
                     i < 5 ? 0.6f : 0.75f, 0f, 0f, false, 1.1f));
             put(Voice("Gasp", "Breathing", PrologueCut.Refuge, 0f, PrologueCut.Fallen, 0.5f, 0.6f, 0.1f, 1.1f, true, 1.5f));
             put(Voice("Behind", "CrowdLoop", PrologueCut.Refuge, 0f, PrologueCut.Refuge, 2.4f, 0.35f, 0.05f, 1.6f, true, 1.22f));
             put(Voice("Close", "DriveSealed", PrologueCut.Refuge, 1.8f, PrologueCut.Entered, 0.9f, 0.5f, 2f, 0.3f, true, 0.55f));
-            brush(PrologueCut.Refuge, 0.5f, 0.5f, 0.8f);
-            brush(PrologueCut.Refuge, 2.05f, 0.5f, 0.75f);
-            brush(PrologueCut.Refuge, 4.2f, 0.5f, 0.7f);
-            put(Voice("Bin", "BackDoor", PrologueCut.Refuge, 2.05f, PrologueCut.Refuge, 3f, 0.4f, 0f, 0.3f, false, 0.7f));
+            brush(PrologueCut.Refuge, 0.4f, 0.5f, 0.8f);
+            brush(PrologueCut.Refuge, 1.6f, 0.5f, 0.75f);
+            brush(PrologueCut.Refuge, 3.25f, 0.5f, 0.7f);
+            put(Voice("Bin", "BackDoor", PrologueCut.Refuge, 1.6f, PrologueCut.Refuge, 2.6f, 0.4f, 0f, 0.3f, false, 0.7f));
             // 入り込む
             put(Voice("Plug", "JackPlug", PrologueCut.Entered, 0.9f, PrologueCut.Fallen, 0f, 0.9f));
             put(Voice("Noise", "SignalGlitch", PrologueCut.Entered, 0.95f, PrologueCut.Fallen, 0.2f, 0.6f, 0.15f, 0.8f));
@@ -188,7 +192,7 @@ namespace HalfAware.EditorTools
             for (var i = 0; i < 9; i++)
             {
                 // 姉妹が立ち止まっている間は鳴らさない
-                var at = i < 4 ? 0.5f + i * 0.3f : 3.1f + (i - 4) * 0.3f;
+                var at = i < 4 ? 0.4f + i * 0.33f : 4.5f + (i - 4) * 0.28f;
                 put(Voice("Pass" + i, "Concrete" + (1 + (i + 2) % 4), PrologueCut.Fallen, at, PrologueCut.Fallen, at + 0.9f, i < 4 ? 0.2f : 0.2f - (i - 4) * 0.03f, 0f, 0f, false, 0.8f));
             }
             // 消えていく。街の音が戻り、人と一緒に消えて、最後の 1 秒は何も鳴らない

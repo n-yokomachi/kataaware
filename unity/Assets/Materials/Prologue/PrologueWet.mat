@@ -7,8 +7,8 @@ Material:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: PrologueNeonHotelWet
-  m_Shader: {fileID: 4800000, guid: f2040f9bd28e26b479c258a7160b93e2, type: 3}
+  m_Name: PrologueWet
+  m_Shader: {fileID: 4800000, guid: be97603371da4e23b6a9daa37af77fb2, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -24,12 +24,22 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: 6025fd20bf6983e45b7ee106b20bef16, type: 3}
+        m_Texture: {fileID: 2800000, guid: f1d7650a6fc114c4bbea22e82cd24ff0, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Puddles:
+        m_Texture: {fileID: 2800000, guid: ceae879509621954397587c8257f6f1d, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
-    m_Floats: []
+    m_Floats:
+    - _Grain: 22
+    - _Rate: 10
     m_Colors:
-    - _BaseColor: {r: 0.55, g: 0.132, b: 0.132, a: 0.55}
+    - _Damp: {r: 0.04, g: 0.55, b: 0, a: 0}
+    - _Ground: {r: 0, g: 0, b: 1000, a: 0}
+    - _Region: {r: -4, g: -1, b: 8, a: 24}
+    - _Rough: {r: 0.085, g: 0.003, b: 0.055, a: 0}
+    - _Water: {r: 0.3, g: 1, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
