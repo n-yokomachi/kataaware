@@ -4,7 +4,6 @@
 - 台詞は1行だけ。独白は入れない。目覚めた後の主人公は回想の内容を口にしない
 - 操作は受けない。一度見終えた後は、Eか左クリックの長押しで飛ばせる
 - 台詞と秒の置き場所は`unity/Assets/Scripts/Flow/PrologueBeats.cs`、人の動きとカメラは`unity/Assets/Editor/BuildPrologueCast.cs`
-- 絵コンテを2026-12-23にオーナーが承認した
 
 ## 描いている出来事
 
