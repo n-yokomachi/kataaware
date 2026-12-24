@@ -67,8 +67,12 @@ namespace HalfAware.EditorTools
             Clear(so, pose, PullTimeline.Total, reset, step, busy, "抜く 流れ全体", note);
         }
 
-        /// <summary>挿す流れ。傾きと、取る・挿すの角を選んで書く</summary>
-        public static void ForPlug(JackPlug plug, StringBuilder note)
+        /// <summary>
+        /// 挿す流れ。傾きと、取る・挿すの角を選んで書く。
+        /// swings を渡すと、左肘を寄せる所を左肩と右の手首を結ぶ線のまわりにその角（度）ずつ外の上へ回して検証し、
+        /// 潜りが少なくはみ出しの小さい所を選ぶ。肘掛けの無い椅子では、肘を下げたままだと手首が深く折れて袖口が開く
+        /// </summary>
+        public static void ForPlug(JackPlug plug, StringBuilder note, params float[] swings)
         {
             var so = new SerializedObject(plug);
             var pose = (SeatedPose)so.FindProperty("pose").objectReferenceValue;
@@ -80,10 +84,52 @@ namespace HalfAware.EditorTools
                 new Phase("holdRoll", "holdTilt", t => busy(t) && PlugTimeline.Carry(t) <= 0f, "挿す 取る"),
                 new Phase("seatRoll", "seatTilt", t => busy(t) && PlugTimeline.Carry(t) > 0f, "挿す 運んで挿す"),
             };
-            Choose(so, pose, PlugTimeline.Total, reset, step, phases, note);
+            if (swings.Length > 0) Swing(so, pose, swings, () => Choose(so, pose, PlugTimeline.Total, reset, step, phases, note), note);
+            else Choose(so, pose, PlugTimeline.Total, reset, step, phases, note);
             Tuck(so, pose, PlugTimeline.Total, reset, step, busy, note);
             Worst(pose, PlugTimeline.Total, reset, step, busy, "挿す 流れ全体", note);
             Clear(so, pose, PlugTimeline.Total, reset, step, busy, "挿す 流れ全体", note);
+        }
+
+        /// <summary>左肘を寄せる所を swings の角ごとに検証し、いちばんよい所で角と傾きを選んだ形を残す</summary>
+        static void Swing(SerializedObject so, SeatedPose pose, float[] swings, Func<Candidate[]> choose, StringBuilder note)
+        {
+            var body = pose.transform;
+            var pole = so.FindProperty("leftElbowPole");
+            pose.Apply();
+            var shoulder = body.InverseTransformPoint(pose.Animator.GetBoneTransform(HumanBodyBones.LeftUpperArm).position);
+            var axis = (so.FindProperty("liftWrist").vector3Value - shoulder).normalized;
+            var from = pole.vector3Value - shoulder;
+            // 肘が上がる向きを正にする
+            if ((Quaternion.AngleAxis(10f, axis) * from).y < from.y) axis = -axis;
+            var best = 0f;
+            var bestBad = int.MaxValue;
+            var bestWorst = float.MaxValue;
+            Action<float> set = swing =>
+            {
+                pole.vector3Value = shoulder + Quaternion.AngleAxis(swing, axis) * from;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            };
+            foreach (var swing in swings)
+            {
+                set(swing);
+                var bad = 0;
+                var worst = 0f;
+                foreach (var c in choose())
+                {
+                    if (c == null) { bad = int.MaxValue; break; }
+                    bad += c.clash + c.cable;
+                    worst = Mathf.Max(worst, c.worst);
+                }
+                note.AppendFormat("左肘を {0:0} 度上げた形: はみ出し {1:0.00}・潜り {2}", swing, worst, bad).AppendLine();
+                if (bad > bestBad || (bad == bestBad && worst >= bestWorst - 0.02f)) continue;
+                best = swing;
+                bestBad = bad;
+                bestWorst = worst;
+            }
+            set(best);
+            choose();
+            note.AppendFormat("左肘は {0:0} 度上げた形にした（寄せる所 {1}）", best, pole.vector3Value.ToString("F2")).AppendLine();
         }
 
         /// <summary>左腕の、人の腕の範囲からのはみ出し（1 で目安の境）。ひねりと曲げの大きい方</summary>
@@ -127,7 +173,7 @@ namespace HalfAware.EditorTools
         /// よさの順は、潜りが少ない、腕の範囲の目安に収まる、掴むのに使わない指を深めきれば右の前腕と手から離せる、
         /// そのままの指が入る頂点が少ない（後で深める曲げが浅く済む）、はみ出しが小さい、の順
         /// </summary>
-        static void Choose(SerializedObject so, SeatedPose pose, float total, Action reset, Action<float> step, Phase[] phases, StringBuilder note)
+        static Candidate[] Choose(SerializedObject so, SeatedPose pose, float total, Action reset, Action<float> step, Phase[] phases, StringBuilder note)
         {
             var best = new Candidate[phases.Length];
             var bestTilt = new float[phases.Length];
@@ -162,6 +208,7 @@ namespace HalfAware.EditorTools
                 note.AppendFormat("{0}: 傾き {1:0} 度・角 {2:0} 度（左の手のひらのひねり いちばん大きいこまで {3:0} 度、手首の曲げ {4:0} 度。{5} 秒ごとに数えて、掴むのに使う所が右の前腕と手に入った頂点 {6}、ケーブルが体の肌から {8:0} mm の内に来た頂点 {7}）",
                     phases[i].what, bestTilt[i], c.roll, c.twist, c.bend, FineTick, c.clash, c.cable, CableClear * 1000f).AppendLine();
             }
+            return best;
         }
 
         /// <summary>角ひとつの成績どうしを比べる。a の方がよいか</summary>

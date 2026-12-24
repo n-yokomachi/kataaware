@@ -294,7 +294,7 @@ namespace HalfAware.EditorTools
             pose.Bind();
             pose.Apply();
             plug.Bind();
-            JackHoldRoll.ForPlug(plug, note);
+            JackHoldRoll.ForPlug(plug, note, 0f, 20f, 40f, 60f);
             plug.ResetForStudy();
             pose.Apply();
             return plug;
