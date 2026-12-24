@@ -9,6 +9,7 @@
 | 3D モデル | Microsoft Rocketbox Avatar Library（© 2020 Microsoft）— MIT ライセンス | Microsoft Rocketbox Avatar Library (© 2020 Microsoft) — MIT License |
 | 3D モデル | Quaternius「Ultimate Modular Women / Men」— CC0 | Quaternius "Ultimate Modular Women / Men" — CC0 |
 | 3D モデル | Kenney「Furniture Kit」— CC0 | Kenney "Furniture Kit" — CC0 |
+| 人の動き | （英語の文のまま載せる。配布元が求める文） | The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. |
 | 書体 | しっぽり明朝（© 2021 The Shippori Mincho Project Authors）— SIL Open Font License 1.1 | Shippori Mincho (© 2021 The Shippori Mincho Project Authors) — SIL Open Font License 1.1 |
 | 書体 | Noto Sans JP（© 2014-2021 Adobe）— SIL Open Font License 1.1 | Noto Sans JP (© 2014-2021 Adobe) — SIL Open Font License 1.1 |
 | 効果音 | OwlishMedia「Sound Effects Pack」（OpenGameArt）— CC0 | OwlishMedia "Sound Effects Pack" (OpenGameArt) — CC0 |
