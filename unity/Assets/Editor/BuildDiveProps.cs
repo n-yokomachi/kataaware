@@ -373,10 +373,10 @@ namespace HalfAware.EditorTools
                 }
                 else
                 {
-                    // 戸を叩く。手首を胸の高さで前へ、腕の長さの 7 割
-                    wrist = shoulder + new Vector3(-0.05f, 0.02f, arm * 0.70f);
-                    pole = shoulder + new Vector3(0.25f, -0.35f, 0.10f);
-                    fingers = new Vector3(0f, 0.5f, 1f);
+                    // 戸を叩く。胸の前では、正面から見ると手が白い上着に重なって見えない。肩の外の、顔の高さで叩く
+                    wrist = shoulder + new Vector3(0.05f, 0.19f, arm * 0.55f);
+                    pole = shoulder + new Vector3(0.30f, -0.45f, 0.05f);
+                    fingers = new Vector3(0f, 0.9f, 0.6f);
                     palm = Vector3.left;
                 }
                 BodyPoser.Arm(an, left, wrist, pole, fingers, palm);

@@ -1195,7 +1195,8 @@ namespace HalfAware.EditorTools
             // あいだを抜けて玄関の穴に入る、デッキの上で x 10.75〜11.25 の帯だけ。戸口の真ん中（11.15）に
             // 立たせると体の東半分が手すり壁に隠れるので、体の芯が帯の真ん中寄りに来る x 10.95 で止める。
             // 会話とは関わらないので記憶の時計で動く
-            var shopStop = new Vector3(DoorB - 0.20f, EstateTop, EstateWalk + 0.10f);
+            // **デッキの真ん中（z EstateWalk）では、叩く手が 2 画素に満たず、椅子のジョルジョの頭と板にも重なる。** 戸口のすぐ外まで寄る
+            var shopStop = new Vector3(DoorB - 0.13f, EstateTop, EstateFace + 0.34f);
             var shopper = Cast(take, "Shopper", shopStop, 90f, 0);
             Aside(shopper);
             ShopBags(shopper);
