@@ -980,6 +980,31 @@ namespace HalfAware.EditorTools
 
         // ---- 8 離れる手 ------------------------------------------------------------------
 
+        /// <summary>acts[index] で伸ばす右の手のひらを、秒 time に、目 eye（舞台の座標）と顔を結ぶ線の上へ寄せる</summary>
+        static void Cover(StagedActor a, int index, Transform stage, Vector3 eye, float time)
+        {
+            var animator = a.Model.animator;
+            // 裏返した模型は左右のボーンの名が逆
+            var hand = animator.GetBoneTransform(a.Model.mirrored ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
+            var middle = animator.GetBoneTransform(a.Model.mirrored ? HumanBodyBones.LeftMiddleProximal : HumanBodyBones.RightMiddleProximal);
+            var head = animator.GetBoneTransform(HumanBodyBones.Head);
+            var from = stage.TransformPoint(eye);
+            var off = 0f;
+            for (var i = 0; i < 12; i++)
+            {
+                a.Pose(time);
+                var face = head.position + a.Model.body.up * 0.06f + a.Model.body.forward * 0.08f;
+                var palm = middle != null ? middle.position : hand.position;
+                var line = (face - from).normalized;
+                var gap = from + line * Vector3.Dot(palm - from, line) - palm;
+                off = gap.magnitude;
+                if (off < 0.004f) break;
+                a.Script.acts[index].a += a.Model.body.InverseTransformVector(gap);
+            }
+            a.Close();
+            Debug.Log("[Prologue] 顔を隠す手のひら。狙い " + a.Script.acts[index].a.ToString("F3") + " 線からのずれ " + off.ToString("F3") + " m");
+        }
+
         static PrologueShot PartedCut(Transform root, Stage s)
         {
             var c = Begin(root, PrologueCut.Parted, V(0f, 0f, 3f), s.street, s.powerOff, s.signs, s.adOff, wreck);
@@ -1006,8 +1031,10 @@ namespace HalfAware.EditorTools
             Do(her, Hand(false, her.transform, V(0.45f, 1.15f, -0.35f), V(0.6f, 0.1f, -1f), V(0f, 1f, 0f), V(0.4f, -1f, 0f), 0.08f, 0.05f, split, 0.15f));
             Do(her, A(StagedActor.Kind.Lean, split, 0.25f, V(-14f, 10f, 8f), 1f, 0.3f, 0.5f));
             // 伸ばした手のひらは、こちらの目と顔の間に来る（顔は終盤まで見せない）
-            Do(her, Hand(false, her.Model.body, V(-0.06f, 1.53f, 0.50f), V(0.05f, 1f, 0.35f), V(0f, 0.3f, -1f), V(0.9f, -0.6f, 0f), -0.30f, -0.25f, split + 0.08f, 0.28f));
+            Do(her, Hand(false, her.Model.body, V(0.0f, 1.50f, 0.42f), V(0.05f, 1f, 0.35f), V(0f, 0.3f, -1f), V(0.9f, -0.6f, 0f), -0.30f, -0.25f, split, 0.25f));
+            var palm = her.Script.acts.Length - 1;
             Do(her, A(StagedActor.Kind.Lean, split + 0.7f, 0.4f, V(0f, 14f, 0f)));
+            Cover(her, palm, c.root, V(0.05f, 1.58f, 0.12f), 2.1f);
             // x, z = 0.9 に着く秒, 速さ, 前のめり。三人目が握った手の所を抜け、手が離れた時には目の後ろへ回っている。姉妹の流される道には重ねない
             var who = new[] { "Male_Adult_16", "Female_Adult_09", "Male_Adult_01", "Business_Male_02", "Female_Adult_04", "Male_Adult_09", "Business_Male_06", "Female_Adult_11", "Male_Adult_10" };
             var way = new[]
