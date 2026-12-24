@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
@@ -23,6 +24,9 @@ namespace HalfAware.EditorTools
         const string DefaultRelease = "Builds/web";
         const string DefaultBench = "Builds/web-bench";
         const ModelImporterMeshCompression DefaultMesh = ModelImporterMeshCompression.Off;
+        /// <summary>圧縮を入れる前のメッシュのファイルを取っておく所</summary>
+        const string Kept = "Library/WebBuildMeshes";
+        static readonly Regex Squeezed = new Regex("m_MeshCompression: [1-3]");
 
         [MenuItem("HalfAware/Web: build")]
         public static void Release()
@@ -50,16 +54,17 @@ namespace HalfAware.EditorTools
             var symbols = PlayerSettings.WebGL.debugSymbolMode;
             if (Environment.GetCommandLineArgs().Contains("-haNames")) PlayerSettings.WebGL.debugSymbolMode = WebGLDebugSymbolMode.Embedded;
             BuildReport report;
-            string[] squeezed = null;
+            // 前の書き出しが途中で落ちていたら、圧縮したままのメッシュが残っている
+            Restore();
             try
             {
-                squeezed = Meshes(MeshOption());
+                Meshes(MeshOption());
                 report = BuildPipeline.BuildPlayer(options);
             }
             finally
             {
                 PlayerSettings.WebGL.debugSymbolMode = symbols;
-                if (squeezed != null) Squeeze(squeezed, ModelImporterMeshCompression.Off);
+                Restore();
             }
             var text = Summary(report, output);
             Debug.Log(text);
@@ -77,27 +82,28 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>
-        /// 組み立てたメッシュ（Models の下の .asset）に、書き出しで使う圧縮の段を入れる。変えた物のパスを返す。
+        /// 組み立てたメッシュ（Models の下の .asset）に、書き出しで使う圧縮の段を入れる。
         /// 組み立ての側で入れると、組み直した場所だけ圧縮が抜ける。書き出しの前にまとめて入れ、終わったら元へ戻す。
-        /// 書き出しが途中で落ちた時は m_MeshCompression の1行だけが変わって残るので、git で戻す
+        /// 保存すると頂点の値も丸めて書かれ、段を Off に戻しても元の値にはならないので、
+        /// 先にファイルを <see cref="Kept"/> へ写しておき、<see cref="Restore"/> でファイルごと戻す
         /// </summary>
-        static string[] Meshes(ModelImporterMeshCompression level)
+        static void Meshes(ModelImporterMeshCompression level)
         {
-            if (level == ModelImporterMeshCompression.Off) return new string[0];
+            if (level == ModelImporterMeshCompression.Off) return;
+            // 保存していない変更まで一緒に書き出して失わないよう、先に全部を保存してから写す
+            AssetDatabase.SaveAssets();
             var paths = AssetDatabase.FindAssets("t:Mesh", new[] { "Assets/Models" })
                 .Select(AssetDatabase.GUIDToAssetPath)
                 .Where(p => p.EndsWith(".asset", StringComparison.Ordinal))
                 .Distinct()
                 .Where(p => Held(p).Any(m => MeshUtility.GetMeshCompression(m) == ModelImporterMeshCompression.Off))
                 .ToArray();
-            Squeeze(paths, level);
-            Debug.Log("メッシュの圧縮: " + level + "、" + paths.Length + " 個");
-            return paths;
-        }
-
-        static void Squeeze(string[] paths, ModelImporterMeshCompression level)
-        {
-            if (paths.Length == 0) return;
+            foreach (var path in paths)
+            {
+                var copy = Path.Combine(Kept, path);
+                Directory.CreateDirectory(Path.GetDirectoryName(copy));
+                File.Copy(path, copy, true);
+            }
             AssetDatabase.StartAssetEditing();
             try
             {
@@ -113,6 +119,29 @@ namespace HalfAware.EditorTools
             {
                 AssetDatabase.StopAssetEditing();
             }
+            Debug.Log("メッシュの圧縮: " + level + "、" + paths.Length + " 個");
+        }
+
+        /// <summary>
+        /// 写しておいたメッシュのファイルを元の所へ戻す。写しが無ければ何もしない。
+        /// 書き出しが落ちた後に組み直したメッシュは圧縮の段が 0 に戻っているので、古い写しで上書きしない
+        /// </summary>
+        static void Restore()
+        {
+            if (!Directory.Exists(Kept)) return;
+            var files = Directory.GetFiles(Kept, "*.asset", SearchOption.AllDirectories);
+            var back = 0;
+            foreach (var copy in files)
+            {
+                var path = copy.Substring(Kept.Length + 1).Replace('\\', '/');
+                if (!File.Exists(path) || !Squeezed.IsMatch(File.ReadAllText(path))) continue;
+                File.Copy(copy, path, true);
+                File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
+                back++;
+            }
+            Directory.Delete(Kept, true);
+            AssetDatabase.Refresh();
+            Debug.Log("メッシュを圧縮の前へ戻した: " + back + " 個");
         }
 
         static Mesh[] Held(string path)
