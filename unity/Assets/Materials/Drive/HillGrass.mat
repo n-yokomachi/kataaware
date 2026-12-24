@@ -64,9 +64,9 @@ Material:
     - _Through: 0
     - _Wrap: 0.52
     m_Colors:
-    - _BaseColor: {r: 0.2, g: 0.215, b: 0.095, a: 1}
+    - _BaseColor: {r: 0.3, g: 0.275, b: 0.125, a: 1}
     - _MistColor: {r: 0.79, g: 0.755, b: 0.69, a: 1}
     - _SunHaze: {r: 0.64, g: 0.46, b: 0.2, a: 0.5}
-    - _TipColor: {r: 0.37, g: 0.385, b: 0.17, a: 1}
+    - _TipColor: {r: 0.537, g: 0.485, b: 0.225, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
