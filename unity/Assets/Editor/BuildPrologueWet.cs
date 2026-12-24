@@ -11,11 +11,13 @@ namespace HalfAware.EditorTools
         /// </summary>
         static void Wet(Transform night)
         {
-            // 乾いた路面（AlleyRoad）と同じ色から少しだけ沈める。暗さで見せると、床に開いた穴に見える
-            var damp = Lit("NightDamp", new Color(1.15f, 1.13f, 1.19f), 0.55f, "AlleyAsphalt");
+            // 水たまりの mesh は 1 m に 0.22 枚で貼るので、まわりの石畳（AlleySetts）の細かさへ合わせる
+            var setts = Vector2.one * (SettsTexel / 0.22f);
+            // 乾いた石畳と同じ色から少しだけ沈める。暗さで見せると、床に開いた穴に見える
+            var damp = Lit("NightDamp", new Color(0.82f, 0.82f, 0.88f), 0.50f, "AlleyCobble", setts);
             // 映り込みは WetMirror が描くので、水面のつやは路面と同じにとどめる。
             // 上げると看板の横の灯り（点光源）の照り返しが一点に集まり、映った字を白く潰す
-            var water = Lit("NightWater", new Color(0.90f, 0.89f, 1.00f), 0.45f, "AlleyAsphalt");
+            var water = Lit("NightWater", new Color(0.62f, 0.62f, 0.70f), 0.45f, "AlleyCobble", setts);
             // 水面には、街の灯りを受けた雲が映る
             water.EnableKeyword("_EMISSION");
             water.SetColor("_EmissionColor", new Color(0.020f, 0.017f, 0.026f));
