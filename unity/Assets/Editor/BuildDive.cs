@@ -7,6 +7,7 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using HalfAware.EditorTools.Rocketbox;
 
 namespace HalfAware.EditorTools
 {
@@ -1088,6 +1089,16 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>
+        /// 人が手に持つ物のマテリアル。人と同じシェーダー（<see cref="PersonMaterial"/>）で光を受ける。
+        /// URP の Lit のままだと、日に背を向けた面に届くのが環境光だけになる。人の服は日の光を陰にも残すので、
+        /// 白いズボンの横に提げた生成りの紙袋が、焦げ茶の箱に見えた
+        /// </summary>
+        static readonly HashSet<string> InHand = new HashSet<string>
+        {
+            "FeedPaper", "Paper", "Bottle", "Bag", "Stone", "Book", "Newsprint", "Plate"
+        };
+
+        /// <summary>
         /// 素材ごとのマテリアル。組み直すたびに色と艶を結び直すので、
         /// Inspector で触った値は残らない。詰めるならこの表を直す
         /// </summary>
@@ -1104,6 +1115,7 @@ namespace HalfAware.EditorTools
             Color col;
             float smooth;
             Tone(name, out col, out smooth);
+            if (InHand.Contains(name)) PersonMaterial.Put(m, true);
             Clad(m, name, col);
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smooth);
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", name == "Rail" ? 0.6f : 0f);
