@@ -968,11 +968,19 @@ namespace HalfAware
         {
             if (act != null && actOver) Finish();
             blend += n;
+            // 演出が人を離れた所へ移した時は、歩いた事にしない。向きもその場で合わせる
+            if (Mover == null && (transform.position - shownRoot).magnitude > FarGap * n)
+            {
+                travelled = 0f;
+                moved = Vector3.zero;
+                heldYaw = transform.eulerAngles.y;
+            }
             var speed = seated ? 0f : travelled / span;
             var natural = Natural;
             var stood = Upright;
             // 後ろへ小さく下がる間は立ちのまま、足の踏み替えで付いて行かせる
-            backing = Steps && act == null && Mover != null && mover.Backing;
+            Glide(n);
+            backing = Steps && act == null && (KeepFacing ? glide != Vector3.zero : Mover != null && mover.Backing);
             gait = walk == null || seated || backing ? Gait.Stand : Choose(speed, natural, gait, run != null);
             running = Mathf.MoveTowards(running, gait == Gait.Run ? 1f : 0f, n / (float)RunBlendTicks);
             if (Steps && act == null && stood != Upright)
@@ -984,6 +992,7 @@ namespace HalfAware
             }
             footTicks += n;
             var paceWas = phase;
+            // 足を留めない人（足首を付け直す模型）は、歩きの形のまま下がる
             var way = KeepFacing && Vector3.Dot(moved, transform.forward) < 0f ? -1f : 1f;
             switch (gait)
             {

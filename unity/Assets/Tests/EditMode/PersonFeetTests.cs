@@ -93,6 +93,68 @@ namespace HalfAware.Tests
         }
 
         [Test]
+        public void ARootTurnedByTheDirectorIsFollowedWithoutSliding()
+        {
+            With(go =>
+            {
+                var rig = Person(go);
+                Slide(rig, 6, i => { });
+                const float Rate = 16f;
+                var late = 0f;
+                // 根を一こまに 16 度ずつ、10 こまで 160 度回す
+                var worst = Slide(rig, 24, i =>
+                {
+                    if (i > 1) late = Mathf.Max(late, Mathf.Abs(Mathf.DeltaAngle(rig.motion.Body.eulerAngles.y, go.transform.eulerAngles.y)));
+                    if (i < 10) go.transform.rotation = Quaternion.Euler(0f, Rate * (i + 1), 0f);
+                });
+                Assert.That(late, Is.LessThan(10f), "体が根に遅れる");
+                Assert.That(worst, Is.LessThan(Most));
+                rig.Dispose();
+            });
+        }
+
+        [Test]
+        public void SteppingBackWhileFacingForwardSwapsTheFeet()
+        {
+            With(go =>
+            {
+                var rig = Person(go);
+                rig.motion.KeepFacing = true;
+                Slide(rig, 6, i => { });
+                var hips = rig.animator.GetBoneTransform(HumanBodyBones.Hips);
+                float high = hips.position.y, low = high;
+                const int Long = 18;
+                var worst = Slide(rig, 30, i =>
+                {
+                    low = Mathf.Min(low, hips.position.y);
+                    var k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((i + 1) / (float)Long));
+                    go.transform.position = Vector3.back * (0.75f * k);
+                    Assert.AreEqual(PersonMotion.Gait.Stand, rig.motion.Current);
+                });
+                Assert.That(worst, Is.LessThan(Most));
+                Assert.That(high - low, Is.LessThan(0.05f), "腰が沈む");
+                Assert.That(Mathf.Abs(Mathf.DeltaAngle(rig.motion.Body.eulerAngles.y, 0f)), Is.LessThan(0.1f));
+                rig.Dispose();
+            });
+        }
+
+        [Test]
+        public void APersonMovedElsewhereFacesTheNewWayAtOnce()
+        {
+            With(go =>
+            {
+                var rig = Person(go);
+                Slide(rig, 6, i => { });
+                go.transform.SetPositionAndRotation(new Vector3(6f, 0f, 2f), Quaternion.Euler(0f, 150f, 0f));
+                rig.motion.Step(PersonMotion.Tick);
+                rig.motion.Late();
+                Assert.AreEqual(PersonMotion.Gait.Stand, rig.motion.Current);
+                Assert.That(Mathf.Abs(Mathf.DeltaAngle(rig.motion.Body.eulerAngles.y, 150f)), Is.LessThan(0.1f));
+                rig.Dispose();
+            });
+        }
+
+        [Test]
         public void StartingAndStoppingKeepsAFootDown()
         {
             With(go =>
