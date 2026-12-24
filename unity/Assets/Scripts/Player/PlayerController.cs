@@ -82,6 +82,11 @@ namespace HalfAware
         public const float FaceSeconds = 1.0f;
         /// <summary>動いている相手を追うときの遅れ。秒（<see cref="Follow"/>、<see cref="Gaze.Chase"/>）</summary>
         public const float FollowLag = 0.12f;
+        /// <summary>
+        /// 追っている相手が画面の真ん中からこの度の内で動く間は、目を動かさない（<see cref="Gaze.Slack"/>）。
+        /// 1.5 m 先で頭が 4 cm 動くと 1.5 度。立つ人の揺れには付いて行かず、歩く人にはこの度だけ遅れて付いて行く
+        /// </summary>
+        public const float FollowSlack = 0.9f;
 
         [SerializeField] InputActionAsset actions;
         [SerializeField] Transform eye;
@@ -419,7 +424,7 @@ namespace HalfAware
             var was = new Vector2(Yaw, Pitch);
             Vector2 now;
             if (k < 1f) now = Gaze.Blend(faceFrom, want, Gaze.Ease(k));
-            else if (following) now = Gaze.Chase(was, want, dt, FollowLag);
+            else if (following) now = Gaze.Chase(was, Gaze.Slack(was, want, FollowSlack), dt, FollowLag);
             else now = want;
             if (faceRate > 0f) now = Gaze.Reach(was, now, faceRate * step);
             Yaw = now.x;
