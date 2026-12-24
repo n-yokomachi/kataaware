@@ -1009,7 +1009,7 @@ namespace HalfAware
             switch (gait)
             {
                 case Gait.Walk:
-                    reach = ReachOf(speed, natural);
+                    reach = SteadyMost(ReachOf(speed, natural));
                     phase = Mathf.Repeat(phase + way * travelled / Mathf.Max(0.05f, Mathf.Lerp(StrideAt(strides, reach), runStride, running)), 1f);
                     idleTime += span;
                     break;
@@ -1163,6 +1163,7 @@ namespace HalfAware
             if (body != null) Laden();
             for (var i = 0; i < feet.Length && i < ankles.Length; i++)
                 if (feet[i] != null && ankles[i] != null) feet[i].position = ankles[i].position;
+            if (living) Steadying();
             if (living) Liven();
             Aim();
             if (living) Talk();
