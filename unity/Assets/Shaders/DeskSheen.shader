@@ -83,11 +83,12 @@ Shader "HalfAware/DeskSheen"
                     float2 inside = float2(_SheenRight[k].w - abs(dot(hit, _SheenRight[k].xyz)), _SheenUp[k].w - abs(dot(hit, _SheenUp[k].xyz)));
                     float soft = max(_Blur * reach, 0.01);
                     float2 cover = smoothstep(-0.5, 0.5, inside / float2(soft, soft * _Stretch));
-                    seen = max(seen, cover.x * cover.y * faces);
+                    // 隣り合う画面のにじみは重なるので足す。大きい方だけを採ると、継ぎ目に暗い筋が立つ
+                    seen += cover.x * cover.y * faces;
                 }
                 float miss = 1 - abs(eye.y);
                 float fresnel = 0.04 + 0.96 * miss * miss * miss * miss * miss;
-                return half4(_SheenLight.rgb * (seen * fresnel * _Gain), 1);
+                return half4(_SheenLight.rgb * (min(seen, 1) * fresnel * _Gain), 1);
             }
             ENDHLSL
         }
