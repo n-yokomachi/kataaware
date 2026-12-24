@@ -150,6 +150,7 @@ namespace HalfAware
         static GardenMemoryDirector garden;
         static ReunionDirector reunion;
         static VillageSights sights;
+        static EndingDirector ending;
         static SwingGate[] gates;
         static Interactable[] things;
         static string lastSub = "", lastPrompt = "", lastCenter = "", lastBeat = "";
@@ -173,6 +174,7 @@ namespace HalfAware
             garden = UnityEngine.Object.FindAnyObjectByType<GardenMemoryDirector>();
             reunion = UnityEngine.Object.FindAnyObjectByType<ReunionDirector>();
             sights = UnityEngine.Object.FindAnyObjectByType<VillageSights>();
+            ending = UnityEngine.Object.FindAnyObjectByType<EndingDirector>();
             gates = UnityEngine.Object.FindObjectsByType<SwingGate>(FindObjectsSortMode.None);
             things = UnityEngine.Object.FindObjectsByType<Interactable>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             tried.Clear();
@@ -218,8 +220,26 @@ namespace HalfAware
             return all;
         }
 
+        /// <summary>エンディングの曲が使えるようになった秒と、黒が明けた秒をログに出す。どちらも場面へ入ってからの秒</summary>
+        static void Overture()
+        {
+            foreach (var song in new[] { "songCar", "songOpen" })
+            {
+                if (tried.Contains(song)) continue;
+                var from = Get<AudioSource>(ending, song);
+                if (from == null || from.clip == null) { tried.Add(song); continue; }
+                if (from.clip.loadState == AudioDataLoadState.Unloaded || from.clip.loadState == AudioDataLoadState.Loading) continue;
+                tried.Add(song);
+                Log("曲の展開 " + song + " " + from.clip.loadState + " " + (Now - sceneAt).ToString("0.00") + "s");
+            }
+            if (tried.Contains("overture") || !Get<bool>(ending, "started")) return;
+            tried.Add("overture");
+            Log("明け " + (Now - sceneAt).ToString("0.00") + "s 曲を待った秒 " + Get<float>(ending, "waited").ToString("0.00"));
+        }
+
         static void Observe()
         {
+            if (ending != null) Overture();
             var s = Text(hud, "subtitleText", "subtitleOn");
             // 一覧の枠は字幕の帯とは別に出る
             if (s == "" && Get<bool>(hud, "listOn") && !GardenOn) s = "[表]" + Tags.Replace((flow != null ? flow.CurrentLine : null) ?? Listed(), "");

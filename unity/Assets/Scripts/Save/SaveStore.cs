@@ -228,6 +228,7 @@ namespace HalfAware
                 stage = stage,
                 scene = scene ?? string.Empty,
                 hour = hour ?? string.Empty,
+                diveFirst = DiveHandoff.First,
                 diveHops = DiveHandoff.Hops,
                 fromDive = DiveHandoff.FromDive,
                 diveMatches = DiveHandoff.Matches,
@@ -238,6 +239,7 @@ namespace HalfAware
         /// <summary>セーブの場面をまたぐ状態を、持ち越す所へ戻す。シーンを読む前に呼ぶ</summary>
         public static void Restore(SaveData data)
         {
+            DiveHandoff.First = data.diveFirst;
             DiveHandoff.Hops = data.diveHops;
             DiveHandoff.FromDive = data.fromDive;
             DiveHandoff.KeepMatches(data.diveMatches, data.diveMatchNames);

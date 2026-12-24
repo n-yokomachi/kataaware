@@ -161,6 +161,11 @@ namespace HalfAware
 
         DiveChain chain;
         DiveEntry entry;
+        /// <summary>行き止まりか。今の記憶から新しい人へ辿れず、`切断` もまだ押せない。記憶に入る時に決める</summary>
+        bool stranded;
+        /// <summary>行き止まりで開いた、場面 3 と同じ 6 行のリスト。開いていなければ null</summary>
+        Choice relist;
+        readonly ChoicePointer pointer = new ChoicePointer();
         /// <summary>環境音と耳鳴りと渡る音の音源。場面に一つずつ、初めて要る時に作る</summary>
         AudioSource ambience, ring, blip;
         Take take;
@@ -336,7 +341,7 @@ namespace HalfAware
             if (!resumed)
             {
                 Ready();
-                chain = new DiveChain(roster.Count, DiveIds.Listed, cutAfter, new System.Random());
+                chain = new DiveChain(roster.Count, DiveIds.Listed, cutAfter, new System.Random(), DiveHandoff.First);
                 path.Clear();
                 path.Add(chain.Current);
                 Shut();
@@ -373,6 +378,7 @@ namespace HalfAware
             if (daze != null) daze.Unfocus();
             if (player == null) return;
             Unattend();
+            CloseList();
             player.CanLook = true;
             // 借りた体の速さは場面の外へ持ち出さない
             player.SpeedScale = 1f;
@@ -423,6 +429,12 @@ namespace HalfAware
                 if (breaking < 0f) Leave(breakTo);
                 return;
             }
+            // 行き止まりで開いたリスト。相手を選ぶまで、ほかの操作を受けない
+            if (relist != null)
+            {
+                Relist(press);
+                return;
+            }
             // 記憶の頭の、名を呼ぶ声。目を声の主へ回し、E で送る
             if (leading)
             {
@@ -468,6 +480,7 @@ namespace HalfAware
             if (place != null) place.gameObject.SetActive(false);
 
             entry = roster[i];
+            stranded = chain != null && chain.Stranded(Links(roster));
             place = Where(entry.place);
             take = i < takes.Length && takes[i] != null ? takes[i].GetComponent<Take>() : null;
             if (take == null) { Debug.LogWarning("DiveDirector: 記憶 " + i + " が無い", this); return; }
@@ -1468,7 +1481,7 @@ namespace HalfAware
         /// **一度出た板は、中央から外れたくらいでは消さない。** 目の中央から外れて
         /// 半秒で消していた頃は、歩きながら人を画面の中央に留め続けられず、
         /// 近づくだけで消えていた（オーナーの差し戻し）。消えるのは、
-        /// その人が画面から外れたときと、別の人がもっと中央へ来たときの二つだけ
+        /// その人が画面からも目を留める角からも外れたとき（<see cref="Held"/>）と、別の人がもっと中央へ来たときの二つだけ
         /// </summary>
         void Watch(float dt)
         {
@@ -1620,24 +1633,37 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// その人がまだ画面に映っているか。一度出た板を消してよいかは、これだけで決める。
-        /// 端でふつりと消えないように、少し外へ出るまでは映っていることにする
+        /// 一度出た板と案内を残してよいか。消してよいかは、これだけで決める
         /// </summary>
         bool OnScreen(Transform who)
         {
             if (who == null || !who.gameObject.activeInHierarchy) return false;
             if (lens == null) return true;
-            Vector3 face, chest, hips;
-            Aims(who, out face, out chest, out hips);
-            return InView(face) || InView(chest) || InView(hips);
+            return Held(lens, player.Eye, who, edgeMargin, player.PitchDown, watchAngle);
         }
 
-        bool InView(Vector3 point)
+        /// <summary>
+        /// その人の板と案内を残してよいか。顔・胸・腰のどれかが画面に映っている間は残す。
+        /// 端でふつりと消えないように、画面の縁から margin だけ外へ出るまでは映っていることにする。
+        ///
+        /// **目を留めたことになる角（within）の内側にいる間も残す。** 手をつないだ子どもは主のすぐ脇に付くので、
+        /// いちばん下まで見下ろしても顔・胸・腰が画面の下へ外れる。拾う側（<see cref="Nearest"/>）は見下ろせる限り（down）で
+        /// 測った角で拾うので、映っているかだけで消すと、拾った次のフレームに消えて、`話す` が半秒ごとに 1 フレームしか出ない
+        /// </summary>
+        public static bool Held(Camera lens, Transform eye, Transform who, float margin, float down, float within)
+        {
+            Vector3 face, chest, hips;
+            Aims(who, out face, out chest, out hips);
+            if (InView(lens, face, margin) || InView(lens, chest, margin) || InView(lens, hips, margin)) return true;
+            return eye != null && Apart(eye, who, down) < within;
+        }
+
+        static bool InView(Camera lens, Vector3 point, float margin)
         {
             var at = lens.WorldToViewportPoint(point);
             if (at.z <= 0f) return false;
-            return at.x >= -edgeMargin && at.x <= 1f + edgeMargin
-                && at.y >= -edgeMargin && at.y <= 1f + edgeMargin;
+            return at.x >= -margin && at.x <= 1f + margin
+                && at.y >= -margin && at.y <= 1f + margin;
         }
 
         /// <summary>顔の真ん中。頭の骨（首の付け根寄りにある）からこれだけ上。m</summary>
@@ -1897,6 +1923,9 @@ namespace HalfAware
         /// <summary>もう頭を借りた人の板での言い方。同じ記憶が頭から流れると先に分かる</summary>
         const string AgainLabel = "この人の記憶へもう一度潜る";
 
+        /// <summary>行き止まりの時の板での言い方。E でリストが開く。場面 3 のモニターの対象の名と同じ言葉</summary>
+        public const string ListLabel = "リストを見る";
+
         /// <summary>次の会話の相手に目を留めたときの、案内の鍵の後ろに続く言い方</summary>
         const string TalkLabel = "話す";
 
@@ -1923,7 +1952,7 @@ namespace HalfAware
         void Guide()
         {
             if (hud == null || panel == null || chain == null) return;
-            var label = chain.Visited(Target(shown)) ? AgainLabel : DiveLabel;
+            var label = stranded ? ListLabel : chain.Visited(Target(shown)) ? AgainLabel : DiveLabel;
             if (!chain.CanCut) { hud.SetPrompt(HudView.Prompt(label)); return; }
             var dive = (panel.Index == 0 ? Choice.Cursor : Blank) + label;
             var cut = (panel.Index == 1 ? Choice.Cursor : Blank) + HoloPanel.Cut;
@@ -1991,10 +2020,106 @@ namespace HalfAware
             }
             if (!press) return;
             if (panel.Index == 1 && chain.CanCut) { Cut(); return; }
+            if (stranded) { OpenList(); return; }
             var target = Target(shown);
             if (target < 0) return;
             if (match.Running) Break(target);
             else Leave(target);
+        }
+
+        // ---- 行き止まりのリスト ------------------------------------------------
+
+        /// <summary>記憶ごとの、見える人の飛び先。一覧の並びのまま</summary>
+        public static int[][] Links(DiveRoster roster)
+        {
+            var all = new int[roster != null ? roster.Count : 0][];
+            for (var i = 0; i < all.Length; i++)
+            {
+                var seen = roster[i].seen;
+                all[i] = new int[seen != null ? seen.Length : 0];
+                for (var k = 0; k < all[i].Length; k++) all[i][k] = seen[k].target;
+            }
+            return all;
+        }
+
+        /// <summary>
+        /// 行き止まりで開くリストの行。場面 3 のモニターの列（<see cref="DiveIds.Listed"/>）と同じ 6 人で、右上の行と同じ字。
+        /// もう頭を借りた人の行には印（<see cref="DivePeople.Been"/>）を付ける。その人の記憶を通って先へ行けるので、印の付いた行も選べる
+        /// </summary>
+        public static string[] ListRows(DiveRoster roster, DiveChain chain)
+        {
+            var rows = new string[DiveIds.Listed.Length];
+            for (var i = 0; i < rows.Length; i++)
+            {
+                var at = DiveIds.Listed[i];
+                rows[i] = chain != null && chain.Visited(at) ? Marked(roster[at].row) : roster[at].row;
+            }
+            return rows;
+        }
+
+        /// <summary>
+        /// 行き止まりのリストを開いた時に選んでおく行。まだ頭を借りていない人のうち一番上。全員借りていれば一番上。
+        /// E を続けて押しただけで、もう潜った人の記憶へ戻らない
+        /// </summary>
+        public static int FirstNew(DiveChain chain)
+        {
+            for (var i = 0; i < DiveIds.Listed.Length; i++)
+                if (chain == null || !chain.Visited(DiveIds.Listed[i])) return i;
+            return 0;
+        }
+
+        /// <summary>リストの行に、もう頭を借りた印を付ける。印の字と大きさは右上の行（<see cref="DivePeople"/>）と同じ</summary>
+        public static string Marked(string row)
+        {
+            return row + "　" + DivePeople.BeenSize + DivePeople.Been + DivePeople.BeenEnd;
+        }
+
+        /// <summary>
+        /// 行き止まりの板で E を押した所。場面 3 の「潜る」と同じ問いを出す。初めに選んでおくのは、まだ潜っていない一番上の行（<see cref="FirstNew"/>）。板と案内は伏せる。
+        /// 出している間はカーソルを出して、見回しと歩きを止める（<see cref="PlayerController.Pointing"/>）
+        /// </summary>
+        void OpenList()
+        {
+            relist = Choice.Rows(HoloPanel.Dive, ListRows(roster, chain));
+            relist.Hover(FirstNew(chain));
+            relist.Hold(player.ChoiceRowStep);
+            pointer.Reset();
+            if (panel != null) panel.Hide();
+            if (hud != null)
+            {
+                hud.SetPrompt(null);
+                hud.SetChoice(relist);
+            }
+            player.Pointing = true;
+        }
+
+        /// <summary>
+        /// リストを出している間。選び方は場面 3 と同じ（<see cref="SceneFlow"/>）。前後の入力か上下の矢印かホイールで行を選び、E で決めてその人の記憶へ渡る。
+        /// マウスでは行に入ると選び、行の上で押して離すと決める
+        /// </summary>
+        void Relist(bool press)
+        {
+            relist.Tilt(player.ChoiceRowStep);
+            if (hud != null)
+            {
+                if (pointer.Drive(relist, hud.ChoiceAt(player.Pointer), player.PointerPressed, player.PointerReleased)) press = true;
+                hud.SetChoice(relist);
+            }
+            if (!press) return;
+            var target = DiveIds.Listed[relist.Index];
+            ConsoleLog.Picked(relist.Question, roster[target].row);
+            CloseList();
+            if (match.Running) Break(target);
+            else Leave(target);
+        }
+
+        void CloseList()
+        {
+            if (relist == null) return;
+            relist = null;
+            pointer.Reset();
+            if (hud != null) hud.SetChoice(null);
+            if (player != null) player.Pointing = false;
         }
 
         /// <summary>一覧の target 番の人へ渡って、その記憶を頭から流す</summary>
@@ -2180,13 +2305,13 @@ namespace HalfAware
         public System.Collections.Generic.IReadOnlyList<int> Path { get { return path; } }
 
         /// <summary>
-        /// 道筋 trail を頭から辿り直した渡り歩き。先頭は最初の一人（列の一番上なので読まない）、二つ目から板で渡った先。
+        /// 道筋 trail を頭から辿り直した渡り歩き。先頭は最初の一人（場面 3 のリストで選んだ相手）、二つ目から板で渡った先。
         /// 同じ人へ戻っても人数は増えないので、`切断` の大きさも目の疲れも、渡った時と同じになる。
         /// into があれば、辿り直した順をそこへ書く
         /// </summary>
         public static DiveChain Retrace(int count, int threshold, int[] trail, System.Collections.Generic.List<int> into)
         {
-            var c = new DiveChain(count, DiveIds.Listed, threshold, new System.Random());
+            var c = new DiveChain(count, DiveIds.Listed, threshold, new System.Random(), trail != null && trail.Length > 0 ? trail[0] : -1);
             if (into != null)
             {
                 into.Clear();

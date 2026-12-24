@@ -1,0 +1,63 @@
+using UnityEngine;
+
+namespace HalfAware
+{
+    /// <summary>
+    /// 物を両手で運ぶ人の歩き。両手を物に付けたまま普段の歩幅で歩くと、腕の振りの代わりに肩の線が左右へ大きく回り、
+    /// 物と体が別々に動いて見える。肩の線の回りを弱め、歩幅を詰める
+    /// </summary>
+    public sealed partial class PersonMotion
+    {
+        /// <summary>肩の線の回りのうち、1 の時に残す割合と、歩幅の度合いの上限</summary>
+        public const float SteadyTurn = 0.2f, SteadyReach = 0.5f;
+        /// <summary>歩きへ入る・歩きから戻る時に、抑え方を替えきるまでのこま</summary>
+        const int SteadyTicks = 3;
+
+        /// <summary>
+        /// 物を両手で運ぶ間の歩きの抑え方。0 で普段の歩き、1 で肩の線の回りを <see cref="SteadyTurn"/> まで弱め、
+        /// 歩幅を <see cref="SteadyReach"/> までに詰める。進む速さは根が決めるので変わらず、歩数で合わせる
+        /// </summary>
+        public float Steady { get; set; }
+
+        float steadied;
+        Transform chest, shoulderLeft, shoulderRight;
+
+        float SteadyMost(float reach)
+        {
+            return Mathf.Min(reach, Mathf.Lerp(1f, SteadyReach, Mathf.Clamp01(Steady)));
+        }
+
+        /// <summary>体の向きを変えずに、上体を左右へひねる角。度。右が正。手を引きながら振り返る人のため（<see cref="HandInHand"/>）</summary>
+        public float LookBack { get; set; }
+        /// <summary>1こまでひねる上限。度</summary>
+        const float TwistPerTick = 7f;
+        float twisted;
+
+        void Twisting()
+        {
+            twisted = Mathf.MoveTowards(twisted, LookBack, turnTicks * TwistPerTick);
+            if (Mathf.Abs(twisted) > 1e-3f) Tilt(talkSpine, twisted, Vector3.up);
+        }
+
+        /// <summary>歩いている間だけ、肩の線の回りを胸で戻す。腕と頭は胸に付いて動く</summary>
+        void Steadying()
+        {
+            var goal = gait == Gait.Walk && act == null ? Mathf.Clamp01(Steady) : 0f;
+            steadied = Mathf.MoveTowards(steadied, goal, turnTicks / (float)SteadyTicks);
+            if (steadied <= 0f || body == null || animator == null) return;
+            if (chest == null)
+            {
+                chest = animator.GetBoneTransform(HumanBodyBones.Chest) ?? animator.GetBoneTransform(HumanBodyBones.Spine);
+                shoulderLeft = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+                shoulderRight = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            }
+            if (chest == null || shoulderLeft == null || shoulderRight == null) return;
+            var line = body.InverseTransformVector(shoulderRight.position - shoulderLeft.position);
+            // 体の左右を裏返した模型では、ボーンの左右も逆になる
+            if (line.x < 0f) line = -line;
+            var yaw = Mathf.Atan2(-line.z, line.x) * Mathf.Rad2Deg;
+            if (body.lossyScale.x < 0f) yaw = -yaw;
+            chest.rotation = Quaternion.AngleAxis(-yaw * (1f - SteadyTurn) * steadied, Vector3.up) * chest.rotation;
+        }
+    }
+}

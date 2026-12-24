@@ -148,6 +148,118 @@ namespace HalfAware.Tests
                 "0 番から " + last + " まで " + shortest + " 人で着いてしまう。切断が押せるのは " + CutAfter + " 人から");
         }
 
+        /// <summary>
+        /// 場面 3 のリストの first 番の行から始めて、新しい人を選び続ける歩き方。
+        /// 見える人から新しい人へ辿れる間は、いちばん近い新しい人の方へ板で渡る。
+        /// 行き止まり（<see cref="DiveChain.Stranded"/>）ではリストを開き、まだ潜っていない行のうち一番上を選ぶ。
+        /// 全部潜っていたら一番上の行を選ぶ。返すのは行き止まりでリストを開いた回数。steps 回で切断が押せなければ -1
+        /// </summary>
+        static int Walk(DiveRoster roster, int first, int steps, out DiveChain chain)
+        {
+            var links = DiveDirector.Links(roster);
+            chain = new DiveChain(roster.Count, DiveIds.Listed, CutAfter, new System.Random(1), first);
+            var lists = 0;
+            for (var n = 0; n < steps && !chain.CanCut; n++)
+            {
+                if (chain.Stranded(links))
+                {
+                    lists++;
+                    var pick = DiveIds.Listed[0];
+                    foreach (var at in DiveIds.Listed)
+                        if (!chain.Visited(at)) { pick = at; break; }
+                    chain.Hop(pick);
+                    continue;
+                }
+                chain.Hop(Toward(roster, chain));
+            }
+            return chain.CanCut ? lists : -1;
+        }
+
+        /// <summary>今の記憶に見える人のうち、いちばん近い新しい人へ続く人。行き止まりでない時にだけ呼ぶ</summary>
+        static int Toward(DiveRoster roster, DiveChain chain)
+        {
+            var best = -1;
+            var least = int.MaxValue;
+            foreach (var who in roster[chain.Current].seen)
+            {
+                if (who.target < 0 || who.target >= roster.Count) continue;
+                foreach (var far in Reach(roster, who.target))
+                {
+                    if (chain.Visited(far.Key) || far.Value >= least) continue;
+                    least = far.Value;
+                    best = who.target;
+                }
+            }
+            Assert.That(best, Is.GreaterThanOrEqualTo(0), chain.Current + " 番から新しい人へ辿れない");
+            return best;
+        }
+
+        // 場面 3 のリストの 6 人のどこから始めても、切断が押せる所まで行ける。
+        // 見える人を辿るだけで足りない人から始めた時は、行き止まりでリストを開いて選び直す
+        [Test]
+        public void FromAnyoneOnTheListTheCutComesWithinReach()
+        {
+            var roster = Load();
+            foreach (var first in DiveIds.Listed)
+            {
+                DiveChain chain;
+                var lists = Walk(roster, first, roster.Count * 4, out chain);
+                Assert.That(lists, Is.GreaterThanOrEqualTo(0),
+                    first + " 番から始めると、切断が押せる " + CutAfter + " 人へ届かない（" + chain.Hops + " 人で止まる）");
+            }
+        }
+
+        // 一番上のメイから始めた時は、リストを開かずに切断まで行ける。行き止まりの形は前と同じ遊びを変えない
+        [Test]
+        public void FromTheTopOfTheListTheListNeverOpens()
+        {
+            var roster = Load();
+            DiveChain chain;
+            Assert.AreEqual(0, Walk(roster, DiveIds.Listed[0], roster.Count * 4, out chain));
+        }
+
+        // 最後の場所（教室）のリーから始めると、見える人だけでは切断の人数に届かない。リストを開く所が必ず来る
+        [Test]
+        public void FromTheLastPlaceTheListOpensBeforeTheCut()
+        {
+            var roster = Load();
+            var last = DiveIds.Listed[DiveIds.Listed.Length - 1];
+            Assert.That(Reach(roster, last).Count - 1, Is.LessThan(CutAfter), "教室から見える人だけで切断へ届くなら、この試験は要らない");
+            DiveChain chain;
+            Assert.That(Walk(roster, last, roster.Count * 4, out chain), Is.GreaterThan(0));
+        }
+
+        // 行き止まりのリストは場面 3 のモニターと同じ 6 行。もう潜った人の行にだけ印が付く
+        [Test]
+        public void TheListAtADeadEndMarksWhereSheHasBeen()
+        {
+            var roster = Load();
+            var chain = new DiveChain(roster.Count, DiveIds.Listed, CutAfter, new System.Random(1), DiveIds.Listed[5]);
+            chain.Hop(DiveIds.Listed[3]);
+            var rows = DiveDirector.ListRows(roster, chain);
+            Assert.AreEqual(DiveIds.Listed.Length, rows.Length);
+            StringAssert.EndsWith(DivePeople.Been + DivePeople.BeenEnd, rows[5], "印は右上の行と同じ字");
+            for (var i = 0; i < rows.Length; i++)
+            {
+                var row = roster[DiveIds.Listed[i]].row;
+                if (i == 3 || i == 5) Assert.AreEqual(DiveDirector.Marked(row), rows[i]);
+                else Assert.AreEqual(row, rows[i]);
+            }
+        }
+
+        // 行き止まりのリストは、まだ潜っていない一番上の行を選んだ形で開く。E を続けて押しても、もう潜った人へ戻らない
+        [Test]
+        public void TheListOpensOnTheFirstRowSheHasNotBeenTo()
+        {
+            var chain = new DiveChain(16, DiveIds.Listed, CutAfter, new System.Random(1), DiveIds.Listed[5]);
+            Assert.AreEqual(0, DiveDirector.FirstNew(chain), "リーから始めた時は一番上のメイ");
+            chain.Hop(DiveIds.Listed[0]);
+            chain.Hop(DiveIds.Listed[1]);
+            Assert.AreEqual(2, DiveDirector.FirstNew(chain), "メイとハンナへ潜った後はアルベルト");
+            foreach (var at in DiveIds.Listed) chain.Hop(at);
+            Assert.AreEqual(0, DiveDirector.FirstNew(chain), "全員へ潜った後は一番上");
+        }
+
         // 場所は一方向に渡る。後の場所から前の場所へ戻る道は無い
         // （「つまりプリヤからハンナへのルートは不要」）
         [Test]

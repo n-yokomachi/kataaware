@@ -7,7 +7,8 @@ namespace HalfAware
     /// 選ぶ物を横に並べた問い。文を読み終えた後に出し、既定の はい / いいえ では「はい」で先へ進める。
     /// 「いいえ」なら何も起きず、対象はもう一度選べるまま残る。
     ///
-    /// 選ぶ物はいくつでも持てる（今の呼び手は二択だけ）。並びの左から 0, 1, 2…。
+    /// 選ぶ物はいくつでも持てる。並びの左から 0, 1, 2…。
+    /// 行を縦に並べた問い（<see cref="Rows"/>）は上から 0, 1, 2… で、どの行を選んでも先へ進める。場面 3 で潜る相手をリストから選ぶ所が使う。
     /// 見せ方は <see cref="ChoiceView"/>、マウスの出入りは <see cref="ChoicePointer"/>
     /// </summary>
     public sealed class Choice
@@ -21,7 +22,7 @@ namespace HalfAware
         static readonly string[] YesNo = { Yes, No };
 
         readonly string[] options;
-        /// <summary>前のフレームの左右の倒れ具合。倒した瞬間だけ動かすのに使う</summary>
+        /// <summary>前のフレームの倒れ具合。倒した瞬間だけ動かすのに使う</summary>
         int held;
 
         public string Question { get; private set; }
@@ -37,8 +38,11 @@ namespace HalfAware
         /// <summary>選んでいる物の文字</summary>
         public string Label { get { return options[Index]; } }
 
-        /// <summary>左端（既定の二択では「はい」）を選んでいるか</summary>
-        public bool Accepted { get { return Index == 0; } }
+        /// <summary>行を縦に並べた問いか。左右の代わりに上下で選ぶ</summary>
+        public bool Stacked { get; private set; }
+
+        /// <summary>先へ進める物を選んでいるか。横に並べた問いでは左端（既定の二択では「はい」）だけ。縦に並べた問いではどの行でも進める</summary>
+        public bool Accepted { get { return Stacked || Index == 0; } }
 
         /// <summary>はい / いいえ の二択</summary>
         public Choice(string question) : this(question, YesNo)
@@ -55,19 +59,36 @@ namespace HalfAware
             Index = 0;
         }
 
-        /// <summary>左右の入力。-1 で左へ、+1 で右へ。両端で止まる</summary>
+        /// <summary>行を縦に並べた問い。一番上を選んだ状態で始まる。どの行を選んでも先へ進める。行が無ければ はい / いいえ の二択になる</summary>
+        public static Choice Rows(string question, IReadOnlyList<string> rows)
+        {
+            var c = new Choice(question, rows);
+            c.Stacked = rows != null && rows.Count > 0;
+            return c;
+        }
+
+        /// <summary>左右（縦に並べた問いでは上下）の入力。-1 で左か上へ、+1 で右か下へ。両端で止まる</summary>
         public void Move(int step)
         {
             Index = Mathf.Clamp(Index + step, 0, options.Length - 1);
         }
 
         /// <summary>
-        /// 左右の倒れ具合（<see cref="PlayerController.ChoiceStep"/>）を毎フレーム渡す。
+        /// 左右の倒れ具合（<see cref="PlayerController.ChoiceStep"/>）を毎フレーム渡す。縦に並べた問いには上下の倒れ具合（<see cref="PlayerController.ChoiceRowStep"/>）を渡す。
         /// 倒した瞬間にだけ一つ動かす。倒したままでは流れない
         /// </summary>
         public void Tilt(int step)
         {
             if (step != 0 && step != held) Move(step);
+            held = step;
+        }
+
+        /// <summary>
+        /// 出した時にもう倒してあった向きを渡す。その向きは倒し直すまで数えない。
+        /// 後ろへ歩きながら問いを開いても、一番上の行が選ばれたまま始まる
+        /// </summary>
+        public void Hold(int step)
+        {
             held = step;
         }
 

@@ -1,7 +1,7 @@
 namespace HalfAware
 {
     /// <summary>
-    /// 場面 4 から後の場面へ渡す値。
+    /// 場面 4 から後の場面へ渡す値と、場面 3 から場面 4 へ渡す最初に潜る相手（<see cref="First"/>）。
     ///
     /// シーンを読み込み直すと場面 4 のものは何も残らないので、
     /// 渡った人数と照合の結果を静的に持ち越す。場面 5 は渡った人数で眩暈の濃さを決める。
@@ -16,6 +16,12 @@ namespace HalfAware
 
         /// <summary>場面 4 から切断して来たか</summary>
         public static bool FromDive;
+
+        /// <summary>
+        /// 場面 3 のリストで選んだ、最初に潜る相手。記憶の一覧での番号。0 は列の一番上（メイ）で、選んでいない時も 0。
+        /// 場面 4 を読み込み直しても同じ相手から始まるようにセーブにも入れる
+        /// </summary>
+        public static int First;
 
         /// <summary>
         /// 直前まで右上に出ていた記憶の主の行。場面4の切断と場面6の途切れが入れる。場面5と場面7が<see cref="TakeRow"/>で読む。
@@ -59,6 +65,7 @@ namespace HalfAware
         {
             Hops = 0;
             FromDive = false;
+            First = 0;
             KeepMatches(0, null);
             KeepRow(null, 0f);
         }
