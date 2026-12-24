@@ -65,6 +65,40 @@ namespace HalfAware
         /// </summary>
         public float Past { get { return Mathf.Clamp01((float)(Hops - threshold) / threshold); } }
 
+        /// <summary>
+        /// from 番の記憶から、まだ頭を借りていない人へ辿り着けるか。links[i] は i 番の記憶に見える人の飛び先。
+        /// もう頭を借りた人の記憶を通った先も数える
+        /// </summary>
+        public static bool ReachesNew(int from, int[][] links, ICollection<int> visited)
+        {
+            if (links == null) return true;
+            var seen = new HashSet<int> { from };
+            var next = new Queue<int>();
+            next.Enqueue(from);
+            while (next.Count > 0)
+            {
+                var at = next.Dequeue();
+                if (at < 0 || at >= links.Length || links[at] == null) continue;
+                foreach (var to in links[at])
+                {
+                    if (to < 0 || to >= links.Length || !seen.Add(to)) continue;
+                    if (!visited.Contains(to)) return true;
+                    next.Enqueue(to);
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// 行き止まりか。`切断` がまだ押せず、今の記憶から新しい人へ辿り着けない。
+        /// 場面 3 のリストで台所や教室の人を選んで始めると、見える人を辿るだけでは `切断` の人数に届かない。
+        /// この時は場面 3 と同じリストを開いて選び直す（DiveDirector）。links が無ければ行き止まりにしない
+        /// </summary>
+        public bool Stranded(int[][] links)
+        {
+            return !CanCut && !ReachesNew(Current, links, visited);
+        }
+
         /// <summary>板で選んだ先へ</summary>
         public void Hop(int target)
         {

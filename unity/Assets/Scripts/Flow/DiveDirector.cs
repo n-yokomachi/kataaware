@@ -161,6 +161,15 @@ namespace HalfAware
 
         DiveChain chain;
         DiveEntry entry;
+        /// <summary>記憶ごとの、見える人の飛び先。行き止まり（<see cref="DiveChain.Stranded"/>）を見るのに使う。初めて使う時に一覧から作る</summary>
+        int[][] links;
+        /// <summary>行き止まりか。今の記憶から新しい人へ辿れず、`切断` もまだ押せない。記憶に入る時に決める</summary>
+        bool stranded;
+        /// <summary>行き止まりで開いた、場面 3 と同じ 6 行のリスト。開いていなければ null</summary>
+        Choice relist;
+        /// <summary>リストを開いたフレームか。開いた E やクリックでそのまま決めない</summary>
+        bool relistOpened;
+        readonly ChoicePointer pointer = new ChoicePointer();
         /// <summary>環境音と耳鳴りと渡る音の音源。場面に一つずつ、初めて要る時に作る</summary>
         AudioSource ambience, ring, blip;
         Take take;
@@ -373,6 +382,7 @@ namespace HalfAware
             if (daze != null) daze.Unfocus();
             if (player == null) return;
             Unattend();
+            CloseList();
             player.CanLook = true;
             // 借りた体の速さは場面の外へ持ち出さない
             player.SpeedScale = 1f;
@@ -423,6 +433,12 @@ namespace HalfAware
                 if (breaking < 0f) Leave(breakTo);
                 return;
             }
+            // 行き止まりで開いたリスト。相手を選ぶまで、ほかの操作を受けない
+            if (relist != null)
+            {
+                Relist(press);
+                return;
+            }
             // 記憶の頭の、名を呼ぶ声。目を声の主へ回し、E で送る
             if (leading)
             {
@@ -468,6 +484,8 @@ namespace HalfAware
             if (place != null) place.gameObject.SetActive(false);
 
             entry = roster[i];
+            if (links == null) links = Links(roster);
+            stranded = chain != null && chain.Stranded(links);
             place = Where(entry.place);
             take = i < takes.Length && takes[i] != null ? takes[i].GetComponent<Take>() : null;
             if (take == null) { Debug.LogWarning("DiveDirector: 記憶 " + i + " が無い", this); return; }
@@ -1897,6 +1915,9 @@ namespace HalfAware
         /// <summary>もう頭を借りた人の板での言い方。同じ記憶が頭から流れると先に分かる</summary>
         const string AgainLabel = "この人の記憶へもう一度潜る";
 
+        /// <summary>行き止まりの時の板での言い方。E でリストが開く。場面 3 のモニターの対象の名と同じ言葉</summary>
+        public const string ListLabel = "リストを見る";
+
         /// <summary>次の会話の相手に目を留めたときの、案内の鍵の後ろに続く言い方</summary>
         const string TalkLabel = "話す";
 
@@ -1923,7 +1944,7 @@ namespace HalfAware
         void Guide()
         {
             if (hud == null || panel == null || chain == null) return;
-            var label = chain.Visited(Target(shown)) ? AgainLabel : DiveLabel;
+            var label = stranded ? ListLabel : chain.Visited(Target(shown)) ? AgainLabel : DiveLabel;
             if (!chain.CanCut) { hud.SetPrompt(HudView.Prompt(label)); return; }
             var dive = (panel.Index == 0 ? Choice.Cursor : Blank) + label;
             var cut = (panel.Index == 1 ? Choice.Cursor : Blank) + HoloPanel.Cut;
@@ -1991,10 +2012,92 @@ namespace HalfAware
             }
             if (!press) return;
             if (panel.Index == 1 && chain.CanCut) { Cut(); return; }
+            if (stranded) { OpenList(); return; }
             var target = Target(shown);
             if (target < 0) return;
             if (match.Running) Break(target);
             else Leave(target);
+        }
+
+        // ---- 行き止まりのリスト ------------------------------------------------
+
+        /// <summary>記憶ごとの、見える人の飛び先。一覧の並びのまま</summary>
+        public static int[][] Links(DiveRoster roster)
+        {
+            var all = new int[roster != null ? roster.Count : 0][];
+            for (var i = 0; i < all.Length; i++)
+            {
+                var seen = roster[i].seen;
+                all[i] = new int[seen != null ? seen.Length : 0];
+                for (var k = 0; k < all[i].Length; k++) all[i][k] = seen[k].target;
+            }
+            return all;
+        }
+
+        /// <summary>
+        /// 行き止まりで開くリストの行。場面 3 のモニターの列（<see cref="DiveIds.Listed"/>）と同じ 6 人で、右上の行と同じ字。
+        /// もう頭を借りた人の行には印（<see cref="DivePeople.Been"/>）を付ける。その人の記憶を通って先へ行けるので、印の付いた行も選べる
+        /// </summary>
+        public static string[] ListRows(DiveRoster roster, DiveChain chain)
+        {
+            var rows = new string[DiveIds.Listed.Length];
+            for (var i = 0; i < rows.Length; i++)
+            {
+                var at = DiveIds.Listed[i];
+                rows[i] = roster[at].row + (chain != null && chain.Visited(at) ? "　" + DivePeople.Been : "");
+            }
+            return rows;
+        }
+
+        /// <summary>
+        /// 行き止まりの板で E を押した所。場面 3 の「潜る」と同じ問いを出す。板と案内は伏せる。
+        /// 出している間はカーソルを出して、見回しと歩きを止める（<see cref="PlayerController.Pointing"/>）
+        /// </summary>
+        void OpenList()
+        {
+            relist = Choice.Rows(HoloPanel.Dive, ListRows(roster, chain));
+            relistOpened = true;
+            pointer.Reset();
+            if (panel != null) panel.Hide();
+            if (hud != null)
+            {
+                hud.SetPrompt(null);
+                hud.SetChoice(relist);
+            }
+            player.Pointing = true;
+        }
+
+        /// <summary>
+        /// リストを出している間。前後の入力か上下の矢印かホイールで行を選び、E で決めてその人の記憶へ渡る。
+        /// マウスでは場面 3 と同じく、行に入ると選び、行の上で押して離すと決める。開いたフレームのマウスは見ない
+        /// </summary>
+        void Relist(bool press)
+        {
+            relist.Tilt(player.ChoiceRowStep != 0 ? player.ChoiceRowStep : -player.LogStep);
+            if (relistOpened) relistOpened = false;
+            else if (hud != null) pointer.Step(hud.ChoiceAt(player.Pointer), player.PointerPressed, player.PointerReleased);
+            if (pointer.Entered >= 0) relist.Hover(pointer.Entered);
+            if (pointer.Picked >= 0)
+            {
+                relist.Hover(pointer.Picked);
+                press = true;
+            }
+            if (hud != null) hud.SetChoice(relist);
+            if (!press) return;
+            var target = DiveIds.Listed[relist.Index];
+            ConsoleLog.Picked(relist.Question, roster[target].row);
+            CloseList();
+            if (match.Running) Break(target);
+            else Leave(target);
+        }
+
+        void CloseList()
+        {
+            if (relist == null) return;
+            relist = null;
+            pointer.Reset();
+            if (hud != null) hud.SetChoice(null);
+            if (player != null) player.Pointing = false;
         }
 
         /// <summary>一覧の target 番の人へ渡って、その記憶を頭から流す</summary>
