@@ -32,6 +32,44 @@ namespace HalfAware.EditorTools
         /// <summary>歩き出す・止まる・その場で回る所を、足を留める前と後で真横から撮る。足元の寄りも撮る</summary>
         public static void Feet() { Run(ShootFeet); }
 
+        /// <summary>
+        /// 開いたシーンの人の歩きと走りを、組み立ての道具が今選ぶ動きへ替えて歩幅を測り直す（-regait）。
+        /// シーンを組み直さずに、替えた後の動きを撮って測る
+        /// </summary>
+        static void Regait(Transform[] takes)
+        {
+            foreach (var take in takes)
+            {
+                take.gameObject.SetActive(true);
+                foreach (var who in take.GetComponentsInChildren<PersonMotion>(true))
+                {
+                    if (Of(who, "walk") == null) continue;
+                    for (var t = who.transform; t != take; t = t.parent) t.gameObject.SetActive(true);
+                    var an = (Animator)Of(who, "animator");
+                    // 子どもだけが頭の骨を 1.2 倍より大きくしている
+                    var clips = BuildDive.FigureClips(((AnimationClip)Of(who, "idle")).name.StartsWith("Female", StringComparison.Ordinal), an.GetBoneTransform(HumanBodyBones.Head).localScale.x > 1.2f);
+                    Put(who, "walk", clips[1]);
+                    Put(who, "run", clips[2]);
+                    // 歩幅は、据えた形と座面を外した立ち姿で測る（組み立てと同じ）
+                    object held = Of(who, "held"), stance = Of(who, "stance");
+                    Put(who, "held", new Transform[0]);
+                    Put(who, "stance", false);
+                    var toes = new[] { an.GetBoneTransform(HumanBodyBones.LeftToes), an.GetBoneTransform(HumanBodyBones.RightToes) };
+                    var body = (Transform)Of(who, "body");
+                    var strides = new float[PersonMotion.Reaches.Length];
+                    for (var i = 0; i < strides.Length; i++)
+                        strides[i] = BuildDive.FigureStride(who.transform, body.gameObject, who, clips[0], clips[1], PersonMotion.Reaches[i], toes);
+                    var ran = BuildDive.FigureStride(who.transform, body.gameObject, who, clips[0], clips[2], 1f, toes, true);
+                    Put(who, "strides", strides);
+                    Put(who, "runStride", ran);
+                    Put(who, "held", held);
+                    Put(who, "stance", stance);
+                    log.AppendFormat(CultureInfo.InvariantCulture, "{0}/{1}\t{2}\t歩き {3:0.000} m {4:0.00} m/s\t走り {5:0.000} m {6:0.00} m/s\n", take.name, who.name, clips[1].name, strides[strides.Length - 1], who.Natural, ran, ran / clips[2].length);
+                }
+                take.gameObject.SetActive(false);
+            }
+        }
+
         /// <summary>揺れの大きさ（-life）。渡さなければ組み立てた値のまま</summary>
         static void Enliven(PersonMotion who)
         {

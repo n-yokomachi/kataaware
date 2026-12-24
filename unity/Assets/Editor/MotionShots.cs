@@ -91,7 +91,9 @@ namespace HalfAware.EditorTools
         static DiveDirector OpenDive()
         {
             EditorSceneManager.OpenScene((string)People("DiveScene"), OpenSceneMode.Single);
-            return Object.FindFirstObjectByType<DiveDirector>();
+            var d = Object.FindFirstObjectByType<DiveDirector>();
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-regait") >= 0) Regait((Transform[])Of(d, "takes"));
+            return d;
         }
 
         // ---- ボーンの表 ---------------------------------------------------------------
