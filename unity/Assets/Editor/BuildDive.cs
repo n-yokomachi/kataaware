@@ -1091,12 +1091,16 @@ namespace HalfAware.EditorTools
         /// <summary>
         /// 人が手に持つ物のマテリアル。人と同じシェーダー（<see cref="PersonMaterial"/>）で光を受ける。
         /// URP の Lit のままだと、日に背を向けた面に届くのが環境光だけになる。人の服は日の光を陰にも残すので、
-        /// 白いズボンの横に提げた生成りの紙袋が、焦げ茶の箱に見えた
+        /// 白いズボンの横に提げた生成りの紙袋が、焦げ茶の箱に見えた。
+        /// 提げた物は持つ人の体の影に入るので、地の色をさらに <see cref="InHandGlow"/> だけ自分で光らせて、影の中でも何の色か読めるようにする
         /// </summary>
         static readonly HashSet<string> InHand = new HashSet<string>
         {
             "FeedPaper", "Paper", "Bottle", "Bag", "Stone", "Book", "Newsprint", "Plate"
         };
+
+        /// <summary>手に持つ物が自分で光る強さ。地の色に掛ける。公園の人の影の中で、生成りの紙がズボンと同じ明るさになる値</summary>
+        const float InHandGlow = 0.2f;
 
         /// <summary>
         /// 素材ごとのマテリアル。組み直すたびに色と艶を結び直すので、
@@ -1115,7 +1119,13 @@ namespace HalfAware.EditorTools
             Color col;
             float smooth;
             Tone(name, out col, out smooth);
-            if (InHand.Contains(name)) PersonMaterial.Put(m, true);
+            if (InHand.Contains(name))
+            {
+                PersonMaterial.Put(m, true);
+                m.EnableKeyword("_EMISSION");
+                // [HDR] の色はリニアのまま渡る
+                m.SetColor("_EmissionColor", col.linear * InHandGlow);
+            }
             Clad(m, name, col);
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smooth);
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", name == "Rail" ? 0.6f : 0f);
