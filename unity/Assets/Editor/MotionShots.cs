@@ -63,9 +63,14 @@ namespace HalfAware.EditorTools
             }
         }
 
+        /// <summary>一度の起動で何組も撮る時に、組ごとに渡す引数。null なら起動の引数を読む</summary>
+        internal static string[] Given;
+
+        static string[] Told { get { return Given ?? Environment.GetCommandLineArgs(); } }
+
         static string Arg(string name, string none)
         {
-            var a = Environment.GetCommandLineArgs();
+            var a = Told;
             var i = Array.IndexOf(a, name);
             return i >= 0 && i + 1 < a.Length ? a[i + 1] : none;
         }
@@ -92,7 +97,7 @@ namespace HalfAware.EditorTools
         {
             EditorSceneManager.OpenScene((string)People("DiveScene"), OpenSceneMode.Single);
             var d = Object.FindFirstObjectByType<DiveDirector>();
-            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-regait") >= 0) Regait((Transform[])Of(d, "takes"));
+            if (Array.IndexOf(Told, "-regait") >= 0) Regait((Transform[])Of(d, "takes"));
             return d;
         }
 
@@ -520,7 +525,7 @@ namespace HalfAware.EditorTools
                 // 記憶の頭の声はもう頼まれているので、流し直した後に渡し直す
                 var said = Of(m, "talkAsked");
                 Enliven(m);
-                Loosen(m, Array.IndexOf(Environment.GetCommandLineArgs(), "-loose") < 0);
+                Loosen(m, Array.IndexOf(Told, "-loose") < 0);
                 m.Restart();
                 m.Late();
                 Put(m, "talkAsked", said);
