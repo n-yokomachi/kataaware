@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace HalfAware.Tests
 {
-    /// <summary>場面8の手動で運転する帯で、車が左右へ動いた量と向きの分だけ道と沿道と対向車の入れ物が逆へ動く</summary>
+    /// <summary>場面8の手動で運転する帯で、車が左右へ動いた量と向きと傾きの分だけ道と沿道と対向車の入れ物が逆へ動く</summary>
     public class DriveWorldVeerTests
     {
         GameObject root;
@@ -93,14 +93,44 @@ namespace HalfAware.Tests
         }
 
         [Test]
+        public void LeaningRightLiftsTheRightSideOfTheRoad()
+        {
+            world.Place();
+            world.Roll = 2f;
+            world.Place();
+            // 車の右10 mの道の上の点は上がり、左10 mの点は下がる。車の前後の軸の上の点は動かない
+            Assert.Greater(road.TransformPoint(new Vector3(10f, 0f, 30f)).y, 0.3f);
+            Assert.Less(road.TransformPoint(new Vector3(-10f, 0f, 30f)).y, -0.3f);
+            var ahead = road.TransformPoint(new Vector3(0f, 0f, 100f));
+            Assert.Less(Vector3.Distance(new Vector3(0f, 0f, 100f), ahead), 1e-3f, "道の先は同じ所に見える");
+            Assert.AreEqual(Quaternion.identity, car.localRotation, "車は回さない");
+        }
+
+        [Test]
+        public void TheLeanIsAboutTheCarsOwnAxisEvenWhenItHasTurned()
+        {
+            world.Place();
+            world.Heading = 5f;
+            world.Roll = 2f;
+            world.Place();
+            // 向きを変えた後の道を、車の前後の軸（根の z）で傾ける。車の真横の点の前後の位置は傾けても変わらない
+            var side = Quaternion.Euler(0f, 5f, 0f) * new Vector3(10f, 0f, 0f);
+            var seen = road.TransformPoint(side);
+            Assert.AreEqual(0f, seen.z, 1e-3f);
+            Assert.AreEqual(10f * Mathf.Sin(2f * Mathf.Deg2Rad), seen.y, 1e-3f);
+        }
+
+        [Test]
         public void GoingBackToTheLineRestoresTheBuiltPose()
         {
             world.Place();
             world.Lateral = 2f;
             world.Heading = -4f;
+            world.Roll = 1.5f;
             world.Place();
             world.Lateral = 0f;
             world.Heading = 0f;
+            world.Roll = 0f;
             world.Place();
             Assert.AreEqual(0f, road.localPosition.x, 1e-5f);
             Assert.AreEqual(2f, sides.localPosition.x, 1e-5f, "ずれが溜まらない");

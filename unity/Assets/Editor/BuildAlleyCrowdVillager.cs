@@ -74,7 +74,7 @@ namespace HalfAware.EditorTools
             return root.gameObject;
         }
 
-        static RocketboxMob FindMob(string model)
+        internal static RocketboxMob FindMob(string model)
         {
             foreach (var w in RocketboxMob.All) if (w.Name == model) return w;
             foreach (var w in RocketboxMob.Dive) if (w.Name == model) return w;

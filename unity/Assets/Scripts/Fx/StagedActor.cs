@@ -83,6 +83,9 @@ namespace HalfAware
             [Tooltip("左の手")] public bool left;
             public Vector3 a, b, c, d;
             [Tooltip("指の曲げと親指の曲げ。ラジアン")] public float curl, grip;
+            [Tooltip("曲げる前に、クリップの付けた指の曲がりと前のしぐさの曲げを伸ばす強さ。0 なら今の曲がりへ重ねる")] public float open;
+            [Tooltip("親指を回して掛ける強さと、手から見た付け根の向きと先の向き（HandAim.Wrap）")] public float wrap;
+            public Vector3 thumb, tip;
             [Tooltip("a から d を測る座標。空なら舞台の座標")] public Transform space;
         }
 
@@ -351,7 +354,7 @@ namespace HalfAware
                     Shield(w);
                     break;
                 case Kind.Reach:
-                    Reach(act.left, Point(act, act.a), Way(act, act.b), Way(act, act.c), Way(act, act.d), act.curl, act.grip, w);
+                    Reach(act.left, Point(act, act.a), Way(act, act.b), Way(act, act.c), Way(act, act.d), act.curl, act.grip, w, act.open, act.wrap, act.thumb, act.tip);
                     break;
                 case Kind.Kneel:
                     Kneel(w);
@@ -445,7 +448,8 @@ namespace HalfAware
             }
         }
 
-        void Reach(bool left, Vector3 at, Vector3 fingers, Vector3 back, Vector3 pole, float curl, float grip, float w)
+        void Reach(bool left, Vector3 at, Vector3 fingers, Vector3 back, Vector3 pole, float curl, float grip, float w,
+            float open = 0f, float wrap = 0f, Vector3 thumb = default(Vector3), Vector3 tip = default(Vector3))
         {
             var upper = Arm(HumanBodyBones.LeftUpperArm, left);
             var lower = Arm(HumanBodyBones.LeftLowerArm, left);
@@ -456,7 +460,9 @@ namespace HalfAware
             var rest = Quaternion.Inverse(lower.rotation) * end.rotation;
             hand.Turn(fingers, back, w);
             Share(lower, end, rest);
+            hand.Open(w * open);
             hand.Curl(curl, grip, w);
+            hand.Wrap(thumb, tip, w * wrap);
         }
 
         /// <summary>

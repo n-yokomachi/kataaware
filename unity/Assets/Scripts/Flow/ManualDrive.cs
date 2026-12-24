@@ -86,7 +86,13 @@ namespace HalfAware
         public float Surge { get; private set; }
 
         /// <summary>路面の揺れに掛ける倍率。道の上は1で、道の外へ出るほど大きい</summary>
-        public float Rumble { get; private set; } = 1f;
+        public float Rumble { get { return 1f + RumbleGain * Mathf.Abs(Verge); } }
+
+        /// <summary>
+        /// 道の外へ入っている深さ。道の上は0。右の外のいちばん奥で1、左の外のいちばん奥で-1。
+        /// 揺れの倍率（<see cref="Rumble"/>）と車体の傾きとハンドルの震えに使う
+        /// </summary>
+        public float Verge { get; private set; }
 
         /// <summary>ブレーキを踏んだまま止まっている秒。動き出すかブレーキを離すと0へ戻る</summary>
         public float Halted { get; private set; }
@@ -105,7 +111,7 @@ namespace HalfAware
             Heading = 0f;
             Wheel = 0f;
             Surge = 0f;
-            Rumble = 1f;
+            Verge = 0f;
             Halted = 0f;
             Gassed = 0f;
             Pedal = 0f;
@@ -136,7 +142,7 @@ namespace HalfAware
 
             // 止まっている車は向きを変えられない。帯の速さの半分から上でハンドルが効ききる
             var grip = tune.cruise > 0f ? Mathf.Clamp01(Speed / (tune.cruise * 0.5f)) : 0f;
-            Rumble = 1f + RumbleGain * deep;
+            Verge = Mathf.Sign(off) * deep;
             Wheel = Mathf.MoveTowards(Wheel, steer, tune.turn * dt);
             Heading += Wheel * tune.yaw * grip * dt;
             // 道が曲がると車は真っ直ぐ進もうとする。道に対する向きは曲がりの外へずれていく
