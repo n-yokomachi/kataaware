@@ -28,7 +28,7 @@ namespace HalfAware.EditorTools
     /// 人は組み立てた場面から写し、<see cref="Mover"/> と <see cref="PersonMotion"/> をそのまま流す。シーンは保存しない。
     /// batchmode で <c>-shots フォルダ</c> と、組を選ぶなら <c>-only 名前,名前</c> を渡す
     /// </summary>
-    public static class MotionShots
+    public static partial class MotionShots
     {
         const BindingFlags Any = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance;
         const float Dt = 1f / 60f;
@@ -304,6 +304,7 @@ namespace HalfAware.EditorTools
                 if (way.speed == null) { mover.Play(t); return; }
                 root.position = Stage + way.from + Vector3.forward * gone;
             };
+            Enliven(who);
             place(0f);
             who.Restart();
             who.Late();
@@ -467,7 +468,7 @@ namespace HalfAware.EditorTools
             type.GetMethod("Shut", Any).Invoke(d, null);
             type.GetMethod("Play", Any).Invoke(d, new object[] { s.take, true });
             var motions = take.GetComponentsInChildren<PersonMotion>(true);
-            foreach (var m in motions) { m.Restart(); m.Late(); }
+            foreach (var m in motions) { Enliven(m); m.Restart(); m.Late(); }
             var sky = skies[Array.IndexOf(DiveIds.Places, entry.place)];
             sky.Apply(null);
             var foot = player.transform;
