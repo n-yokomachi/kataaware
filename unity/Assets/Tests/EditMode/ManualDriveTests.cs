@@ -203,6 +203,20 @@ namespace HalfAware.Tests
         }
 
         [Test]
+        public void TheVergeTellsWhichSideTheCarLeftTheTrackOn()
+        {
+            var car = Start();
+            Hold(car, 2f, 1f, 0f);
+            Assert.AreEqual(0f, car.Verge, 1e-6f, "道の上は0");
+            Hold(car, 20f, 1f, 1f);
+            Assert.AreEqual(1f, car.Verge, 1e-3f, "右の外のいちばん奥で1");
+            Assert.AreEqual(1f + ManualDrive.RumbleGain * car.Verge, car.Rumble, 1e-4f, "揺れと同じ深さから出す");
+            car = Start();
+            Hold(car, 20f, 1f, -1f);
+            Assert.AreEqual(-1f, car.Verge, 1e-3f, "左の外のいちばん奥で-1");
+        }
+
+        [Test]
         public void TheVergeSlowsTheCar()
         {
             var tune = Tune();
@@ -368,6 +382,7 @@ namespace HalfAware.Tests
             Assert.AreEqual(0f, car.Surge, 1e-6f);
             Assert.AreEqual(0f, car.Gassed, 1e-6f);
             Assert.AreEqual(1f, car.Rumble, 1e-6f);
+            Assert.AreEqual(0f, car.Verge, 1e-6f);
         }
 
         [Test]

@@ -27,6 +27,9 @@ namespace HalfAware.EditorTools
         /// <summary>路地の幅の半分と、口と奥</summary>
         const float AlleyHalf = 2.4f, AlleyMouth = 11f, AlleyEnd = -30f;
 
+        /// <summary>石畳の細かさ。1 m あたりの絵の数。石一つが 18 cm になる</summary>
+        const float SettsTexel = 0.7f;
+
         static readonly Vector3 AdAt = new Vector3(-0.2f, 8f, 30f);
 
         static Stage Street(Transform root)
@@ -439,6 +442,10 @@ namespace HalfAware.EditorTools
             var road = new Bank { Texel = 0.35f };
             road.FaceY(0f, -30f, 30f, AlleyEnd, 26f, 1);
             road.Emit(alley, "AlleyRoad", Lit("AlleyRoad", new Color(0.55f, 0.54f, 0.56f) * 2.2f, 0.45f, "AlleyAsphalt"), false, Generated);
+            // 路地の中は石畳。倒れた目の高さでは、目の無い舗装が屋内の床に見える
+            var setts = new Bank { Texel = SettsTexel };
+            setts.FaceY(0.003f, -AlleyHalf, AlleyHalf, AlleyEnd, AlleyMouth, 1);
+            setts.Emit(alley, "AlleySetts", Lit("AlleySetts", new Color(0.86f, 0.87f, 0.92f), 0.22f, "AlleyCobble"), false, Generated);
             var far = new Bank { Texel = 0.3f };
             var frontage = new Bank();
             const float back = 24f;
