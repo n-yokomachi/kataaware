@@ -29,6 +29,8 @@ namespace HalfAware.Tests
                 centre = Centre,
                 half = DriveDirector.TrackHalf,
                 verge = 0.5f,
+                drag = 0.5f,
+                slip = 0.7f,
             };
         }
 
@@ -201,6 +203,51 @@ namespace HalfAware.Tests
         }
 
         [Test]
+        public void TheVergeSlowsTheCar()
+        {
+            var tune = Tune();
+            var car = Start();
+            Hold(car, 20f, 1f, 0f);
+            Assert.AreEqual(tune.top, car.Speed, 1e-3f, "道の上はアクセルを踏み続ければ上限まで出る");
+            Hold(car, 20f, 1f, 1f);
+            Assert.AreEqual(tune.top * 0.5f, car.Speed, 0.05f, "道の外のいちばん奥ではアクセルを踏み続けても上限の半分まで落ちる");
+            Assert.Less(car.Surge, 0.05f, "落ちきった後は目の傾きが残らない");
+        }
+
+        [Test]
+        public void TheVergeSlowsTheCarMoreTheDeeperItGoes()
+        {
+            var tune = Tune();
+            Assert.AreEqual(tune.top, ManualDrive.Top(0f, tune), 1e-6f);
+            Assert.AreEqual(tune.top * 0.75f, ManualDrive.Top(0.5f, tune), 1e-4f);
+            Assert.AreEqual(tune.top * 0.5f, ManualDrive.Top(1f, tune), 1e-4f);
+            tune.drag = 0f;
+            Assert.AreEqual(tune.top, ManualDrive.Top(1f, tune), 1e-6f, "引く割合が0なら道の外でも上限は変わらない");
+        }
+
+        [Test]
+        public void TheVergeNeverStopsTheCar()
+        {
+            var tune = Tune();
+            tune.drag = 1f;
+            Assert.AreEqual(tune.creep, ManualDrive.Top(1f, tune), 1e-6f, "止まると向きを変えられず道の上へ戻れないので自分で進む速さより下げない");
+            var car = Start();
+            Hold(car, 20f, 1f, 1f, tune);
+            Assert.GreaterOrEqual(car.Speed, tune.creep - 1e-4f);
+        }
+
+        [Test]
+        public void BackOnTheTrackTheCarPicksUpSpeedAgain()
+        {
+            var tune = Tune();
+            var car = Start();
+            Hold(car, 20f, 1f, 1f);
+            Hold(car, 12f, 1f, 0f);
+            Assert.AreEqual(1f, car.Rumble, 0.1f, "ハンドルを離すと道の上へ戻る");
+            Assert.AreEqual(tune.top, car.Speed, 0.05f, "道の上へ戻ると上限まで出る");
+        }
+
+        [Test]
         public void LettingGoOnTheVergeBringsTheCarBackToTheTrack()
         {
             var tune = Tune();
@@ -209,6 +256,83 @@ namespace HalfAware.Tests
             Hold(car, 10f, 1f, 0f);
             Assert.LessOrEqual(Mathf.Abs(car.Lateral - tune.centre), tune.half + 0.05f, "押し戻されて道の上へ戻る");
             Assert.AreEqual(1f, car.Rumble, 0.1f);
+        }
+
+        /// <summary>曲がり1つのいちばん強い所。30度を150mで曲がる道の真ん中</summary>
+        const float Bend = 1.5f * 30f / 150f;
+
+        [Test]
+        public void ABendCarriesTheCarOutward()
+        {
+            var tune = Tune();
+            tune.bend = Bend;
+            var car = Start();
+            Hold(car, 2f, 1f, 0f, tune);
+            Assert.Less(car.Heading, -1f, "右へ曲がる道でハンドルを離していると車は左（曲がりの外）を向く");
+            Assert.Less(car.Lateral, Centre - 0.2f, "外へ流れる");
+            tune.bend = -Bend;
+            car = Start();
+            Hold(car, 2f, 1f, 0f, tune);
+            Assert.Greater(car.Heading, 1f, "左へ曲がる道では右");
+            Assert.Greater(car.Lateral, Centre + 0.2f);
+        }
+
+        [Test]
+        public void LettingGoThroughABendEndsOnTheOuterVergeAndComesBackAfterIt()
+        {
+            var tune = Tune();
+            tune.bend = Bend;
+            var car = Start();
+            Hold(car, 8f, 1f, 0f, tune);
+            Assert.Greater(car.Rumble, 1f, "外の縁まで流れる");
+            Assert.Less(car.Speed, tune.top, "速さも落ちる");
+            Assert.GreaterOrEqual(car.Lateral - tune.centre, -(tune.half + tune.verge) - 1e-4f, "麦の列より先へは出ない");
+            tune.bend = 0f;
+            Hold(car, 10f, 1f, 0f, tune);
+            Assert.AreEqual(1f, car.Rumble, 0.1f, "曲がりを抜けると道の上へ戻る");
+        }
+
+        [Test]
+        public void SteeringIntoTheBendKeepsTheCarOnTheTrack()
+        {
+            var tune = Tune();
+            tune.bend = Bend;
+            var car = Start();
+            var worst = 0f;
+            for (var t = 0f; t < 10f; t += Step)
+            {
+                // 道の真ん中から0.4m流れたら戻す向きへ切りきる。鍵盤の操作と同じ
+                var off = car.Lateral - tune.centre;
+                var steer = off < -0.4f ? 1f : off > 0.4f ? -1f : 0f;
+                car.Tick(Step, 1f, steer, tune);
+                worst = Mathf.Max(worst, Mathf.Abs(car.Lateral - tune.centre));
+            }
+            Assert.Less(worst, tune.half, "曲がりの内へ切れば道の上に残れる");
+            Assert.AreEqual(tune.top, car.Speed, 1e-3f, "速さも落ちない");
+        }
+
+        [Test]
+        public void AStoppedCarDoesNotDriftOnABend()
+        {
+            var tune = Tune();
+            var car = Start();
+            Hold(car, 3f, -1f, 0f, tune);
+            tune.bend = Bend;
+            Hold(car, 3f, -1f, 0f, tune);
+            Assert.AreEqual(0f, car.Heading, 1e-6f);
+            Assert.AreEqual(Centre, car.Lateral, 1e-6f);
+        }
+
+        [Test]
+        public void AFasterCarDriftsMoreOnTheSameBend()
+        {
+            var tune = Tune();
+            tune.bend = Bend;
+            var slow = Start();
+            Hold(slow, 1.5f, 0f, 0f, tune);
+            var fast = Start();
+            Hold(fast, 1.5f, 1f, 0f, tune);
+            Assert.Less(fast.Lateral, slow.Lateral, "アクセルを踏んでいる方が外へ流れる");
         }
 
         [Test]
