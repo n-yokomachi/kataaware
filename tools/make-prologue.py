@@ -83,7 +83,7 @@ def bus():
 
 def swarm():
     """点の集まり。大きな塊を作ると木の葉に見えるので、細かい粒だけで描く。
-    芯が詰まり、縁へ行くほど粒が離れて、板の四角い縁を見せない"""
+    塊は芯を隙間なく詰め（まばらだと重ねても空が透けて、点の散らばりに見える）、縁へ行くほど粒が離れて、板の四角い縁を見せない"""
     n = 128
     out = np.zeros((n * 2, n * 2, 4), np.uint8)
     yy, xx = np.mgrid[0:n, 0:n] / (n - 1) * 2 - 1
@@ -93,7 +93,7 @@ def swarm():
             turn = rng.uniform(0, np.pi)
             u, v = xx * np.cos(turn) + yy * np.sin(turn), yy * np.cos(turn) - xx * np.sin(turn)
             r = np.hypot(u, v * rng.uniform(1.1, 1.5))
-            dens = np.clip(1.05 - r * 1.25, 0, 1) ** 1.35 * np.clip((1 - np.hypot(xx, yy)) * 4, 0, 1)
+            dens = np.clip(1.55 - r * 1.75, 0, 1) ** 1.2 * np.clip((1 - np.hypot(xx, yy)) * 4, 0, 1)
         else:
             # 流れの筋。横へ長く引いた粒の列。まとまると葉に見えるので、まばらなままにする
             mid = 0.22 * np.sin(xx * rng.uniform(1.5, 3) + rng.uniform(0, 6))
