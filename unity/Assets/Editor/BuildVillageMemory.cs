@@ -735,6 +735,9 @@ namespace HalfAware.EditorTools
                 Mathf.Min(edge), Mathf.Max(edge), open, sides).AppendLine();
         }
 
+        /// <summary>座った形にベイクして置く、主の体の名</summary>
+        public const string SeatedName = "Seated";
+
         /// <summary>裾を詰め始める高さ（立った形の床から m。膝の少し下）</summary>
         const float SeatedTier = 0.44f;
 
@@ -752,7 +755,7 @@ namespace HalfAware.EditorTools
             var saved = AssetDatabase.LoadAssetAtPath<Mesh>(HostSeatedPath);
 
             // 骨で動く体と同じ所に、ベイクした体を置く
-            var go = new GameObject("Seated");
+            var go = new GameObject(SeatedName);
             go.transform.SetParent(body.transform.parent, false);
             go.transform.localPosition = body.transform.localPosition;
             go.transform.localRotation = body.transform.localRotation;

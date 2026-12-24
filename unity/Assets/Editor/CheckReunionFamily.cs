@@ -16,8 +16,11 @@ namespace HalfAware.EditorTools
             /// <summary>字の無い所で、この秒ごとに撮る</summary>
             const float Every = 0.8f;
 
-            /// <summary>一ページを読む秒</summary>
-            const float PageSeconds = 1.1f;
+            /// <summary>重ねた絵が出ている間は、この秒ごとに撮る</summary>
+            const float VeilEvery = 0.25f;
+
+            /// <summary>一ページを読む秒。台詞に合わせた身振りが形になるまで待つ</summary>
+            const float PageSeconds = 2.4f;
 
             FamilyDirector family;
             PersonMotion woman;
@@ -86,6 +89,7 @@ namespace HalfAware.EditorTools
                 var since = 0f;
                 string line = null;
                 var paged = 0f;
+                var covered = false;
                 var part = FamilyDirector.Part.None;
                 var veil = family.Veil;
                 System.Action<string> take = what =>
@@ -117,8 +121,10 @@ namespace HalfAware.EditorTools
                     }
                     if (family.Reading)
                     {
-                        if (family.Line != line) { line = family.Line; paged = 0f; }
+                        if (family.Line != line) { line = family.Line; paged = 0f; covered = false; }
                         paged += Dt;
+                        // 重ねた絵が全部を覆った所も一枚撮る
+                        if (!covered && veil.AlphaOf(0) >= 1f) { covered = true; take("cover"); }
                         if (paged < PageSeconds) { Step(false); continue; }
                         // 読んでいる間に画が移る所は、移り終わるまで一定の秒ごとに撮る
                         for (var showing = 0f; veil.AlphaOf(0) > 0f || veil.AlphaOf(1) > 0f; )
@@ -137,7 +143,7 @@ namespace HalfAware.EditorTools
                     line = null;
                     Step(false);
                     since += Dt;
-                    if (since >= Every && D.Current == ReunionDirector.Beat.Family) take("t");
+                    if (since >= (veil.AlphaOf(0) > 0f ? VeilEvery : Every) && D.Current == ReunionDirector.Beat.Family) take("t");
                 }
                 sb.AppendLine(Note("手を取り終えた"));
             }

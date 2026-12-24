@@ -54,19 +54,8 @@ namespace HalfAware.EditorTools
             try
             {
                 ShaderUtil.allowAsyncCompilation = false;
-                EditorSceneManager.OpenScene(BuildPrologue.ScenePath, OpenSceneMode.Single);
-                var d = UnityEngine.Object.FindFirstObjectByType<PrologueDirector>(FindObjectsInactive.Include);
+                var d = Open();
                 if (d == null) return "例外: PrologueDirector が無い";
-                var hud = UnityEngine.Object.FindFirstObjectByType<HudView>(FindObjectsInactive.Include);
-                if (hud != null)
-                {
-                    // 組み立てた形では字幕の帯が出ている。再生では HudView.Awake が伏せる
-                    hud.SetSubtitle(null);
-                    hud.SetMemory(true);
-                }
-                // 同じフレームの中で何枚も撮るので、描くたびにボーンを読み直させる。無いと一つ前のカットの姿勢が写る
-                foreach (var smr in UnityEngine.Object.FindObjectsByType<SkinnedMeshRenderer>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-                    smr.forceMatrixRecalculationPerRender = true;
                 if (at == null) at = new[] { 0.15f, 0.5f, 0.88f };
                 for (var i = 0; i < PrologueBeats.Count; i++)
                 {
@@ -101,14 +90,41 @@ namespace HalfAware.EditorTools
             return sb.ToString().TrimEnd();
         }
 
-        /// <summary>雨の夜の路地を、手が上がる前の秒で撮って Resources の絵に替える。粗い画面の一画素が絵の一画素</summary>
+        /// <summary>回想のシーンを、撮れる形で開く。進行が無ければ null</summary>
+        internal static PrologueDirector Open()
+        {
+            EditorSceneManager.OpenScene(BuildPrologue.ScenePath, OpenSceneMode.Single);
+            var d = UnityEngine.Object.FindFirstObjectByType<PrologueDirector>(FindObjectsInactive.Include);
+            if (d == null) return null;
+            var hud = UnityEngine.Object.FindFirstObjectByType<HudView>(FindObjectsInactive.Include);
+            if (hud != null)
+            {
+                // 組み立てた形では字幕の帯が出ている。再生では HudView.Awake が伏せる
+                hud.SetSubtitle(null);
+                hud.SetMemory(true);
+            }
+            // 同じフレームの中で何枚も撮るので、描くたびにボーンを読み直させる。無いと一つ前のカットの姿勢が写る
+            foreach (var smr in UnityEngine.Object.FindObjectsByType<SkinnedMeshRenderer>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                smr.forceMatrixRecalculationPerRender = true;
+            return d;
+        }
+
+        /// <summary>雨の夜の路地を、手が上がる前の秒で撮って Resources の絵に替える</summary>
         static string Linger(PrologueDirector d, string dir)
         {
             var clock = PrologueBeats.From(PrologueCut.Night) + 0.8f;
-            var full = Path.Combine(dir, "afterimage.png");
-            // Grab はカメラを写し取ってから refresh を呼ぶので、先に当てておく
+            var path = "Assets/Resources/" + Afterimage.Picture + ".png";
+            var said = Lift(d, clock, Path.Combine(dir, "afterimage.png"), path);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            return path + ": " + said;
+        }
+
+        /// <summary>回想の秒 clock の画を full に撮り、粗い画面の一画素が絵の一画素になる 320×180 にして path に書く</summary>
+        internal static string Lift(PrologueDirector d, float clock, string full, string path)
+        {
+            // Grab はカメラを写し取ってから refresh を呼ぶので、先に当てておく。出したばかりの人は、一度描くまで前の姿勢のまま写る
             d.Apply(clock);
-            CheckEnding.Grab(Path.Combine(dir, "warm.png"), () => d.Apply(clock));
+            CheckEnding.Grab(full, () => d.Apply(clock));
             d.Apply(clock);
             var said = CheckEnding.Grab(full, () => d.Apply(clock));
             var from = new Texture2D(2, 2, TextureFormat.RGBA32, false);
@@ -119,12 +135,10 @@ namespace HalfAware.EditorTools
                 for (var x = 0; x < wide; x++)
                     to.SetPixel(x, y, from.GetPixel((int)((x + 0.5f) * from.width / wide), (int)((y + 0.5f) * from.height / high)));
             to.Apply();
-            var path = "Assets/Resources/" + Afterimage.Picture + ".png";
             File.WriteAllBytes(path, to.EncodeToPNG());
             UnityEngine.Object.DestroyImmediate(from);
             UnityEngine.Object.DestroyImmediate(to);
-            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
-            return path + ": " + said;
+            return said;
         }
 
         /// <summary>カットごとの、ボーンで動く人の数と頂点の数</summary>

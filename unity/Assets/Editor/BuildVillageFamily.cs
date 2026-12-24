@@ -21,6 +21,10 @@ namespace HalfAware.EditorTools
         public const string SeatShotPath = "Assets/Textures/Reunion/montage_seat.png";
         const string PeopleShotPath = "Assets/Textures/Reunion/people_{0}.png";
         const int PeopleShots = 7;
+        /// <summary>前の晩に同じ椅子で見下ろした片割れの両手の絵と、冒頭の回想で手が離れるこま（<see cref="ReunionShots"/>）</summary>
+        public const string HandsShotPath = "Assets/Textures/Reunion/twin_hands.png";
+        public const string PartingShotPath = "Assets/Textures/Reunion/parting_{0}.png";
+        public const int PartingShots = 7;
 
         /// <summary>主の足元から目を前へ出す量。撮る道具が同じ目を作るために読む</summary>
         public const float SeatLead = EyeLead;
@@ -148,6 +152,10 @@ namespace HalfAware.EditorTools
             var people = so.FindProperty("people");
             people.arraySize = PeopleShots;
             for (var i = 0; i < PeopleShots; i++) people.GetArrayElementAtIndex(i).objectReferenceValue = Picture(string.Format(PeopleShotPath, i + 1), note);
+            so.FindProperty("handsShot").objectReferenceValue = Picture(HandsShotPath, note);
+            var parting = so.FindProperty("parting");
+            parting.arraySize = PartingShots;
+            for (var i = 0; i < PartingShots; i++) parting.GetArrayElementAtIndex(i).objectReferenceValue = Picture(string.Format(PartingShotPath, i + 1), note);
             so.FindProperty("voice").objectReferenceValue = voice;
             so.FindProperty("plugClip").objectReferenceValue = Clip(PlugClipPath, note);
             so.FindProperty("twinInside").vector3Value = TwinInside;

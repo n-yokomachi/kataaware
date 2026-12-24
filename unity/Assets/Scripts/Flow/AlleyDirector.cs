@@ -150,8 +150,9 @@ namespace HalfAware
                 next = i;
                 flow.Checkpoint();
                 if (!(standing && i == from)) yield return Arrive(i);
-                flow.Say(MarketSale.Lines(script, i));
-                yield return Spoken(MarketSale.PutsSmokes(script, i), MarketSale.Smokes(i));
+                var lines = MarketSale.Lines(script, i);
+                flow.Say(lines);
+                yield return Spoken(i, lines, MarketSale.PutsSmokes(script, i), MarketSale.Smokes(i));
                 // 買い手が去る。歩き出すところで、持っていったぶんが卓から減る
                 Show(MarketSale.Left(i));
                 yield return Depart(i);
@@ -236,14 +237,22 @@ namespace HalfAware
         /// <summary>
         /// 字幕を読み終えるまで待つ。積んだ次のフレームから見る。
         /// mark の行が出たところで卓に煙草を出す。
-        /// 送りが速くて拾い損ねても、読み終えたところで必ず出す
+        /// 送りが速くて拾い損ねても、読み終えたところで必ず出す。
+        /// 行が替わるたびに、buyer 人目の買い手の口と頭を合わせる（<see cref="Voice"/>）。lines はそのやり取りの行
         /// </summary>
-        IEnumerator Spoken(string mark, int count)
+        IEnumerator Spoken(int buyer, IReadOnlyList<string> lines, string mark, int count)
         {
             var waiting = mark != null && count > 0;
+            var motion = Motion(buyer);
+            string shown = null;
             yield return null;
             while (flow.Talking)
             {
+                if (flow.CurrentLine != shown)
+                {
+                    shown = flow.CurrentLine;
+                    Voice(motion, lines, shown);
+                }
                 if (waiting && flow.CurrentLine == mark)
                 {
                     ShowSmokes(count);
@@ -251,7 +260,31 @@ namespace HalfAware
                 }
                 yield return null;
             }
+            // 口を開けたまま歩き出さない
+            if (motion != null) motion.Hush();
             if (waiting) ShowSmokes(count);
+        }
+
+        /// <summary>
+        /// 出ている行 now に買い手を合わせる。まず黙らせ、買い手の行なら話させる。
+        /// 主人公の行なら、半分ほどの行でうなずかせる
+        /// </summary>
+        static void Voice(PersonMotion motion, IReadOnlyList<string> lines, string now)
+        {
+            if (motion == null) return;
+            motion.Hush();
+            if (now == null || !motion.gameObject.activeInHierarchy) return;
+            var seconds = Speech.TalkSeconds(now);
+            if (MarketSale.Own(lines, now)) motion.Speak(seconds);
+            else if (Nods(now)) motion.Nod(seconds * 0.6f, 1);
+        }
+
+        /// <summary>その行でうなずくか。字のコードの合計の偶奇で決め、同じ行ならいつも同じになる</summary>
+        static bool Nods(string line)
+        {
+            var sum = 0;
+            foreach (var c in line) sum += c;
+            return (sum & 1) == 0;
         }
 
         /// <summary>
@@ -302,6 +335,11 @@ namespace HalfAware
         BuyerWalk Walker(int i)
         {
             return i >= 0 && i < buyers.Length && buyers[i] != null ? buyers[i].GetComponent<BuyerWalk>() : null;
+        }
+
+        PersonMotion Motion(int i)
+        {
+            return i >= 0 && i < buyers.Length && buyers[i] != null ? buyers[i].GetComponentInChildren<PersonMotion>(true) : null;
         }
 
         /// <summary>暗転と、そこから明けるの両方。あいだは進行を止めておく</summary>

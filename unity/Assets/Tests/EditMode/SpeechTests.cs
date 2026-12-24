@@ -78,5 +78,36 @@ namespace HalfAware.Tests
         {
             Splits("メイ「えーなにー？」\n", "メイ", "えーなにー？");
         }
+
+        [Test]
+        public void AShortLineTakesTheLeastTime()
+        {
+            Assert.AreEqual(Speech.TalkLeast, Speech.TalkSeconds("私「どうも」"));
+        }
+
+        [Test]
+        public void ALongLineTakesTheMostTime()
+        {
+            Assert.AreEqual(Speech.TalkMost, Speech.TalkSeconds(new string('あ', 100)));
+        }
+
+        [Test]
+        public void TheTimeGrowsWithTheLetters()
+        {
+            Assert.AreEqual(10 * Speech.TalkPerLetter, Speech.TalkSeconds("あいうえおかきくけこ"), 1e-5f);
+        }
+
+        [Test]
+        public void TheNameAndTheQuotesAreNotSpoken()
+        {
+            Assert.AreEqual(10 * Speech.TalkPerLetter, Speech.TalkSeconds("買い手A「あいうえおかきくけこ」"), 1e-5f);
+        }
+
+        [Test]
+        public void NothingToSayTakesTheLeastTime()
+        {
+            Assert.AreEqual(Speech.TalkLeast, Speech.TalkSeconds(""));
+            Assert.AreEqual(Speech.TalkLeast, Speech.TalkSeconds(null));
+        }
     }
 }
