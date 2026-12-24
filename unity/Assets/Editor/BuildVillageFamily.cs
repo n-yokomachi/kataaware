@@ -191,6 +191,7 @@ namespace HalfAware.EditorTools
             var her = BuildRocketboxProtagonist.Build(reunion, false);
             her.name = "Heroine";
             PlaceProtagonist.SplitHead(her);
+            BackSleeves(her);
             var an = her.GetComponent<Animator>();
             her.transform.SetPositionAndRotation(chair.position, chair.rotation);
 
@@ -220,6 +221,37 @@ namespace HalfAware.EditorTools
             pose.Bind();
             pose.Apply();
             return her;
+        }
+
+        /// <summary>
+        /// 座った主人公の革を裏からも描く。ジャケットの裏地は袖口から 7 cm までしか無く、ケーブルを挿す左手を深く曲げると、
+        /// 開いた袖口からその奥が見えて、袖の向こうの敷石が透けた。元の革のマテリアルはほかの場面も使うので、写しだけを替える
+        /// </summary>
+        static void BackSleeves(GameObject her)
+        {
+            var leather = AssetDatabase.LoadAssetAtPath<Material>(RocketboxJacket.LeatherPath(BuildRocketboxProtagonist.Chosen));
+            if (leather == null) { Debug.LogWarning("ジャケットの革のマテリアルが無いので、袖の裏を描けない"); return; }
+            var path = Materials + "VillageLeather.mat";
+            var both = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (both == null)
+            {
+                both = new Material(leather);
+                AssetDatabase.CreateAsset(both, path);
+            }
+            else both.CopyPropertiesFromMaterial(leather);
+            both.name = "VillageLeather";
+            both.SetFloat("_Cull", (float)UnityEngine.Rendering.CullMode.Off);
+            EditorUtility.SetDirty(both);
+            var changed = 0;
+            foreach (var r in her.GetComponentsInChildren<Renderer>(true))
+            {
+                var mats = r.sharedMaterials;
+                var hit = false;
+                for (var i = 0; i < mats.Length; i++)
+                    if (mats[i] == leather) { mats[i] = both; hit = true; changed++; }
+                if (hit) r.sharedMaterials = mats;
+            }
+            if (changed == 0) Debug.LogWarning("座った主人公に革のマテリアルが見つからないので、袖の裏を描けない");
         }
 
         // ---- ケーブル ---------------------------------------------------------------------
