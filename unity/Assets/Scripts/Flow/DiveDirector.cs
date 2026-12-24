@@ -232,6 +232,8 @@ namespace HalfAware
         readonly DiveSkim skim = new DiveSkim();
         /// <summary>いま流している記憶の、一覧での番号</summary>
         int playing = -1;
+        /// <summary>いま出している行を話している人。見える人でなければ null</summary>
+        PersonMotion talker;
         /// <summary>いまの記憶で板が出る人の名前。entry.seen と同じ並び</summary>
         string[] seenNames = new string[0];
         /// <summary>記憶ごとの、名が分かった人（<see cref="DivePeople.Has"/>）。一覧の番号の並び。同じ記憶へ戻っても残る</summary>
@@ -410,6 +412,7 @@ namespace HalfAware
         void Play(int i, bool lead = true)
         {
             if (roster == null || i < 0 || i >= roster.Count) return;
+            Quiet();
             if (take != null) take.gameObject.SetActive(false);
             if (place != null) place.gameObject.SetActive(false);
 
@@ -693,6 +696,8 @@ namespace HalfAware
             player.HoldMove(this);
             turnAt = turnDelay;
             turnDelay = 0f;
+            // 目が声の主へ向き終える前に話し終えると、口の動きが一度も見えない。向き終えるまでの秒を足す
+            Speak(0, 0f, turnAt + PlayerController.FaceSeconds);
             if (turnAt <= 0f) Attend(who, PlayerController.FaceSeconds);
         }
 
@@ -710,6 +715,7 @@ namespace HalfAware
             leading = false;
             var first = Partner(0);
             if (!DiveEntry.AllDone(talks, done) && first != null && first == caller && Ready(first)) { Begin(first); return; }
+            Quiet();
             if (hud != null) hud.SetSubtitle(null);
             Unattend();
             Drop();
@@ -1046,6 +1052,37 @@ namespace HalfAware
             }
             var turn = Glance(said.look);
             skim.Show(again ? Skim(said, turn) : 0f);
+            Speak(at, skim.Left);
+        }
+
+        /// <summary>行を話す秒。台詞の1字あたりと、下限と上限</summary>
+        const float SpeakPerLetter = 0.14f, SpeakLeast = 0.8f, SpeakMost = 5f;
+
+        /// <summary>
+        /// at 行目の話し手の口と頭と手を動かす。主の行なら、会話の相手が半分ほどの行でうなずく。
+        /// pass は流す行を出しておく秒。Eで送る行なら 0。more は話す秒へ足す秒
+        /// </summary>
+        void Speak(int at, float pass, float more = 0f)
+        {
+            Quiet();
+            string name, words;
+            Speech.Split(entry.said[at].line, out name, out words);
+            var seconds = Mathf.Clamp(words.Length * SpeakPerLetter, SpeakLeast, SpeakMost);
+            if (pass > 0f) seconds = Mathf.Min(seconds, pass);
+            seconds += Mathf.Max(0f, more);
+            var i = DiveEntry.Speaker(entry.seen, entry.said[at].line);
+            var who = i < 0 ? Partner(done) : take.Person(entry.seen[i].name);
+            var motion = who != null && who.gameObject.activeInHierarchy ? who.GetComponent<PersonMotion>() : null;
+            if (motion == null) return;
+            if (i >= 0) { talker = motion; motion.Speak(seconds); }
+            else if (unchecked((uint)at * 2654435761u) >> 31 == 0u) motion.Nod(seconds * 0.6f, 1);
+        }
+
+        /// <summary>前の行の話し手を黙らせる</summary>
+        void Quiet()
+        {
+            if (talker != null) talker.Hush();
+            talker = null;
         }
 
         /// <summary>
@@ -1231,6 +1268,7 @@ namespace HalfAware
             line = -1;
             skim.Clear();
             done++;
+            Quiet();
             if (DiveEntry.AllDone(talks, done) && chain != null) finished.Add(chain.Current);
             glanced = null;
             if (hud != null) hud.SetSubtitle(null);
