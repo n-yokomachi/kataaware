@@ -710,8 +710,8 @@ namespace HalfAware.EditorTools
                     BvhMotion.Save(made, kind, save);
                     size = new FileInfo(save + "/" + w[0] + ".anim").Length;
                 }
-                log.AppendFormat(CultureInfo.InvariantCulture, "{0}\t{1}\t{2:0.00}-{3:0.00}\t長さ {4:0.00}\t一周期の進み {5:0.00}\t輪の差 平均{6:0.0} 最大{7:0.0} {8} 腰{9:0.000}\t比 {10:0.000}\t下げ {11:0.000}\t届かない {12:0.000}\t{13} KB\t顔を下げる {14:0.0}\t腰を戻す {15:0.000}\t床 {16:0.000} {17:0.000} 止まるこま {18} {19}\t膝を伸ばす {20:0.000}\tつなぎ {21}\n",
-                    w[0], kind, made.From, made.To, made.Clip.length, made.Stride, made.SeamMean, made.SeamMost, made.SeamBone, made.SeamHeight, made.Scale, made.Drop, made.Miss, size / 1024, made.Nod, made.Back, made.Floor.x, made.Floor.y, made.Stops.x, made.Stops.y, made.Raise, string.Join(",", made.Joins));
+                log.AppendFormat(CultureInfo.InvariantCulture, "{0}\t{1}\t{2:0.00}-{3:0.00}\t長さ {4:0.00}\t一周期の進み {5:0.00}\t輪の差 平均{6:0.0} 最大{7:0.0} {8} 腰{9:0.000}\t比 {10:0.000}\t下げ {11:0.000}\t届かない {12:0.000}\t{13} KB\t顔を下げる {14:0.0}\t腰を戻す {15:0.000}\t床 {16:0.000} {17:0.000} 止まるこま {18} {19}\t膝を伸ばす {20:0.000}\tつなぎ {21}\t足の間 +{22:0.000} つま先 +{23:0.0} +{24:0.0}\n",
+                    w[0], kind, made.From, made.To, made.Clip.length, made.Stride, made.SeamMean, made.SeamMost, made.SeamBone, made.SeamHeight, made.Scale, made.Drop, made.Miss, size / 1024, made.Nod, made.Back, made.Floor.x, made.Floor.y, made.Stops.x, made.Stops.y, made.Raise, string.Join(",", made.Joins), made.Parted.x, made.Parted.y, made.Parted.z);
                 if (kind == BvhMotion.Kind.Walk || kind == BvhMotion.Kind.Run)
                 {
                     var stride = made.Stride * who.Body.lossyScale.y;

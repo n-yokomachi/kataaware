@@ -116,6 +116,8 @@ namespace HalfAware.EditorTools.Rocketbox
             public readonly List<float> Joins = new List<float>();
             /// <summary>足首が目当てに届かなかった最大（m）</summary>
             public float Miss;
+            /// <summary>歩きで足の間を広げた幅（m）と、左右のつま先を外へ回した角度（度）</summary>
+            public Vector3 Parted;
             /// <summary>始めのこまの、録画の中の場所と、そこでの向きを前へ直す回し</summary>
             public Vector3 Origin;
             public Quaternion Facing = Quaternion.identity;
@@ -463,6 +465,7 @@ namespace HalfAware.EditorTools.Rocketbox
                 };
 
                 Settle(take, legs, a, b, root.transform, face, kind != Kind.Once, kind == Kind.Run, made);
+                if (kind == Kind.Walk) Widen(legs, frames, pose, made);
                 // 脚が最も伸びるこまで伸び切るように、腰の高さを合わせる。足りなければ膝が伸びたまま足が届かず、余ればまっすぐ立っても膝が曲がる
                 var hips = an.GetBoneTransform(HumanBodyBones.Hips);
                 var up = Quaternion.Inverse(hips.rotation) * Vector3.up;
@@ -1280,6 +1283,45 @@ namespace HalfAware.EditorTools.Rocketbox
             if (Mathf.Abs(legs[0].floor - legs[1].floor) > 0.05f) legs[0].floor = legs[1].floor = Mathf.Min(legs[0].floor, legs[1].floor);
         }
 
+        /// <summary>歩く足首の間の下限（m）と、着いたつま先が外を向く角度の下限（度）</summary>
+        const float WalkWidth = 0.1f, WalkSplay = 4f;
+
+        /// <summary>
+        /// 歩きの左右の足の間を広げ、内を向いたつま先を外へ回す。元の人の足の間が狭いと、一本の線の上を歩くように見える。
+        /// どのこまも同じ量だけずらすので、着いた足は滑らない
+        /// </summary>
+        static void Widen(Leg[] legs, int frames, Action<int> pose, Result made)
+        {
+            var sum = new float[2];
+            var n = new int[2];
+            Action<Func<Leg, float>> measure = read =>
+            {
+                for (var s = 0; s < 2; s++) { sum[s] = 0f; n[s] = 0; }
+                for (var f = 0; f < frames - 1; f++)
+                {
+                    pose(f);
+                    for (var s = 0; s < 2; s++)
+                    {
+                        // かかとが上がった足は水平の向きが定まらないので、平らに着いたこまだけで測る
+                        if (legs[s].srcToe.position.y - legs[s].floor > 0.02f || Mathf.Abs(legs[s].Pitch() - legs[s].tip) > 12f) continue;
+                        sum[s] += read(legs[s]);
+                        n[s]++;
+                    }
+                }
+            };
+            measure(leg => leg.Heading());
+            if (n[0] == 0 || n[1] == 0) return;
+            // 左の足は負の向きが外
+            legs[0].splay = -Mathf.Max(0f, WalkSplay + sum[0] / n[0]);
+            legs[1].splay = Mathf.Max(0f, WalkSplay - sum[1] / n[1]);
+            measure(leg => leg.Goal(made.Scale).x);
+            var gap = sum[1] / n[1] - sum[0] / n[0];
+            var half = Mathf.Max(0f, WalkWidth - gap) * 0.5f;
+            legs[0].spread = -half;
+            legs[1].spread = half;
+            made.Parted = new Vector3(half * 2f, -legs[0].splay, legs[1].splay);
+        }
+
         /// <summary>
         /// 元の人の今の形を、筋肉の値で Rocketbox の体へ着せ、腰を脚の付け根の真ん中で合わせる。
         /// Humanoid の体の位置は重心なので、そのまま写すと胴の長さの違いで腰の高さがずれ、膝が曲がったり伸び切ったりする
@@ -1361,6 +1403,8 @@ namespace HalfAware.EditorTools.Rocketbox
             readonly float toeRest;
             readonly float footRestY;
             public float floor, tip;
+            /// <summary>足を右へずらす幅（m）と、つま先を右へ回す角度（度）。<see cref="Widen"/> が決める</summary>
+            public float spread, splay;
             /// <summary>腿の付け根から足首までの長さ（m）。Rocketbox の人と元の人</summary>
             public readonly float Length, SrcLength;
 
@@ -1415,16 +1459,24 @@ namespace HalfAware.EditorTools.Rocketbox
                 // 元の足の、水平に前を向いて平らに着いた形からの回し
                 var turn = srcFoot.rotation * Quaternion.Inverse(srcRest);
                 turn *= Quaternion.AngleAxis(tip, Vector3.right);
-                return turn * footRest;
+                return Quaternion.AngleAxis(splay, Vector3.up) * turn * footRest;
             }
 
-            Vector3 Goal(float scale)
+            /// <summary>つま先の水平の向き。右が正（度）</summary>
+            public float Heading()
+            {
+                var v = FootTurn() * toToe;
+                return Mathf.Atan2(v.x, v.z) * Mathf.Rad2Deg;
+            }
+
+            public Vector3 Goal(float scale)
             {
                 var t = srcToe.position * scale;
                 // 足の長さの違いの分だけ、つま先を前へ出す。平らに着いた足首の場所が元と揃い、腰が足首より前へずれない
                 var ahead = Flat(FootTurn() * toToe);
                 if (ahead.sqrMagnitude > 1e-6f) t += ahead.normalized * (Flat(toToe0).magnitude - Flat(srcRest * srcAim).magnitude * scale);
                 t.y = toeRest + Mathf.Max(0f, (srcToe.position.y - floor) * scale);
+                t.x += spread;
                 return t - FootTurn() * toToe;
             }
 

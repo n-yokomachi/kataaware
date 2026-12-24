@@ -229,3 +229,59 @@ MonoBehaviour:
     stand: {x: 0, y: 0}
     yaw: 0
     humanScale: 1.0355341
+  - clip: {fileID: 7400000, guid: 6bf634e328c68c944875fd787141bc28, type: 2}
+    loop: 1
+    stride: 1.5057008
+    travel: {x: 0, y: 1.5057008}
+    turn: 0
+    stand: {x: 0, y: 0}
+    yaw: 0
+    humanScale: 1.0355341
+  - clip: {fileID: 7400000, guid: 6b0abf7b25f5d0c4c934bd4b5104407d, type: 2}
+    loop: 1
+    stride: 1.3066256
+    travel: {x: 0, y: 1.3066256}
+    turn: 0
+    stand: {x: 0, y: 0}
+    yaw: 0
+    humanScale: 1.0355341
+  - clip: {fileID: 7400000, guid: 202db2b8ee13cd5479f2aa4e42e277dc, type: 2}
+    loop: 1
+    stride: 1.5001973
+    travel: {x: 0, y: 1.5001973}
+    turn: 0
+    stand: {x: 0, y: 0}
+    yaw: 0
+    humanScale: 1.0355341
+  - clip: {fileID: 7400000, guid: 13170acc660cfb64bba97b066af95f09, type: 2}
+    loop: 1
+    stride: 1.6085857
+    travel: {x: 0, y: 1.6085857}
+    turn: 0
+    stand: {x: 0, y: 0}
+    yaw: 0
+    humanScale: 1.0355341
+  - clip: {fileID: 7400000, guid: ba4c2e9942f54694ba38d2a0a903cc0f, type: 2}
+    loop: 1
+    stride: 1.6749238
+    travel: {x: 0, y: 1.6749238}
+    turn: 0
+    stand: {x: 0, y: 0}
+    yaw: 0
+    humanScale: 1.0355341
+  - clip: {fileID: 7400000, guid: 6129310bd0dee9546b82aed0496a55c5, type: 2}
+    loop: 1
+    stride: 1.5329981
+    travel: {x: 0, y: 1.5329981}
+    turn: 0
+    stand: {x: 0, y: 0}
+    yaw: 0
+    humanScale: 1.0355341
+  - clip: {fileID: 7400000, guid: f960741fdccc6f2458fb57e0de293543, type: 2}
+    loop: 1
+    stride: 1.3778794
+    travel: {x: 0, y: 1.3778794}
+    turn: 0
+    stand: {x: 0, y: 0}
+    yaw: 0
+    humanScale: 1.0355341
