@@ -40568,10 +40568,10 @@ MonoBehaviour:
   haltHold: 0.6
   parkedHold: 3.4
   villageSpan: {x: -30, y: 55}
-  landmarkSpan: {x: 10, y: 75}
-  landmarkAhead: 320
-  landmarkStraight: 80
-  landmarkStop: 30
+  landmarkSpan: {x: 10, y: 145}
+  landmarkAhead: 290
+  landmarkStraight: 100
+  landmarkStop: 55
   landmarkBrake: 0.8
   napDroop: 1
   napHeavy: 0.7
