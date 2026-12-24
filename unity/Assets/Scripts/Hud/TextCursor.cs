@@ -5,7 +5,7 @@ using UnityEngine.UI;
 namespace HalfAware
 {
     /// <summary>
-    /// 字の並びの途中で点滅する入力のカーソル。走査条件の「利用者: 『 』」の空いた所と、場面10で名を呼ばれた時の右上の行の空いた所に出す。
+    /// 字の並びの途中で点滅する入力のカーソル。走査条件の「利用者: 『 』」の空いた所、場面4の右上の利用者の行の空いた所、場面10で名を呼ばれた時の右上の行の空いた所に出す。
     /// 名が入るのを端末が待ち続けていて、主人公にも入れられない事をこれで見せる。場面10で名が入りきると消える。
     /// 字の子に置くので、字を伏せれば一緒に消える
     /// </summary>
@@ -51,10 +51,29 @@ namespace HalfAware
         {
             if (text == null || index < 0) { Hide(); return; }
             text.ForceMeshUpdate(true);
+            Put(index);
+        }
+
+        /// <summary>
+        /// 画面に出ている字のうち最後のmarkのすぐ後ろに出す。無ければ消す。行が何行あってもタグが混ざっていても同じ字を指す
+        /// </summary>
+        public void AfterLast(char mark)
+        {
+            if (text == null) { Hide(); return; }
+            text.ForceMeshUpdate(true);
             var info = text.textInfo;
-            if (info == null || index >= info.characterCount) { Hide(); return; }
+            var index = info != null ? info.characterCount - 1 : -1;
+            while (index >= 0 && info.characterInfo[index].character != mark) index--;
+            Put(index);
+        }
+
+        /// <summary>組み終えた字のindex番目のすぐ後ろに置く。高さはその字の大きさに合わせる。字が無ければ消す</summary>
+        void Put(int index)
+        {
+            var info = text.textInfo;
+            if (info == null || index < 0 || index >= info.characterCount) { Hide(); return; }
             var c = info.characterInfo[index];
-            var size = text.fontSize;
+            var size = c.pointSize;
             // 全角の字の箱と同じ高さ。基線の下へ0.12em出る
             transform.localPosition = new Vector3(c.xAdvance + Inset, c.baseLine - 0.12f * size, 0f);
             ((RectTransform)transform).sizeDelta = new Vector2(Thick, size);

@@ -756,5 +756,75 @@ namespace HalfAware.Tests
                 Object.DestroyImmediate(go);
             }
         }
+
+        // 一度きりの動きは根を腰の下へ運び、見えている腰は一こまも跳ばない。流し直すと元の置き場へ戻る
+        [Test]
+        public void AnActCarriesTheRootUnderTheHips()
+        {
+            var go = new GameObject("actor");
+            var rig = ActRig.On(go);
+            var motion = rig.motion;
+            try
+            {
+                go.transform.SetPositionAndRotation(new Vector3(3f, 0f, -2f), Quaternion.Euler(0f, 90f, 0f));
+                motion.Restart();
+                motion.Late();
+                var gap = rig.Hips - go.transform.position;
+                motion.Act(rig.forward);
+                Assert.That(motion.Acting, Is.True);
+                var most = rig.animator.humanScale * PersonMotion.Tick * 1.5f;
+                var was = rig.Hips;
+                for (var i = 0; i < 16; i++)
+                {
+                    motion.Step(PersonMotion.Tick);
+                    motion.Late();
+                    Assert.That(Vector3.Distance(rig.Hips, was), Is.LessThan(most), i + " こま目で腰が跳んだ");
+                    was = rig.Hips;
+                }
+                Assert.That(motion.Acting, Is.False);
+                var far = go.transform.position - new Vector3(3f, 0f, -2f);
+                Assert.That(far.x, Is.EqualTo(rig.animator.humanScale).Within(0.05f));
+                Assert.That(Mathf.Abs(far.z), Is.LessThan(0.05f));
+                Assert.That(Mathf.DeltaAngle(go.transform.eulerAngles.y, 130f), Is.EqualTo(0f).Within(1f));
+                var now = rig.Hips - go.transform.position;
+                Assert.That(new Vector2(now.x, now.z).magnitude, Is.LessThan(new Vector2(gap.x, gap.z).magnitude + 0.03f));
+                motion.Restart();
+                Assert.That(Vector3.Distance(go.transform.position, new Vector3(3f, 0f, -2f)), Is.LessThan(1e-4f));
+            }
+            finally
+            {
+                rig.Dispose();
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        // 止まる動きは放すまで終わりの姿勢に居る。着く所を渡せば、終わりがそこへ来る
+        [Test]
+        public void AHeldActWaitsAndLandsWhereItIsTold()
+        {
+            var go = new GameObject("actor");
+            var rig = ActRig.On(go);
+            var motion = rig.motion;
+            try
+            {
+                motion.Restart();
+                motion.Late();
+                var goal = new Vector3(0.1f, 0f, rig.animator.humanScale * 1.1f);
+                motion.Act(rig.forward, 2, 3, true, 1f, goal, 30f);
+                for (var i = 0; i < 30; i++) motion.Step(PersonMotion.Tick);
+                Assert.That(motion.Acting, Is.True);
+                Assert.That(Vector3.Distance(go.transform.position, goal), Is.LessThan(1e-3f));
+                Assert.That(Mathf.DeltaAngle(go.transform.eulerAngles.y, 30f), Is.EqualTo(0f).Within(0.1f));
+                motion.Release();
+                Assert.That(motion.Acting, Is.False);
+                for (var i = 0; i < 6; i++) motion.Step(PersonMotion.Tick);
+                Assert.That(Vector3.Distance(go.transform.position, goal), Is.LessThan(1e-3f));
+            }
+            finally
+            {
+                rig.Dispose();
+                Object.DestroyImmediate(go);
+            }
+        }
     }
 }

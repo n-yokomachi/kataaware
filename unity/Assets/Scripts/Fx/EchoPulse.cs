@@ -3,7 +3,7 @@ using UnityEngine;
 namespace HalfAware
 {
     /// <summary>
-    /// 霞の濃さのパルス1つ。0から<see cref="Peak"/>まで上げて保ってから0へ戻す。<see cref="MemoryEcho"/>が使う。
+    /// パルス1つ。0から<see cref="Peak"/>まで上げて保ってから0へ戻す。霞の濃さ（<see cref="MemoryEcho"/>）と照合の後の環境音の引き（<see cref="DiveMatch"/>）が使う。
     /// 上げる所と戻す所は始めと終わりで速さが急に変わらないようになめらかにつなぐ
     /// </summary>
     public readonly struct EchoPulse

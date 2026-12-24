@@ -159,6 +159,13 @@ These licenses do not require a notice. They are listed with thanks.
     https://kenney.nl/assets/furniture-kit
     CC0 1.0 Universal
 
+Motion capture
+  CMU Graphics Lab Motion Capture Database
+    http://mocap.cs.cmu.edu/
+    The data used in this project was obtained from mocap.cs.cmu.edu.
+    The database was created with funding from NSF EIA-0196217.
+    BVH conversion by Bruce Hahne (cgspeed)
+
 Sound effects
   OwlishMedia - Sound Effects Pack (OpenGameArt)
     https://opengameart.org/content/sound-effects-pack

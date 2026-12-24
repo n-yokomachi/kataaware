@@ -118,9 +118,27 @@ namespace HalfAware
         Pigeon bird;
         bool birdLooked;
 
+        /// <summary>同じ物に付いた人（<see cref="PersonMotion"/>）</summary>
+        PersonMotion Person
+        {
+            get
+            {
+                if (!personLooked) { person = GetComponent<PersonMotion>(); personLooked = true; }
+                return person;
+            }
+        }
+        PersonMotion person;
+        bool personLooked;
+
+        /// <summary>一度きりの動き（<see cref="PersonMotion.Act"/>）を流している最中か、流して着いた後か。着いた所と、その時の二つの時計</summary>
+        bool acting, landed;
+        Vector3 landing;
+        float landedAt, landedAfter;
+
         /// <summary>頭から流し直すので、有効になった瞬間は開始位置に戻しておく</summary>
         void OnEnable()
         {
+            acting = landed = false;
             Play(0f);
         }
 
@@ -141,7 +159,18 @@ namespace HalfAware
             // **鳩は自分で置く。** 線は飛び立ちと降りてくる所の秒と行き先として読むだけで、
             // 一直線に運ぶと、ついばんでいる鳩が合図の前から地面を滑り、飛び立った後は空に止まる
             if (Bird != null) { bird.Cue(t, after); return; }
-            transform.localPosition = nextCue < 0 ? Where(t) : Where(t, after);
+            // 一度きりの動きの間は、根もその動きが運ぶ
+            if (Person != null && Person.Acting) { acting = true; return; }
+            if (acting)
+            {
+                acting = false;
+                landed = true;
+                landing = transform.localPosition;
+                landedAt = t;
+                landedAfter = after;
+            }
+            if (landed && t < landedAt) landed = false;
+            transform.localPosition = landed ? Onward(t, after) : nextCue < 0 ? Where(t) : Where(t, after);
             // **根の向きは一息に替える。** 模型は PersonMotion がこまの頭ごとに根の向きへ寄せるので
             // （TurnPerTick）、振り向きはそちらで段々に回って見える
             if (turns) transform.localRotation = Quaternion.Euler(0f, Yaw(t, after), 0f);
@@ -195,6 +224,31 @@ namespace HalfAware
         {
             if (Returns && after >= 0f) return Leg(to, nextThrough, next, after, nextAt, nextSpan);
             return Leg(from, through, to, t, at, span);
+        }
+
+        /// <summary>
+        /// 一度きりの動きで着いた後の位置。着いた所から、まだ終わっていない線の先へ、その線の残りの秒で進む。
+        /// 線の終わる秒を過ぎて着いたら、次の線が始まるまでそこに居る
+        /// </summary>
+        Vector3 Onward(float t, float after)
+        {
+            var end = at + span;
+            if (Returns)
+            {
+                var second = nextCue < 0 ? t : after;
+                var since = nextCue < 0 ? landedAt : landedAfter;
+                if (second >= nextAt)
+                {
+                    var until = nextAt + nextSpan;
+                    if (since >= until) return landing;
+                    // 二本目の途中で着いたら着いた所から。前に着いていたら、一本目を歩き終えた所から
+                    if (since > nextAt) return Leg(landing, null, next, second, since, until - since);
+                    return Leg(landedAt >= end ? landing : to, nextThrough, next, second, nextAt, nextSpan);
+                }
+            }
+            if (landedAt >= end) return landing;
+            var start = Mathf.Max(at, landedAt);
+            return Leg(landing, landedAt > at ? null : through, to, t, start, end - start);
         }
 
         /// <summary>

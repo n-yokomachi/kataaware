@@ -17,6 +17,9 @@ namespace HalfAware
 
         /// <summary>二択で選んだ物</summary>
         Choice,
+
+        /// <summary>端末が出した結果。名前は端末のした事の名</summary>
+        Device,
     }
 
     /// <summary>ログの 1 行。種類と、話した人（調べた物）の名前と、文</summary>
@@ -42,6 +45,7 @@ namespace HalfAware
                 case LogKind.Examine: return "調べる";
                 case LogKind.Talk: return "会話";
                 case LogKind.Monologue: return "独白";
+                case LogKind.Device: return "端末";
                 default: return "選ぶ";
             }
         }
@@ -155,6 +159,12 @@ namespace HalfAware
         public static void Picked(string question, string answer)
         {
             Here().AddChoice(question, answer);
+        }
+
+        /// <summary>端末が出した結果。what は端末のした事の名（場面4の「照合」）</summary>
+        public static void Reported(string what, string line)
+        {
+            Here().Add(LogKind.Device, what, line);
         }
     }
 }

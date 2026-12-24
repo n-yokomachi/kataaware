@@ -26,6 +26,42 @@ namespace HalfAware.Tests
             return mover;
         }
 
+        // 一度きりの動きの間は根を運ばず、終わったら着いた所から線の残りへ続く
+        [Test]
+        public void AnActTakesTheRootAndTheLineGoesOnFromWhereItEnds()
+        {
+            GameObject go;
+            var mover = Make(out go, 2f);
+            var rig = ActRig.On(go);
+            try
+            {
+                mover.Play(0f);
+                rig.motion.Restart();
+                rig.motion.Late();
+                rig.motion.Act(rig.forward);
+                for (var i = 0; i < 6; i++) rig.motion.Step(PersonMotion.Tick);
+                var there = go.transform.localPosition;
+                mover.Play(1.5f);
+                Assert.That(go.transform.localPosition, Is.EqualTo(there), "動きの途中で根が線へ戻った");
+                for (var i = 0; i < 8; i++) rig.motion.Step(PersonMotion.Tick);
+                Assert.That(rig.motion.Acting, Is.False);
+                there = go.transform.localPosition;
+                // 一本目（1〜2 秒）の終わった後に着いたら、二本目（5〜7 秒）が始まるまでそこに居る
+                mover.Play(2.5f);
+                mover.Play(4.9f);
+                Assert.That(Vector3.Distance(go.transform.localPosition, there), Is.LessThan(1e-4f));
+                mover.Play(6f);
+                Assert.That(Vector3.Distance(go.transform.localPosition, Vector3.Lerp(there, mover.Next, 0.5f)), Is.LessThan(1e-3f));
+                mover.Play(7f);
+                Assert.That(Vector3.Distance(go.transform.localPosition, mover.Next), Is.LessThan(1e-4f));
+            }
+            finally
+            {
+                rig.Dispose();
+                Object.DestroyImmediate(go);
+            }
+        }
+
         // 駆ける人の進み。端だけで速さを上げ下げし、途中は同じ速さ。始まりと終わりは変わらない
         [Test]
         public void ABriskLegKeepsOneSpeedBetweenItsEnds()

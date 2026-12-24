@@ -1,16 +1,18 @@
+using System.Collections.Generic;
 using System.Text;
 
 namespace HalfAware
 {
     /// <summary>
-    /// 場面4の右上の行の下に出す、その記憶で板が出る人の名の並び。
+    /// 場面4の右上の行の下に出す字。その記憶で板が出る人の名の並びと利用者の行を組む。
     ///
-    /// まだ誰か分からない人は空の名（<see cref="Blank"/>）で出す。目を留めるか声を聞くと名が入り、もう頭を借りた人は薄い色になる。
-    /// 主人公は「誰かの記憶に自分の姿を探して」潜っている。全員の名が入れば、この記憶に自分は居なかったと字幕なしで分かる。
-    /// 空の名が残っていれば、まだ目を留めていない人が居ると分かり、薄い名は潜る相手を選ぶ手がかりになる。
+    /// まだ誰か分からない人は空の名（<see cref="Blank"/>）で出す。目を留めるか声を聞くと名が入る。もう頭を借りた人は名の後ろに印（<see cref="Been"/>）が付く。
+    /// 主人公は「誰かの記憶に自分の姿を探して」潜っている。並びの下の利用者の行は主人公で名は空のまま。
+    /// 全員の名が入ると端末が名を上から順に利用者と照合する（<see cref="DiveMatch"/>）。照合している名は白くなる。最後に利用者の行へ結果（<see cref="NoMatch"/>）が付く。
+    /// 空の名が残っていればまだ目を留めていない人が居ると分かる。印は潜る相手を選ぶ手がかりになる。
     ///
-    /// 空の名は、場面1と3の「利用者: 『 』」と同じ見せ方。主人公の名の欄と違って、カーソルは付けない。
-    /// 誰が分かったかと誰の頭を借りたかは、人の番号の桁を立てた一つの数で受け取る（<see cref="Has"/>）
+    /// 空の名は場面1と3の「利用者: 『 』」と同じ見せ方。カーソルは利用者の行の空の名にだけ出す（<see cref="TextCursor.AfterLast"/>）。
+    /// 誰が分かったかと誰の頭を借りたかは人の番号の桁を立てた一つの数で受け取る（<see cref="Has"/>）
     /// </summary>
     public static class DivePeople
     {
@@ -18,10 +20,20 @@ namespace HalfAware
         public const string Label = "この記憶にいる人";
         /// <summary>まだ誰か分からない人の、空の名</summary>
         public const string Blank = "『　　』";
-        /// <summary>並びの行の字の大きさ。記憶の主の行より小さくして、主の行と見分ける</summary>
+        /// <summary>並びの行と利用者の行の字の大きさ。記憶の主の行より小さくして主の行と見分ける</summary>
         public const string Size = "<size=85%>";
-        /// <summary>もう頭を借りた人の名を薄くする TextMeshPro のタグ。元へ戻すのは <see cref="RowDrain.Show"/></summary>
-        public const string Dim = "<alpha=#66>";
+        /// <summary>もう頭を借りた人の名の後ろに付ける印</summary>
+        public const string Been = "済";
+        /// <summary>印の字の大きさ。HUDのいちばん小さい字（11 Dot）に合わせる。閉じると並びの大きさへ戻る</summary>
+        public const string BeenSize = "<size=67%>", BeenEnd = "</size>";
+        /// <summary>照合している名を白くする TextMeshPro のタグ</summary>
+        public const string Lit = "<color=#FFFFFF>", Unlit = "</color>";
+        /// <summary>利用者の行の見出し。端末を使っている主人公のこと</summary>
+        public const string User = "利用者";
+        /// <summary>照合の結果。この記憶にいる人の誰も利用者と一致しなかった</summary>
+        public const string NoMatch = "一致なし";
+        /// <summary>コンソールのログに残す時に使う端末のした事の名</summary>
+        public const string Matching = "照合";
         /// <summary>一つの数で持てる人数</summary>
         public const int Most = 31;
 
@@ -43,11 +55,20 @@ namespace HalfAware
             return names;
         }
 
+        /// <summary>count人の全員の名が出ているか。shownは名の出ている人（名が分かった人と頭を借りた人）の桁。人が居なければfalse</summary>
+        public static bool All(int count, int shown)
+        {
+            if (count <= 0) return false;
+            for (var i = 0; i < count && i < Most; i++)
+                if (!Has(shown, i)) return false;
+            return true;
+        }
+
         /// <summary>
         /// 名の並びの一行。known は名が分かった人、dived はもう頭を借りた人（names の番号の桁）。
-        /// 頭を借りた人は、この記憶で目を留めていなくても名を出す。人が居なければ空
+        /// 頭を借りた人は、この記憶で目を留めていなくても名を出す。at は照合している人の番号でその名を白くする。人が居なければ空
         /// </summary>
-        public static string Line(string[] names, int known, int dived)
+        public static string Line(string[] names, int known, int dived, int at = -1)
         {
             if (names == null || names.Length == 0) return "";
             var line = new StringBuilder(Size);
@@ -55,19 +76,48 @@ namespace HalfAware
             for (var i = 0; i < names.Length; i++)
             {
                 var been = Has(dived, i);
-                if (been) line.Append(Dim);
+                if (i == at) line.Append(Lit);
                 if (been || Has(known, i)) line.Append(RowDrain.Open).Append(names[i]).Append(RowDrain.Close);
                 else line.Append(Blank);
-                if (been) line.Append(RowDrain.Show);
+                if (i == at) line.Append(Unlit);
+                if (been) line.Append(BeenSize).Append(Been).Append(BeenEnd);
             }
             return line.ToString();
         }
 
-        /// <summary>右上に出す字。一行目は記憶の主の行 row、二行目は名の並び。人が居なければ row だけ</summary>
-        public static string Caption(string row, string[] names, int known, int dived)
+        /// <summary>利用者の行。名は空のまま。lit なら空の名を白くする。told なら後ろに照合の結果を付ける</summary>
+        public static string UserLine(bool lit, bool told)
         {
-            var people = Line(names, known, dived);
-            return people.Length == 0 ? row ?? "" : (row ?? "") + "\n" + people;
+            return User + "　" + (lit ? Lit + Blank + Unlit : Blank) + (told ? "　" + NoMatch : "");
+        }
+
+        /// <summary>
+        /// 右上に出す字。一行目は記憶の主の行 row、二行目は名の並び、三行目は利用者の行。人が居なければ row だけ。
+        /// at は照合している所（<see cref="DiveMatch.At"/>）。人数と同じなら利用者の行。told は照合の結果が出たか
+        /// </summary>
+        public static string Caption(string row, string[] names, int known, int dived, int at = -1, bool told = false)
+        {
+            var people = Line(names, known, dived, at);
+            if (people.Length == 0) return row ?? "";
+            return (row ?? "") + "\n" + people + "\n" + UserLine(at >= names.Length, told);
+        }
+
+        /// <summary>コンソールのログに残す照合の結果。nth は何回目の照合か。names は照合した人の名</summary>
+        public static string Report(int nth, string[] names)
+        {
+            var line = new StringBuilder();
+            line.Append(nth).Append("回目　");
+            if (names != null)
+                foreach (var name in names) line.Append(RowDrain.Open).Append(name).Append(RowDrain.Close);
+            return line.Append('　').Append(NoMatch).ToString();
+        }
+
+        /// <summary>names の中でまだ into に無い名を後ろへ入れる。空の名は入れない</summary>
+        public static void Gather(List<string> into, string[] names)
+        {
+            if (into == null || names == null) return;
+            foreach (var name in names)
+                if (!string.IsNullOrEmpty(name) && !into.Contains(name)) into.Add(name);
         }
     }
 }
