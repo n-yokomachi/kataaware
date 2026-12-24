@@ -101,3 +101,11 @@ MonoBehaviour:
     stand: {x: 0, y: 0}
     yaw: 0
     humanScale: 1.0355341
+  - clip: {fileID: 7400000, guid: 4e3a100380480a3438ffeffe22260308, type: 2}
+    loop: 0
+    stride: 0
+    travel: {x: -0.040564112, y: 3.0162077}
+    turn: -9.282413
+    stand: {x: 0, y: 0}
+    yaw: 0
+    humanScale: 1.0433284
