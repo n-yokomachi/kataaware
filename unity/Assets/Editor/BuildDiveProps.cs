@@ -102,7 +102,6 @@ namespace HalfAware.EditorTools
                     if (handed.name != "FeedBag") continue;
                     // 紺のスカートの前でも形が読めるように、ランチの紙袋より明るい紙にする
                     handed.GetComponentInChildren<MeshRenderer>(true).sharedMaterial = Mat("FeedPaper");
-                    if (!handed.Arrives) continue;
                     found = true;
                     var who = handed.transform.parent;
                     // 袋を骨に付けた時と同じ、立った形で測る
@@ -110,7 +109,16 @@ namespace HalfAware.EditorTools
                     handed.GetComponentInChildren<MeshFilter>(true).sharedMesh = PinchedBag(who);
                     casting = roster[i];
                     var so = new SerializedObject(handed);
-                    so.FindProperty("reach").objectReferenceValue = ArmGesture(who, Arm.Take, handed.Cue, 0f, 0.4f, 0.6f);
+                    if (handed.Arrives)
+                        so.FindProperty("reach").objectReferenceValue = ArmGesture(who, Arm.Take, handed.Cue, 0f, 0.4f, 1.2f);
+                    else
+                    {
+                        // 渡す人は、その行の間は袋を差し出したまま見せる。次の行で主の手へ渡り、手を下ろす
+                        var give = new SerializedObject(ArmGesture(who, Arm.Give, handed.Cue, 0f, 0.4f, 0f));
+                        give.FindProperty("until").intValue = handed.Cue + 1;
+                        give.ApplyModifiedPropertiesWithoutUndo();
+                        so.FindProperty("cue").intValue = handed.Cue + 1;
+                    }
                     so.ApplyModifiedPropertiesWithoutUndo();
                 }
                 if (found) UnposeFigures(take);
@@ -235,7 +243,7 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>腕の形の種類</summary>
-        enum Arm { Ear, Knock, Take }
+        enum Arm { Ear, Knock, Take, Give }
 
         /// <summary>
         /// 腕の形を一つ作って持たせ、合図の行数 cue で掛ける仕草を付ける。
@@ -348,9 +356,18 @@ namespace HalfAware.EditorTools
                 }
                 else if (reach == Arm.Take)
                 {
-                    // 提げる物を受け取る。手首を腰の前へ出し、つまんだ袋がほぼ真下へ下がるように指を下へ向ける
-                    wrist = shoulder + new Vector3(-0.03f, -0.62f * arm, 0.62f * arm);
+                    // 提げる物を受け取る。つまんだ袋がほぼ真下へ下がるように指を下へ向ける。
+                    // 腰の前では、台詞の窓に手と袋が隠れる。胸の高さへ上げる
+                    wrist = shoulder + new Vector3(-0.03f, 0.32f * arm, 0.40f * arm);
                     pole = shoulder + new Vector3(0.20f, -0.60f, -0.15f);
+                    fingers = new Vector3(0f, -1f, 0.45f);
+                    palm = Vector3.left;
+                }
+                else if (reach == Arm.Give)
+                {
+                    // 提げた物を差し出す。体の近くの胸の高さで、相手に見せる
+                    wrist = shoulder + new Vector3(-0.05f, 0.24f * arm, 0.36f * arm);
+                    pole = shoulder + new Vector3(0.20f, -0.60f, -0.10f);
                     fingers = new Vector3(0f, -1f, 0.45f);
                     palm = Vector3.left;
                 }

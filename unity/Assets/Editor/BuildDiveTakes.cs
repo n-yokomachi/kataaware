@@ -951,10 +951,10 @@ namespace HalfAware.EditorTools
             // 〔区切り〕の行き先は、夫の方を向いて立っていた所。孫が戻ってくるのを待つ
             Stop(0.6f, 0f, 6.35f);
             // 夫は右手を門の西の柱に置き、体を開いて妻の方を振り返っている（手は HandOver で付ける）
-            Cast(take, "Husband", new Vector3(-0.3f, 0f, 8.72f), 205f, 0);
+            Cast(take, "Husband", new Vector3(-0.37f, 0f, 8.80f), 205f, 0);
             // 孫娘は祖父の空いた手の側へ来て、手をつなぐ（HandOver）
             var girlFrom = new Vector3(-0.9f, 0f, 6.6f);
-            var girlTo = new Vector3(0.09f, 0f, 8.61f);
+            var girlTo = new Vector3(0.02f, 0f, 8.69f);
             var girl = Cast(take, "Granddaughter", girlTo, 205f, 0);
             Move(girl, girlFrom, girlTo, 20f, 7f, true);
             Face(girl, Toward(girlFrom, girlTo), 205f);
@@ -985,8 +985,8 @@ namespace HalfAware.EditorTools
             // 餌の袋を右手に提げていて、「餌の袋持ってて」（三行目）が出たら手から消える（主の手へ渡った）
             var gran = Cast(take, "Grandmother", new Vector3(0.95f, 0f, 6.3f), 240f, 0);
             FeedBag(gran, true, 3, false);
-            // 祖父は門の脇から、池の方にいる孫たちを向いて待つ
-            Cast(take, "Grandfather", new Vector3(-0.4f, 0f, 8.6f), 150f, 3);
+            // 祖父は門の西の柱に右手を掛け、体を開いて門の前の孫を振り返る（手は HandOver で付ける）
+            Cast(take, "Grandfather", new Vector3(-0.37f, 0f, 8.80f), 195f, 0);
             // **鳩は追いかけられて飛び立ち、門の前で撒くと足元へ寄ってくる**（設計書 6 節の 11）。
             // 寄ってくるのは区切りの後の最初の行（六行目、ルーカス「うわっ！　全部こっち来た」）が出てから
             var gate = new Vector3(0.4f, 0f, 7.75f);

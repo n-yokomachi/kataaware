@@ -31,7 +31,7 @@ namespace HalfAware.EditorTools
             // 七歳の背で、すぐそばの祖父の顔を見上げる
             LookUp(girl, 40f, 60f);
             // 「はーい。つかまって」（三行目）では、ベンチの主のそばへ来て空の手を出す。主が立って「ゆっくりでいいよ」（五行目）で下ろす
-            Offer(girl, 0, 3, 5, 0.70f, new Vector3(-0.12f, -0.06f, 0.86f));
+            Offer(girl, 0, 3, 5, 0.70f, new Vector3(-0.10f, 0.17f, 0.72f));
             Offer(girl, 1, 9, 11, 0.95f, new Vector3(-0.10f, 0.26f, 0.80f));
             PalmStone(girl, stone, 9);
             // 石は、池の縁の会話（七行目）まで手に無い
@@ -67,11 +67,21 @@ namespace HalfAware.EditorTools
             take = takes.GetChild(9);
             casting = roster[9];
             var husband = take.Find("Husband");
-            Rests(husband, new Vector3(-0.74f, 1.06f, 9.05f), Vector3.up, Vector3.forward);
+            Rests(husband, GatePalm, Vector3.up, Vector3.forward);
             Join(take, -1, take.Find("Granddaughter"), husband, false, 0, 0, new Vector3(0.25f, 0.84f, 0.20f), Vector2.zero, Vector3.zero, null, 26.6f);
+            UnposeFigures(take);
+
+            // 記憶 11。門を閉めに来たアルベルトも、同じ柱に手を掛けたまま孫を振り返る
+            take = takes.GetChild(10);
+            casting = roster[10];
+            // 主は背の低い子どもで、腰の高さの手は台詞の窓に隠れる。肩の近くの高さに掛ける
+            Rests(take.Find("Grandfather"), GatePalm + Vector3.up * 0.24f, Vector3.up, Vector3.forward);
             UnposeFigures(take);
             Jolts(takes, roster);
         }
+
+        /// <summary>門の西の柱の、園の内の面。手のひらを面の 5 mm 手前に付ける</summary>
+        static readonly Vector3 GatePalm = new Vector3(-0.74f, 1.06f, GateZ - GatePost * 0.5f - 0.005f);
 
         /// <summary>座って始まり、until の行で立ち上がる人。根は立った所にあり、腰は back m 後ろの座面へ下ろす</summary>
         static void Rises(Transform who, int pose, float back, int until, float rise)
