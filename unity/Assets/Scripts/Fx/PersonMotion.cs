@@ -51,7 +51,7 @@ namespace HalfAware
     /// </summary>
     [ExecuteAlways]
     [DisallowMultipleComponent]
-    public sealed class PersonMotion : MonoBehaviour
+    public sealed partial class PersonMotion : MonoBehaviour
     {
         /// <summary>歩きと走りを混ぜて移るこま数。一こまで替えると腕が90度前後跳ぶ</summary>
         public const int RunBlendTicks = 4;
@@ -901,6 +901,7 @@ namespace HalfAware
             fresh = true;
             Hold();
             Place();
+            FreshFeet();
             Evaluate();
         }
 
@@ -967,10 +968,31 @@ namespace HalfAware
         {
             if (act != null && actOver) Finish();
             blend += n;
+            // 演出が人を離れた所へ移した時は、歩いた事にしない。向きもその場で合わせる
+            if (Mover == null && (transform.position - shownRoot).magnitude > FarGap * n)
+            {
+                travelled = 0f;
+                moved = Vector3.zero;
+                heldYaw = transform.eulerAngles.y;
+            }
             var speed = seated ? 0f : travelled / span;
             var natural = Natural;
-            gait = walk == null || seated ? Gait.Stand : Choose(speed, natural, gait, run != null);
+            var stood = Upright;
+            // 後ろへ小さく下がる間は立ちのまま、足の踏み替えで付いて行かせる
+            Glide(n);
+            backing = Steps && act == null && (KeepFacing ? glide != Vector3.zero : Mover != null && mover.Backing);
+            gait = walk == null || seated || backing ? Gait.Stand : Choose(speed, natural, gait, run != null);
             running = Mathf.MoveTowards(running, gait == Gait.Run ? 1f : 0f, n / (float)RunBlendTicks);
+            if (Steps && act == null && stood != Upright)
+            {
+                // 立ちと歩きの替わり目で、上体も一こまでは替えない
+                FindBones();
+                if (blend > blendFor) Capture(StepShort);
+                if (stood) Depart();
+            }
+            footTicks += n;
+            var paceWas = phase;
+            // 足を留めない人（足首を付け直す模型）は、歩きの形のまま下がる
             var way = KeepFacing && Vector3.Dot(moved, transform.forward) < 0f ? -1f : 1f;
             switch (gait)
             {
@@ -989,12 +1011,14 @@ namespace HalfAware
                     break;
             }
 
+            pacing = Mathf.Repeat(phase - paceWas, 1f);
             // 歩いているあいだは進む向きへ体を回す。止まったら据えた向きへ戻す。
             // 根の向きは変えないので、立ち位置の向き（会話の相手を向く向き）はそのまま
             var toward = transform.eulerAngles.y;
             if (!KeepFacing && gait != Gait.Stand && moved.sqrMagnitude > 1e-6f)
                 toward = Mathf.Atan2(moved.x, moved.z) * Mathf.Rad2Deg;
-            heldYaw = Mathf.MoveTowardsAngle(heldYaw, toward, TurnPerTick * n);
+            TurnTo(toward, n);
+            Spin();
             heldAt = transform.TransformPoint(SeatNow);
             gazeBudget = GazePerTick * n;
             turnTicks = n;
@@ -1081,6 +1105,10 @@ namespace HalfAware
         void Evaluate()
         {
             if (!graph.IsValid()) return;
+            // 体を回し始めるか立ち止まったら、足を運ぶ先を先に読む
+            if (footed && !rested && Steps && Upright && (soles[0].how != Sole.Free || soles[1].how != Sole.Free || work != Footwork.Stand || Mathf.Abs(Mathf.DeltaAngle(yawWas, heldYaw)) > 0.01f || (body.position - bodyWas).sqrMagnitude > 1e-6f))
+                ReadRest();
+            if (footed && !rested && spinning) ReadRest();
             var wRun = run != null ? running : 0f;
             var wWalk = gait == Gait.Stand ? 0f : reach * (1f - wRun);
             var wIdle = 1f - wRun - wWalk;
@@ -1119,6 +1147,31 @@ namespace HalfAware
         /// </summary>
         public void Settle()
         {
+            Shape(stance || LetGo() ? 1f - letGo : 1f);
+            if (body != null) Laden();
+            for (var i = 0; i < feet.Length && i < ankles.Length; i++)
+                if (feet[i] != null && ankles[i] != null) feet[i].position = ankles[i].position;
+            if (living) Liven();
+            Aim();
+            if (living) Talk();
+            Shifting();
+            Posed();
+            // 首と頭は持ち物より先に回す（イヤホンは頭に付いてくる）
+            Gaze();
+            Face();
+            Melt();
+            // 姿勢の移りは脚も動かすので、足はその後で留める
+            Footing();
+            for (var i = 0; i < carried.Length && i < carriers.Length && i < carryAt.Length && i < carryTurn.Length; i++)
+            {
+                if (carried[i] == null || carriers[i] == null) continue;
+                carried[i].SetPositionAndRotation(carriers[i].TransformPoint(carryAt[i]), carriers[i].rotation * carryTurn[i]);
+            }
+        }
+
+        /// <summary>縮尺・背の曲げ・据えた向きを置く。keep は据えた向きを残す割合</summary>
+        void Shape(float keep)
+        {
             for (var i = 0; i < sized.Length && i < sizes.Length; i++)
                 if (sized[i] != null) sized[i].localScale = sizes[i];
             if (body != null)
@@ -1127,7 +1180,6 @@ namespace HalfAware
                 for (var i = 0; i < bent.Length && i < bends.Length; i++)
                     if (bent[i] != null) bent[i].rotation = Quaternion.AngleAxis(bends[i], right) * bent[i].rotation;
                 var frame = body.rotation;
-                var keep = stance || LetGo() ? 1f - letGo : 1f;
                 if (keep >= 1f)
                 {
                     for (var i = 0; i < held.Length && i < holds.Length; i++)
@@ -1142,22 +1194,6 @@ namespace HalfAware
                     for (var i = 0; i < held.Length && i < holds.Length; i++)
                         if (held[i] != null) held[i].rotation = Quaternion.Slerp(moving[i], frame * holds[i], keep);
                 }
-                Laden();
-            }
-            for (var i = 0; i < feet.Length && i < ankles.Length; i++)
-                if (feet[i] != null && ankles[i] != null) feet[i].position = ankles[i].position;
-            if (living) Liven();
-            if (living) Talk();
-            Shifting();
-            Posed();
-            // 首と頭は持ち物より先に回す（イヤホンは頭に付いてくる）
-            Gaze();
-            Face();
-            Melt();
-            for (var i = 0; i < carried.Length && i < carriers.Length && i < carryAt.Length && i < carryTurn.Length; i++)
-            {
-                if (carried[i] == null || carriers[i] == null) continue;
-                carried[i].SetPositionAndRotation(carriers[i].TransformPoint(carryAt[i]), carriers[i].rotation * carryTurn[i]);
             }
         }
 
@@ -1183,16 +1219,24 @@ namespace HalfAware
         void Shifting()
         {
             if (shift <= 0f || body == null) return;
+            var steps = shift < 1f && shifted.Length > 0 && lifeLegs.Length == 6;
+            if (steps) ReadShift();
+            ToShift(shift);
+            if (shift >= 1f || shifted.Length == 0) return;
+            if (steps) StepShift();
+            // 座る・立つの途中は、上体を前へ倒して重心を足の上へ運ぶ。両端では 0 なので、移り終えた形は変わらない
+            Bow(SitLean * 4f * shift * (1f - shift));
+        }
+
+        void ToShift(float weight)
+        {
             var frame = body.rotation;
             for (var i = 0; i < shifted.Length && i < shifts.Length; i++)
             {
                 if (shifted[i] == null) continue;
                 var want = frame * shifts[i];
-                shifted[i].rotation = shift >= 1f ? want : Quaternion.Slerp(shifted[i].rotation, want, shift);
+                shifted[i].rotation = weight >= 1f ? want : Quaternion.Slerp(shifted[i].rotation, want, weight);
             }
-            if (shift >= 1f || shifted.Length == 0) return;
-            // 座る・立つの途中は、上体を前へ倒して重心を足の上へ運ぶ。両端では 0 なので、移り終えた形は変わらない
-            Bow(SitLean * 4f * shift * (1f - shift));
         }
 
         /// <summary>
@@ -1392,6 +1436,8 @@ namespace HalfAware
                 running = gait == Gait.Run ? 1f : 0f;
                 phase = PhaseNow();
             }
+            // 止まって終わったら、歩きへ戻る時も立ちから歩き出す
+            else if (Steps) gait = Gait.Stand;
             heldYaw = transform.eulerAngles.y;
             act = null;
             path = null;
@@ -1538,10 +1584,20 @@ namespace HalfAware
         /// <summary>据えた形を解いているか。letsGo の人が、Mover で歩き出したあと</summary>
         bool LetGo()
         {
-            if (!letsGo) return false;
-            var mover = GetComponent<Mover>();
-            return mover != null && mover.Started;
+            return letsGo && Mover != null && mover.Started;
         }
+
+        /// <summary>同じ物に付いた、根を運ぶ線。無ければ null</summary>
+        Mover Mover
+        {
+            get
+            {
+                if (!moverLooked) { mover = GetComponent<Mover>(); moverLooked = true; }
+                return mover;
+            }
+        }
+        Mover mover;
+        bool moverLooked;
 
         /// <summary>
         /// 首と頭を主の目へ向ける。姿勢のままの顔の向きから、向ける先（<see cref="GazeAt"/>）までの差を

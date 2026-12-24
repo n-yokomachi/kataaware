@@ -261,6 +261,36 @@ namespace HalfAware.Tests
             }
         }
 
+        // 椅子に背を向けて小さく下がる二本目だけを、向きを変えずに下がる線とみなす。駆けて戻る長い線や、前へ進む線には掛けない
+        [TestCase(0.3f, 180f, true)]
+        [TestCase(0.3f, 0f, false)]
+        [TestCase(0.3f, 70f, false)]
+        [TestCase(3f, 180f, false)]
+        public void OnlyAShortSecondLegAwayFromTheFaceBacks(float length, float off, bool backs)
+        {
+            GameObject go;
+            var mover = Make(out go, 1f);
+            try
+            {
+                var so = new SerializedObject(mover);
+                so.FindProperty("turns").boolValue = true;
+                so.FindProperty("settles").boolValue = true;
+                so.FindProperty("next").vector3Value = new Vector3(length, 0f, 2f);
+                so.FindProperty("yawEnd").floatValue = 90f + off;
+                so.FindProperty("yawNext").floatValue = 90f + off;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                mover.Play(1.5f);
+                Assert.That(mover.Backing, Is.False, "一本目");
+                mover.Play(4.9f);
+                Assert.That(mover.Backing, Is.False, "二本目の前");
+                mover.Play(5.5f);
+                Assert.That(mover.Backing, Is.EqualTo(backs), "二本目");
+                mover.Play(6.1f);
+                Assert.That(mover.Backing, Is.False, "着いた後");
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
         // 向き直る人。歩くあいだは歩く向き、歩き終えたら相手の方、二本目を歩き出したらその向き
         [Test]
         public void ASettlerTurnsToFaceWhenSheArrives()

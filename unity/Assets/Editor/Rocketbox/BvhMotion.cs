@@ -45,6 +45,46 @@ namespace HalfAware.EditorTools.Rocketbox
             return AssetDatabase.LoadAssetAtPath<AnimationClip>(path);
         }
 
+        /// <summary>子どもの歩きと走りの速さ。大人の動きに対する比</summary>
+        public const float ChildPace = 1.15f;
+        const string MocapFolder = "Assets/Animation/Humanoid/Mocap/";
+
+        /// <summary>基本の歩きと走りのパス。gait は Walk・Run</summary>
+        public static string GaitPath(bool child, string gait)
+        {
+            return MocapFolder + (gait == "Run" ? "run" : "walk") + (child ? "Child" : "") + ".anim";
+        }
+
+        /// <summary>大人の基本の歩きと走りを <see cref="ChildPace"/> 倍の速さにした、子どもの動きを書く</summary>
+        [MenuItem("HalfAware/Dive people/Quicken the children's gaits")]
+        public static void QuickenChildren()
+        {
+            foreach (var gait in new[] { "Walk", "Run" })
+            {
+                var from = AssetDatabase.LoadAssetAtPath<AnimationClip>(GaitPath(false, gait));
+                var path = GaitPath(true, gait);
+                var clip = Object.Instantiate(from);
+                clip.name = Path.GetFileNameWithoutExtension(path);
+                var end = from.length / ChildPace;
+                foreach (var bind in AnimationUtility.GetCurveBindings(from))
+                {
+                    var keys = AnimationUtility.GetEditorCurve(from, bind).keys;
+                    for (var i = 0; i < keys.Length; i++)
+                    {
+                        keys[i].time /= ChildPace;
+                        keys[i].inTangent *= ChildPace;
+                        keys[i].outTangent *= ChildPace;
+                    }
+                    AnimationUtility.SetEditorCurve(clip, bind, new AnimationCurve(keys));
+                }
+                var set = AnimationUtility.GetAnimationClipSettings(from);
+                set.stopTime = end;
+                AnimationUtility.SetAnimationClipSettings(clip, set);
+                clip = Slim(RocketboxRetarget.Write(clip, path));
+                Debug.Log(path + " " + from.length.ToString("0.000") + " 秒から " + clip.length.ToString("0.000") + " 秒");
+            }
+        }
+
         /// <summary>動きを folder に書き、同じフォルダーの表（<see cref="MocapTable"/>）の行も書く</summary>
         public static AnimationClip Save(Result made, Kind kind, string folder)
         {

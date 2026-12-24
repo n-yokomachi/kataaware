@@ -150,7 +150,7 @@ namespace HalfAware.EditorTools
             foreach (var smr in model.GetComponentsInChildren<SkinnedMeshRenderer>(true)) smr.updateWhenOffscreen = false;
 
             var seated = IsSeated(pose);
-            var clips = FigureClips(person.female);
+            var clips = FigureClips(person.female, person.age <= 12);
             var motion = root.gameObject.AddComponent<PersonMotion>();
 
             // ---- 骨の組み ----
@@ -202,10 +202,12 @@ namespace HalfAware.EditorTools
             {
                 RigFigure(motion, animator, model.transform, clips, false, Vector3.zero, null, 0f, 0f,
                     sized, sizes, bent, bends, new List<Transform>(), new Quaternion[0]);
+                // 踵から着いてつま先で蹴る歩きでは、足首は着いたまま前へ転がる。床に止まっているつま先で測る
+                var toes = new[] { animator.GetBoneTransform(HumanBodyBones.LeftToes), animator.GetBoneTransform(HumanBodyBones.RightToes) };
                 fit.strides = new float[PersonMotion.Reaches.Length];
                 for (var i = 0; i < fit.strides.Length; i++)
-                    fit.strides[i] = FigureStride(root, model, motion, clips[0], clips[1], PersonMotion.Reaches[i], feet);
-                fit.runStride = FigureStride(root, model, motion, clips[0], clips[2], 1f, feet, true);
+                    fit.strides[i] = FigureStride(root, model, motion, clips[0], clips[1], PersonMotion.Reaches[i], toes);
+                fit.runStride = FigureStride(root, model, motion, clips[0], clips[2], 1f, toes, true);
             }
 
             // ---- 床に下ろす ----
@@ -267,14 +269,14 @@ namespace HalfAware.EditorTools
             }
         }
 
-        /// <summary>立ち・歩き・走りの動き。女の人は W_Suit、男の人は M_Suit から Humanoid へ移した物</summary>
-        static AnimationClip[] FigureClips(bool female)
+        /// <summary>立ち・歩き・走りの動き。立ちは女の人が W_Suit、男の人が M_Suit から Humanoid へ移した物。歩きと走りはモーションキャプチャー</summary>
+        internal static AnimationClip[] FigureClips(bool female, bool child)
         {
             return new[]
             {
-                BuildDiveCast.Clip(female, "Idle"),
-                BuildDiveCast.Clip(female, "Walk"),
-                BuildDiveCast.Clip(female, "Run"),
+                BuildDiveCast.Gait(female, child, "Idle"),
+                BuildDiveCast.Gait(female, child, "Walk"),
+                BuildDiveCast.Gait(female, child, "Run"),
             };
         }
 
@@ -371,7 +373,7 @@ namespace HalfAware.EditorTools
 
         /// <summary>
         /// 一周期で進む m。歩きの動きを立ちの動きへ reach だけ寄せて置き、
-        /// 着いている足（いちばん低い所から 1.5 cm 以内の足首）が人の根から見て後ろへ流れる速さを測る。
+        /// 着いている足（feet に渡したボーンのうち、いちばん低い所から 1.5 cm 以内の物）が人の根から見て後ろへ流れる速さを測る。
         /// その速さで根を運べば、着いている足は床に止まって見える
         /// </summary>
         internal static float FigureStride(Transform root, GameObject model, PersonMotion motion,

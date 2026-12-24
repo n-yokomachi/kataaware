@@ -16,6 +16,8 @@ namespace HalfAware.EditorTools
     ///   映り込み（<see cref="TerminalReflection"/>）を浮かべて、正面のモニターを近くから撮る
     /// - (b) 同じ構図の片割れの口元。(a) と行き来させる
     /// - (c) 前の晩に同じ椅子から見た庭。主人公が片割れの椅子に座った所で重ねる（<see cref="FamilyDirector"/>）
+    /// - (d) 同じ椅子で、主人公と同じ形に開いて見下ろした片割れの両手。主人公が自分の両手を見ている所に重ねる
+    /// - (e) 冒頭の回想（<c>Prologue.unity</c>）で、つないだ手が離れるこま。片割れの手を取った所に重ねる
     ///
     /// 場面の Player/Main Camera を写したカメラで 960×540 に撮り（render scale 1/3 で中は 320×180）、中の 320×180 を
     /// <c>Assets/Textures/Reunion/</c> に置く（最近傍で画面に敷けば同じ絵）。
@@ -130,7 +132,18 @@ namespace HalfAware.EditorTools
             Debug.Log(ShootAll());
         }
 
+        [MenuItem("HalfAware/Shoot the reunion hands", false, 186)]
+        public static void ShootHandsMenu()
+        {
+            Debug.Log(Shoot(TwinHands, Parting));
+        }
+
         public static string ShootAll()
+        {
+            return Shoot(Mirror, Twin, Garden, TwinHands, Parting);
+        }
+
+        static string Shoot(params Func<string>[] shots)
         {
             if (EditorApplication.isPlaying) return "再生中は撮らない";
             for (var i = 0; i < SceneManager.sceneCount; i++)
@@ -144,9 +157,7 @@ namespace HalfAware.EditorTools
             {
                 ShaderUtil.allowAsyncCompilation = false;
                 Directory.CreateDirectory(Path.GetDirectoryName(BuildVillage.MirrorShotPath));
-                sb.AppendLine(Mirror());
-                sb.AppendLine(Twin());
-                sb.AppendLine(Garden());
+                foreach (var shot in shots) sb.AppendLine(shot());
             }
             catch (Exception e)
             {
@@ -326,6 +337,57 @@ namespace HalfAware.EditorTools
                 woman.Close();
             }
         }
+
+        /// <summary>(d) 前の晩に同じ椅子で見下ろした片割れの両手。手の置き所と目の向きは、主人公が自分の両手を見る所と同じ</summary>
+        static string TwinHands()
+        {
+            EditorSceneManager.OpenScene(BuildVillage.ScenePath, OpenSceneMode.Single);
+            var d = Object.FindFirstObjectByType<GardenMemoryDirector>(FindObjectsInactive.Include);
+            if (d == null) return "(d) 村に場面 6 の進行が無い";
+            d.BeginRecall();
+            var host = GameObject.Find("/Village/" + BuildVillage.MemoryName + "/Host");
+            var an = host != null ? host.GetComponent<Animator>() : null;
+            var body = an != null ? BuildVillage.SeatedBody(host) : null;
+            if (body == null) return "(d) 場面 6 の主の体が無い";
+            // 場面 6 の主は座った形の一枚のメッシュで置いてあり、腕が動かない。伏せてあるボーンで動く体に替えて撮る
+            foreach (var r in host.GetComponentsInChildren<MeshRenderer>(true)) if (r.name == BuildVillage.SeatedName) r.enabled = false;
+            body.enabled = true;
+            foreach (var smr in host.GetComponentsInChildren<SkinnedMeshRenderer>(true)) smr.forceMatrixRecalculationPerRender = true;
+            var chair = new Pose(d.HostSeat.position, Quaternion.Euler(0f, d.HostSeat.eulerAngles.y, 0f));
+            foreach (var right in new[] { true, false }) new HandGuide(an, right).Apply(FamilyDirector.OwnHand(chair, right), 1f);
+            var seat = d.SeatSpot;
+            var from = seat.position + Vector3.up * d.SeatEyeHeight + seat.forward * BuildVillage.SeatLead;
+            return "(d) 椅子に座った目 " + from.ToString("F2") + " から両手 → " + Shoot(from, Quaternion.LookRotation(FamilyDirector.HandsSeen(chair) - from, Vector3.up), BuildVillage.HandsShotPath);
+        }
+
+        /// <summary>(e) 冒頭の回想のカット 8 で、つないだ手が離れて、姉妹が振り向いて手を伸ばすまで</summary>
+        static string Parting()
+        {
+            var d = CheckPrologue.Open();
+            if (d == null) return "(e) 冒頭の回想に進行が無い";
+            var sb = new StringBuilder("(e) 離れる手 ");
+            var full = Path.Combine(Path.GetTempPath(), "reunion_parting.png");
+            try
+            {
+                for (var i = 0; i < BuildVillage.PartingShots; i++)
+                {
+                    var path = string.Format(BuildVillage.PartingShotPath, i + 1);
+                    var said = CheckPrologue.Lift(d, PrologueBeats.From(PrologueCut.Parted) + PartingFrom + i / PrologueBeats.Fps, full, path);
+                    TitleShots.Import(path);
+                    sb.Append(path).Append("（").Append(said).Append("）");
+                }
+            }
+            finally
+            {
+                d.Drop();
+                Shader.SetGlobalFloat(LostColor.GlobalName, 0f);
+                File.Delete(full);
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>手が離れる直前の、カット 8 の頭からの秒</summary>
+        const float PartingFrom = 0.85f;
 
         /// <summary>場面の目を写したカメラで撮り、中の 320×180 を path に置く</summary>
         static string Shoot(Vector3 at, Quaternion turn, string path)

@@ -91,7 +91,9 @@ namespace HalfAware.EditorTools
         static DiveDirector OpenDive()
         {
             EditorSceneManager.OpenScene((string)People("DiveScene"), OpenSceneMode.Single);
-            return Object.FindFirstObjectByType<DiveDirector>();
+            var d = Object.FindFirstObjectByType<DiveDirector>();
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-regait") >= 0) Regait((Transform[])Of(d, "takes"));
+            return d;
         }
 
         // ---- ボーンの表 ---------------------------------------------------------------
@@ -423,6 +425,10 @@ namespace HalfAware.EditorTools
             public int every = 1;
             /// <summary>撮り始めに、相手からこの距離（m）の、隠れずに見える所へ立つ。0 なら会話を始めた所のまま</summary>
             public float near;
+            /// <summary>横からも撮る。目の場所と見る所（記憶の座）。同じなら撮らない</summary>
+            public Vector3 flank, flankTo;
+            /// <summary>体が入ってはいけない箱（記憶の座）。中に入った皮の頂点を数える。大きさ 0 なら数えない</summary>
+            public Bounds bar;
         }
 
         static readonly Scene4[] Scenes =
@@ -444,13 +450,19 @@ namespace HalfAware.EditorTools
             new Scene4 { name = "bag_carla", take = 10, who = "Grandmother", line = 1, after = 1.5f, seconds = 0.5f, every = 6 },
             new Scene4 { name = "bag_carla_near", take = 10, who = "Grandmother", line = 1, after = 1.5f, seconds = 0.5f, every = 6, near = 1.6f },
             new Scene4 { name = "bag_lucas", take = 9, who = "Grandson", line = 7, after = 1.3f, seconds = 0.5f, every = 6, near = 1.4f },
+            // 歩いてきて止まった直後に、身振りや座る動きが始まる所
+            new Scene4 { name = "halt_mei", take = 1, who = "Daughter", line = 5, after = 1.4f, seconds = 5f },
+            new Scene4 { name = "halt_lucas", take = 9, who = "Grandson", line = 6, after = 0.9f, seconds = 4.6f },
+            new Scene4 { name = "halt_husband", take = 15, who = "Husband", line = 1, after = 6.3f, seconds = 4f,
+                flank = new Vector3(10.75f, 6.45f, -22.1f), flankTo = new Vector3(10.0f, 6.2f, -20.65f),
+                bar = new Bounds(new Vector3(9.68f, 5.83f, -20.7f), new Vector3(0.62f, 0.42f, 0.56f)) },
         };
 
         static void ShootMemories()
         {
             var all = new List<Scene4>(Scenes);
             // 記憶の頭の、名を呼ぶ声
-            for (var i = 0; i < 16; i++) all.Add(new Scene4 { name = "lead_" + (i + 1).ToString("00"), take = i, seconds = 9f, every = i < 2 ? 2 : 1000 });
+            for (var i = 0; i < 16; i++) all.Add(new Scene4 { name = "lead_" + (i + 1).ToString("00"), take = i, seconds = 9f, every = i < 2 || i == 6 ? 2 : 1000 });
             foreach (var s in all)
                 if (Wanted(s.name))
                 {
@@ -482,6 +494,7 @@ namespace HalfAware.EditorTools
                 // 記憶の頭の声はもう頼まれているので、流し直した後に渡し直す
                 var said = Of(m, "talkAsked");
                 Enliven(m);
+                Loosen(m, Array.IndexOf(Environment.GetCommandLineArgs(), "-loose") < 0);
                 m.Restart();
                 m.Late();
                 Put(m, "talkAsked", said);
@@ -508,6 +521,7 @@ namespace HalfAware.EditorTools
             var folder = Path.Combine(dir, s.name);
             Directory.CreateDirectory(folder);
             var rows = new StringBuilder(Header());
+            var inside = new StringBuilder("こま\tt\t箱の中の頂点\n");
             float clock = 0f, since = 0f, wait = 0f;
             int seen = who.Ticks, made = 0, ticks = 0, line = 0;
             var talks = DiveEntry.Exchanges(entry.said);
@@ -561,13 +575,36 @@ namespace HalfAware.EditorTools
                     var shot = (Texture2D)People("Look", at.position, at.rotation, false, 0f, tune);
                     File.WriteAllBytes(Path.Combine(folder, string.Format("eye_{0:000}.png", made)), shot.EncodeToPNG());
                     Object.DestroyImmediate(shot);
+                    if (s.flank != s.flankTo)
+                    {
+                        shot = (Texture2D)People("Look", take.TransformPoint(s.flank), Quaternion.LookRotation(take.TransformVector(s.flankTo - s.flank)), false, 0f, tune);
+                        File.WriteAllBytes(Path.Combine(folder, string.Format("side_{0:000}.png", made)), shot.EncodeToPNG());
+                        Object.DestroyImmediate(shot);
+                    }
                 }
+                if (s.bar.size != Vector3.zero) inside.AppendFormat(CultureInfo.InvariantCulture, "{0}\t{1:0.000}\t{2}\n", made, clock, Within(who, take, s.bar));
                 made++;
             }
             File.WriteAllText(Path.Combine(folder, "bones.tsv"), rows.ToString());
+            if (s.bar.size != Vector3.zero) File.WriteAllText(Path.Combine(folder, "inside.tsv"), inside.ToString());
             File.WriteAllText(Path.Combine(folder, "eyes.tsv"), eyes.ToString());
             log.AppendFormat("{0}\t{1} こま\t行 {2}/{3}\t記憶の時計 {4:0.0} 秒\t{5} まで {6:0.00} m\n", s.name, made, line, entry.said.Length, clock, s.who, Vector3.Distance(at.position, who.Body.position + Vector3.up * 1.5f));
             foreach (var m in motions) m.Close();
+        }
+
+        /// <summary>体の皮の頂点のうち、箱の中に入っている数</summary>
+        static int Within(PersonMotion who, Transform take, Bounds bar)
+        {
+            var count = 0;
+            var mesh = new Mesh();
+            foreach (var skin in who.Body.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                skin.BakeMesh(mesh, true);
+                var to = take.worldToLocalMatrix * skin.transform.localToWorldMatrix;
+                foreach (var v in mesh.vertices) if (bar.Contains(to.MultiplyPoint3x4(v))) count++;
+            }
+            Object.DestroyImmediate(mesh);
+            return count;
         }
 
         /// <summary>次の会話を始められる所を、行き先（<see cref="Take.Stop"/>）・主の通り道・相手のまわりの順に探して立つ</summary>

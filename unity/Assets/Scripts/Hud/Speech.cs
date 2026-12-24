@@ -54,5 +54,21 @@ namespace HalfAware
             string who, said;
             return Split(line, out who, out said) ? who : string.Empty;
         }
+
+        /// <summary>行を話す秒。台詞の1字あたりと、下限と上限</summary>
+        public const float TalkPerLetter = 0.14f, TalkLeast = 0.8f, TalkMost = 5f;
+
+        /// <summary>
+        /// その行を話す秒。話者と外側の鉤括弧は数えない。話者の無い行は行全体の字数で数える。
+        /// null と空は <see cref="TalkLeast"/>
+        /// </summary>
+        public static float TalkSeconds(string line)
+        {
+            string who, said;
+            Split(line, out who, out said);
+            var seconds = said.Length * TalkPerLetter;
+            if (seconds < TalkLeast) return TalkLeast;
+            return seconds > TalkMost ? TalkMost : seconds;
+        }
     }
 }

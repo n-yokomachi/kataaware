@@ -142,6 +142,19 @@ namespace HalfAware.EditorTools
             return clip;
         }
 
+        /// <summary>
+        /// 近くで動かす人の動き。立ちは <see cref="Clip"/> と同じで、歩きと走りはモーションキャプチャーから移した物。
+        /// 子どもは脚が短く歩数が多いので、同じ動きを <see cref="BvhMotion.ChildPace"/> 倍の速さにした物を使う
+        /// </summary>
+        public static AnimationClip Gait(bool female, bool child, string gait)
+        {
+            if (gait == "Idle") return Clip(female, gait);
+            var path = BvhMotion.GaitPath(child, gait);
+            var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(path);
+            if (clip == null) throw new System.InvalidOperationException("動きが無い（HalfAware/Dive people/Quicken the children's gaits）: " + path);
+            return clip;
+        }
+
         /// <summary>骨の縮尺。頭と、腕（上腕から先）と、脚（腿から先）に一様な縮尺を掛ける</summary>
         public static void Size(Animator an, DiveCast.Proportion p)
         {

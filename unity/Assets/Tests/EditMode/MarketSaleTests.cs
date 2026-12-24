@@ -45,6 +45,18 @@ namespace HalfAware.Tests
         }
 
         [Test]
+        public void TheBuyersLinesAreTheOnesInTheFirstSpeakersName()
+        {
+            var lines = new[] { "a「1」", "b「2」", "a「3」" };
+            Assert.IsTrue(MarketSale.Own(lines, "a「3」"));
+            Assert.IsFalse(MarketSale.Own(lines, "b「2」"));
+            Assert.IsFalse(MarketSale.Own(lines, "地の文"));
+            Assert.IsFalse(MarketSale.Own(new[] { "地の文" }, "地の文"), "話者の無い行同士は同じ話者にしない");
+            Assert.IsFalse(MarketSale.Own(null, "a「1」"));
+            Assert.IsFalse(MarketSale.Own(new string[0], "a「1」"));
+        }
+
+        [Test]
         public void OnlyTheThirdBuyerWearsHeels()
         {
             Assert.IsFalse(MarketSale.Woman(0));
