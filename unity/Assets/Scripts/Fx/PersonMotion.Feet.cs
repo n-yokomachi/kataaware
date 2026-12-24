@@ -1,0 +1,644 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Playables;
+
+namespace HalfAware
+{
+    /// <summary>
+    /// 足の固定。止まる・歩き出す・その場で向きを変える・一度きりの動きに入る時と出る時に、着いた足を床に留めて踏み替える。
+    ///
+    /// 動きをこまで替えると、足の場所も一こまで替わって床を滑る。替わり目では見えていた足の世界の場所を掴み、
+    /// 立ちへ移る時は一歩ずつ持ち上げて運び、歩きへ移る時はその足が前へ出る番に放す。
+    /// 替わり目が済んだ足は動きのままに戻すので、歩き続けている人と立ち続けている人の絵は変わらない。
+    /// 座った人と、足首を付け直す模型（<see cref="feet"/>）には掛けない
+    /// </summary>
+    public sealed partial class PersonMotion
+    {
+        /// <summary>立っている人が一こまで向きを変える上限。度</summary>
+        public const float StandTurnPerTick = 12f;
+        /// <summary>頭が体より先に向くこま数と、その角の上限。度</summary>
+        public const int LeadTicks = 2;
+        public const float LeadMost = 30f;
+        /// <summary>踏み替えずに寄せてよいずれ。m と度</summary>
+        public const float SettleGap = 0.03f, SettleTurn = 10f;
+        /// <summary>向きを変えている途中で踏み替えるずれ。m と度</summary>
+        const float TurnGap = 0.1f, TurnTurn = 30f;
+        /// <summary>一歩で足首を持ち上げる高さ。m</summary>
+        const float StepLift = 0.035f;
+        /// <summary>一歩のこま数。近い所と遠い所</summary>
+        const int StepShort = 2, StepLong = 3;
+        /// <summary>立ちの足が一こまでこれより動いたら掴む。m と度</summary>
+        const float SlipGap = 0.012f, SlipTurn = 4f;
+        /// <summary>歩きの着いた足が一こまでこれより滑るなら掴む。m</summary>
+        const float WalkSlip = 0.02f;
+        /// <summary>見えている足が一こまでこれより動いていたら、着いていないとみなす。m</summary>
+        const float AirGap = 0.03f;
+        /// <summary>留めた足へ届かせるために腰を下げる上限。m</summary>
+        const float DropMost = 0.08f;
+        /// <summary>着いた足のかかとを上げてつま先で支える上限と、体に対してねじれてよい上限。度</summary>
+        const float HeelMost = 50f, TwistMost = 50f;
+        /// <summary>かかとを上げ始める、腰を下げる量。m</summary>
+        const float HeelFrom = 0.02f;
+        /// <summary>一度きりの動きに入ってから、もう一方の足が着くのを待つこま数の上限</summary>
+        const int ActWait = 4;
+        /// <summary>もう一方のつま先よりこれだけ高い足は浮いている。m</summary>
+        const float HighGap = 0.05f;
+        /// <summary>足を早く着けるために、一こまで余分に進める周期の上限</summary>
+        const float HurryMost = 0.08f;
+        /// <summary>立ちの形へ寄り切るのを待つこま数</summary>
+        const int WaitMost = 12;
+        /// <summary>一こまでこれより離れたら、演出が人を別の所へ移したとみなす。m</summary>
+        const float FarGap = 0.8f;
+
+        enum Sole
+        {
+            /// <summary>動きのまま</summary>
+            Free,
+            /// <summary>世界の場所に留める</summary>
+            Held,
+            /// <summary>持ち上げて立ちの置き場へ運ぶ</summary>
+            Step,
+            /// <summary>歩きの、前へ出る番のあいだに動きへ戻す</summary>
+            Swing,
+            /// <summary>何こまかで動きへ寄せる</summary>
+            Ease,
+            /// <summary>浮いていた足。姿勢の移り（<see cref="Melt"/>）に任せる</summary>
+            Loose,
+        }
+
+        struct FootHold
+        {
+            public Sole how;
+            /// <summary>留めた所か、運び始め・寄せ始めの所</summary>
+            public Vector3 at;
+            public Quaternion turn;
+            public int done, span, wait;
+            /// <summary>運ぶ先での体の向き</summary>
+            public float yaw;
+            /// <summary>放し始めた時の、着くまでの周期</summary>
+            public float left;
+            /// <summary>前のこまに見えていた所と、一こまで動いた m</summary>
+            public Vector3 was;
+            public Quaternion wasTurn;
+            public float pace;
+            /// <summary>今と前のこまの、動きのままの足</summary>
+            public Vector3 aim, wasAim;
+            public Quaternion aimTurn;
+        }
+
+        enum Footwork { Stand, Walk, Run, Act }
+
+        /// <summary>歩きの一周期の中で、左足が最も後ろ・横に並ぶ・最も前の位相と、右足の同じ三つ</summary>
+        struct Paces { public float backL, passL, foreL, backR, passR, foreR; }
+
+        static readonly Dictionary<AnimationClip, Paces> Cycles = new Dictionary<AnimationClip, Paces>();
+        /// <summary>歩きの一周期を読む細かさ</summary>
+        const int PaceSamples = 48;
+
+        Paces paces;
+        bool paced;
+        readonly FootHold[] soles = new FootHold[2];
+        bool footed;
+        Footwork work;
+        /// <summary>足をまだ進めていないこま数。<see cref="Refresh"/> の置き直しでは 0</summary>
+        int footTicks;
+        /// <summary>体が向こうとしている向き。度</summary>
+        float turnTo;
+        /// <summary>頭が体より先に向いている角と、体が待ったこま数</summary>
+        float headLead;
+        int leadWait;
+        /// <summary>前のこまの体と根の場所、体の向き。一度きりの動きの間は、体を据えたまま根だけが進む</summary>
+        Vector3 bodyWas, rootWas;
+        float yawWas;
+        /// <summary>立ちの形での両足首。模型の根から見た場所と向き</summary>
+        bool rested;
+        readonly Vector3[] restAt = new Vector3[2];
+        readonly Quaternion[] restTurn = new Quaternion[2];
+
+        /// <summary>足を留める人か</summary>
+        bool Steps { get { return !seated && feet.Length == 0 && lifeLegs.Length == 6 && body != null && shift <= 0f; } }
+
+        Footwork Working { get { return act != null ? Footwork.Act : gait == Gait.Stand ? Footwork.Stand : gait == Gait.Run ? Footwork.Run : Footwork.Walk; } }
+
+        /// <summary>頭から流し直す時に忘れる。歩きの周期は動きごとに一度だけ読む</summary>
+        void FreshFeet()
+        {
+            footed = rested = paced = false;
+            footTicks = 0;
+            headLead = 0f;
+            leadWait = 0;
+            turnTo = transform.eulerAngles.y;
+            if (walk == null || !graph.IsValid() || !Steps) return;
+            if (!Cycles.TryGetValue(walk, out paces))
+            {
+                paces = ReadPaces();
+                Cycles[walk] = paces;
+            }
+            paced = true;
+        }
+
+        /// <summary>歩きだけを流して、左右の足首の前後の差が最も開く位相と、並ぶ位相を読む</summary>
+        Paces ReadPaces()
+        {
+            var gap = new float[PaceSamples];
+            int most = 0, least = 0;
+            for (var i = 0; i < PaceSamples; i++)
+            {
+                Set(0, idle, 0f, 0f);
+                Set(1, walk, 1f, walk.length * i / PaceSamples);
+                Set(2, run, 0f, 0f);
+                graph.Evaluate(0f);
+                gap[i] = body.InverseTransformPoint(lifeLegs[2].position).z - body.InverseTransformPoint(lifeLegs[5].position).z;
+                if (gap[i] > gap[most]) most = i;
+                if (gap[i] < gap[least]) least = i;
+            }
+            float up = least, down = most;
+            for (var i = least; i != most; i = (i + 1) % PaceSamples) if (gap[i] < 0f) up = i;
+            for (var i = most; i != least; i = (i + 1) % PaceSamples) if (gap[i] > 0f) down = i;
+            const float one = 1f / PaceSamples;
+            return new Paces { backL = least * one, passL = up * one, foreL = most * one, backR = most * one, passR = down * one, foreR = least * one };
+        }
+
+        /// <summary>歩きで前へ出る番か。left は着くまでの周期</summary>
+        bool Swinging(int side, out float left)
+        {
+            float back = side == 0 ? paces.backL : paces.backR, fore = side == 0 ? paces.foreL : paces.foreR;
+            var whole = Mathf.Repeat(fore - back, 1f);
+            var gone = Mathf.Repeat(phase - back, 1f);
+            left = whole - gone;
+            return gone < whole;
+        }
+
+        /// <summary>立ちから歩き出す時の周期。進む向きの後ろにある足が、もう一方と並んで前へ出る所から始める</summary>
+        void Depart()
+        {
+            if (!paced || !footed) return;
+            var go = moved;
+            go.y = 0f;
+            var ahead = Vector3.Dot(soles[0].was - soles[1].was, go.normalized);
+            phase = ahead <= 0f ? paces.passL : paces.passR;
+        }
+
+        /// <summary>体を toward へ回す。立っている人は頭が先に向き、体は遅れてゆっくり回る</summary>
+        void TurnTo(float toward, int n)
+        {
+            turnTo = toward;
+            var gap = Mathf.DeltaAngle(heldYaw, toward);
+            if (gait != Gait.Stand || act != null || !Steps)
+            {
+                headLead = 0f;
+                leadWait = 0;
+                heldYaw = Mathf.MoveTowardsAngle(heldYaw, toward, TurnPerTick * n);
+                return;
+            }
+            if (Mathf.Abs(gap) < 1f) leadWait = 0;
+            else leadWait += n;
+            // 小さな向き直りは待たない
+            if (Mathf.Abs(gap) < SettleTurn || leadWait > LeadTicks)
+                heldYaw = Mathf.MoveTowardsAngle(heldYaw, toward, StandTurnPerTick * n);
+            headLead = Mathf.MoveTowards(headLead, Mathf.Clamp(Mathf.DeltaAngle(heldYaw, toward), -LeadMost, LeadMost), LeadMost * 0.5f * n);
+        }
+
+        /// <summary>立ちの形での両足首を読む。立ち方（<see cref="stance"/>）を戻し切った形で読むので、戻す途中でも運ぶ先が決まる</summary>
+        void ReadRest()
+        {
+            Set(0, idle, 1f, idle != null ? Mathf.Repeat(idleTime, idle.length) : 0f);
+            Set(1, walk, 0f, 0f);
+            Set(2, run, 0f, 0f);
+            if (acting.IsValid()) mixer.SetInputWeight(3, 0f);
+            graph.Evaluate(0f);
+            Shape(stance ? 1f : LetGo() ? 1f - letGo : 1f);
+            for (var i = 0; i < 2; i++)
+            {
+                var foot = lifeLegs[i * 3 + 2];
+                restAt[i] = body.InverseTransformPoint(foot.position);
+                restTurn[i] = Quaternion.Inverse(body.rotation) * foot.rotation;
+            }
+            rested = true;
+        }
+
+        /// <summary>立ちの置き場。体が yaw を向いた時の、足首の世界の場所と向き</summary>
+        void RestOf(int side, float yaw, out Vector3 at, out Quaternion turn)
+        {
+            var frame = Quaternion.Euler(0f, yaw, 0f);
+            at = body.position + frame * Vector3.Scale(body.lossyScale, restAt[side]);
+            turn = frame * restTurn[side];
+        }
+
+        /// <summary>姿勢の移りを掛ける前の足を取っておき、先に向く頭を回す。視線で主を見ている人の頭は視線に任せる</summary>
+        void Aim()
+        {
+            if (!living || !Steps) return;
+            for (var i = 0; i < 2; i++)
+            {
+                soles[i].wasAim = soles[i].aim;
+                soles[i].aim = lifeLegs[i * 3 + 2].position;
+                soles[i].aimTurn = lifeLegs[i * 3 + 2].rotation;
+            }
+            if (headLead == 0f || (attends && gaze != null)) return;
+            if (neck != null) Tilt(neck, headLead * NeckShare, body.up);
+            if (lifeHead != null) Tilt(lifeHead, headLead * (neck != null ? 1f - NeckShare : 1f), body.up);
+        }
+
+        /// <summary>足を今の留め方で置く。姿勢の移りが脚を動かした後に掛ける</summary>
+        void Footing()
+        {
+            if (!living) return;
+            if (!Steps) { footed = false; return; }
+            var n = footTicks;
+            footTicks = 0;
+            var scale = Mathf.Abs(body.lossyScale.y);
+            var now = Working;
+            if (!footed || (transform.position - rootWas).magnitude > FarGap * Mathf.Max(1, n))
+            {
+                footed = true;
+                for (var i = 0; i < 2; i++) soles[i].how = Sole.Free;
+                work = now;
+                rested = false;
+                Seen(0);
+                return;
+            }
+            // こまを進めない置き直しでは、留めた所だけを守る
+            if (n > 0)
+            {
+                if (now != work) Change(now, scale);
+                else
+                    switch (now)
+                    {
+                        case Footwork.Stand: Standing(n, scale); break;
+                        case Footwork.Walk: Walking(n, scale); break;
+                        case Footwork.Run: break;
+                        default: Performing(n, scale); break;
+                    }
+                work = now;
+            }
+
+            var melting = blend > 0 && blend <= blendFor;
+            if (soles[0].how == Sole.Free && soles[1].how == Sole.Free && !melting) { Seen(n); return; }
+            if (soles[0].how == Sole.Loose && soles[1].how == Sole.Loose && melting) { Seen(n); return; }
+            var up = body.up;
+            float drop = 0f;
+            var at = new FootGoal[2];
+            for (var i = 0; i < 2; i++)
+            {
+                if (soles[i].how == Sole.Loose && !melting) soles[i].how = Sole.Free;
+                at[i] = Goal(i, n, scale);
+                var over = Beyond(i * 3, at[i].at, up);
+                if (over > DropMost * scale && soles[i].how == Sole.Held)
+                {
+                    // 届かない所に留めたままにしない
+                    if (now == Footwork.Stand) Lift(i, scale);
+                    else Begin(i, Sole.Ease, StepLong);
+                    at[i] = Goal(i, n, scale);
+                    over = Beyond(i * 3, at[i].at, up);
+                }
+                drop = Mathf.Max(drop, over);
+            }
+            if (drop > 0f) lifeHips.position -= up * Mathf.Min(drop, DropMost * scale);
+            for (var i = 0; i < 2; i++) Plant(lifeLegs[i * 3], lifeLegs[i * 3 + 1], lifeLegs[i * 3 + 2], at[i].at, at[i].turn, -body.right);
+            Seen(n);
+        }
+
+        // ---- 座る・立つ -------------------------------------------------------------
+
+        /// <summary>座る・立つの移り（<see cref="Shift"/>）の中で、左右の足を運ぶ所。0〜1</summary>
+        static readonly Vector2[] ShiftSteps = { new Vector2(0.03f, 0.25f), new Vector2(0.2f, 0.45f) };
+        /// <summary>足を運ぶ間に、腰を足の方へ出す割合</summary>
+        const float ShiftHips = 0.5f;
+
+        /// <summary>移る前と移り終えた形での、両足首の世界の場所と向き</summary>
+        readonly FootGoal[] stood = new FootGoal[2], sat = new FootGoal[2];
+        Quaternion[] unshifted = new Quaternion[0];
+
+        /// <summary>移る前と移り終えた形の両足首を読む。ボーンの向きは元へ戻す</summary>
+        void ReadShift()
+        {
+            // 体の置き場（座面の高さ）も移りの途中なので、両端での高さへ直す
+            var now = SeatNow;
+            Vector3 back = transform.TransformVector(seat - now), on = transform.TransformVector(shiftSeat - now);
+            if (unshifted.Length != shifted.Length) unshifted = new Quaternion[shifted.Length];
+            for (var i = 0; i < shifted.Length; i++) unshifted[i] = shifted[i] != null ? shifted[i].localRotation : Quaternion.identity;
+            for (var i = 0; i < 2; i++) stood[i] = new FootGoal { at = lifeLegs[i * 3 + 2].position + back, turn = lifeLegs[i * 3 + 2].rotation };
+            ToShift(1f);
+            for (var i = 0; i < 2; i++) sat[i] = new FootGoal { at = lifeLegs[i * 3 + 2].position + on, turn = lifeLegs[i * 3 + 2].rotation };
+            for (var i = 0; i < shifted.Length; i++) if (shifted[i] != null) shifted[i].localRotation = unshifted[i];
+        }
+
+        /// <summary>移りの途中で、足を床に滑らせずに左右の順で運ぶ。腰は足の方へ出てから戻る</summary>
+        void StepShift()
+        {
+            var up = body.up;
+            var scale = Mathf.Abs(body.lossyScale.y);
+            var ahead = (sat[0].at - stood[0].at + sat[1].at - stood[1].at) * 0.5f;
+            ahead -= up * Vector3.Dot(ahead, up);
+            lifeHips.position += ahead * (ShiftHips * Mathf.Sin(Mathf.PI * shift));
+            var goal = new FootGoal[2];
+            var over = 0f;
+            for (var i = 0; i < 2; i++)
+            {
+                var k = Mathf.InverseLerp(ShiftSteps[i].x, ShiftSteps[i].y, shift);
+                var lift = Flat(sat[i].at - stood[i].at) > SettleGap * scale ? Mathf.Sin(Mathf.PI * k) * StepLift * scale : 0f;
+                goal[i].at = Vector3.Lerp(stood[i].at, sat[i].at, k) + up * lift;
+                goal[i].turn = Quaternion.Slerp(stood[i].turn, sat[i].turn, k);
+                over = Mathf.Max(over, Beyond(i * 3, goal[i].at, up));
+            }
+            if (over > 0f) lifeHips.position -= up * over;
+            for (var i = 0; i < 2; i++) Plant(lifeLegs[i * 3], lifeLegs[i * 3 + 1], lifeLegs[i * 3 + 2], goal[i].at, goal[i].turn, -body.right);
+        }
+
+        struct FootGoal { public Vector3 at; public Quaternion turn; }
+
+        /// <summary>見えている足を取っておく</summary>
+        void Seen(int n)
+        {
+            for (var i = 0; i < 2; i++)
+            {
+                var foot = lifeLegs[i * 3 + 2];
+                if (n > 0) soles[i].pace = Vector3.Distance(foot.position, soles[i].was) / n;
+                else if (!rested) soles[i].pace = 0f;
+                soles[i].was = foot.position;
+                soles[i].wasTurn = foot.rotation;
+            }
+            bodyWas = body.position;
+            rootWas = transform.position;
+            yawWas = heldYaw;
+        }
+
+        void Begin(int i, Sole how, int span = 0)
+        {
+            soles[i].how = how;
+            soles[i].at = soles[i].was;
+            soles[i].turn = soles[i].wasTurn;
+            soles[i].done = 0;
+            soles[i].wait = 0;
+            soles[i].span = span;
+        }
+
+        /// <summary>立ちの置き場へ一歩を踏み出す。体が回っている途中なら、着く頃の少し先の向きへ</summary>
+        void Lift(int i, float scale)
+        {
+            Begin(i, Sole.Step, StepLong);
+            soles[i].yaw = Mathf.MoveTowardsAngle(heldYaw, turnTo, StandTurnPerTick * (StepLong + 3));
+            Vector3 to;
+            Quaternion turn;
+            RestOf(i, soles[i].yaw, out to, out turn);
+            if (Flat(to - soles[i].at) < TurnGap * scale && Quaternion.Angle(turn, soles[i].turn) < TurnTurn) soles[i].span = StepShort;
+        }
+
+        /// <summary>留めた足を、その場で床へ平らに着ける</summary>
+        void RestOn(int i)
+        {
+            Vector3 to;
+            Quaternion turn;
+            RestOf(i, heldYaw, out to, out turn);
+            soles[i].at.y = to.y;
+            soles[i].turn = turn;
+        }
+
+        static float Flat(Vector3 gap) { return new Vector2(gap.x, gap.z).magnitude; }
+
+        /// <summary>立ち・歩き・走り・一度きりの動きが替わった最初のこま</summary>
+        void Change(Footwork now, float scale)
+        {
+            if (now != Footwork.Stand) rested = false;
+            float toeL = ToeWas(0), toeR = ToeWas(1);
+            for (var i = 0; i < 2; i++)
+            {
+                var air = soles[i].pace > AirGap * scale || (i == 0 ? toeL - toeR : toeR - toeL) > HighGap * scale;
+                if (now == Footwork.Stand)
+                {
+                    // 両足とも浮いていたら、低い方はその場に着けて体を支える
+                    var other = soles[1 - i];
+                    var lower = soles[i].was.y < other.was.y || (soles[i].was.y == other.was.y && i == 0);
+                    if (air && (other.pace <= AirGap * scale || !lower)) Lift(i, scale);
+                    else Begin(i, Sole.Held);
+                    if (air && soles[i].how == Sole.Held && rested) RestOn(i);
+                }
+                else if (now == Footwork.Run || (now == Footwork.Walk && work == Footwork.Run))
+                {
+                    if (soles[i].how != Sole.Free) Begin(i, Sole.Ease, StepShort);
+                }
+                else Begin(i, air ? Sole.Loose : Sole.Held);
+            }
+            if (now == Footwork.Walk) Walking(1, scale);
+        }
+
+        /// <summary>動きのままなら、着いた足が前のこまからずれる m。足首とつま先の、ずれの小さい方</summary>
+        float Slip(int i)
+        {
+            var arm = ToeArm(i);
+            return Mathf.Min(Flat(soles[i].aim - soles[i].was), Flat(soles[i].aim + soles[i].aimTurn * arm - soles[i].was - soles[i].wasTurn * arm));
+        }
+
+        void Walking(int n, float scale)
+        {
+            if (!paced)
+            {
+                for (var i = 0; i < 2; i++) if (soles[i].how == Sole.Held) Begin(i, Sole.Ease, StepLong);
+                return;
+            }
+            var swerve = Mathf.Abs(Mathf.DeltaAngle(yawWas, heldYaw)) > SlipTurn * n;
+            for (var i = 0; i < 2; i++)
+            {
+                float left;
+                var swing = Swinging(i, out left);
+                switch (soles[i].how)
+                {
+                    case Sole.Held:
+                    case Sole.Step:
+                        if (!swing) { Hurry(i, n); break; }
+                        Begin(i, Sole.Swing);
+                        soles[i].left = left + 1f / PaceSamples;
+                        break;
+                    case Sole.Swing:
+                        if (!swing) soles[i].how = Sole.Free;
+                        break;
+                    case Sole.Free:
+                        // 曲がる間は体と一緒に着いた足が回り、緩める間は歩幅が縮んで着いた足が引き戻される。どちらも留める
+                        if (!swing && (swerve || Slip(i) > WalkSlip * scale * n))
+                        {
+                            Begin(i, Sole.Held);
+                            // まだ浮いているうちに着く番が来たら、着いた形で留める
+                            if (soles[i].at.y > soles[i].aim.y + WalkSlip * scale)
+                            {
+                                soles[i].at.y = soles[i].aim.y;
+                                soles[i].turn = soles[i].aimTurn;
+                            }
+                        }
+                        break;
+                }
+            }
+        }
+
+        /// <summary>曲がった後などで体が留めた足より先へ行きそうなら、もう一方の足を早く着ける</summary>
+        void Hurry(int i, int n)
+        {
+            float left;
+            if (!Swinging(1 - i, out left) || Beyond(i * 3, soles[i].at, body.up) <= 0f) return;
+            phase = Mathf.Repeat(phase + Mathf.Min(HurryMost * n, left), 1f);
+        }
+
+        void Standing(int n, float scale)
+        {
+            var turning = Mathf.Abs(Mathf.DeltaAngle(heldYaw, turnTo)) > 0.5f;
+            for (var i = 0; i < 2; i++)
+            {
+                if (soles[i].how == Sole.Free && (Vector3.Distance(soles[i].aim, soles[i].was) > SlipGap * scale * n || Quaternion.Angle(soles[i].aimTurn, soles[i].wasTurn) > SlipTurn * n))
+                    Begin(i, Sole.Held);
+                if (soles[i].how == Sole.Swing) Begin(i, Sole.Held);
+            }
+            if (!rested) return;
+            int pick = -1;
+            var worst = 0f;
+            for (var i = 0; i < 2; i++)
+            {
+                if (soles[i].how != Sole.Held) continue;
+                Vector3 to;
+                Quaternion turn;
+                RestOf(i, turning ? Mathf.MoveTowardsAngle(heldYaw, turnTo, StandTurnPerTick * (StepLong + 3)) : turnTo, out to, out turn);
+                float gap = Flat(to - soles[i].at) / scale, twist = Quaternion.Angle(turn, soles[i].turn);
+                if (turning ? gap > TurnGap || twist > TurnTurn : gap > SettleGap || twist > SettleTurn || Mathf.Abs(to.y - soles[i].at.y) > SettleGap * scale)
+                {
+                    var need = gap / TurnGap + twist / TurnTurn;
+                    if (need > worst) { worst = need; pick = i; }
+                    continue;
+                }
+                if (turning) continue;
+                // 立ちの形がまだ戻り切っていなければ、そこへ来るまで留めて待つ
+                var near = Vector3.Distance(soles[i].aim, soles[i].at) < SettleGap * 1.2f * scale && Quaternion.Angle(soles[i].aimTurn, soles[i].turn) < SettleTurn * 1.2f;
+                soles[i].wait += n;
+                if (near || soles[i].wait > WaitMost) Begin(i, Sole.Ease, StepShort);
+            }
+            if (pick >= 0 && soles[1 - pick].how != Sole.Step) Lift(pick, scale);
+        }
+
+        void Performing(int n, float scale)
+        {
+            for (var i = 0; i < 2; i++)
+            {
+                if (soles[i].how != Sole.Held) continue;
+                // もう一方が着くまでは、体を支えている足を放さない
+                var other = soles[1 - i];
+                if (soles[i].wait < ActWait && other.how != Sole.Held && (other.how != Sole.Free || Vector3.Distance(other.aim, other.wasAim) > AirGap * scale * n)) { soles[i].wait += n; continue; }
+                if (Vector3.Distance(soles[i].aim, soles[i].wasAim) > AirGap * scale * n) Begin(i, Sole.Ease, StepLong);
+                else if (Vector3.Distance(soles[i].aim, soles[i].at) < SettleGap * scale) Begin(i, Sole.Ease, StepShort);
+                else if (soles[1 - i].how != Sole.Step) Begin(i, Sole.Step, StepLong);
+            }
+        }
+
+        /// <summary>足首から見たつま先。つま先のボーンが無ければ足首</summary>
+        Vector3 ToeArm(int i)
+        {
+            var foot = lifeLegs[i * 3 + 2];
+            return foot.childCount > 0 ? Quaternion.Inverse(foot.rotation) * (foot.GetChild(0).position - foot.position) : Vector3.zero;
+        }
+
+        /// <summary>前のこまに見えていたつま先の高さ</summary>
+        float ToeWas(int i) { return (soles[i].was + soles[i].wasTurn * ToeArm(i)).y; }
+
+        /// <summary>体が大きく回ったら、着いた足もつま先を軸に回す。脚がねじれたままにならない</summary>
+        void Follow(int i)
+        {
+            var twist = soles[i].aimTurn * Quaternion.Inverse(soles[i].turn);
+            var yaw = Mathf.DeltaAngle(0f, 2f * Mathf.Atan2(twist.y, twist.w) * Mathf.Rad2Deg);
+            if (Mathf.Abs(yaw) <= TwistMost) return;
+            var arm = ToeArm(i);
+            var toe = soles[i].at + soles[i].turn * arm;
+            soles[i].turn = Quaternion.AngleAxis(yaw - Mathf.Sign(yaw) * TwistMost, Vector3.up) * soles[i].turn;
+            soles[i].at = toe - soles[i].turn * arm;
+        }
+
+        /// <summary>
+        /// 歩きの着いた足は、向きだけを留めて、かかとから着いて平らになりつま先で蹴る傾きは動きに合わせる。
+        /// かかとが上がるまでは足首を、上がったらつま先を軸にする
+        /// </summary>
+        void Roll(int i, float scale)
+        {
+            var arm = ToeArm(i);
+            var twist = soles[i].aimTurn * Quaternion.Inverse(soles[i].turn);
+            var turn = Quaternion.AngleAxis(-Mathf.DeltaAngle(0f, 2f * Mathf.Atan2(twist.y, twist.w) * Mathf.Rad2Deg), Vector3.up) * soles[i].aimTurn;
+            var rise = (soles[i].aim.y - body.position.y) - (soles[i].wasAim.y - bodyWas.y);
+            var toe = soles[i].at + soles[i].turn * arm;
+            if (rise > WalkSlip * 0.25f * scale) soles[i].at = toe - turn * arm;
+            else soles[i].at.y += rise;
+            soles[i].turn = turn;
+        }
+
+        /// <summary>体が先へ行って脚が届かない時は、つま先を床に残してかかとを上げる</summary>
+        void Heel(int i, ref FootGoal goal, float scale)
+        {
+            var arm = ToeArm(i);
+            var toe = goal.at + goal.turn * arm;
+            var ahead = toe - goal.at;
+            ahead.y = 0f;
+            if (ahead.sqrMagnitude < 1e-6f) return;
+            var axis = Vector3.Cross(Vector3.up, ahead.normalized);
+            var flat = goal.turn;
+            for (var a = 0f; a <= HeelMost && Beyond(i * 3, goal.at, body.up) > HeelFrom * scale; a += 5f)
+            {
+                goal.turn = Quaternion.AngleAxis(a, axis) * flat;
+                goal.at = toe - goal.turn * arm;
+            }
+        }
+
+        /// <summary>このこまの足の置き場。運び終えた足は次の留め方へ移す</summary>
+        FootGoal Goal(int i, int n, float scale)
+        {
+            var made = new FootGoal { at = soles[i].aim, turn = soles[i].aimTurn };
+            switch (soles[i].how)
+            {
+                case Sole.Held:
+                    if (n > 0 && Working == Footwork.Walk) Roll(i, scale);
+                    Follow(i);
+                    made.at = soles[i].at;
+                    made.turn = soles[i].turn;
+                    if (Working != Footwork.Stand) Heel(i, ref made, scale);
+                    break;
+                case Sole.Loose:
+                    made.at = lifeLegs[i * 3 + 2].position;
+                    made.turn = lifeLegs[i * 3 + 2].rotation;
+                    break;
+                case Sole.Step:
+                {
+                    if (Working == Footwork.Stand)
+                        if (rested) RestOf(i, soles[i].yaw, out made.at, out made.turn);
+                    soles[i].done += n;
+                    var s = Mathf.Clamp01(soles[i].done / (float)Mathf.Max(1, soles[i].span));
+                    Vector3 to = made.at;
+                    var turn = made.turn;
+                    made.at = Vector3.Lerp(soles[i].at, to, s) + body.up * (Mathf.Sin(Mathf.PI * s) * StepLift * scale);
+                    made.turn = Quaternion.Slerp(soles[i].turn, turn, s);
+                    if (s < 1f) break;
+                    soles[i].how = Working == Footwork.Stand ? Sole.Held : Sole.Free;
+                    soles[i].at = to;
+                    soles[i].turn = turn;
+                    soles[i].wait = 0;
+                    break;
+                }
+                case Sole.Swing:
+                {
+                    float left;
+                    Swinging(i, out left);
+                    var s = 1f - Mathf.Clamp01(left / Mathf.Max(1e-3f, soles[i].left));
+                    var from = soles[i].at;
+                    var to = made.at;
+                    made.at = Vector3.Lerp(from, to, Mathf.SmoothStep(0f, 1f, s));
+                    // 前へ運ぶより先に持ち上げる
+                    made.at.y = Mathf.Lerp(from.y, to.y, Mathf.Clamp01(s * 3f));
+                    made.turn = Quaternion.Slerp(soles[i].turn, made.turn, s);
+                    break;
+                }
+                case Sole.Ease:
+                {
+                    soles[i].done += n;
+                    var s = Mathf.Clamp01(soles[i].done / (float)Mathf.Max(1, soles[i].span));
+                    made.at = Vector3.Lerp(soles[i].at, made.at, s);
+                    made.turn = Quaternion.Slerp(soles[i].turn, made.turn, s);
+                    if (s >= 1f) soles[i].how = Sole.Free;
+                    break;
+                }
+            }
+            return made;
+        }
+    }
+}
