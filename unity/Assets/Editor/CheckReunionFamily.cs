@@ -93,6 +93,9 @@ namespace HalfAware.EditorTools
                     var shot = Laid(new[] { veil.ShotOf(0), veil.ShotOf(1) }, new[] { veil.AlphaOf(0), veil.AlphaOf(1) }, name + ".png");
                     sb.AppendLine(string.Format("{0:0.00} 秒 {1} {2}「{3}」案内 {4}・片割れ {5} 向き {6:0}・目 {7} 向き {8:0}/{9:0}・手の隔たり {10} → {11}", played, family.At, what, family.Line, family.Asking,
                         twin.transform.position.ToString("F2"), twin.transform.eulerAngles.y, player.Eye.position.ToString("F2"), player.Yaw, player.Pitch, family.Misses.ToString("F3"), shot));
+                    // 目が顔に近すぎると、顔の内側が映る
+                    var apart = Vector3.Distance(player.Eye.position, D.Face());
+                    if (!family.Recalling && twin.gameObject.activeInHierarchy && apart < 0.42f) sb.AppendLine(string.Format("!! 目と片割れの顔が近すぎる {0:0.00} m", apart));
                     if (side && !family.Recalling && D.Current == ReunionDirector.Beat.Family) sb.AppendLine("  " + Across(name + "_side.png"));
                     since = 0f;
                 };

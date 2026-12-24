@@ -50,8 +50,8 @@ namespace HalfAware.EditorTools
             new Vector3(-2.95f, TerraceTopY, 16.15f), new Vector3(-2.8f, TerraceTopY, 16.7f),
         };
 
-        /// <summary>片割れが椅子を回す間、近すぎるプレイヤーを下がらせる所。椅子の東と西</summary>
-        static readonly Vector3 AsideEast = new Vector3(-0.15f, TerraceTopY, 17.55f);
+        /// <summary>片割れが椅子へ回り込んで椅子を回す間、近すぎるプレイヤーをよけさせる所。椅子の東（卓の縁のすぐ脇。北を片割れが通る）と西</summary>
+        static readonly Vector3 AsideEast = new Vector3(-0.25f, TerraceTopY, 17.42f);
         static readonly Vector3 AsideWest = new Vector3(-2.95f, TerraceTopY, 17.7f);
 
         /// <summary>二人の手首をつなぐケーブルの長さ。m。向かい合った手首の間（0.42 m ほど）より長く、間で緩く垂れる</summary>

@@ -107,8 +107,8 @@ namespace HalfAware
         [SerializeField] float callSeconds = 0.7f;
         [SerializeField] float callHold = 1.4f;
         [Tooltip("一歩下がる長さ（m）と秒")]
-        [SerializeField] float retreatLength = 0.6f;
-        [SerializeField] float retreatSeconds = 1.3f;
+        [SerializeField] float retreatLength = 0.9f;
+        [SerializeField] float retreatSeconds = 1.5f;
         [SerializeField] float turnChairSeconds = 2.4f;
         [SerializeField] float walkSpeed = 0.8f;
         [SerializeField] float homeSpeed = 1.0f;
@@ -354,7 +354,6 @@ namespace HalfAware
             // 手が頬から離れ、一歩下がって顔を見る
             Want(ReunionDirector.NoticeMood, 0.8f);
             Run(Over(1.0f, k => cheek = 1f - k));
-            Run(MakeRoom());
             yield return Wait(0.25f);
             yield return Retreat();
             yield return Wait(0.5f);
@@ -420,14 +419,38 @@ namespace HalfAware
             player.EyeTilt = Vector2.zero;
         }
 
-        /// <summary>椅子のそばに立っているプレイヤーを、椅子を回す邪魔にならない所まで下がらせる</summary>
-        IEnumerator MakeRoom()
+        /// <summary>
+        /// 椅子のそばか、片割れがこれから椅子へ歩く線 path の上に立っているプレイヤーを、卓の側へよけさせる。
+        /// 片割れが向かいに立っている間によけると、目が片割れの顔へめり込むので、歩き出す直前に呼ぶ
+        /// </summary>
+        IEnumerator MakeRoom(List<Vector3> path)
         {
             var from = player.transform.position;
-            if (Flat(from - ChairAt).magnitude >= asideWithin) yield break;
+            if (Flat(from - ChairAt).magnitude >= asideWithin && Off(from, twin.transform.position, path) >= PassBy) yield break;
             var to = from.x >= ChairAt.x ? asideEast : asideWest;
             to.y = from.y;
-            yield return Over(1.8f, k => player.Slide(Vector3.Lerp(from, to, k)));
+            Run(Over(1.5f, k => player.Slide(Vector3.Lerp(from, to, k))));
+            yield return Wait(0.8f);
+        }
+
+        /// <summary>すれ違う二人の間に要る隔たり。m</summary>
+        const float PassBy = 0.6f;
+
+        /// <summary>上から見た、点 p と start から path を通る線との隔たり。m</summary>
+        static float Off(Vector3 p, Vector3 start, List<Vector3> path)
+        {
+            var least = float.MaxValue;
+            var a = Flat(start);
+            p = Flat(p);
+            foreach (var next in path)
+            {
+                var b = Flat(next);
+                var d = b - a;
+                var t = d.sqrMagnitude < 1e-8f ? 0f : Mathf.Clamp01(Vector3.Dot(p - a, d) / d.sqrMagnitude);
+                least = Mathf.Min(least, Vector3.Distance(p, a + d * t));
+                a = b;
+            }
+            return least;
         }
 
         // ---- 椅子を花のアーチの方へ -----------------------------------------------------
@@ -442,8 +465,10 @@ namespace HalfAware
             // 背もたれの後ろへ回り、右手を背もたれに掛けて、背もたれと一緒に回り込む
             var first = Around(chair.position, from + 180f, 0.62f);
             var path = ReunionDirector.Route(twin.transform.position, first, tableBox);
+            yield return MakeRoom(path);
             Watch(chair);
-            Look(() => Vector3.Lerp(stage.Face(), ChairAt + Vector3.up * 0.7f, 0.35f), 1.4f);
+            // 片割れが椅子へ着くにつれて、顔から椅子の方へ目を寄せる。離れている間に寄せると、狙いが目のすぐそばへ来て向きが暴れる
+            Look(() => Vector3.Lerp(stage.Face(), ChairAt + Vector3.up * 0.7f, 0.35f * Mathf.InverseLerp(1.5f, 0.8f, Flat(twin.transform.position - ChairAt).magnitude)), 1.4f);
             yield return Go(walkSpeed, path.ToArray());
             var back = Grip(Chair, new Vector3(0f, 0.975f, -0.25f), new Vector3(0.25f, -0.15f, 1f), Vector3.up, new Vector3(0.25f, -0.4f, -0.1f), 0.75f, 0.4f);
             Face(from + 270f);
