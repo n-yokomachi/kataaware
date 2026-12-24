@@ -380,7 +380,10 @@ namespace HalfAware.EditorTools.Rocketbox
                 {
                     a.Show(f);
                     b.Show(f);
+                    // 手を合わせる間だけ二人を並べる。動きに場所と向きを含めると、並べる側がもう一度掛けて二重になる
+                    b.Stand(true);
                     foreach (var joint in all) made[0].Gap = Mathf.Max(made[0].Gap, joint.Set(f / Fps, (count - 1) / Fps));
+                    b.Stand(false);
                     a.Keep();
                     b.Keep();
                 }
@@ -551,6 +554,16 @@ namespace HalfAware.EditorTools.Rocketbox
             b.Cut(0, bestB);
         }
 
+        /// <summary>倒れてから滑り終わるまでの秒</summary>
+        const float SlipSeconds = 0.5f;
+
+        /// <summary>体の水平の向き。うつぶせなら頭の方、あおむけなら足の方を前とみなす</summary>
+        static Vector3 Heading(Quaternion body)
+        {
+            var ahead = body * Vector3.forward;
+            return Flat(ahead) - Flat(body * Vector3.up) * ahead.y;
+        }
+
         /// <summary>b を a の終わりへつなぐ。混ぜる間の真ん中で体の場所と水平の向きを揃え、姿勢はなだらかに混ぜる</summary>
         static void Join(Strip a, Strip b, Result made, bool first, bool final)
         {
@@ -558,14 +571,20 @@ namespace HalfAware.EditorTools.Rocketbox
             Trim(a, b, n, first, final);
             var start = a.Count - n;
             var mid = n / 2;
-            Vector3 fa = Flat(a.turn[start + mid] * Vector3.forward), fb = Flat(b.turn[mid] * Vector3.forward);
+            Vector3 fa = Heading(a.turn[start + mid]), fb = Heading(b.turn[mid]);
             var turn = Quaternion.FromToRotation(fb.normalized, fa.normalized);
             var move = Flat(a.at[start + mid]) - turn * Flat(b.at[mid]);
             made.Joins.Add(start / Fps);
+            // 走っていて倒れる時は、倒れる動きが止まっていても、走ってきた勢いで少し先まで滑る
+            var slip = Vector3.zero;
+            if ((b.turn[n] * Vector3.up).y < 0.7f && start > 2)
+                slip = (Flat(a.at[start] - a.at[start - 3]) - turn * Flat(b.at[mid + 1] - b.at[mid - 2])) * (Fps / 3f);
             var tail = new Strip();
             for (var i = 0; i < b.Count; i++)
             {
                 var p = turn * b.at[i] + move;
+                var late = Mathf.Clamp((i - mid) / (SlipSeconds * Fps), -0.5f, 1f);
+                p += slip * (SlipSeconds * (late - 0.5f * late * Mathf.Abs(late)));
                 var q = turn * b.turn[i];
                 var m = b.muscles[i];
                 if (i < n)
@@ -694,7 +713,9 @@ namespace HalfAware.EditorTools.Rocketbox
             readonly Strip strip, done = new Strip();
             readonly HumanPoseHandler writes;
             readonly Kind kind;
-            readonly float[] raise;
+            readonly float[] raise, sink;
+            readonly Vector3 at;
+            readonly float yaw;
             HumanPose human = new HumanPose { muscles = new float[HumanTrait.MuscleCount] };
 
             public int Count { get { return strip.Count; } }
@@ -714,7 +735,8 @@ namespace HalfAware.EditorTools.Rocketbox
                 foreach (var pin in pins) pin.Bind(an);
                 Hands = new[] { new Pin(true), new Pin(false) };
                 foreach (var hand in Hands) hand.Bind(an);
-                body.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f));
+                this.at = at;
+                this.yaw = yaw;
                 writes = new HumanPoseHandler(an.avatar, body.transform);
 
                 var loop = kind != Kind.Once;
@@ -730,15 +752,16 @@ namespace HalfAware.EditorTools.Rocketbox
                 if (loop) made.Travel = new Vector2(0f, made.Stride);
                 else
                 {
-                    var gone = Quaternion.Euler(0f, -yaw, 0f) * (seat[n - 1] - seat[0]);
+                    var gone = seat[n - 1] - seat[0];
                     made.Travel = new Vector2(gone.x, gone.z);
                     // 横になって終わる動きは、体の前が上や下を向くので向きを測らない
                     if ((strip.turn[n - 1] * Vector3.up).y > 0.7f) made.Turn = Vector3.SignedAngle(Flat(strip.turn[0] * Vector3.forward), Flat(strip.turn[n - 1] * Vector3.forward), Vector3.up);
                 }
-                var stride = kind == Kind.Walk || kind == Kind.Run ? body.transform.forward * made.Stride : Vector3.zero;
+                var stride = kind == Kind.Walk || kind == Kind.Run ? Vector3.forward * made.Stride : Vector3.zero;
                 foreach (var limb in limbs) limb.Plant(loop, stride, kind == Kind.Run ? 1f : 0.5f, made.Joins);
 
                 raise = new float[n];
+                sink = loop ? new float[n] : Sink();
                 if (stride != Vector3.zero) return;
                 for (var f = 0; f < n; f++)
                 {
@@ -761,6 +784,41 @@ namespace HalfAware.EditorTools.Rocketbox
                 made.Raise = Mathf.Max(raise);
             }
 
+            /// <summary>横になった体を下ろす上限。m</summary>
+            const float SinkMost = 0.2f;
+
+            /// <summary>
+            /// 横になっているこまで、胴が床から浮いている高さ（m）。元の人の体の厚みと録画の床の高さのずれで、倒れた体が浮く
+            /// </summary>
+            float[] Sink()
+            {
+                var n = strip.Count;
+                var v = new float[n];
+                var trunk = new[] { HumanBodyBones.Hips, HumanBodyBones.Spine, HumanBodyBones.Chest, HumanBodyBones.UpperChest };
+                var mesh = new Mesh { hideFlags = HideFlags.HideAndDontSave };
+                for (var f = 0; f < n; f++)
+                {
+                    var w = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.2f, 0.5f, Mathf.Abs((strip.turn[f] * Vector3.up).y)));
+                    if (w <= 0f) continue;
+                    Lay(f);
+                    var low = float.MaxValue;
+                    foreach (var skin in body.GetComponentsInChildren<SkinnedMeshRenderer>())
+                    {
+                        var own = new HashSet<int>();
+                        for (var i = 0; i < skin.bones.Length; i++)
+                            if (Array.Exists(trunk, b => an.GetBoneTransform(b) == skin.bones[i])) own.Add(i);
+                        skin.BakeMesh(mesh, true);
+                        var points = mesh.vertices;
+                        var weights = skin.sharedMesh.boneWeights;
+                        for (var i = 0; i < points.Length; i++)
+                            if (own.Contains(weights[i].boneIndex0)) low = Mathf.Min(low, skin.transform.TransformPoint(points[i]).y);
+                    }
+                    if (low < float.MaxValue) v[f] = Mathf.Clamp(low, 0f, SinkMost) * w;
+                }
+                Object.DestroyImmediate(mesh);
+                return Smooth(v, Mathf.RoundToInt(0.1f * Fps), false);
+            }
+
             /// <summary>左右の手。二人の手を合わせる時に使う</summary>
             public readonly Pin[] Hands;
 
@@ -775,9 +833,17 @@ namespace HalfAware.EditorTools.Rocketbox
             public void Show(int f)
             {
                 Lay(f);
-                hips.position += Vector3.up * raise[f];
+                hips.position += Vector3.up * (raise[f] - sink[f]);
+                foreach (var pin in pins) pin.Crouch(f / Fps, (Count - 1) / Fps);
                 foreach (var limb in limbs) limb.Set(f);
                 foreach (var pin in pins) pin.Set(f / Fps, (Count - 1) / Fps);
+            }
+
+            /// <summary>録画の中の場所に立たせる（on）か、原点へ戻す</summary>
+            public void Stand(bool on)
+            {
+                if (on) body.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f));
+                else body.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
             }
 
             /// <summary>今の形を取っておく</summary>
@@ -841,16 +907,18 @@ namespace HalfAware.EditorTools.Rocketbox
 
         /// <summary>
         /// 手の固定。<c>R:nape:0.9-9</c> のように、手（L・R）・触れる所・出来上がりの動きの秒の範囲を書く。並べる時は ; で区切る。
-        /// 入りと出は <see cref="Ease"/> 秒でなだらかに寄せる
+        /// 入りと出は <see cref="Ease"/> 秒でなだらかに寄せる。
+        /// <c>B:crouch:0-9:0.12,25</c> は手ではなく体をかがめる。腰を下げる幅（m）と背を前へ倒す角度（度）を後ろに書く
         /// </summary>
         sealed class Pin
         {
             const float Ease = 0.35f;
             bool left;
             string spot;
-            float from, to;
+            float from, to, drop, lean;
+            Transform spine, hips;
             Transform upper, lower, hand, neck, head, chest;
-            Quaternion neckRest, headRest, chestRest;
+            Quaternion neckRest, headRest, chestRest, hipsRest;
             /// <summary>手のボーンのローカルの、指の向きと手のひらの向き</summary>
             Vector3 fingers, palm;
             float size;
@@ -865,7 +933,14 @@ namespace HalfAware.EditorTools.Rocketbox
                 {
                     var w = one.Trim().Split(':');
                     var range = w[2].Split('-');
-                    all.Add(new Pin { left = w[0] == "L", spot = w[1], from = Num(range[0]), to = Num(range[1]) });
+                    var pin = new Pin { left = w[0] == "L", spot = w[1], from = Num(range[0]), to = Num(range[1]) };
+                    if (w.Length > 3)
+                    {
+                        var much = w[3].Split(',');
+                        pin.drop = Num(much[0]);
+                        pin.lean = Num(much[1]);
+                    }
+                    all.Add(pin);
                 }
                 return all;
             }
@@ -875,6 +950,9 @@ namespace HalfAware.EditorTools.Rocketbox
                 upper = an.GetBoneTransform(left ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
                 lower = an.GetBoneTransform(left ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
                 hand = an.GetBoneTransform(left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
+                hips = an.GetBoneTransform(HumanBodyBones.Hips);
+                spine = an.GetBoneTransform(HumanBodyBones.Spine);
+                hipsRest = Quaternion.Inverse(hips.rotation);
                 neck = an.GetBoneTransform(HumanBodyBones.Neck);
                 head = an.GetBoneTransform(HumanBodyBones.Head);
                 chest = an.GetBoneTransform(HumanBodyBones.UpperChest) ?? an.GetBoneTransform(HumanBodyBones.Chest);
@@ -921,8 +999,20 @@ namespace HalfAware.EditorTools.Rocketbox
                 return w >= 1f ? miss : 0f;
             }
 
+            /// <summary>腰を下げて背を前へ倒し、顔は倒した分の半分だけ起こす。脚はこの後で足に合わせて曲げ直す</summary>
+            public void Crouch(float t, float length)
+            {
+                if (spot != "crouch") return;
+                var w = Weight(from, to, t, length);
+                var side = Vector3.Cross(Vector3.up, Flat(hips.rotation * hipsRest * Vector3.forward)).normalized;
+                hips.position += Vector3.down * (drop * w);
+                spine.rotation = Quaternion.AngleAxis(lean * w, side) * spine.rotation;
+                neck.rotation = Quaternion.AngleAxis(-lean * w * 0.5f, side) * neck.rotation;
+            }
+
             public void Set(float t, float length)
             {
+                if (spot == "crouch") return;
                 var w = Weight(from, to, t, length);
                 if (w <= 0f) return;
                 var side = left ? -1f : 1f;
@@ -944,6 +1034,14 @@ namespace HalfAware.EditorTools.Rocketbox
                         along = frame * new Vector3(-side * 0.8f, 0.6f, 0f);
                         face = frame * new Vector3(0f, 0f, -1f);
                         elbow = chest.rotation * chestRest * new Vector3(side * 0.6f, -1f, 0.2f);
+                        break;
+                    case "chest":
+                        // 息を切らして胸を押さえる
+                        frame = chest.rotation * chestRest;
+                        touch = chest.position + frame * new Vector3(-0.02f * side, 0.06f, 0.15f);
+                        along = frame * new Vector3(-side, 0.35f, 0f);
+                        face = frame * new Vector3(0f, 0f, -1f);
+                        elbow = frame * new Vector3(side, -0.8f, 0.1f);
                         break;
                     case "crown":
                         // 頭をかばう。手のひらを頭の横の上へ
