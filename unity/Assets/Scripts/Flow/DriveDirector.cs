@@ -332,6 +332,9 @@ namespace HalfAware
         GaugeNeedle speedNeedle, revNeedle;
         /// <summary>ハンドルとハンドルを握る両手を動かす部品。車にハンドルが無いか体が無ければnull</summary>
         WheelHands hands;
+
+        /// <summary>風防のワイパー。車の下から探す。無ければ触らない</summary>
+        Wipers wipers;
         /// <summary>エンジンの掛かり具合。0で止まっていて1で掛かっている。回転計と走行音が読む</summary>
         float engine;
         /// <summary>仮眠の一連が始まってからの秒。車が速さを落とし始めた時から数える。一連の外では負の値</summary>
@@ -454,6 +457,7 @@ namespace HalfAware
             speedNeedle = Needle(car, SpeedNeedleName);
             revNeedle = Needle(car, RevNeedleName);
             hands = WheelHands.On(body, car.Find(WheelHands.WheelName));
+            wipers = car.GetComponentInChildren<Wipers>(true);
             Gauges(0f, true);
         }
 
@@ -464,7 +468,7 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// 速度計と回転計の針とハンドルを1フレーム進める。帯の分岐や村へ着く一連の途中でも毎フレーム呼ぶ。
+        /// 速度計と回転計の針とハンドルとワイパーを1フレーム進める。帯の分岐や村へ着く一連の途中でも毎フレーム呼ぶ。
         /// snap を立てると針を遅れなしで今の値の所へ置く。
         ///
         /// 速度計は道の速さを指す。回転計はエンジンが掛かるとアイドリングの所へ上がる。そこから速さとアクセルに連れて上がる。
@@ -481,6 +485,12 @@ namespace HalfAware
             if (speedNeedle != null) speedNeedle.Show(dials.Speed);
             if (revNeedle != null) revNeedle.Show(dials.Rev);
             if (hands != null) hands.Angle = Steered();
+            // ワイパーはエンジンが止まると伏せた所まで払って止まる。ガラスの水を後ろへ引く走行風は今の速さに合わせる
+            if (wipers != null)
+            {
+                wipers.Powered = engine > 0.5f;
+                wipers.Wind = pace;
+            }
         }
 
         /// <summary>ハンドルを回す角。度。正が右</summary>
