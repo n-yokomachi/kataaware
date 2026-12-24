@@ -45,6 +45,9 @@ namespace HalfAware
     /// **立っている人は小さく揺れ続ける**（<see cref="Liven"/>）。息・頭の小さな動き・体の揺れと重心の移りを、
     /// 動きを置いた後の姿勢へ重ねる。周期も始まりも人ごとに決まった乱数の列から取るので、隣の人と揃わない。
     /// 着いた足は脚を曲げ直して元の所に留める（<see cref="Plant"/>）。歩く間と一度きりの動きの間は消える。大きさは <see cref="Life"/>
+    ///
+    /// **話す人は口と頭と手が動き、聞く人はうなずく**（<see cref="Speak"/>・<see cref="Nod"/>）。どちらも演出が頼んだ時だけで、
+    /// こまで数え、間と大きさは人ごとに決まった乱数の列から取る。手の身振りは、腕を下ろして何も持っていない人だけが打つ（<see cref="FreeArm"/>）
     /// </summary>
     [ExecuteAlways]
     [DisallowMultipleComponent]
@@ -175,6 +178,33 @@ namespace HalfAware
         public const float SwayTall = 0.85f;
         /// <summary>左右の足首の高さの差がこれ以上なら、段に片足を掛けた人とみなして体を揺らさない。m</summary>
         public const float SwayLevel = 0.08f;
+        /// <summary>話す口の開きの上限。度</summary>
+        public const float TalkJaw = 9f;
+        /// <summary>話す口が息継ぎで閉じる間隔の秒の幅と、閉じているこまの数</summary>
+        public const float TalkPauseLeast = 0.9f, TalkPauseMost = 1.6f;
+        public const int TalkPauseTicks = 2;
+        /// <summary>話す人の頭の拍。下へ動く度と、一緒に傾ける時の度</summary>
+        public const float TalkNod = 4f, TalkRoll = 3f;
+        /// <summary>頭の拍の間隔の秒の幅と、傾けも入れる割合</summary>
+        public const float TalkBeatLeast = 0.5f, TalkBeatMost = 1.2f, TalkRollShare = 1f / 3f;
+        /// <summary>頭の拍とうなずきの、下へ行くこまと戻るこまの数</summary>
+        public const int NodDown = 2, NodBack = 3;
+        /// <summary>聞く人のうなずき。下へ動く度と、二回目からの大きさの割合</summary>
+        public const float NodBow = 11f, NodAgain = 0.7f;
+        /// <summary>話す人の手の身振り。前腕と上腕を前へ上げる度と、保つ間に前腕を下げて戻す拍の度</summary>
+        public const float TalkForearm = 26f, TalkUpperArm = 7f, TalkTap = 5f;
+        /// <summary>手を上げるこま、保つこまの幅、戻すこまの数</summary>
+        public const int HandUp = 3, HandHoldLeast = 2, HandHoldMost = 5, HandBack = 4;
+        /// <summary>一回の話の中で手の身振りを打つ割合と、これより短い話では打たない秒</summary>
+        public const float HandShare = 0.6f, HandLeastSeconds = 1.2f;
+        /// <summary>話し始めてから最初の身振りまでと、その後の身振りの間隔の秒の幅</summary>
+        public const float HandFirstLeast = 0.3f, HandFirstMost = 0.8f, HandGapLeast = 2.5f, HandGapMost = 4f;
+        /// <summary>身振りを打ってよい腕。上腕と前腕が真下から離れてよい度と、肘の曲がりの上限。度</summary>
+        public const float HandUpperHang = 35f, HandForeHang = 50f, HandElbow = 40f;
+        /// <summary>座る・立つの途中で上体を前へ倒す度と、そのうち頭で戻す割合</summary>
+        public const float SitLean = 22f, SitHead = 0.45f;
+        /// <summary>まだ打っていない拍・うなずき・身振りの始まりのこま</summary>
+        const int NoBeat = -1000;
         /// <summary>脚を伸ばし切る手前に残す長さ。m。伸ばし切ると膝の曲がる向きが決まらない</summary>
         const float LegSlack = 1e-4f;
 
@@ -383,6 +413,41 @@ namespace HalfAware
         /// <summary>左右の腿・脛・足首。揃わなければ空で、体は揺らさない</summary>
         Transform[] lifeLegs = new Transform[0];
 
+        /// <summary>話す・うなずくの時計。こま。<see cref="Refresh"/> では進めない</summary>
+        int talkClock;
+        /// <summary>話す・うなずくの乱数の今の値</summary>
+        uint talkState;
+        /// <summary>次のこまの頭から話すよう頼まれた秒。0 なら黙る。頼まれていなければ負</summary>
+        float talkAsked = -1f;
+        /// <summary>話し始めと話し終わり。<see cref="talkClock"/> のこま</summary>
+        int talkStart, talkEnd;
+        /// <summary>口の開き方の、人ごとの位相</summary>
+        float talkPhase;
+        /// <summary>息継ぎで口を閉じ始めたこまと、次に閉じるこま</summary>
+        int pauseStart = NoBeat, pauseNext;
+        /// <summary>頭の拍の始まりと次の予定のこま。その拍で傾ける度</summary>
+        int beatStart = NoBeat, beatNext;
+        float beatRoll;
+        /// <summary>うなずきの始まりのこまと回数</summary>
+        int nodStart = NoBeat, nodTimes;
+        /// <summary>今の話の中で手の身振りを打つか。身振りの始まりと次の予定のこま、手を上げたまま保つこまの数</summary>
+        bool handsTalk;
+        int handStart = NoBeat, handNext, handHold;
+        /// <summary>身振りを打つ腕。0 が右、1 が左、-1 で打てる腕が無い。-2 でまだ選んでいない</summary>
+        int handArm = -2;
+        /// <summary>今のこまの、話す口の開きと、頭の傾けと伏せ。度</summary>
+        float talkOpen, talkRoll, talkBow;
+        /// <summary>右と左の、上腕・前腕・手</summary>
+        Transform[] talkArms = new Transform[0];
+        /// <summary>座る・立つの途中で前へ倒すボーン（Humanoid の Spine）。無ければ倒さない</summary>
+        Transform talkSpine;
+        /// <summary>組み立てで顎を繋いでいない人の、名前で探した顎のボーンと素の向き。探すのは一度だけ</summary>
+        Transform foundJaw;
+        Quaternion foundJawRest = Quaternion.identity;
+        bool jawSought;
+        /// <summary>名前で探した顎を動かした。閉じる時に素の向きへ戻す。一度も話さない人の顎には触らない（場面 6 の女性の顎は演出が直に動かす）</summary>
+        bool foundJawMoved;
+
         /// <summary>
         /// 揺れの正弦の周期の幅（秒）。頭の左右が二つ、頭の上下が一つ、体の横が二つ、体の前後が二つ。
         /// 二つずつ周期の違う正弦を足すのは、同じ揺れが繰り返して見えないようにするため
@@ -530,6 +595,34 @@ namespace HalfAware
             set { life = Mathf.Max(0f, value); }
         }
 
+        /// <summary>
+        /// 今から seconds 秒のあいだ話す。口を開け閉めし、頭で小さく拍を打ち、空いている手があれば時々身振りをする。
+        /// 効くのは次のこまの頭から。話している途中で呼ぶと、その時から数え直す。0 以下なら黙る
+        /// </summary>
+        public void Speak(float seconds)
+        {
+            talkAsked = Mathf.Max(0f, seconds);
+        }
+
+        /// <summary>話すのをやめる。口は次のこまの頭で閉じ、上げた手は保たずに戻す</summary>
+        public void Hush()
+        {
+            Speak(0f);
+        }
+
+        /// <summary>話している最中か。息継ぎで口を閉じている間も true</summary>
+        public bool Speaking { get { return talkAsked >= 0f ? talkAsked > 0f : talkClock < talkEnd; } }
+
+        /// <summary>
+        /// delay 秒後に times 回うなずく（聞く人の反応）。二回目からは少し小さい。
+        /// うなずいている途中で呼ぶと、新しい予定に置き換わる
+        /// </summary>
+        public void Nod(float delay = 0f, int times = 1)
+        {
+            nodStart = talkClock + Mathf.Max(1, Mathf.RoundToInt(delay * Fps));
+            nodTimes = times;
+        }
+
         /// <summary>頭を傾ける（roll、度。顔の向きを軸に、正で本人の右の耳が下がる）と、伏せる（bow、度。正で下を向く）。主の目へ向けた後に重ねる</summary>
         public void Lean(float roll, float bow)
         {
@@ -672,6 +765,32 @@ namespace HalfAware
                 : 1f - Mathf.SmoothStep(0f, 1f, (phase - BreathIn) / (1f - BreathIn));
         }
 
+        /// <summary>
+        /// 拍の山。始まりから down こまで 0 から 1 へ、続く back こまで 0 へなだらかに戻る。その外は 0。
+        /// 頭の拍・うなずき・手の身振りで使う
+        /// </summary>
+        public static float Beat(int ticksSinceStart, int down, int back)
+        {
+            if (ticksSinceStart <= 0 || ticksSinceStart >= down + back) return 0f;
+            return ticksSinceStart <= down
+                ? Mathf.SmoothStep(0f, 1f, ticksSinceStart / (float)down)
+                : 1f - Mathf.SmoothStep(0f, 1f, (ticksSinceStart - down) / (float)back);
+        }
+
+        /// <summary>話す口の開き。0〜1。tick は話し始めてからのこま、phase は人ごとの位相。一定の間で開け閉めすると機械じみるので、こまごとに開きを変える</summary>
+        public static float TalkMouth(int tick, float phase)
+        {
+            return Mathf.Clamp01(0.5f + 0.5f * Mathf.Sin(tick * 1.9f + phase) * Mathf.Cos(tick * 0.7f + phase));
+        }
+
+        /// <summary>times 回のうなずきの山。0〜1。一回ごとに1こま空け、二回目からは <see cref="NodAgain"/> 倍</summary>
+        public static float Nodding(int ticksSinceStart, int times)
+        {
+            const int each = NodDown + NodBack + 1;
+            if (ticksSinceStart <= 0 || ticksSinceStart >= times * each) return 0f;
+            return Beat(ticksSinceStart % each, NodDown, NodBack) * (ticksSinceStart < each ? 1f : NodAgain);
+        }
+
         /// <summary>0 以上 1 未満の乱数（xorshift）</summary>
         static float Roll(ref uint state)
         {
@@ -759,6 +878,7 @@ namespace HalfAware
             DropLids();
             FindLids();
             FindLife();
+            FindTalk();
             Open();
             idleTime = idle != null ? lag * idle.length : 0f;
             phase = 0f;
@@ -781,6 +901,7 @@ namespace HalfAware
             if (graph.IsValid()) graph.Destroy();
             inputs = new AnimationClipPlayable[0];
             DropLids();
+            DropTalk();
         }
 
         /// <summary>一フレーム分。dt 秒ぶん時計を進め、こまの頭が来たら骨を置き直す</summary>
@@ -869,6 +990,7 @@ namespace HalfAware
             turnTicks = n;
             TickBlink(n);
             TickLife(span, n);
+            TickTalk(n);
             // 歩き出したら、据えた形をこまごとに少しずつ解く
             if (stance) letGo = Mathf.MoveTowards(letGo, Upright ? 0f : 1f, span / (Upright ? LetGoSeconds : StanceOffSeconds));
             else if (LetGo()) letGo = Mathf.Min(1f, letGo + span / LetGoSeconds);
@@ -981,7 +1103,7 @@ namespace HalfAware
         /// 動きを置いたあとの上書き。縮尺 → 背の曲げ → 据えた向き → 足首の順。
         /// 据えた腕は背を曲げたあとに置くので、背の丸みにつられない。
         /// 足首は脚が決まったあとで脛の先へ付け直す。
-        /// 立っている時の揺れは、その姿勢へ重ねる。再生の流れから来た時だけで、直に呼んだ時は揺らさない
+        /// 立っている時の揺れは、その姿勢へ重ねる。再生の流れから来た時だけで、直に呼んだ時は揺らさない。話す人の手（<see cref="Talk"/>）も同じ
         /// </summary>
         public void Settle()
         {
@@ -1013,6 +1135,7 @@ namespace HalfAware
             for (var i = 0; i < feet.Length && i < ankles.Length; i++)
                 if (feet[i] != null && ankles[i] != null) feet[i].position = ankles[i].position;
             if (living) Liven();
+            if (living) Talk();
             Shifting();
             Posed();
             // 首と頭は持ち物より先に回す（イヤホンは頭に付いてくる）
@@ -1055,6 +1178,29 @@ namespace HalfAware
                 var want = frame * shifts[i];
                 shifted[i].rotation = shift >= 1f ? want : Quaternion.Slerp(shifted[i].rotation, want, shift);
             }
+            if (shift >= 1f || shifted.Length == 0) return;
+            // 座る・立つの途中は、上体を前へ倒して重心を足の上へ運ぶ。両端では 0 なので、移り終えた形は変わらない
+            Bow(SitLean * 4f * shift * (1f - shift));
+        }
+
+        /// <summary>
+        /// 上体を degrees 度だけ前へ倒し、頭で少し戻す。Rocketbox は腿が Spine の子なので、Spine を回すと脚も回る。
+        /// 届かなければ腰を下げ、脚を曲げ直して、足首と足の向きを元の所へ戻す
+        /// </summary>
+        void Bow(float degrees)
+        {
+            var right = body.right;
+            var legs = lifeLegs.Length > 0;
+            Vector3 ankleL = legs ? lifeLegs[2].position : Vector3.zero, ankleR = legs ? lifeLegs[5].position : Vector3.zero;
+            Quaternion turnL = legs ? lifeLegs[2].rotation : Quaternion.identity, turnR = legs ? lifeLegs[5].rotation : Quaternion.identity;
+            Tilt(talkSpine, degrees, right);
+            // 模型の鎖骨は首の子なので、首で戻すと腕まで後ろへ回る。頭だけで戻す
+            Tilt(lifeHead, -degrees * SitHead, right);
+            if (!legs) return;
+            var over = Mathf.Max(Beyond(0, ankleL, body.up), Beyond(3, ankleR, body.up));
+            if (over > 0f) lifeHips.position -= body.up * over;
+            Plant(lifeLegs[0], lifeLegs[1], lifeLegs[2], ankleL, turnL, -right);
+            Plant(lifeLegs[3], lifeLegs[4], lifeLegs[5], ankleR, turnR, -right);
         }
 
         // ---- 一度きりの動き ---------------------------------------------------------
@@ -1423,14 +1569,29 @@ namespace HalfAware
         /// </summary>
         void Face()
         {
-            if (head != null && body != null && (Mathf.Abs(leanRoll) > 1e-3f || Mathf.Abs(leanBow) > 1e-3f))
+            // 話す拍とうなずきは、演出の傾けと伏せへ足す
+            var roll = living ? leanRoll + talkRoll : leanRoll;
+            var bow = living ? leanBow + talkBow : leanBow;
+            if (head != null && body != null && (Mathf.Abs(roll) > 1e-3f || Mathf.Abs(bow) > 1e-3f))
             {
                 var aim = head.rotation * headAim;
-                head.rotation = Quaternion.AngleAxis(-leanRoll, aim) * Quaternion.AngleAxis(leanBow, body.right) * head.rotation;
+                head.rotation = Quaternion.AngleAxis(-roll, aim) * Quaternion.AngleAxis(bow, body.right) * head.rotation;
             }
             Features();
             Stare();
-            if (jaw != null) jaw.localRotation = jawRest * JawTurn(jawOpen);
+            Mouth();
+        }
+
+        /// <summary>顎を、演出が頼んだ開き（<see cref="Jaw"/>）と話す口の開きの大きい方で置く</summary>
+        void Mouth()
+        {
+            var open = living && talkOpen > 0f ? Mathf.Max(jawOpen, talkOpen) : jawOpen;
+            if (jaw != null) jaw.localRotation = jawRest * JawTurn(open);
+            else if (foundJaw != null && (open > 0f || foundJawMoved))
+            {
+                foundJaw.localRotation = foundJawRest * JawTurn(open);
+                foundJawMoved = open > 0f;
+            }
         }
 
         /// <summary>目の玉を主の目へ向ける。素の向きから絶対の値で書く</summary>
@@ -1701,6 +1862,175 @@ namespace HalfAware
             lower.rotation = Quaternion.AngleAxis(need - now, axis) * lower.rotation;
             upper.rotation = Quaternion.FromToRotation(foot.position - a, ankle - a) * upper.rotation;
             foot.rotation = turn;
+        }
+
+        // ---- 話す・うなずく ---------------------------------------------------------
+
+        /// <summary>話す・うなずくを頭から数え直し、腕と顎のボーンを取る。間と大きさは名前とこまの頭のずらしから決めた乱数の列で決まる</summary>
+        void FindTalk()
+        {
+            DropTalk();
+            // 瞬きや揺れと同じ種のままだと、間が連れ立って決まる
+            talkState = BlinkSeed(name, lag) ^ 0x9e3779b9u;
+            talkPhase = 2f * Mathf.PI * Roll(ref talkState);
+            talkArms = new Transform[0];
+            talkSpine = animator != null && animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.Spine) : null;
+            if (animator != null && animator.isHuman)
+                talkArms = new[]
+                {
+                    animator.GetBoneTransform(HumanBodyBones.RightUpperArm), animator.GetBoneTransform(HumanBodyBones.RightLowerArm),
+                    animator.GetBoneTransform(HumanBodyBones.RightHand),
+                    animator.GetBoneTransform(HumanBodyBones.LeftUpperArm), animator.GetBoneTransform(HumanBodyBones.LeftLowerArm),
+                    animator.GetBoneTransform(HumanBodyBones.LeftHand),
+                };
+            FindJaw();
+        }
+
+        /// <summary>
+        /// 組み立てで顎を繋いでいない人の顎のボーンを、頭の下から名前で探す。今のローカルの向きを、閉じた口の素の向きとして覚える。
+        /// 探すのは一度だけ。話している途中で伏せられた人の、開いた口を素の向きとして覚えない
+        /// </summary>
+        void FindJaw()
+        {
+            if (jawSought || jaw != null) return;
+            jawSought = true;
+            var root = head;
+            if (root == null && animator != null && animator.isHuman) root = animator.GetBoneTransform(HumanBodyBones.Head);
+            if (root == null) root = body;
+            if (root == null) return;
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (!t.name.EndsWith(" MJaw", System.StringComparison.Ordinal)) continue;
+                foundJaw = t;
+                foundJawRest = t.localRotation;
+                return;
+            }
+        }
+
+        /// <summary>話す・うなずくをやめて、名前で探した顎を素の向きへ戻す。伏せた人の口が開いたまま残らない</summary>
+        void DropTalk()
+        {
+            talkClock = talkStart = talkEnd = 0;
+            talkAsked = -1f;
+            pauseStart = beatStart = nodStart = handStart = NoBeat;
+            talkOpen = talkRoll = talkBow = 0f;
+            if (foundJawMoved && foundJaw != null) foundJaw.localRotation = foundJawRest;
+            foundJawMoved = false;
+        }
+
+        /// <summary>least〜most 秒から乱数で選んだこま数</summary>
+        int TalkGap(float least, float most)
+        {
+            return Mathf.RoundToInt(Mathf.Lerp(least, most, Roll(ref talkState)) * Fps);
+        }
+
+        /// <summary>頼まれた話をこのこまから始め、息継ぎ・頭の拍・手の身振りの予定を立てる。打ちかけの拍と身振りは終わりまで続ける</summary>
+        void StartTalk()
+        {
+            talkStart = talkClock;
+            talkEnd = talkClock + (talkAsked > 0f ? Mathf.Max(1, Mathf.RoundToInt(talkAsked * Fps)) : 0);
+            handsTalk = talkAsked >= HandLeastSeconds;
+            talkAsked = -1f;
+            if (talkEnd == talkStart)
+            {
+                // 黙った。手は保たずに戻し始める
+                handHold = Mathf.Clamp(talkClock - handStart - HandUp, 0, handHold);
+                return;
+            }
+            pauseStart = NoBeat;
+            pauseNext = talkClock + TalkGap(TalkPauseLeast, TalkPauseMost);
+            beatNext = Mathf.Max(talkClock + TalkGap(TalkBeatLeast, TalkBeatMost), beatStart + NodDown + NodBack);
+            if (Roll(ref talkState) >= HandShare) handsTalk = false;
+            handNext = Mathf.Max(talkClock + TalkGap(HandFirstLeast, HandFirstMost), handStart + HandUp + handHold + HandBack);
+        }
+
+        /// <summary>話す・うなずくの時計を n こま進め、このこまの口の開きと頭の動きを決める</summary>
+        void TickTalk(int n)
+        {
+            talkClock += n;
+            if (talkAsked >= 0f) StartTalk();
+            talkOpen = 0f;
+            if (talkClock < talkEnd)
+            {
+                if (talkClock >= pauseNext)
+                {
+                    pauseStart = talkClock;
+                    pauseNext = talkClock + TalkGap(TalkPauseLeast, TalkPauseMost);
+                }
+                if (talkClock >= beatNext)
+                {
+                    beatStart = talkClock;
+                    beatNext = talkClock + TalkGap(TalkBeatLeast, TalkBeatMost);
+                    beatRoll = Roll(ref talkState) >= TalkRollShare ? 0f : Roll(ref talkState) < 0.5f ? -TalkRoll : TalkRoll;
+                }
+                if (handsTalk && talkClock >= handNext)
+                {
+                    // 歩いている間と一度きりの動きの間は打たない
+                    if (Upright)
+                    {
+                        handStart = talkClock;
+                        handHold = HandHoldLeast + Mathf.FloorToInt(Roll(ref talkState) * (HandHoldMost - HandHoldLeast + 1));
+                        handArm = -2;
+                    }
+                    handNext = talkClock + TalkGap(HandGapLeast, HandGapMost);
+                }
+                // 話し始めと終わりの1こまは半分だけ開ける
+                var edge = talkClock == talkStart || talkClock == talkEnd - 1 ? 0.5f : 1f;
+                if (talkClock - pauseStart >= TalkPauseTicks) talkOpen = TalkJaw * TalkMouth(talkClock - talkStart, talkPhase) * edge;
+            }
+            if (act != null) handStart = NoBeat;
+            var beat = Beat(talkClock - beatStart, NodDown, NodBack);
+            talkRoll = beatRoll * beat;
+            talkBow = TalkNod * beat + NodBow * Nodding(talkClock - nodStart, nodTimes);
+        }
+
+        /// <summary>
+        /// 話す人の手の身振りを、置いたばかりの姿勢へ重ねる。前腕と上腕を前へ上げ、少し保って戻す。
+        /// ボーンは世界の向きで回す（裏返した模型でも、絵の上で同じ向きに回る）。下を向いたボーンは、体の右を軸に負へ回すと前へ上がる。
+        /// 打っている途中で歩き出したら、揺れと同じ秒で消える
+        /// </summary>
+        void Talk()
+        {
+            var t = talkClock - handStart;
+            if (t < 0 || t >= HandUp + handHold + HandBack || act != null || body == null) return;
+            // 始まりのこまは手がまだ上がっていないので、素の姿勢で腕を選べる
+            if (handArm == -2) handArm = FreeArm();
+            if (handArm < 0) return;
+            var w = Beat(t <= HandUp ? t : Mathf.Max(HandUp, t - handHold), HandUp, HandBack);
+            var tap = Beat(t - HandUp, 1, 1);
+            var right = body.right;
+            Tilt(talkArms[handArm * 3], -TalkUpperArm * w * alive, right);
+            Tilt(talkArms[handArm * 3 + 1], -(TalkForearm * w - TalkTap * tap) * alive, right);
+        }
+
+        /// <summary>身振りを打てる腕。右を先に見る。0 が右、1 が左、どちらもだめなら -1</summary>
+        int FreeArm()
+        {
+            for (var i = 0; i < 2 && i * 3 + 2 < talkArms.Length; i++)
+                if (Idles(talkArms[i * 3], talkArms[i * 3 + 1], talkArms[i * 3 + 2])) return i;
+            return -1;
+        }
+
+        /// <summary>
+        /// 腕が下がっていて、何も持たず、演出が形を掛けていないか。組んだ腕・手すりに置いた手は、上腕か前腕が真下から離れているので外れる。
+        /// ポケットに入れた手と前で重ねた手は、真下からの角だけでは下ろした腕と見分けにくいので、肘の曲がりでも見る
+        /// </summary>
+        bool Idles(Transform upper, Transform lower, Transform hand)
+        {
+            if (upper == null || lower == null || hand == null) return false;
+            Vector3 down = -body.up, arm = lower.position - upper.position, fore = hand.position - lower.position;
+            if (Vector3.Angle(arm, down) > HandUpperHang || Vector3.Angle(fore, down) > HandForeHang || Vector3.Angle(arm, fore) > HandElbow) return false;
+            if (Among(carriers, hand) || Among(ladenArms, upper)) return false;
+            if (pose >= 0 && poseWeight > 0f && Among(posed, upper)) return false;
+            return shift <= 0f || !Among(shifted, upper);
+        }
+
+        /// <summary>bones の中に、root かその下のボーンがあるか</summary>
+        static bool Among(Transform[] bones, Transform root)
+        {
+            foreach (var bone in bones)
+                if (bone != null && bone.IsChildOf(root)) return true;
+            return false;
         }
 
         // ---- 瞬き -----------------------------------------------------------------
