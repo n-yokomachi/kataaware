@@ -167,7 +167,7 @@ namespace HalfAware.EditorTools
             put(Voice("Breath", "Breathing", PrologueCut.Flight, 0f, PrologueCut.Cloud, 1.2f, 0.5f, 0.5f, 0.6f, true, 1.45f));
             foreach (var at in new[] { 1.2f, 2.3f }) brush(PrologueCut.Flight, at, 0.5f, 0.8f);
             brush(PrologueCut.Called, 2.55f, 0.25f, 1.1f);
-            brush(PrologueCut.Parted, 0.95f, 0.7f, 0.7f);
+            brush(PrologueCut.Parted, 0.85f, 0.7f, 0.7f);
             brush(PrologueCut.Parted, 1.9f, 0.5f, 0.85f);
             brush(PrologueCut.Parted, 2.8f, 0.5f, 0.8f);
             // 黒い雲。日が消えた所から、低いうなりと高い音だけになる

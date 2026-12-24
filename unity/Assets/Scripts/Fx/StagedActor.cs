@@ -235,7 +235,9 @@ namespace HalfAware
             Stand();
             Clips(t, far);
             Find();
-            for (var i = 0; i < part.acts.Length; i++) Do(part.acts[i], acting);
+            // 手は、背と首と体の向きが決まってから届かせる。先に届かせると、後の傾きで狙いから離れる
+            for (var i = 0; i < part.acts.Length; i++) if (!Handles(part.acts[i].kind)) Do(part.acts[i], acting);
+            for (var i = 0; i < part.acts.Length; i++) if (Handles(part.acts[i].kind)) Do(part.acts[i], acting);
             if (part.grounded) Ground();
             Glow(acting);
         }
@@ -316,6 +318,8 @@ namespace HalfAware
             thick = new[] { 0.09f, 0.09f, 0.03f, 0.03f, 0.065f, 0.065f, 0.12f, 0.12f, 0.09f, 0.07f, 0.07f };
         }
 
+        static bool Handles(Kind kind) { return kind == Kind.Reach || kind == Kind.Nape || kind == Kind.Shield; }
+
         Transform Bone(HumanBodyBones bone) { return rig.animator.GetBoneTransform(bone); }
 
         /// <summary>見た目の左右から腕のボーンを引く。裏返した模型は左右の名が逆</summary>
@@ -389,7 +393,14 @@ namespace HalfAware
         {
             var neck = Bone(HumanBodyBones.Neck);
             var head = Bone(HumanBodyBones.Head);
+            // この模型の鎖骨は首のボーンの子なので、首を回すと両肩が付いて来る。肩は元の所へ戻す
+            var left = Bone(HumanBodyBones.LeftShoulder);
+            var other = Bone(HumanBodyBones.RightShoulder);
+            Vector3 leftAt = left != null ? left.position : default(Vector3), otherAt = other != null ? other.position : default(Vector3);
+            Quaternion leftTurn = left != null ? left.rotation : default(Quaternion), otherTurn = other != null ? other.rotation : default(Quaternion);
             Spin(neck, down * 0.45f, right * 0.45f, tilt * 0.45f);
+            if (left != null) left.SetPositionAndRotation(leftAt, leftTurn);
+            if (other != null) other.SetPositionAndRotation(otherAt, otherTurn);
             Spin(head, down * 0.55f, right * 0.55f, tilt * 0.55f);
         }
 

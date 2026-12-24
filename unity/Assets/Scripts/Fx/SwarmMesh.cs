@@ -48,6 +48,8 @@ namespace HalfAware
             [Range(0f, 1f)] public float arms;
             [Tooltip("流れる向きへ板を伸ばす倍率。1 以下なら伸ばさずに散らして回す")]
             public float stretch;
+            [Tooltip("板の一枚にテクスチャの全部を貼る（丸い灯り）。下ろすと 2×2 の点描から選ぶ")]
+            public bool whole;
             [Tooltip("噴き出した板が縮んで消えるまでの秒。0 で消えない")]
             public float fade;
             [Header("筋")]
@@ -225,14 +227,14 @@ namespace HalfAware
             var tris = new int[spec.count * 6];
             for (var i = 0; i < spec.count; i++)
             {
-                // 点描の絵は 2×2 に四通り並べてある
-                var cell = Mathf.FloorToInt(Hash(i, 4) * 3.999f);
-                var o = new Vector2((cell & 1) * 0.5f, (cell >> 1) * 0.5f);
+                // 点描の絵は 2×2。下の二つが流れの筋、上の二つが塊
+                var size = spec.whole ? 1f : 0.5f;
+                var o = spec.whole ? Vector2.zero : new Vector2(Hash(i, 4) < 0.5f ? 0f : 0.5f, spec.stretch > 1f ? 0f : 0.5f);
                 var k = i * 4;
                 uv[k] = o;
-                uv[k + 1] = o + new Vector2(0f, 0.5f);
-                uv[k + 2] = o + new Vector2(0.5f, 0.5f);
-                uv[k + 3] = o + new Vector2(0.5f, 0f);
+                uv[k + 1] = o + new Vector2(0f, size);
+                uv[k + 2] = o + new Vector2(size, size);
+                uv[k + 3] = o + new Vector2(size, 0f);
                 var j = i * 6;
                 tris[j] = k; tris[j + 1] = k + 1; tris[j + 2] = k + 2;
                 tris[j + 3] = k; tris[j + 4] = k + 2; tris[j + 5] = k + 3;
