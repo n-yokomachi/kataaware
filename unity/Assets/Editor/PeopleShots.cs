@@ -417,15 +417,32 @@ namespace HalfAware.EditorTools
         const string AlleyCopy = "Assets/Models/generated/alley/PeopleShotsAlley.unity";
 
         /// <summary>
+        /// 写しを作り直すか。写しが無いか、元のシーン、または "Assets/Editor" 直下の組み立てのコード（builders の形）の更新時刻が写しより新しければ true。
+        /// 写しは git の対象外なので差分に出ない。古い写しを撮り続けないため
+        /// </summary>
+        static bool Stale(string copy, string scene, string builders)
+        {
+            if (!File.Exists(copy)) return true;
+            var made = File.GetLastWriteTimeUtc(copy);
+            if (File.GetLastWriteTimeUtc(scene) > made) return true;
+            foreach (var code in Directory.GetFiles("Assets/Editor", builders))
+                if (File.GetLastWriteTimeUtc(code) > made) return true;
+            return false;
+        }
+
+        /// <summary>
         /// 路地裏のシーン。clone した先では、組み立てが作り直すメッシュとマテリアルの GUID が、リポジトリのシーンの参照と一致しない。
-        /// そのまま開くと人も建物もマテリアルとメッシュが外れるので、組み直した写しを一度だけ作ってそれを撮る。リポジトリのシーンは保存しない
+        /// そのまま開くと人も建物もマテリアルとメッシュが外れるので、組み直した写しを作ってそれを撮る。
+        /// 写しは、元のシーンか組み立てのコードが写しより新しければ作り直す。リポジトリのシーンは保存しない
         /// </summary>
         static string AlleyScene()
         {
-            if (File.Exists(AlleyCopy)) return AlleyCopy;
+            if (!Stale(AlleyCopy, AlleyPath, "BuildAlley*.cs")) return AlleyCopy;
             var scene = EditorSceneManager.OpenScene(AlleyPath, OpenSceneMode.Single);
             BuildAlley.BuildMenu();
             if (!EditorSceneManager.SaveScene(scene, AlleyCopy, true)) throw new InvalidOperationException("路地裏の写しを保存できない");
+            // 組み立てが元のシーンやほかのファイルを書いた直後でも、次の回に古いと判定されないようにする
+            File.SetLastWriteTimeUtc(AlleyCopy, DateTime.UtcNow);
             return AlleyCopy;
         }
 
@@ -433,12 +450,12 @@ namespace HalfAware.EditorTools
         const string DiveCopy = "Assets/Models/generated/alley/PeopleShotsDive.unity";
 
         /// <summary>
-        /// 場面 4 のシーン。人の立ち方は組み立てがシーンへ書くので、今のコードで組み直した写しを一度だけ作ってそれを撮る。
-        /// 組み立てはリポジトリのシーンへ保存するので、保存する前の中身へ戻す。組み直すときは写しを消す
+        /// 場面 4 のシーン。人の立ち方は組み立てがシーンへ書くので、今のコードで組み直した写しを作ってそれを撮る。
+        /// 写しは、元のシーンか組み立てのコードが写しより新しければ作り直す。組み立てはリポジトリのシーンへ保存するので、保存する前の中身へ戻す
         /// </summary>
         static string DiveScene()
         {
-            if (File.Exists(DiveCopy)) return DiveCopy;
+            if (!Stale(DiveCopy, BuildDive.ScenePath, "BuildDive*.cs")) return DiveCopy;
             var kept = File.ReadAllBytes(BuildDive.ScenePath);
             try
             {
@@ -452,6 +469,8 @@ namespace HalfAware.EditorTools
                 File.WriteAllBytes(BuildDive.ScenePath, kept);
                 AssetDatabase.ImportAsset(BuildDive.ScenePath);
             }
+            // 元のシーンを書き戻して更新時刻が今になったので、写しをそれより新しくする
+            File.SetLastWriteTimeUtc(DiveCopy, DateTime.UtcNow);
             return DiveCopy;
         }
 

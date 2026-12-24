@@ -28,8 +28,8 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: 216155cdda79b424ebdbb22943c3e543, type: 3}
-        m_Scale: {x: 1, y: 1}
+        m_Texture: {fileID: 2800000, guid: 977b8a67b996096449bd0af9d2e8b024, type: 3}
+        m_Scale: {x: 3.1818182, y: 3.1818182}
         m_Offset: {x: 0, y: 0}
     - _BumpMap:
         m_Texture: {fileID: 0}
@@ -118,7 +118,7 @@ Material:
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1
     m_Colors:
-    - _BaseColor: {r: 0.9, g: 0.89, b: 1, a: 1}
+    - _BaseColor: {r: 0.62, g: 0.62, b: 0.7, a: 1}
     - _Color: {r: 0.9, g: 0.89, b: 1, a: 1}
     - _EmissionColor: {r: 0.02, g: 0.017, b: 0.026, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
