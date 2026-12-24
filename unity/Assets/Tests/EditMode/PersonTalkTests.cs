@@ -226,6 +226,8 @@ namespace HalfAware.Tests
             var rig = Stander(go);
             try
             {
+                // 頭の小さな揺れを外して、うなずきだけを測る
+                rig.motion.Life = 0f;
                 var jaw = Jaw(rig).localRotation;
                 OneTick(rig);
                 var was = Head(rig).rotation;

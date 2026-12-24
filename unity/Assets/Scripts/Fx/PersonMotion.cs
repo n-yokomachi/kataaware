@@ -192,7 +192,7 @@ namespace HalfAware
         /// <summary>聞く人のうなずき。下へ動く度と、二回目からの大きさの割合</summary>
         public const float NodBow = 11f, NodAgain = 0.7f;
         /// <summary>話す人の手の身振り。前腕と上腕を前へ上げる度と、保つ間に前腕を下げて戻す拍の度</summary>
-        public const float TalkForearm = 26f, TalkUpperArm = 7f, TalkTap = 5f;
+        public const float TalkForearm = 45f, TalkUpperArm = 10f, TalkTap = 5f;
         /// <summary>手を上げるこま、保つこまの幅、戻すこまの数</summary>
         public const int HandUp = 3, HandHoldLeast = 2, HandHoldMost = 5, HandBack = 4;
         /// <summary>一回の話の中で手の身振りを打つ割合と、これより短い話では打たない秒</summary>
@@ -1047,6 +1047,8 @@ namespace HalfAware
         {
             if (graph.IsValid()) graph.Destroy();
             if (animator == null || idle == null) return;
+            // 画面の外で骨が書かれないと、毎こま重ねる揺れがその間に溜まり、見えた瞬間に傾いている
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             graph = PlayableGraph.Create(name + ".Motion");
             graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
             var output = AnimationPlayableOutput.Create(graph, "Motion", animator);
