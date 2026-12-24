@@ -2044,6 +2044,17 @@ namespace HalfAware
             return rows;
         }
 
+        /// <summary>
+        /// 行き止まりのリストを開いた時に選んでおく行。まだ頭を借りていない人のうち一番上。全員借りていれば一番上。
+        /// E を続けて押しただけで、もう潜った人の記憶へ戻らない
+        /// </summary>
+        public static int FirstNew(DiveChain chain)
+        {
+            for (var i = 0; i < DiveIds.Listed.Length; i++)
+                if (chain == null || !chain.Visited(DiveIds.Listed[i])) return i;
+            return 0;
+        }
+
         /// <summary>リストの行に、もう頭を借りた印を付ける。印の字と大きさは右上の行（<see cref="DivePeople"/>）と同じ</summary>
         public static string Marked(string row)
         {
@@ -2051,12 +2062,13 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// 行き止まりの板で E を押した所。場面 3 の「潜る」と同じ問いを出す。板と案内は伏せる。
+        /// 行き止まりの板で E を押した所。場面 3 の「潜る」と同じ問いを出す。初めに選んでおくのは、まだ潜っていない一番上の行（<see cref="FirstNew"/>）。板と案内は伏せる。
         /// 出している間はカーソルを出して、見回しと歩きを止める（<see cref="PlayerController.Pointing"/>）
         /// </summary>
         void OpenList()
         {
             relist = Choice.Rows(HoloPanel.Dive, ListRows(roster, chain));
+            relist.Hover(FirstNew(chain));
             relist.Hold(player.ChoiceRowStep);
             pointer.Reset();
             if (panel != null) panel.Hide();

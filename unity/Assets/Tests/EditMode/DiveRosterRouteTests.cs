@@ -247,6 +247,19 @@ namespace HalfAware.Tests
             }
         }
 
+        // 行き止まりのリストは、まだ潜っていない一番上の行を選んだ形で開く。E を続けて押しても、もう潜った人へ戻らない
+        [Test]
+        public void TheListOpensOnTheFirstRowSheHasNotBeenTo()
+        {
+            var chain = new DiveChain(16, DiveIds.Listed, CutAfter, new System.Random(1), DiveIds.Listed[5]);
+            Assert.AreEqual(0, DiveDirector.FirstNew(chain), "リーから始めた時は一番上のメイ");
+            chain.Hop(DiveIds.Listed[0]);
+            chain.Hop(DiveIds.Listed[1]);
+            Assert.AreEqual(2, DiveDirector.FirstNew(chain), "メイとハンナへ潜った後はアルベルト");
+            foreach (var at in DiveIds.Listed) chain.Hop(at);
+            Assert.AreEqual(0, DiveDirector.FirstNew(chain), "全員へ潜った後は一番上");
+        }
+
         // 場所は一方向に渡る。後の場所から前の場所へ戻る道は無い
         // （「つまりプリヤからハンナへのルートは不要」）
         [Test]
