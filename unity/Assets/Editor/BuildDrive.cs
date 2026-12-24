@@ -2100,11 +2100,18 @@ namespace HalfAware.EditorTools
         {
             switch (name)
             {
-                // 内装。絵（DriveCarTrim.png）を貼るので、画面に出る明るさは絵の平均が持つ。
+                // 内装。どれも絵（DriveCar〜.png）を貼るので、画面に出る明るさは絵の平均が持つ。
                 // ここの色は絵が無いときの控えで、絵と同じ明るさに合わせてある。
-                // 乗用車だった頃の 0.085 から上げたのは、暗いだけの面では夜に形が読めないため
-                case "CarTrim": col = new Color(0.125f, 0.121f, 0.128f); smooth = 0.18f; break;
-                case "CarSeat": col = new Color(0.140f, 0.121f, 0.106f); smooth = 0.10f; break;
+                // 街灯は横から次々に当たるので、色よりも艶の差で面が分かれる
+                case "CarTrim": col = new Color(0.168f, 0.089f, 0.053f); smooth = 0.24f; break;
+                case "CarSeat": col = new Color(0.223f, 0.156f, 0.107f); smooth = 0.28f; break;
+                case "CarPad": col = new Color(0.061f, 0.053f, 0.050f); smooth = 0.34f; break;
+                case "CarRim": col = new Color(0.112f, 0.050f, 0.030f); smooth = 0.38f; break;
+                case "CarWood": col = new Color(0.117f, 0.053f, 0.027f); smooth = 0.60f; break;
+                case "CarCloth": col = new Color(0.254f, 0.227f, 0.178f); smooth = 0.04f; break;
+                case "CarMat": col = new Color(0.054f, 0.048f, 0.044f); smooth = 0.12f; break;
+                case "CarCrate": col = new Color(0.162f, 0.105f, 0.058f); smooth = 0.06f; break;
+                case "CarCanvas": col = new Color(0.117f, 0.125f, 0.084f); smooth = 0.05f; break;
                 // 塗った鉄。輻・取っ手・摘み・止めねじ。**車内で唯一明るい素材。**
                 // 内装の 2.3 倍あるので、夜の帯でも輪郭が残る
                 case "CarSteel": col = new Color(0.216f, 0.223f, 0.238f); smooth = 0.28f; break;

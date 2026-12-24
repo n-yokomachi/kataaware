@@ -16,7 +16,8 @@ namespace HalfAware.EditorTools
     /// - 有効でない物と、その子（後から出し入れする物かもしれない）
     /// - LODGroup・Animator・Animation・MonoBehaviour（URP が灯りに付ける追加の値は除く）を持つ物と、その子。
     ///   スクリプトの欄が指している物と、その子（動かす・出し入れする物かもしれない）
-    /// - 不透明でないマテリアル（透ける物は物ごとの距離で描く順が決まるので、まとめると前後が入れ替わりうる）
+    /// - 不透明でないマテリアル（透ける物は物ごとの距離で描く順が決まるので、まとめると前後が入れ替わりうる）。
+    ///   ただし <c>glow</c> なら、色を加えるだけで深度を書かない物（ネオンの面）はまとめる。加算は描く順で絵が変わらない
     /// - マテリアルが 2 つ以上の物、mesh が無い物
     /// - <c>skip</c> が true を返す物（見直しが一つずつ読む物など）
     /// - 同じ組に 1 つしか無い物（まとめても描く回数が減らない）
@@ -49,7 +50,7 @@ namespace HalfAware.EditorTools
         /// まとめた物の数（元のレンダラーの数）を返し、log に組ごとの内訳を書く
         /// </summary>
         public static int Merge(Transform holder, string assetDir, string name, System.Func<MeshRenderer, bool> skip = null,
-            bool keep = false, System.Text.StringBuilder log = null, bool hide = false)
+            bool keep = false, System.Text.StringBuilder log = null, bool hide = false, bool glow = false)
         {
             if (holder == null) return 0;
             var held = Held(holder);
@@ -57,7 +58,7 @@ namespace HalfAware.EditorTools
             var byKey = new Dictionary<string, Group>();
             foreach (var r in holder.GetComponentsInChildren<MeshRenderer>(true))
             {
-                if (!Eligible(r, holder, held)) continue;
+                if (!Eligible(r, holder, held, glow)) continue;
                 if (skip != null && skip(r)) continue;
                 var key = Key(r);
                 Group g;
@@ -115,12 +116,12 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>まとめてよい物か</summary>
-        static bool Eligible(MeshRenderer r, Transform holder, HashSet<Transform> held)
+        static bool Eligible(MeshRenderer r, Transform holder, HashSet<Transform> held, bool glow)
         {
             if (!r.enabled) return false;
             if (r.sharedMaterials.Length != 1 || r.sharedMaterial == null) return false;
             // URP は 2500 までを不透明として前から描き、その先を透ける物として距離の順に描く
-            if (r.sharedMaterial.renderQueue > (int)RenderQueue.GeometryLast) return false;
+            if (r.sharedMaterial.renderQueue > (int)RenderQueue.GeometryLast && !(glow && Adds(r.sharedMaterial))) return false;
             var f = r.GetComponent<MeshFilter>();
             if (f == null || f.sharedMesh == null || f.sharedMesh.subMeshCount != 1) return false;
             if (f.sharedMesh.GetTopology(0) != MeshTopology.Triangles) return false;
@@ -132,6 +133,12 @@ namespace HalfAware.EditorTools
                 if (Scripted(t)) return false;
             }
             return true;
+        }
+
+        /// <summary>色を加えるだけで深度を書かないマテリアルか（URP の Additive）</summary>
+        static bool Adds(Material m)
+        {
+            return m.HasProperty("_DstBlend") && (int)m.GetFloat("_DstBlend") == (int)BlendMode.One && m.HasProperty("_ZWrite") && m.GetFloat("_ZWrite") == 0f;
         }
 
         /// <summary>スクリプトを持つか。灯りとカメラに URP が付ける追加の値（UniversalAdditionalLightData など）は数えない</summary>

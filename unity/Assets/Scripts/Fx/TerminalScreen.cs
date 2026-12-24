@@ -65,11 +65,15 @@ namespace HalfAware
         [SerializeField] Light spill;
         [Tooltip("灯りきった時の spill の強さ")]
         [SerializeField] float spillPower = 1.1f;
+        [Tooltip("机の天板に映る画面。無ければ映さない")]
+        [SerializeField] DeskSheen sheen;
 
         /// <summary>文字が流れる間の spill の揺れの幅。強さに対する割合</summary>
         const float SpillWaver = 0.07f;
         /// <summary>帯が 1 枚ぶん流れる間に spill が揺れる細かさ</summary>
         const float SpillGrain = 23f;
+        /// <summary>画面の面のうち、光る文字が占める割合。天板に映る色は地と文字をならした色にする</summary>
+        const float RowShare = 0.2f;
 
         static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         static readonly int Emission = Shader.PropertyToID("_EmissionColor");
@@ -143,17 +147,31 @@ namespace HalfAware
             var lit = level > 0.001f;
             Ground(lit ? Color.Lerp(off, back, level) : off, lit ? Color.Lerp(offGlow, back, level) : offGlow);
             Windows(level, lit);
-            Spill(level, lit);
+            var power = lit ? level * Waver() : 0f;
+            Spill(power, lit);
+            if (sheen != null) sheen.Show(Shine(back, glow) * power);
         }
 
-        /// <summary>画面から届く光。揺れは流れた長さから引くので、流れが止まると止まる</summary>
-        void Spill(float level, bool lit)
+        /// <summary>画面の明るさの揺れ。流れた長さから引くので、流れが止まると止まる</summary>
+        float Waver()
+        {
+            return 1f + (Mathf.PerlinNoise(offset * SpillGrain, 0.37f) - 0.5f) * 2f * SpillWaver;
+        }
+
+        /// <summary>地と文字をならした画面の色（リニア）</summary>
+        static Vector3 Shine(Color ground, Color rows)
+        {
+            var g = ground.linear;
+            var r = rows.linear;
+            return new Vector3(g.r + r.r * RowShare, g.g + r.g * RowShare, g.b + r.b * RowShare);
+        }
+
+        /// <summary>画面から届く光</summary>
+        void Spill(float power, bool lit)
         {
             if (spill == null) return;
             if (spill.enabled != lit) spill.enabled = lit;
-            if (!lit) return;
-            var waver = (Mathf.PerlinNoise(offset * SpillGrain, 0.37f) - 0.5f) * 2f * SpillWaver;
-            spill.intensity = spillPower * level * (1f + waver);
+            if (lit) spill.intensity = spillPower * power;
         }
 
         /// <summary>画面の地。帯を貼っていないので、色を渡すだけで一様に染まる。shine は光り（emission）の色</summary>

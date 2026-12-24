@@ -972,14 +972,113 @@ namespace HalfAware.EditorTools
             }
         }
 
-        /// <summary>車を一台。車体と屋根の箱（塗りの色を掛ける）と、足回りの暗い箱</summary>
+        /// <summary>
+        /// 車を一台。窓は通りより高い所にあるので、上から見て分かるように、ボンネット・寝かせた前の窓・屋根・後ろの窓を分ける。
+        /// 灯りを受けない面なので、丸みは面を割って頂点色で付ける。1 台で 170 ポリゴンほど
+        /// </summary>
         static void Car(Town town, Vector3 at, float yaw, Color colour)
         {
             town.Cars++;
-            Box(town, at + Vector3.up * 0.14f, new Vector3(1.55f, 0.28f, 3.6f), yaw, Uv(Sw.Black), Uv(Sw.Black), Color.white);
-            Box(town, at + Vector3.up * 0.62f, new Vector3(1.76f, 0.68f, 4.2f), yaw, Uv(Sw.Paint), Uv(Sw.Paint), colour);
-            var rot = Quaternion.Euler(0f, yaw, 0f);
-            Box(town, at + Vector3.up * 1.2f + rot * new Vector3(0f, 0f, -0.25f), new Vector3(1.5f, 0.5f, 2.2f), yaw, Uv(Sw.CarGlass), Uv(Sw.Paint), colour);
+            // 種は置いた所から決める。乱数を余分に引くと、この後の街並みが全部変わる
+            var seed = Mathf.Abs(Mathf.RoundToInt(at.x * 7f) + Mathf.RoundToInt(at.z * 13f));
+            var saloon = seed % 3 == 0;
+            var rot = Quaternion.Euler(0f, yaw + (seed % 2 == 0 ? 180f : 0f), 0f);
+            var paint = Uv(Sw.Paint);
+            var glass = Uv(Sw.CarGlass);
+            var black = Uv(Sw.Black);
+            System.Action<Vector3, Vector3, Vector3, Vector3, Rect, Color> face = (a, b, c, d, uv, tint) =>
+            {
+                var n = rot * Vector3.Cross(c - a, b - a).normalized;
+                Quad(town, at + rot * a, at + rot * b, at + rot * c, at + rot * d, uv, n, tint);
+            };
+
+            // 胴。x が前後、y が天の高さ、z が幅の半分
+            var ribs = saloon
+                ? new[] { new Vector3(-2.12f, 0.74f, 0.72f), new Vector3(-1.98f, 0.92f, 0.81f), new Vector3(-0.90f, 0.95f, 0.86f), new Vector3(0.75f, 0.94f, 0.86f), new Vector3(1.95f, 0.80f, 0.81f), new Vector3(2.12f, 0.66f, 0.72f) }
+                : new[] { new Vector3(-1.94f, 0.78f, 0.74f), new Vector3(-1.86f, 0.94f, 0.81f), new Vector3(-0.90f, 0.95f, 0.84f), new Vector3(0.62f, 0.94f, 0.84f), new Vector3(1.78f, 0.80f, 0.80f), new Vector3(1.94f, 0.66f, 0.72f) };
+            const float under = 0.26f;
+            for (var i = 0; i + 1 < ribs.Length; i++)
+            {
+                var p = ribs[i];
+                var q = ribs[i + 1];
+                face(new Vector3(-p.z + 0.10f, p.y, p.x), new Vector3(p.z - 0.10f, p.y, p.x), new Vector3(q.z - 0.10f, q.y, q.x), new Vector3(-q.z + 0.10f, q.y, q.x), paint, colour);
+                foreach (var side in new[] { -1f, 1f })
+                {
+                    var lowP = new Vector3(side * p.z, under, p.x);
+                    var lowQ = new Vector3(side * q.z, under, q.x);
+                    var beltP = new Vector3(side * p.z, p.y - 0.09f, p.x);
+                    var beltQ = new Vector3(side * q.z, q.y - 0.09f, q.x);
+                    var topP = new Vector3(side * (p.z - 0.10f), p.y, p.x);
+                    var topQ = new Vector3(side * (q.z - 0.10f), q.y, q.x);
+                    if (side < 0f)
+                    {
+                        face(lowQ, lowP, beltP, beltQ, paint, colour);
+                        face(beltQ, beltP, topP, topQ, paint, colour);
+                    }
+                    else
+                    {
+                        face(lowP, lowQ, beltQ, beltP, paint, colour);
+                        face(beltP, beltQ, topQ, topP, paint, colour);
+                    }
+                }
+            }
+            var tail = ribs[0];
+            var nose = ribs[ribs.Length - 1];
+            face(new Vector3(nose.z, under, nose.x), new Vector3(-nose.z, under, nose.x), new Vector3(-nose.z + 0.10f, nose.y, nose.x), new Vector3(nose.z - 0.10f, nose.y, nose.x), paint, colour);
+            face(new Vector3(-tail.z, under, tail.x), new Vector3(tail.z, under, tail.x), new Vector3(tail.z - 0.10f, tail.y, tail.x), new Vector3(-tail.z + 0.10f, tail.y, tail.x), paint, colour);
+
+            // 客室。塗りの錐台に、ひと回り小さい窓を 1.2 cm 浮かせて貼る
+            var foot = new Vector2(saloon ? -1.38f : -1.84f, saloon ? 0.82f : 0.72f);
+            var roof = new Vector2(saloon ? -0.92f : -1.62f, 0.10f);
+            const float low = 0.93f;
+            const float high = 1.40f;
+            const float wideLow = 0.75f;
+            const float wideHigh = 0.60f;
+            var c0 = new[] { new Vector3(-wideLow, low, foot.x), new Vector3(wideLow, low, foot.x), new Vector3(wideLow, low, foot.y), new Vector3(-wideLow, low, foot.y) };
+            var c1 = new[] { new Vector3(-wideHigh, high, roof.x), new Vector3(wideHigh, high, roof.x), new Vector3(wideHigh, high, roof.y), new Vector3(-wideHigh, high, roof.y) };
+            face(c1[0], c1[1], c1[2], c1[3], paint, colour);
+            for (var i = 0; i < 4; i++)
+            {
+                var j = (i + 1) % 4;
+                face(c0[i], c0[j], c1[j], c1[i], paint, colour);
+                var way = Vector3.Cross(c1[j] - c0[i], c0[j] - c0[i]).normalized * 0.012f;
+                System.Func<float, float, Vector3> on = (u, v) => Vector3.Lerp(Vector3.Lerp(c0[i], c0[j], u), Vector3.Lerp(c1[i], c1[j], u), v) + way;
+                if (i % 2 == 0) face(on(0.07f, 0.10f), on(0.93f, 0.10f), on(0.93f, 0.90f), on(0.07f, 0.90f), glass, Color.white);
+                else
+                {
+                    // 脇の窓は、扉の柱で二枚に分ける
+                    face(on(0.06f, 0.10f), on(0.48f, 0.10f), on(0.48f, 0.90f), on(0.08f, 0.90f), glass, Color.white);
+                    face(on(0.52f, 0.10f), on(0.94f, 0.10f), on(0.92f, 0.90f), on(0.52f, 0.90f), glass, Color.white);
+                }
+            }
+
+            // 車輪。黒い六角を脇へ貼り、真ん中に鉄の皿
+            foreach (var z in new[] { ribs[1].x + 0.62f, ribs[4].x - 0.62f })
+                foreach (var side in new[] { -1f, 1f })
+                {
+                    var hub = new Vector3(side * 0.868f, 0.31f, z);
+                    System.Func<float, float, Vector3> rim = (deg, r) => hub + new Vector3(0f, Mathf.Sin(deg * Mathf.Deg2Rad) * r, side * Mathf.Cos(deg * Mathf.Deg2Rad) * r);
+                    face(rim(180f, 0.33f), rim(240f, 0.33f), rim(300f, 0.33f), rim(0f, 0.33f), black, Color.white);
+                    face(rim(0f, 0.33f), rim(60f, 0.33f), rim(120f, 0.33f), rim(180f, 0.33f), black, Color.white);
+                    hub.x += side * 0.012f;
+                    face(rim(225f, 0.19f), rim(315f, 0.19f), rim(45f, 0.19f), rim(135f, 0.19f), Uv(Sw.Lead), Color.white);
+                }
+
+            // 緩衝器と灯り。前は白、後ろは赤。止めてあるので光らせない
+            foreach (var end in new[] { 1f, -1f })
+            {
+                var rib = end > 0f ? nose : tail;
+                Box(town, at + rot * new Vector3(0f, 0.42f, rib.x + end * 0.05f), new Vector3(1.62f, 0.13f, 0.14f), rot.eulerAngles.y, Uv(Sw.Lead), Uv(Sw.Lead), Color.white);
+                foreach (var side in new[] { -1f, 1f })
+                {
+                    var lamp = new Vector3(side * (rib.z - 0.24f), rib.y - 0.11f, rib.x + end * 0.012f);
+                    var x = new Vector3(end * 0.13f, 0f, 0f);
+                    var y = new Vector3(0f, 0.065f, 0f);
+                    face(lamp + x - y, lamp - x - y, lamp - x + y, lamp + x + y, end > 0f ? Uv(Sw.White) : Uv(Sw.PhoneRed), Color.white);
+                }
+            }
+            // 車の下の暗がり
+            Box(town, at + Vector3.up * 0.15f, new Vector3(1.46f, 0.24f, (nose.x - tail.x) - 0.5f), rot.eulerAngles.y, black, black, Color.white);
         }
 
         // ---- 横断歩道と電話ボックス --------------------------------------------------
