@@ -687,8 +687,8 @@ namespace HalfAware.EditorTools
             Aside(teen);
             Earphones(teen);
             // 会話を全部終えた後（最後の行、ソフィア「引っぱってないよ…」）、水飲み場の脇でイヤホンを耳に押し込む。
-            // 歩いて着く前（13 秒）には始めない
-            ArmGesture(teen, Arm.Ear, 11, 0.6f, 0.35f, 0.9f, 13.5f);
+            // 歩いて着く前（13 秒）には始めない。手は腰から耳まで約 85 cm 動く。0.35 秒で上げると 1 こまに 50 cm 跳ぶので 0.7 秒かける
+            ArmGesture(teen, Arm.Ear, 11, 0.6f, 0.7f, 0.9f, 13.5f);
             Move(teen, outside, gap, 3f, 2.4f, false);
             Then(teen, stop, 5.4f, 7.6f);
             Face(teen, Toward(outside, gap), Toward(outside, gap), Toward(gap, stop));
@@ -1166,10 +1166,14 @@ namespace HalfAware.EditorTools
             // **会話を全部終えた後（最後の行、エレナ「あら」）、B の戸を二度叩く**（設計書 2026-12-14 の 3.2 節の 5）。
             // 戸の方（南）へ向き直り、右の袋を足元へ下ろして叩く。歩いて着く前（15 秒）には始めない
             Face(shopper, 90f, 180f);
-            var knock = ArmGesture(shopper, Arm.Knock, 8, 0.5f, 0.3f, 1.4f, 15.2f);
+            // 手は 0.45 秒で戸の前へ上げる（0.3 秒では 1 こまに 29 cm 跳ぶ）。上げきるのが合図から 0.95 秒なので、音はその後に鳴らす
+            const float KnockAt = 1.0f;
+            var knock = ArmGesture(shopper, Arm.Knock, 8, 0.5f, 0.45f, 1.4f, 15.2f);
             LetDrop(shopper, Hand(shopper, true) == HumanBodyBones.RightHand ? "BagR" : "BagL", 8);
             BagDown(shopper, 8);
-            Sound(knock, DiveSounds + "DiveKnock.wav", 0.75f, 1, 0.4f, 0.6f);
+            Sound(knock, DiveSounds + "DiveKnock.wav", KnockAt, 1, 0.4f, 0.6f);
+            // 音の中の二つの打つ音（頭から 0.11 秒と 0.48 秒）に合わせて、手を引いて打ち直す
+            Rap(knock, KnockAt + 0.11f, 2, 0.37f, 0.2f);
 
             // 隣は鍵を掛けて出ていったあと。戸は閉まっている。夫は玄関を開けたまま入ってきた
             Shut(take, "ShutA", DoorA);

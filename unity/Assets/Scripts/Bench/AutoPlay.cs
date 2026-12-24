@@ -332,7 +332,7 @@ namespace HalfAware
             if (drive != null && drive.Driving)
             {
                 Press(drive.VillageInSight ? Key.S : Key.W, 0.05);
-                // 曲がりで外へ流れたぶんを切り戻す。路肩へ出たままだと速さが落ちて、計測が遊ぶ人の速さとずれる
+                // 曲がりで道の真ん中へ戻す。真ん中から右へずれている量で切る向きを決める
                 if (drive.OffTrack > 0.2f) Press(Key.A, 0.05);
                 else if (drive.OffTrack < -0.2f) Press(Key.D, 0.05);
             }

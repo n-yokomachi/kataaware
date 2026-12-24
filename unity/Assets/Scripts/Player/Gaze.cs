@@ -127,6 +127,21 @@ namespace HalfAware
         }
 
         /// <summary>
+        /// 追っている相手が画面の真ん中から slack 度の内で動く間は目を動かさないための、追う先。
+        /// now から want までが slack 度の内なら now、外なら want の slack 度だけ手前。
+        /// 立っている相手は息と重心の移りで頭が 1〜4 cm 動く（<see cref="PersonMotion.Life"/>）。それに目が付いて行くと、
+        /// 相手の頭が画面に張り付いて、背景と相手の足元のほうが揺れて見える
+        /// </summary>
+        public static Vector2 Slack(Vector2 now, Vector2 want, float slack)
+        {
+            var way = new Vector2(Mathf.DeltaAngle(now.x, want.x), want.y - now.y);
+            var far = way.magnitude;
+            slack = Mathf.Max(0f, slack);
+            if (far <= slack) return now;
+            return now + way * ((far - slack) / far);
+        }
+
+        /// <summary>
         /// 動いている相手を追うときの一フレーム分。lag 秒でおよそ 63% 詰める。
         /// 記憶の人はこまを落として段々に動く（<see cref="PersonMotion.Fps"/>）ので、そのまま貼り付けると目が跳ねる
         /// </summary>
