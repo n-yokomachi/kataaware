@@ -166,7 +166,7 @@ namespace HalfAware.Tests
             Assert.AreEqual(last, m.Row);
             m.HoverRow(99);
             Assert.AreEqual(last, m.Row);
-            m.MoveRow(-10);
+            m.MoveRow(-SceneMenu.Count);
             Assert.AreEqual(0, m.Row);
             Assert.IsNull(m.RowTarget("Room"));
         }
