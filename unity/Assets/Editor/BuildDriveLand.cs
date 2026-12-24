@@ -2891,6 +2891,7 @@ namespace HalfAware.EditorTools
                 Vapour(slices[i], i);
             }
             Crofts(slices);
+            Landmark(slices);
         }
 
         // ---- 畑に建つ農家 --------------------------------------------------
