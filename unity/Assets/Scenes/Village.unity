@@ -9870,7 +9870,8 @@ MonoBehaviour:
   closeEarly: 0.5
   closeLead: 0.6
   leanPush: 0.14
-  closeLight: 0.25
+  closeLight: 2
+  closeShade: 0.35
   duckTo: 0.2
   duckIn: 0.15
   duckOut: 0.6
