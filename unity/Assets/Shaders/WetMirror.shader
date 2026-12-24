@@ -188,6 +188,9 @@ Shader "HalfAware/WetMirror"
                 float rough = lerp(_Rough.x * lerp(1.0, 0.6, damp), _Rough.y * 0.5, water);
 
                 float2 foot = max(fwidth(i.local), 1e-3);
+                // 浅い角度では画素が縦に長い。縦の幅に合わせて絵を縮めると、横まで縮んで看板の字が潰れるので、
+                // 水たまりでは縦を TAPS 個に割って 1 つずつ読む。濡れた路面は乱れが大きく、割ると粒が立つので割らない
+                float2 part = float2(foot.x, foot.y * lerp(1.0, 1.0 / TAPS, water));
                 float2 grain = floor(at.xz * _Grain);
                 half3 sum = 0.0;
                 for (int k = 0; k < TAPS; k++)
@@ -199,9 +202,10 @@ Shader "HalfAware/WetMirror"
                     float cover = Cover(p.x, i.shape.x, foot.x) * Cover(p.y, i.shape.y, foot.y);
                     if (i.shape.w >= 0.0)
                     {
-                        float2 q = clamp(p / i.shape.xy * 0.5 + 0.5, 0.01, 0.99);
+                        float2 q = p + float2(0.0, ((k + 0.5) / TAPS - 0.5) * foot.y * water);
+                        q = clamp(q / i.shape.xy * 0.5 + 0.5, 0.01, 0.99);
                         float2 cell = float2(fmod(i.shape.w, 4.0), floor(i.shape.w / 4.0));
-                        float lod = log2(max(max(foot.x / i.shape.x, foot.y / i.shape.y) * 64.0, 1.0));
+                        float lod = log2(max(max(part.x / i.shape.x, part.y / i.shape.y) * 64.0, 1.0));
                         sum += SAMPLE_TEXTURE2D_LOD(_BaseMap, sampler_BaseMap, (cell + q) / float2(4.0, 3.0), min(lod, 3.0)).rgb * cover;
                     }
                     else sum += cover;
