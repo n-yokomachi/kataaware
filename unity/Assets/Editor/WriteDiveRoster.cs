@@ -182,7 +182,7 @@ namespace HalfAware.EditorTools
 
         /// <summary>
         /// 次の一行が出た時に、主の目を電車の進む向きへ degrees 度だけ揺らす印（<see cref="Said.lurch"/>）。
-        /// 記憶 4 と記憶 11 の「わっ」は同じ電車の同じ揺れで、相手の体も同じ行で傾く。
+        /// 記憶 4 と記憶 11 の「わっ」は同じ電車の同じ揺れ。
         /// 眩暈に見せないので、付けるのはこの行だけにする
         /// </summary>
         static string Lurch(float degrees)

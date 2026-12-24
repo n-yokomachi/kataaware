@@ -121,6 +121,8 @@ namespace HalfAware
         [SerializeField] float skimMost = 3f;
         [Tooltip("目を移す行（鳩の群れを見上げる行）を流す時、目が向き終えてから見ている秒。流す秒はこれより短くしない")]
         [SerializeField] float skimLook = 1.2f;
+        [SerializeField, Range(0f, 0.06f), Tooltip("電車の揺れ（Said.lurch）で、目を傾ける 1 度あたりに体ごと進む向きへ出る長さ。m。傾きと同じ波で出て戻る。0 なら傾くだけ")]
+        float lurchStep = 0.03f;
         [Tooltip("行が流れて替わった後、Eを受けない秒。流れる行を急いで押したEが、替わったばかりのまだ読んでいない行まで送らないようにする")]
         [SerializeField] float skimGuard = 0.3f;
 
@@ -170,9 +172,8 @@ namespace HalfAware
         AudioSource ambience, ring, blip;
         Take take;
         Transform place;
-        /// <summary>電車の揺れ（<see cref="Lurch"/>）が始まった時計の値と、出きった時の傾き。揺れていなければ -1</summary>
-        float lurchAt = -1f;
-        Vector2 lurchTilt;
+        /// <summary>電車の揺れ（<see cref="Lurch"/>）が始まった時計の値と、出きった時の角。度。揺れていなければ角は 0</summary>
+        float lurchAt, lurchSize;
         Mover[] movers = new Mover[0];
         /// <summary>台詞の合図で手から手へ渡る持ち物</summary>
         Handed[] handed = new Handed[0];
@@ -1139,51 +1140,59 @@ namespace HalfAware
             Speak(at, skim.Left);
         }
 
-        /// <summary>電車の揺れで目が出きるまでの秒と、戻るまでの秒。同じ行で相手の体が傾く秒と同じ</summary>
+        /// <summary>電車の揺れで目が出きるまでの秒と、戻るまでの秒</summary>
         public const float LurchOut = 0.25f, LurchBack = 0.8f;
 
+        /// <summary>電車の揺れの波。<see cref="LurchOut"/> 秒で出きり、保たずに <see cref="LurchBack"/> 秒で戻る</summary>
+        static readonly EchoPulse Jolt = new EchoPulse(1f, LurchOut, 0f, LurchBack);
+
         /// <summary>
-        /// 行が持つ揺れ（<see cref="Said.lurch"/>）を始める。主の目を乗り物の進む向き（Take のローカルの +z）へ degrees 度だけ揺らす。
-        /// 傾きは見回しの向きへ上乗せするだけで（<see cref="PlayerController.EyeTilt"/>）、目を留めている相手は変わらない
+        /// 行が持つ揺れ（<see cref="Said.lurch"/>）を始める。主の目を乗り物の進む向き（Take のローカルの +z）へ degrees 度だけ傾け、
+        /// 体ごと同じ向きへ少し出す（<see cref="lurchStep"/>）。
+        /// 見回しの向きへ上乗せするだけで（<see cref="PlayerController.EyeTilt"/>、<see cref="PlayerController.EyeOffset"/>）、目を留めている相手は変わらない
         /// </summary>
         void Lurch(float degrees)
         {
-            var eye = player != null ? player.Eye : null;
-            if (eye == null || take == null) return;
-            lurchTilt = LurchTilt(take.transform.forward, eye.forward, degrees);
+            lurchSize = degrees;
             lurchAt = clock;
         }
 
-        /// <summary>揺れを途中でやめて、傾きを 0 に返す。記憶を替える時と場面を離れる時</summary>
+        /// <summary>揺れを途中でやめて、目の傾きと位置を元へ返す。記憶を替える時と場面を離れる時</summary>
         void Steady()
         {
-            lurchAt = -1f;
-            if (player != null) player.EyeTilt = Vector2.zero;
+            lurchSize = 0f;
+            if (player == null) return;
+            player.EyeTilt = Vector2.zero;
+            player.EyeOffset = Vector3.zero;
         }
 
-        /// <summary>揺れの 1 フレーム分。出きって戻ったら傾きを 0 に返して終わる</summary>
+        /// <summary>
+        /// 揺れの 1 フレーム分。出きって戻ったら目の傾きと位置を元へ返して終わる。
+        /// 向きは毎フレーム取り直すので、揺れている間に目が相手の方へ回っても、揺れる先は乗り物の進む向きのまま
+        /// </summary>
         void Sway()
         {
-            if (lurchAt < 0f) return;
+            if (lurchSize <= 0f) return;
             var t = clock - lurchAt;
-            if (t >= LurchOut + LurchBack) lurchAt = -1f;
-            player.EyeTilt = lurchTilt * Lurched(t);
+            var size = lurchSize * Lurched(t);
+            if (t >= Jolt.Length) lurchSize = 0f;
+            var way = take != null ? take.transform.forward : Vector3.zero;
+            player.EyeTilt = LurchTilt(way, Quaternion.Euler(0f, player.Yaw, 0f) * Vector3.forward, size);
+            player.EyeOffset = LurchStep(way, player.transform.rotation, size * lurchStep);
         }
 
         /// <summary>
         /// 揺れ始めてから t 秒の時の揺れの割合。0〜1。<see cref="LurchOut"/> 秒で出きり、<see cref="LurchBack"/> 秒で戻って終わる。
-        /// **戻る時に行き過ぎない。** 揺れ返すと眩暈に見える。場面 4 の早い所で眩暈に見える動きは使わない（オーナーの差し戻し）
+        /// **戻る時に行き過ぎない。** 揺れ返すと眩暈に見える。場面 4 の早い所で眩暈に見える動きは使わない
         /// </summary>
         public static float Lurched(float t)
         {
-            if (t <= 0f || t >= LurchOut + LurchBack) return 0f;
-            if (t < LurchOut) return Mathf.SmoothStep(0f, 1f, t / LurchOut);
-            return 1f - Mathf.SmoothStep(0f, 1f, (t - LurchOut) / LurchBack);
+            return Mathf.Clamp01(Jolt.At(t));
         }
 
         /// <summary>
         /// 目を way の向き（水平の成分）へ degrees 度だけ揺らす時の、目の向きへ上乗せする傾き。x が上下（正が下）、y が左右（正が右）。
-        /// way が目の横なら左右へ、目の前なら下へ、目の後ろなら上へ傾く
+        /// way が目の横なら左右へ、目の前なら下へ、目の後ろなら上へ傾く。forward は傾きを乗せる前の目の向き
         /// </summary>
         public static Vector2 LurchTilt(Vector3 way, Vector3 forward, float degrees)
         {
@@ -1194,6 +1203,17 @@ namespace HalfAware
             forward.Normalize();
             var right = new Vector3(forward.z, 0f, -forward.x);
             return new Vector2(Vector3.Dot(way, forward), Vector3.Dot(way, right)) * degrees;
+        }
+
+        /// <summary>
+        /// 目を way の向き（水平の成分）へ meters m だけ出す時の、目の位置へ上乗せする分（<see cref="PlayerController.EyeOffset"/>）。
+        /// 体（body）から見た向きで返す
+        /// </summary>
+        public static Vector3 LurchStep(Vector3 way, Quaternion body, float meters)
+        {
+            way.y = 0f;
+            if (way.sqrMagnitude < 1e-6f) return Vector3.zero;
+            return Quaternion.Inverse(body) * way.normalized * meters;
         }
 
         /// <summary>行を話す秒。台詞の1字あたりと、下限と上限</summary>
@@ -1234,13 +1254,12 @@ namespace HalfAware
         /// <summary>
         /// もう読んだ行 said を流す時に出しておく秒。
         /// 目を移す行は、目が向き終える秒 turn の後に <see cref="skimLook"/> 秒は見ていられるようにする。
-        /// 動きを見せる行（<see cref="Said.hold"/>）は、その動きが済むまで残す。目が揺れる行（<see cref="Said.lurch"/>）は、揺れが戻るまで残す
+        /// 動きを見せる行（<see cref="Said.hold"/>）は、その動きが済むまで残す
         /// </summary>
         float Skim(Said said, float turn)
         {
             var seconds = DiveHeard.Seconds(said.line, skimPerLetter, skimLeast, skimMost);
             if (turn > 0f) seconds = Mathf.Max(seconds, turn + skimLook);
-            if (said.lurch > 0f) seconds = Mathf.Max(seconds, LurchOut + LurchBack);
             return Mathf.Max(seconds, said.hold);
         }
 

@@ -140,5 +140,19 @@ namespace HalfAware.Tests
             Assert.AreEqual(2.5f, down.y, 1e-4f);
             Assert.AreEqual(Vector2.zero, DiveDirector.LurchTilt(Vector3.up, Vector3.forward, 2.5f));
         }
+
+        [Test]
+        public void TheLurchCarriesTheBodyTheSameWay()
+        {
+            // 体が +z を向いていれば前へ、+x を向いていれば（進む向きが体の左にあるので）左へ出る
+            var ahead = DiveDirector.LurchStep(Vector3.forward, Quaternion.identity, 0.075f);
+            Assert.AreEqual(0.075f, ahead.z, 1e-5f);
+            Assert.AreEqual(0f, ahead.x, 1e-5f);
+            var left = DiveDirector.LurchStep(Vector3.forward, Quaternion.Euler(0f, 90f, 0f), 0.075f);
+            Assert.AreEqual(-0.075f, left.x, 1e-5f);
+            Assert.AreEqual(0f, left.z, 1e-5f);
+            Assert.AreEqual(0f, left.y, 1e-5f, "上下へは動かない");
+            Assert.AreEqual(Vector3.zero, DiveDirector.LurchStep(Vector3.up, Quaternion.identity, 0.075f));
+        }
     }
 }
