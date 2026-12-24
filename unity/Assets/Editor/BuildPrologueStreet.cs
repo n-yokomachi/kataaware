@@ -463,10 +463,12 @@ namespace HalfAware.EditorTools
 
             // 夜のネオン。6 年のあいだに付いた物なので、逃げ込んだ時には無い
             var night = s.alleyNight.transform;
-            Neon(night, "NeonNerve", new Vector3(1.75f, 2.85f, 4.8f), 1.7f, 0.85f, new Color(1.00f, 0.18f, 0.66f), 2.5f);
+            // NERVE は奥に大きく掛ける。初めは看板そのものが見え、目が両手へ下がると、手の間の水たまりに逆さの字が映る
+            Neon(night, "NeonNerve", new Vector3(1.2f, 3.6f, 9f), 2.4f, 1.2f, new Color(1.00f, 0.18f, 0.66f));
             Neon(night, "NeonBar", new Vector3(-1.85f, 2.7f, 5.6f), 0.8f, 1.6f, new Color(0.45f, 0.6f, 1.00f));
-            Neon(night, "NeonHotel", new Vector3(1.9f, 3.4f, 8.8f), 0.85f, 1.7f, new Color(1.00f, 0.24f, 0.24f));
+            Neon(night, "NeonHotel", new Vector3(1.9f, 2.7f, 4.8f), 0.85f, 1.7f, new Color(1.00f, 0.24f, 0.24f), 2.5f);
             Lamp(night, "Street", new Vector3(0f, 5f, 16f), Hex(0x9fb4ff), 26f, 20f);
+            Wet(night);
             Lamp(s.alleyDusk.transform, "Mouth", new Vector3(0f, 5f, 16.5f), Hex(0xffb48a), 20f, 14f);
         }
 
@@ -497,9 +499,6 @@ namespace HalfAware.EditorTools
             var face = new Vector3(-side * 0.4f, 0f, -1f).normalized;
             Plate(parent, tex, BuildAlley.NeonMat(tex, Tex("Assets/Textures/" + tex + ".png")), at, face, wide, high);
             Plate(parent, tex + "Halo", Glow("Prologue" + tex + "Halo", c * 0.3f), at + Vector3.back * 0.1f, face, wide * 2.4f, high * 2.4f);
-            // 濡れた路面へ落ちる映り込み
-            var wet = Plate(parent, tex + "Wet", Glow("Prologue" + tex + "Wet", c * 0.55f), new Vector3(at.x * 0.55f, 0.02f, at.z - 1.2f), Vector3.up, wide * 1.1f, 4.2f);
-            wet.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             Lamp(parent, tex + "Lamp", new Vector3(at.x * 0.6f, at.y, at.z - 0.8f), c, power, 8f);
         }
 
