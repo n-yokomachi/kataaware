@@ -63,10 +63,21 @@ namespace HalfAware.Tests
         }
 
         // 目を相手でなくほかへ向ける行。「見て！　鳩がいっせいに飛んだ」は鳩の群れ（Doves、記憶 2・3）、
-        // 「おや。誰か上がってくるぞ」は階段を駆け上がってくる娘（記憶 1）。娘の行は、着くまで流さずに残す
+        // 「おや。誰か上がってくるぞ」は階段を駆け上がってくる娘（記憶 1）。娘の行は、着くまで流さずに残す。
+        // 白い石を渡す行は手の石へ、手をつないでいる行はつないだ手へ向ける
         [Test]
-        public void OnlyTheDovesAndTheRunningDaughterTurnTheEyes()
+        public void OnlyTheDovesTheDaughterAndTheHandsTurnTheEyes()
         {
+            var hands = new System.Collections.Generic.Dictionary<string, string>
+            {
+                { "2ソフィア「手出して。いいものあげる」", "Granddaughter/Stone" },
+                { "2アルベルト「石か。すべすべしてるな」", "HostHand" },
+                { "2アルベルト「よく見えないな。でも形がきれいだ」", "HostHand" },
+                { "3ソフィア「手出して。いいものあげる」", "Grandfather/Stone" },
+                { "3アルベルト「ありがとう。大事にするよ」", "Grandfather/Stone" },
+                { "3ソフィア「引っぱってないよ。手つないでるだけ」", "Joined" },
+            };
+            var held = 0;
             var roster = Load();
             var found = 0;
             var ran = 0;
@@ -75,13 +86,17 @@ namespace HalfAware.Tests
                 {
                     var doves = s.line == "ソフィア「見て！　鳩がいっせいに飛んだ」";
                     var runs = i == 1 && s.line == "ジョルジョ「おや。誰か上がってくるぞ」";
-                    Assert.That(s.look ?? "", Is.EqualTo(doves ? "Doves" : runs ? "Daughter" : ""), "記憶 " + i + " の " + s.line);
+                    string hand;
+                    if (!hands.TryGetValue(i + s.line, out hand)) hand = "";
+                    else held++;
+                    Assert.That(s.look ?? "", Is.EqualTo(doves ? "Doves" : runs ? "Daughter" : hand), "記憶 " + i + " の " + s.line);
                     Assert.That(s.hold, Is.EqualTo(runs ? 3.9f : 0f).Within(1e-4f), "記憶 " + i + " の " + s.line);
                     if (runs) ran++;
                     if (doves) { found++; Assert.That(i == 2 || i == 3, Is.True); }
                 }
             Assert.That(found, Is.EqualTo(2));
             Assert.That(ran, Is.EqualTo(1));
+            Assert.That(held, Is.EqualTo(hands.Count));
         }
 
         // 最初の会話を相手のそばまで歩いてからにするのは、記憶 8（ジョルジョは居間まで入ってから、設計書 7 節）だけ

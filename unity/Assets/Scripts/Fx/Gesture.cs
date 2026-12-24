@@ -42,6 +42,12 @@ namespace HalfAware
         [SerializeField] float rapGap = 0.37f;
         [Tooltip("打つ前に手を引く深さ。形の効きから引く割合")]
         [SerializeField] float rapDepth = 0.2f;
+        [Tooltip("この行数が出たら戻り始める。0 なら秒（hold）で戻る")]
+        [SerializeField] int until;
+        [Tooltip("until の行を待たず、会話が終わって主が歩けるようになったら戻る")]
+        [SerializeField] bool lets;
+        [Tooltip("合図が来たら、主の目からこの距離（m、上から見て）の所へ寄る。もっと近ければそこまで下がる。0 なら動かない")]
+        [SerializeField] float near;
 
         /// <summary>打つ前に手を引き始める秒。人のこま（<see cref="PersonMotion.Tick"/>）二つより少し長くして、引いたこまが必ず一つ入るようにする</summary>
         public const float RapBack = 0.2f;
@@ -53,6 +59,32 @@ namespace HalfAware
         /// <summary>前に置いた時の合図からの秒。音を一度だけ鳴らすのに使う</summary>
         float last = -1f;
         bool quiet;
+        /// <summary>戻り始めた時の、合図からの秒。まだなら負</summary>
+        float ended = -1f;
+        GesturePart part;
+        /// <summary>寄る線。決まっていなければ paced は負</summary>
+        Vector3 paceFrom, paceTo;
+        float paced = -1f;
+        /// <summary>寄った後に自分の線（<see cref="Mover"/>）を動き出した時の、合図からの秒。まだなら負</summary>
+        float leaving = -1f;
+        Mover mover;
+        bool wasMoving;
+        /// <summary>寄った分を、動き出してから線の上へ戻す秒</summary>
+        const float LeaveSeconds = 1.6f;
+
+        /// <summary>寄る速さ。m/s</summary>
+        const float Pace = 0.8f;
+        /// <summary>着く前に手を出し始める秒</summary>
+        const float PaceLead = 0.3f;
+        /// <summary>near より近くても、この差までは下がらない。m</summary>
+        const float Close = 0.05f;
+        /// <summary>下がる先が空いているかを見る体の太さ（半径）。m</summary>
+        const float Girth = 0.2f;
+        static readonly float[] Sides = { 0f, 30f, -30f, 60f, -60f, 90f, -90f };
+        /// <summary>主に近すぎて下がる</summary>
+        bool backs;
+        /// <summary>寄った所から離れて、もう立ち位置に触らない</summary>
+        bool gone;
 
         public int Cue { get { return cue; } }
         public float At { get { return at; } }
@@ -63,15 +95,27 @@ namespace HalfAware
         public AudioClip Sound { get { return sound; } }
 
         /// <summary>移りきった所を過ぎたか。手を出しきってから物を手に現す（<see cref="Handed"/>）</summary>
-        public bool Reached { get { return started >= 0f && last >= at + rise; } }
+        public bool Reached { get { return started >= 0f && last >= Rest + rise; } }
+
+        /// <summary>動き出す秒。寄る人は、着く少し前まで手を出さない</summary>
+        float Rest { get { return near > 0f ? Mathf.Max(at, paced - PaceLead) : at; } }
+        /// <summary>この行数で戻り始める。0 なら秒で戻る</summary>
+        public int Until { get { return until; } }
+        public float Near { get { return near; } }
 
         void OnEnable()
         {
             started = -1f;
             last = -1f;
+            ended = paced = -1f;
+            backs = gone = false;
             quiet = false;
+            if (part == null) part = GetComponent<GesturePart>();
+            if (part != null) part.Clear();
             if (motion == null) motion = GetComponent<PersonMotion>();
-            Apply(0f);
+            leaving = -1f;
+            // 頭から掛かっている形（座って始まる人）は、合図の前の姿を一こまも見せない
+            Apply(cue <= 0 && until > 0 ? 1f : 0f);
         }
 
         /// <summary>
@@ -121,7 +165,16 @@ namespace HalfAware
             }
             var t = clock - started;
             if (t < 0f) { Apply(0f); return; }
-            Apply(Weight(t, at, rise, hold) * (1f - rapDepth * Rap(t, rapAt, rapGap, raps)));
+            if (near > 0f) Approach(t);
+            var w = Weight(t, Rest, rise, until > 0 ? 0f : hold) * (1f - rapDepth * Rap(t, rapAt, rapGap, raps));
+            if (until > 0 && (spoken >= until || ended >= 0f || lets && t > Rest + rise && HandInHand.Free(motion)))
+            {
+                if (ended < 0f) ended = t;
+                w *= 1f - Weight(t, ended, rise, 0f);
+            }
+            Apply(w);
+            if (part == null) part = GetComponent<GesturePart>();
+            if (part != null) part.Place(spoken, clock, w, Reached ? t - Rest - rise : -1f);
             if (silent) quiet = true;
             Ring(t, quiet);
             quiet = false;
@@ -134,6 +187,74 @@ namespace HalfAware
             if (spoken < cue) return;
             started = clock - (at + rise + Mathf.Max(0f, hold) + rise + Strike(Mathf.Max(1, strikes)) + 1f);
             last = clock - started;
+            if (until > 0 && spoken >= until) ended = 0f;
+        }
+
+        /// <summary>
+        /// 主のそばへ寄る。行き先は合図の時の主の目の所から決め、いまの所と主を結ぶ線の上で止まる。
+        /// Mover が置いた所の上から毎回置き直すので、Mover の後に呼ばれる
+        /// </summary>
+        void Approach(float t)
+        {
+            if (motion == null) motion = GetComponent<PersonMotion>();
+            // 主と手をつないで歩き出したら、寄った所は忘れて並ぶ所（HandInHand）に任せる
+            if (motion != null && motion.Led)
+            {
+                gone = paced >= 0f;
+                return;
+            }
+            if (gone) return;
+            var eye = motion != null ? motion.Watched : null;
+            if (paced < 0f)
+            {
+                if (eye == null) return;
+                mover = GetComponent<Mover>();
+                wasMoving = mover != null && mover.Started;
+                paceFrom = transform.position;
+                var away = paceFrom - eye.position;
+                away.y = 0f;
+                var far = away.magnitude;
+                backs = far < near - Close;
+                paceTo = far > near ? paceFrom - away * ((far - near) / far) : backs ? Room(eye.position, paceFrom, away) : paceFrom;
+                paced = Vector3.Distance(paceFrom, paceTo) / Pace;
+            }
+            if (mover != null && !wasMoving && mover.Started)
+            {
+                // 自分の線を歩き出した。寄った分は歩きながら戻す
+                if (leaving < 0f) leaving = t;
+                transform.position += (paceTo - paceFrom) * (1f - Mathf.SmoothStep(0f, 1f, (t - leaving) / LeaveSeconds));
+                return;
+            }
+            // 下がる間は向きを変えずに、足を踏み替える
+            if (backs) motion.KeepFacing = t < paced + PaceLead;
+            transform.position = Vector3.Lerp(paceFrom, paceTo, paced > 0f ? Mover.Brisk(t / paced, 0.3f) : 1f);
+            if (eye == null) return;
+            var face = eye.position - paceTo;
+            face.y = 0f;
+            if (face.sqrMagnitude > 1e-4f) transform.rotation = Quaternion.LookRotation(face);
+        }
+
+        /// <summary>
+        /// 主から near m 離れた、立てる所。まっすぐ後ろが塞がっていれば、主のまわりを左右へずらして探す。
+        /// どこも塞がっていれば、まっすぐ後ろの当たる手前まで
+        /// </summary>
+        Vector3 Room(Vector3 eye, Vector3 from, Vector3 away)
+        {
+            var back = away.sqrMagnitude > 1e-4f ? away.normalized : transform.forward * -1f;
+            var ground = new Vector3(eye.x, from.y, eye.z);
+            var best = from;
+            foreach (var turn in Sides)
+            {
+                var to = ground + Quaternion.Euler(0f, turn, 0f) * back * near;
+                var way = to - from;
+                var free = way.magnitude;
+                foreach (var hit in Physics.SphereCastAll(from + Vector3.up * 0.5f, Girth, way.normalized, way.magnitude, ~0, QueryTriggerInteraction.Ignore))
+                    // 初めから重なっている物（自分と主）は距離が 0 で返る
+                    if (hit.distance > 0f && !hit.transform.IsChildOf(transform)) free = Mathf.Min(free, hit.distance);
+                if (free >= way.magnitude) return to;
+                if (turn == 0f) best = from + way.normalized * free;
+            }
+            return best;
         }
 
         void Apply(float w)
@@ -141,7 +262,9 @@ namespace HalfAware
             // エディタで撮る時は OnEnable が回らないので、ここで引く
             if (motion == null) motion = GetComponent<PersonMotion>();
             if (motion == null) return;
-            if (pose >= 0) motion.Pose(w > 0f ? pose : -1, w);
+            // 仕草を二つ持つ人では、効いていない方がもう一方の形を外さない
+            if (pose >= 0 && w > 0f) motion.Pose(pose, w);
+            else if (pose >= 0 && motion.PoseIndex == pose) motion.Pose(-1, 0f);
             if (shifts) motion.Shift(w);
         }
 

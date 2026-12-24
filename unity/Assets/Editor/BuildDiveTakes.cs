@@ -603,21 +603,17 @@ namespace HalfAware.EditorTools
 
         /// <summary>
         /// ベンチから門まで。手元がぼやける体なので、握らされた石は最後まで形にならない。
-        /// 孫娘と妻は先に立って歩くので、どちらも背中しか見えない
+        /// 妻は先に立って歩くので、背中しか見えない
         /// </summary>
         static HostKey[] Albert(Transform take)
         {
             // **人は台詞で動き出す**（設計書 7 節）。ベンチの前の会話を終えると（六行目、アルベルト「助かるよ」）、
-            // 孫娘は池の縁へ、妻は門の前へ先に歩いていく。主は〔区切り〕で池の縁まで歩き、
+            // 妻は門の前へ先に歩いていく。孫娘は主の脇へ来て手をつなぎ、一緒に歩く（HandOver の Join）。主は〔区切り〕で池の縁まで歩き、
             // 鳩の話と石の話を孫娘とし、門の前の妻と話す
             var girlFrom = new Vector3(-0.9f, 0f, 0.7f);
-            var girlTo = new Vector3(-0.55f, 0f, 4.7f);
-            var girl = Cast(take, "Granddaughter", girlFrom, 0f, 0);
-            Move(girl, girlFrom, girlTo, 0.5f, 6f, true, true, 6);
+            var girl = Cast(take, "Granddaughter", girlFrom, 5f, 0);
             // 白い石は孫娘の手に。アルベルト「石か。すべすべしてるな」（九行目）で手から消える（主の手へ渡った）
             Stone(girl, 10);
-            // 池の縁では、ベンチの方から歩いてくる祖父の方を向いて待つ
-            Face(girl, Toward(girlFrom, girlTo), 230f);
             var wifeFrom = new Vector3(2.2f, 0f, 0.6f);
             var wifeTo = new Vector3(0.9f, 0f, 7.2f);
             var wife = Cast(take, "Wife", wifeFrom, 8f, 0);
@@ -658,9 +654,11 @@ namespace HalfAware.EditorTools
             // **人は台詞で動き出す**（設計書 7 節）。ベンチの前の会話を終えると（五行目、アルベルト「助かるよ」）、
             // 祖父はゆっくり池の縁へ、祖母はその後ろを歩く。主は〔区切り〕で池の縁まで歩き、
             // 鳩が飛び立って、石を祖父の手に握らせる
-            var oldFrom = new Vector3(0.95f, 0f, 0.35f);
+            // ベンチに掛けていて、「よっこらしょ」（三行目）で立つ。根は立った所
+            var oldFrom = new Vector3(0.45f, 0f, 0.42f);
             var oldTo = new Vector3(-0.5f, 0f, 4.9f);
-            var old = Cast(take, "Grandfather", oldFrom, 20f, 3);
+            var old = Cast(take, "Grandfather", oldFrom, 0f, 3);
+            Rises(old, 3, 0.42f, 3, 1.3f);
             Move(old, oldFrom, oldTo, 0.5f, 8f, true, true, 5);
             // 池の縁では、ベンチの方から来るソフィアの方を向く
             Face(old, Toward(oldFrom, oldTo), 200f);
@@ -928,9 +926,14 @@ namespace HalfAware.EditorTools
             FeedBag(boy, true, 7, true);
             // 〔区切り〕の行き先は、夫の方を向いて立っていた所。孫が戻ってくるのを待つ
             Stop(0.6f, 0f, 6.35f);
-            Cast(take, "Husband", new Vector3(-0.9f, 0f, 8.7f), 340f, 3);
-            var girl = Cast(take, "Granddaughter", new Vector3(0.15f, 0f, 8.05f), 350f, 0);
-            Move(girl, new Vector3(-0.9f, 0f, 6.6f), new Vector3(0.15f, 0f, 8.05f), 20f, 7f, true);
+            // 夫は右手を門の西の柱に置き、体を開いて妻の方を振り返っている（手は HandOver で付ける）
+            Cast(take, "Husband", new Vector3(-0.3f, 0f, 8.72f), 205f, 0);
+            // 孫娘は祖父の空いた手の側へ来て、手をつなぐ（HandOver）
+            var girlFrom = new Vector3(-0.9f, 0f, 6.6f);
+            var girlTo = new Vector3(0.09f, 0f, 8.61f);
+            var girl = Cast(take, "Granddaughter", girlTo, 205f, 0);
+            Move(girl, girlFrom, girlTo, 20f, 7f, true);
+            Face(girl, Toward(girlFrom, girlTo), 205f);
             // 鳩は駆け込んでくる孫に追われて飛び立つ
             DovesLate(take, 1.2f, 3);
             return new[]
