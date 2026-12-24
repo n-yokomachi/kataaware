@@ -806,7 +806,7 @@ namespace HalfAware.EditorTools
                     if (hi <= lo) continue;
                     var side = rng.NextDouble() < 0.5 ? -1f : 1f;
                     var x = side * Mathf.Lerp(lo, hi, (float)rng.NextDouble());
-                    Pool(stoneDamp, stoneWet, KerbRise + 0.006f, x, z, w, d, rng);
+                    Pool(stoneDamp, stoneWet, KerbRise + 0.006f, x, z, w, d, rng, PoolRims);
                 }
                 else
                 {
@@ -815,7 +815,7 @@ namespace HalfAware.EditorTools
                     var span = RoadHalf - Reach(w, d);
                     if (span <= 0f) continue;
                     var x = (float)(rng.NextDouble() * 2.0 - 1.0) * span;
-                    Pool(roadDamp, roadWet, 0.006f, x, z, w, d, rng);
+                    Pool(roadDamp, roadWet, 0.006f, x, z, w, d, rng, PoolRims);
                 }
             }
             // 中庭。照り返しはここだけが持つので、筋のほかにも散らす。壁は越えさせない
@@ -829,7 +829,7 @@ namespace HalfAware.EditorTools
                     var reach = Reach(w, d);
                     if (x - reach < YardWest || x + reach > LaneWest) continue;
                     var z = Mathf.Lerp(YardSouth + reach, YardNorth - reach, (float)rng.NextDouble());
-                    Pool(stoneDamp, stoneWet, 0.026f, x, z, w, d, rng);
+                    Pool(stoneDamp, stoneWet, 0.026f, x, z, w, d, rng, PoolRims);
                 }
             }
             // 小路。屋根があるので口の側だけ濡れている。壁の間に収める
@@ -839,7 +839,7 @@ namespace HalfAware.EditorTools
                 var d = LaneHalf * 2f - 1.0f;
                 var reach = Reach(w, d);
                 if (reach > LaneHalf - 0.05f) continue;
-                Pool(stoneDamp, stoneWet, 0.024f, x, LaneZ, w, d, rng);
+                Pool(stoneDamp, stoneWet, 0.024f, x, LaneZ, w, d, rng, PoolRims);
             }
 
             // 濡れた縁は地面より少し暗いだけ。水面は艶を上げる。
@@ -886,7 +886,7 @@ namespace HalfAware.EditorTools
         /// 中心から放射に縁を取り、うねりを 2 つ重ねて丸でも四角でもない輪郭にする。
         /// 濡れた縁を一回り外へ敷いて、乾いた地面へなだらかに繋ぐ
         /// </summary>
-        static void Pool(Bank damp, Bank wet, float y, float cx, float cz, float w, float d, System.Random rng)
+        internal static void Pool(Bank damp, Bank wet, float y, float cx, float cz, float w, float d, System.Random rng, List<Vector2[]> rims)
         {
             var n = 11 + rng.Next(6);
             var rim = new Vector2[n];
@@ -913,7 +913,7 @@ namespace HalfAware.EditorTools
             }
             damp.FanY(new Vector3(cx, y, cz), edge);
             wet.FanY(new Vector3(cx, y + 0.004f, cz), rim);
-            PoolRims.Add(rim);
+            rims.Add(rim);
         }
 
         /// <summary>
