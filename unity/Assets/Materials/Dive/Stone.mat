@@ -14,7 +14,7 @@ Material:
   m_ValidKeywords:
   - _EMISSION
   m_InvalidKeywords: []
-  m_LightmapFlags: 4
+  m_LightmapFlags: 1
   m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 0
   m_CustomRenderQueue: -1
@@ -127,7 +127,7 @@ Material:
     m_Colors:
     - _BaseColor: {r: 0.56, g: 0.555, b: 0.53, a: 1}
     - _Color: {r: 0.56, g: 0.555, b: 0.53, a: 1}
-    - _EmissionColor: {r: 0.0547677, g: 0.0537051, b: 0.0485734, a: 0.2}
+    - _EmissionColor: {r: 0.0219071, g: 0.021482, b: 0.0194293, a: 0.08}
     - _LidColor: {r: 0, g: 0, b: 0, a: 0}
     - _LidL: {r: 0, g: 0, b: 0, a: 0}
     - _LidR: {r: 0, g: 0, b: 0, a: 0}
