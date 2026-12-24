@@ -499,7 +499,7 @@ namespace HalfAware
         public float IdleTime { get { return idleTime; } }
         /// <summary>有効になってから置き直した回数</summary>
         public int Ticks { get { return ticks; } }
-        public bool Attends { get { return attends; } }
+        public bool Attends { get { return attends; } set { attends = value; } }
 
         /// <summary>
         /// 進む向きへ体を回さない。後ずさりに使う。向きと逆へ進む間は歩きの周期を逆に進める（足が前へ滑らない）
@@ -1163,7 +1163,7 @@ namespace HalfAware
             if (body != null) Laden();
             for (var i = 0; i < feet.Length && i < ankles.Length; i++)
                 if (feet[i] != null && ankles[i] != null) feet[i].position = ankles[i].position;
-            if (living) Steadying();
+            if (living) { Steadying(); Jolting(); }
             if (living) Liven();
             Aim();
             if (living) Talk();
@@ -1659,6 +1659,9 @@ namespace HalfAware
                 var aim = head.rotation * headAim;
                 head.rotation = Quaternion.AngleAxis(-roll, aim) * Quaternion.AngleAxis(bow, body.right) * head.rotation;
             }
+            // 組み立てで頭を渡していない人（路地の買い手）も、話す拍とうなずきでは動かす。顔の向きは体の前とみなす
+            else if (living && head == null && body != null && talkSkull != null && (Mathf.Abs(talkRoll) > 1e-3f || Mathf.Abs(talkBow) > 1e-3f))
+                talkSkull.rotation = Quaternion.AngleAxis(-talkRoll, body.forward) * Quaternion.AngleAxis(talkBow, body.right) * talkSkull.rotation;
             Features();
             Stare();
             Mouth();
@@ -1957,6 +1960,7 @@ namespace HalfAware
             talkPhase = 2f * Mathf.PI * Roll(ref talkState);
             talkArms = new Transform[0];
             talkSpine = animator != null && animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.Spine) : null;
+            talkSkull = animator != null && animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.Head) : null;
             if (animator != null && animator.isHuman)
                 talkArms = new[]
                 {
@@ -2022,7 +2026,7 @@ namespace HalfAware
             pauseStart = NoBeat;
             pauseNext = talkClock + TalkGap(TalkPauseLeast, TalkPauseMost);
             beatNext = Mathf.Max(talkClock + TalkGap(TalkBeatLeast, TalkBeatMost), beatStart + NodDown + NodBack);
-            if (Roll(ref talkState) >= HandShare) handsTalk = false;
+            if (Roll(ref talkState) >= (seated ? SeatShare : HandShare)) handsTalk = false;
             handNext = Mathf.Max(talkClock + TalkGap(HandFirstLeast, HandFirstMost), handStart + HandUp + handHold + HandBack);
         }
 
@@ -2051,7 +2055,8 @@ namespace HalfAware
                     if (Upright)
                     {
                         handStart = talkClock;
-                        handHold = HandHoldLeast + Mathf.FloorToInt(Roll(ref talkState) * (HandHoldMost - HandHoldLeast + 1));
+                        var least = seated ? SeatHoldLeast : HandHoldLeast;
+                        handHold = least + Mathf.FloorToInt(Roll(ref talkState) * ((seated ? SeatHoldMost : HandHoldMost) - least + 1));
                         handArm = -2;
                     }
                     handNext = talkClock + TalkGap(HandGapLeast, HandGapMost);
@@ -2080,6 +2085,7 @@ namespace HalfAware
             if (handArm < 0) return;
             var w = Beat(t <= HandUp ? t : Mathf.Max(HandUp, t - handHold), HandUp, HandBack);
             var tap = Beat(t - HandUp, 1, 1);
+            if (seated) { SeatTalk(w, tap); return; }
             var right = body.right;
             Tilt(talkArms[handArm * 3], -TalkUpperArm * w * alive, right);
             Tilt(talkArms[handArm * 3 + 1], -(TalkForearm * w - TalkTap * tap) * alive, right);
@@ -2089,7 +2095,10 @@ namespace HalfAware
         int FreeArm()
         {
             for (var i = 0; i < 2 && i * 3 + 2 < talkArms.Length; i++)
-                if (Idles(talkArms[i * 3], talkArms[i * 3 + 1], talkArms[i * 3 + 2])) return i;
+            {
+                Transform upper = talkArms[i * 3], lower = talkArms[i * 3 + 1], hand = talkArms[i * 3 + 2];
+                if (seated ? Rests(upper, lower, hand) : Idles(upper, lower, hand)) return i;
+            }
             return -1;
         }
 

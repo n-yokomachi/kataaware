@@ -69,6 +69,7 @@ namespace HalfAware.EditorTools
             Rests(husband, new Vector3(-0.74f, 1.06f, 9.05f), Vector3.up, Vector3.forward);
             Join(take, -1, take.Find("Granddaughter"), husband, false, 0, 0, new Vector3(0.25f, 0.84f, 0.20f), Vector2.zero, Vector3.zero, null, 26.6f);
             UnposeFigures(take);
+            Jolts(takes, roster);
         }
 
         /// <summary>座って始まり、until の行で立ち上がる人。根は立った所にあり、腰は back m 後ろの座面へ下ろす</summary>
