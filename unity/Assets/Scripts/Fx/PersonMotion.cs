@@ -995,6 +995,7 @@ namespace HalfAware
             if (gait != Gait.Stand && moved.sqrMagnitude > 1e-6f)
                 toward = Mathf.Atan2(moved.x, moved.z) * Mathf.Rad2Deg;
             TurnTo(toward, n);
+            Spin();
             heldAt = transform.TransformPoint(SeatNow);
             gazeBudget = GazePerTick * n;
             turnTicks = n;
@@ -1084,6 +1085,7 @@ namespace HalfAware
             // 体を回し始めるか立ち止まったら、足を運ぶ先を先に読む
             if (footed && !rested && Steps && Upright && (soles[0].how != Sole.Free || soles[1].how != Sole.Free || work != Footwork.Stand || Mathf.Abs(Mathf.DeltaAngle(yawWas, heldYaw)) > 0.01f || (body.position - bodyWas).sqrMagnitude > 1e-6f))
                 ReadRest();
+            if (footed && !rested && spinning) ReadRest();
             var wRun = run != null ? running : 0f;
             var wWalk = gait == Gait.Stand ? 0f : reach * (1f - wRun);
             var wIdle = 1f - wRun - wWalk;

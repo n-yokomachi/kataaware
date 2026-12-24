@@ -112,6 +112,31 @@ namespace HalfAware.Tests
         }
 
         [Test]
+        public void StartingBackwardsStepsAroundWithoutCrossingTheLegs()
+        {
+            With(go =>
+            {
+                var rig = Person(go);
+                Slide(rig, 6, i => { });
+                var hips = rig.animator.GetBoneTransform(HumanBodyBones.Hips);
+                float high = hips.position.y, jump = 0f, apart = float.MaxValue;
+                // 真後ろへ歩き出し、止まる
+                var worst = Slide(rig, 50, i =>
+                {
+                    jump = Mathf.Max(jump, hips.position.y - high);
+                    high = hips.position.y;
+                    var side = rig.animator.GetBoneTransform(HumanBodyBones.RightFoot).position - rig.animator.GetBoneTransform(HumanBodyBones.LeftFoot).position;
+                    if (i > 0) apart = Mathf.Min(apart, Vector3.Dot(side, rig.motion.Body.right));
+                    if (i < 30) go.transform.position += Vector3.back * (Pace * PersonMotion.Tick);
+                });
+                Assert.That(worst, Is.LessThan(Most));
+                Assert.That(apart, Is.GreaterThan(-0.2f), "脚が大きく交差する");
+                Assert.That(jump, Is.LessThan(0.055f), "腰が跳ねる");
+                rig.Dispose();
+            });
+        }
+
+        [Test]
         public void AnActEntersAndLeavesWithoutSliding()
         {
             With(go =>
