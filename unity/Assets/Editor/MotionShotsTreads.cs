@@ -47,7 +47,14 @@ namespace HalfAware.EditorTools
                 folder = Path.Combine(dir, name);
                 Directory.CreateDirectory(folder);
                 an = who.Body.GetComponentInChildren<Animator>(true);
-                foreach (var s in who.GetComponentsInChildren<SkinnedMeshRenderer>(true)) s.forceMatrixRecalculationPerRender = true;
+                foreach (var s in who.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                {
+                    s.forceMatrixRecalculationPerRender = true;
+                    // 路地の人のメッシュは repo に無いので、元の模型の形で撮る
+                    if (s.sharedMesh != null) continue;
+                    var source = UnityEditor.PrefabUtility.GetCorrespondingObjectFromSource(s);
+                    if (source != null) s.sharedMesh = source.sharedMesh;
+                }
                 foreach (var w in (Arg("-window", null) ?? "").Split(','))
                 {
                     var p = w.Split(':');
@@ -259,9 +266,6 @@ namespace HalfAware.EditorTools
             foreach (var p in Object.FindObjectsByType<PersonMotion>(FindObjectsInactive.Include, FindObjectsSortMode.InstanceID))
                 if (garden ? p.GetComponent<Mover>() != null : p.Body.lossyScale.x < 0f) who = p;
             Loosen(who, held);
-            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-bare") >= 0)
-                foreach (var r in who.GetComponentsInChildren<SkinnedMeshRenderer>(true))
-                    log.AppendLine(r.name + " " + string.Join(",", Array.ConvertAll(r.sharedMaterials, m => m != null ? m.name : "-")));
             var trail = new Trail(who, (garden ? "garden" : "twin") + tag) { eyes = true };
             People("Tread", garden, (Action<string>)(b => { trail.beat = b; if (who.isActiveAndEnabled) trail.Look(); }));
             trail.Close();

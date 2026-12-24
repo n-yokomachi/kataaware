@@ -444,6 +444,10 @@ namespace HalfAware.EditorTools
             new Scene4 { name = "bag_carla", take = 10, who = "Grandmother", line = 1, after = 1.5f, seconds = 0.5f, every = 6 },
             new Scene4 { name = "bag_carla_near", take = 10, who = "Grandmother", line = 1, after = 1.5f, seconds = 0.5f, every = 6, near = 1.6f },
             new Scene4 { name = "bag_lucas", take = 9, who = "Grandson", line = 7, after = 1.3f, seconds = 0.5f, every = 6, near = 1.4f },
+            // 歩いてきて止まった直後に、身振りや座る動きが始まる所
+            new Scene4 { name = "halt_mei", take = 1, who = "Daughter", line = 5, after = 1.4f, seconds = 5f },
+            new Scene4 { name = "halt_lucas", take = 9, who = "Grandson", line = 6, after = 0.9f, seconds = 4.6f },
+            new Scene4 { name = "halt_husband", take = 15, who = "Husband", line = 1, after = 6.3f, seconds = 4f },
         };
 
         static void ShootMemories()
@@ -482,6 +486,7 @@ namespace HalfAware.EditorTools
                 // 記憶の頭の声はもう頼まれているので、流し直した後に渡し直す
                 var said = Of(m, "talkAsked");
                 Enliven(m);
+                Loosen(m, Array.IndexOf(Environment.GetCommandLineArgs(), "-loose") < 0);
                 m.Restart();
                 m.Late();
                 Put(m, "talkAsked", said);
