@@ -1194,8 +1194,8 @@ namespace HalfAware
             var show = new Vector3(0.45f, -0.1f, -0.88f);
             Run(Steps(ChairFrame(new Vector3(-0.42f, 0f, 0.74f)), 0.9f));
             Reach(twinRight, Palm(palm, show, 0.1f), 0.9f);
-            Run(Over(0.9f, k => bend = 10f * k));
-            Look(() => Vector3.Lerp(ChairFrame(palm), stage.Face(), 0.5f), 0.9f);
+            Run(Bow(15f, 0.9f));
+            Look(() => Vector3.Lerp(ChairFrame(palm), stage.Face(), 0.43f), 0.9f);
             yield return Wait(1.0f);
             yield return Asked(Reunion.HandLabel);
             // 手が重なる所を見る
@@ -1217,7 +1217,7 @@ namespace HalfAware
             Reach(twinRight, Held(raised, lead), 1.2f);
             Reach(twinLeft, Cover(raised, lead), 1.2f);
             Reach(heroineLeft, Clasp(raised, lead), 1.2f);
-            Run(Over(1.0f, k => bend = 10f * (1f - k)));
+            Run(Bow(0f, 1.0f));
             Look(() => Vector3.Lerp(stage.Face(), ChairFrame(raised), 0.55f), 1.2f);
             yield return Wait(handHold);
         }
@@ -1315,9 +1315,10 @@ namespace HalfAware
         /// </summary>
         Hold SipGrip()
         {
-            var hold = Grip(() => PoseOf(cup), new Vector3(0.053f, 0.018f, 0.004f), new Vector3(-0.3f, 0.75f, 0.55f), new Vector3(1f, 0.25f, 0.2f),
-                new Vector3(0.35f, -0.5f, 0.05f), 0.7f, 0.2f);
-            // 親指は、カップの丸みに沿って手前の脇を外から回す。まっすぐ手のひらの側へ倒すと、壁を抜けて茶の中へ出る
+            // 手のひらはカップの底の近くに当てる。脇の真ん中に当てると、上を向いた指の先が縁を越えて曲がり、茶の中へ入る
+            var hold = Grip(() => PoseOf(cup), new Vector3(0.050f, -0.030f, 0.004f), new Vector3(-0.3f, 0.75f, 0.55f), new Vector3(1f, 0.25f, 0.2f),
+                new Vector3(0.35f, -0.5f, 0.05f), 0.45f, 0.2f);
+            // 親指は、カップの丸みに沿って手前の脇を外から回す
             hold.wrap = 1f;
             hold.thumb = new Vector3(0.85f, 0.3f, 0.35f);
             hold.tip = new Vector3(0.6f, 0.75f, 0.2f);
