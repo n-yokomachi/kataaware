@@ -114,8 +114,6 @@ namespace HalfAware
         string offerId;
         IReadOnlyList<string> offered;
         readonly ChoicePointer pointer = new ChoicePointer();
-        /// <summary>二択を開いたフレーム。札はまだ出ておらず、カーソルの位置も古いので、マウスは次のフレームから見る</summary>
-        bool opened;
         /// <summary>調べている物。その字幕・二択・止まりが済むまで見回しを封じる。調べていなければ null</summary>
         IInteractable attending;
         /// <summary>その物の文（と、調べたその時に演出が足した文）を積み終えた所。<see cref="SubtitleQueue.Passed"/> がここへ届けば読み終えた</summary>
@@ -167,7 +165,7 @@ namespace HalfAware
         public void Offer(string id, IReadOnlyList<string> rows)
         {
             offerId = id;
-            offered = rows != null && rows.Count > 0 ? rows : null;
+            offered = rows;
         }
 
         /// <summary>目覚めの起き上がりの途中か。起き上がりの無い場面と、起き上がり終えた後は false</summary>
@@ -536,15 +534,8 @@ namespace HalfAware
         /// </summary>
         void Ask(bool interact)
         {
-            choice.Tilt(choice.Stacked ? player.ChoiceRowStep : player.ChoiceStep);
-            if (opened) opened = false;
-            else pointer.Step(hud.ChoiceAt(player.Pointer), player.PointerPressed, player.PointerReleased);
-            if (pointer.Entered >= 0) choice.Hover(pointer.Entered);
-            if (pointer.Picked >= 0 && !Frozen)
-            {
-                choice.Hover(pointer.Picked);
-                interact = true;
-            }
+            choice.Tilt(Tilt(choice));
+            if (pointer.Drive(choice, hud.ChoiceAt(player.Pointer), player.PointerPressed, player.PointerReleased, !Frozen)) interact = true;
             if (!interact) return;
             var accepted = choice.Accepted;
             var item = asking;
@@ -605,6 +596,12 @@ namespace HalfAware
             Forget();
         }
 
+        /// <summary>問いの並びに合う向きの倒れ具合。横の並びは左右、行を選ぶ問いは上下</summary>
+        int Tilt(Choice c)
+        {
+            return c.Stacked ? player.ChoiceRowStep : player.ChoiceStep;
+        }
+
         /// <summary>
         /// 二択を開く。左右の入力が歩きに化けないよう、そのあいだは足を止める。
         /// カーソルを出してロックを外し、見回しを止める（<see cref="PlayerController.Pointing"/>）
@@ -612,8 +609,8 @@ namespace HalfAware
         void OpenChoice()
         {
             choice = offered != null && asking.Id == offerId ? Choice.Rows(asking.Question, offered) : new Choice(asking.Question);
+            choice.Hold(Tilt(choice));
             pointer.Reset();
-            opened = true;
             player.CanMove = false;
             player.Pointing = true;
         }

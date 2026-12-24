@@ -71,7 +71,6 @@ namespace HalfAware
         /// </summary>
         public static bool ReachesNew(int from, int[][] links, ICollection<int> visited)
         {
-            if (links == null) return true;
             var seen = new HashSet<int> { from };
             var next = new Queue<int>();
             next.Enqueue(from);
@@ -92,7 +91,7 @@ namespace HalfAware
         /// <summary>
         /// 行き止まりか。`切断` がまだ押せず、今の記憶から新しい人へ辿り着けない。
         /// 場面 3 のリストで台所や教室の人を選んで始めると、見える人を辿るだけでは `切断` の人数に届かない。
-        /// この時は場面 3 と同じリストを開いて選び直す（DiveDirector）。links が無ければ行き止まりにしない
+        /// この時は場面 3 と同じリストを開いて選び直す（DiveDirector）
         /// </summary>
         public bool Stranded(int[][] links)
         {

@@ -418,8 +418,9 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// 潜る相手の行。モニターの文のうち、行の数が列（<see cref="DiveIds.Listed"/>）と同じリストのページから引く。
-        /// 文をここへ書き写さないので、行を修正してもここだけ取り残されない。見つからなければ null（問いは はい / いいえ のまま）
+        /// 潜る相手の行。モニターの文の最後のリストのページから引く。
+        /// 文をここへ書き写さないので、行を修正してもここだけ取り残されない。
+        /// リストのページが無いか、行の数が列（<see cref="DiveIds.Listed"/>）と違えば null（問いは はい / いいえ のまま）
         /// </summary>
         public static string[] Targets(RoomScript script)
         {
@@ -430,7 +431,7 @@ namespace HalfAware
                 var page = pages[i];
                 if (string.IsNullOrEmpty(page) || page[0] != ListFormat.Mark) continue;
                 var rows = page.TrimStart(ListFormat.Mark).Split('\n');
-                if (rows.Length == DiveIds.Listed.Length) return rows;
+                return rows.Length == DiveIds.Listed.Length ? rows : null;
             }
             return null;
         }

@@ -16,6 +16,8 @@ namespace HalfAware
 
         int over = Unknown;
         int pressed = -1;
+        /// <summary>出し直してから <see cref="Drive"/> をまだ通っていない</summary>
+        bool fresh;
 
         /// <summary>このフレームで入った札。無ければ -1</summary>
         public int Entered { get; private set; }
@@ -33,8 +35,28 @@ namespace HalfAware
         {
             over = Unknown;
             pressed = -1;
+            fresh = true;
             Entered = -1;
             Picked = -1;
+        }
+
+        /// <summary>
+        /// 1 フレームぶんを choice へ映す。札に入ったらその札を選ぶ。札の上で押して離したらその札を選んで true を返す。
+        /// settle が false の間は押して離しても決めない（呼び手が止まっている間）。
+        /// 出し直した最初のフレームはマウスを見ない。カーソルの位置が出す前の物なので、次のフレームから数える
+        /// </summary>
+        public bool Drive(Choice choice, int at, bool down, bool up, bool settle = true)
+        {
+            if (fresh)
+            {
+                fresh = false;
+                return false;
+            }
+            Step(at, down, up);
+            if (Entered >= 0) choice.Hover(Entered);
+            if (Picked < 0 || !settle) return false;
+            choice.Hover(Picked);
+            return true;
         }
 
         /// <summary>1 フレームぶん。at はカーソルの下の札、down と up はこのフレームで左ボタンを押した・離したか</summary>

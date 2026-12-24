@@ -61,14 +61,6 @@ namespace HalfAware.Tests
             Assert.IsFalse(chain.Stranded(Lane()), "切断が押せるなら行き止まりではない");
         }
 
-        // 見える人の表が無い時は行き止まりにしない。リストを開く形へ勝手に替わらない
-        [Test]
-        public void WithoutTheLinksSheIsNeverStranded()
-        {
-            var chain = new DiveChain(5, new[] { 0, 3 }, 3, new Random(1));
-            Assert.IsFalse(chain.Stranded(null));
-        }
-
         [Test]
         public void TheSameHeadTwiceIsStillOneHead()
         {

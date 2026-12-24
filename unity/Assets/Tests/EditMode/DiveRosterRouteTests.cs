@@ -170,35 +170,28 @@ namespace HalfAware.Tests
                     chain.Hop(pick);
                     continue;
                 }
-                chain.Hop(Toward(links, chain));
+                chain.Hop(Toward(roster, chain));
             }
             return chain.CanCut ? lists : -1;
         }
 
         /// <summary>今の記憶に見える人のうち、いちばん近い新しい人へ続く人。行き止まりでない時にだけ呼ぶ</summary>
-        static int Toward(int[][] links, DiveChain chain)
+        static int Toward(DiveRoster roster, DiveChain chain)
         {
-            var via = new Dictionary<int, int>();
-            var next = new Queue<int>();
-            foreach (var to in links[chain.Current])
+            var best = -1;
+            var least = int.MaxValue;
+            foreach (var who in roster[chain.Current].seen)
             {
-                if (to < 0 || to >= links.Length || via.ContainsKey(to)) continue;
-                via[to] = to;
-                next.Enqueue(to);
-            }
-            while (next.Count > 0)
-            {
-                var at = next.Dequeue();
-                if (!chain.Visited(at)) return via[at];
-                foreach (var to in links[at])
+                if (who.target < 0 || who.target >= roster.Count) continue;
+                foreach (var far in Reach(roster, who.target))
                 {
-                    if (to < 0 || to >= links.Length || via.ContainsKey(to)) continue;
-                    via[to] = via[at];
-                    next.Enqueue(to);
+                    if (chain.Visited(far.Key) || far.Value >= least) continue;
+                    least = far.Value;
+                    best = who.target;
                 }
             }
-            Assert.Fail(chain.Current + " 番から新しい人へ辿れない");
-            return -1;
+            Assert.That(best, Is.GreaterThanOrEqualTo(0), chain.Current + " 番から新しい人へ辿れない");
+            return best;
         }
 
         // 場面 3 のリストの 6 人のどこから始めても、切断が押せる所まで行ける。
@@ -245,10 +238,11 @@ namespace HalfAware.Tests
             chain.Hop(DiveIds.Listed[3]);
             var rows = DiveDirector.ListRows(roster, chain);
             Assert.AreEqual(DiveIds.Listed.Length, rows.Length);
+            StringAssert.EndsWith(DivePeople.Been + DivePeople.BeenEnd, rows[5], "印は右上の行と同じ字");
             for (var i = 0; i < rows.Length; i++)
             {
                 var row = roster[DiveIds.Listed[i]].row;
-                if (i == 3 || i == 5) Assert.AreEqual(row + "　" + DivePeople.Been, rows[i]);
+                if (i == 3 || i == 5) Assert.AreEqual(DiveDirector.Marked(row), rows[i]);
                 else Assert.AreEqual(row, rows[i]);
             }
         }

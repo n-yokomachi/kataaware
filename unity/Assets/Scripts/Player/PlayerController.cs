@@ -203,7 +203,10 @@ namespace HalfAware
         /// </summary>
         public int ChoiceStep { get; private set; }
 
-        /// <summary>縦に並べた問いの上下の倒れ具合。下へ倒すと 1（次の行）、上へ倒すと -1。読む条件は <see cref="ChoiceStep"/> と同じ</summary>
+        /// <summary>
+        /// 縦に並べた問いの上下の倒れ具合。下へ倒すと 1（次の行）、上へ倒すと -1。読む条件は <see cref="ChoiceStep"/> と同じ。
+        /// 前後へ倒していない時は、上下の送り（<see cref="LogStep"/>。上下の矢印とホイール）を読む
+        /// </summary>
         public int ChoiceRowStep { get; private set; }
 
         /// <summary>
@@ -480,10 +483,14 @@ namespace HalfAware
             return stick.x > 0.5f ? 1 : stick.x < -0.5f ? -1 : 0;
         }
 
-        /// <summary>上下の倒れ具合を行の送りに直す。半分より手前へ倒していれば 1（下の行）、奥へ倒していれば -1</summary>
-        public static int RowStep(Vector2 stick)
+        /// <summary>
+        /// 上下の倒れ具合を行の送りに直す。半分より手前へ倒していれば 1（下の行）、奥へ倒していれば -1。
+        /// 倒していなければ上下の送り logStep（上が 1）を行の向きへ直して返す
+        /// </summary>
+        public static int RowStep(Vector2 stick, int logStep = 0)
         {
-            return -SideStep(new Vector2(stick.y, 0f));
+            var step = -SideStep(new Vector2(stick.y, 0f));
+            return step != 0 ? step : -logStep;
         }
 
         /// <summary>
@@ -541,7 +548,7 @@ namespace HalfAware
                 var stick = move.ReadValue<Vector2>();
                 MoveInput = stick;
                 ChoiceStep = SideStep(stick);
-                ChoiceRowStep = RowStep(stick);
+                ChoiceRowStep = RowStep(stick, LogStep);
                 // 目を向けている間と、調べている間は、マウスで見回さない
                 if (CanLook && !LookHeld && !facing)
                     Look(LookTurn(look.ReadValue<Vector2>(), FromStick(look.activeControl), Time.deltaTime));
@@ -580,7 +587,7 @@ namespace HalfAware
             InteractPressed = PressedByKeys(interact);
             var stick = move.ReadValue<Vector2>();
             ChoiceStep = SideStep(stick);
-            ChoiceRowStep = RowStep(stick);
+            ChoiceRowStep = RowStep(stick, LogStep);
             var mouse = Mouse.current;
             if (mouse == null) return;
             Pointer = mouse.position.ReadValue();

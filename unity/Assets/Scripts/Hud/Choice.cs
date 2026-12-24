@@ -83,6 +83,15 @@ namespace HalfAware
             held = step;
         }
 
+        /// <summary>
+        /// 出した時にもう倒してあった向きを渡す。その向きは倒し直すまで数えない。
+        /// 後ろへ歩きながら問いを開いても、一番上の行が選ばれたまま始まる
+        /// </summary>
+        public void Hold(int step)
+        {
+            held = step;
+        }
+
         /// <summary>マウスが札に入った。範囲の外なら何もしない</summary>
         public void Hover(int index)
         {

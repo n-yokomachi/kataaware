@@ -161,14 +161,10 @@ namespace HalfAware
 
         DiveChain chain;
         DiveEntry entry;
-        /// <summary>記憶ごとの、見える人の飛び先。行き止まり（<see cref="DiveChain.Stranded"/>）を見るのに使う。初めて使う時に一覧から作る</summary>
-        int[][] links;
         /// <summary>行き止まりか。今の記憶から新しい人へ辿れず、`切断` もまだ押せない。記憶に入る時に決める</summary>
         bool stranded;
         /// <summary>行き止まりで開いた、場面 3 と同じ 6 行のリスト。開いていなければ null</summary>
         Choice relist;
-        /// <summary>リストを開いたフレームか。開いた E やクリックでそのまま決めない</summary>
-        bool relistOpened;
         readonly ChoicePointer pointer = new ChoicePointer();
         /// <summary>環境音と耳鳴りと渡る音の音源。場面に一つずつ、初めて要る時に作る</summary>
         AudioSource ambience, ring, blip;
@@ -484,8 +480,7 @@ namespace HalfAware
             if (place != null) place.gameObject.SetActive(false);
 
             entry = roster[i];
-            if (links == null) links = Links(roster);
-            stranded = chain != null && chain.Stranded(links);
+            stranded = chain != null && chain.Stranded(Links(roster));
             place = Where(entry.place);
             take = i < takes.Length && takes[i] != null ? takes[i].GetComponent<Take>() : null;
             if (take == null) { Debug.LogWarning("DiveDirector: 記憶 " + i + " が無い", this); return; }
@@ -2044,9 +2039,15 @@ namespace HalfAware
             for (var i = 0; i < rows.Length; i++)
             {
                 var at = DiveIds.Listed[i];
-                rows[i] = roster[at].row + (chain != null && chain.Visited(at) ? "　" + DivePeople.Been : "");
+                rows[i] = chain != null && chain.Visited(at) ? Marked(roster[at].row) : roster[at].row;
             }
             return rows;
+        }
+
+        /// <summary>リストの行に、もう頭を借りた印を付ける。印の字と大きさは右上の行（<see cref="DivePeople"/>）と同じ</summary>
+        public static string Marked(string row)
+        {
+            return row + "　" + DivePeople.BeenSize + DivePeople.Been + DivePeople.BeenEnd;
         }
 
         /// <summary>
@@ -2056,7 +2057,7 @@ namespace HalfAware
         void OpenList()
         {
             relist = Choice.Rows(HoloPanel.Dive, ListRows(roster, chain));
-            relistOpened = true;
+            relist.Hold(player.ChoiceRowStep);
             pointer.Reset();
             if (panel != null) panel.Hide();
             if (hud != null)
@@ -2068,21 +2069,17 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// リストを出している間。前後の入力か上下の矢印かホイールで行を選び、E で決めてその人の記憶へ渡る。
-        /// マウスでは場面 3 と同じく、行に入ると選び、行の上で押して離すと決める。開いたフレームのマウスは見ない
+        /// リストを出している間。選び方は場面 3 と同じ（<see cref="SceneFlow"/>）。前後の入力か上下の矢印かホイールで行を選び、E で決めてその人の記憶へ渡る。
+        /// マウスでは行に入ると選び、行の上で押して離すと決める
         /// </summary>
         void Relist(bool press)
         {
-            relist.Tilt(player.ChoiceRowStep != 0 ? player.ChoiceRowStep : -player.LogStep);
-            if (relistOpened) relistOpened = false;
-            else if (hud != null) pointer.Step(hud.ChoiceAt(player.Pointer), player.PointerPressed, player.PointerReleased);
-            if (pointer.Entered >= 0) relist.Hover(pointer.Entered);
-            if (pointer.Picked >= 0)
+            relist.Tilt(player.ChoiceRowStep);
+            if (hud != null)
             {
-                relist.Hover(pointer.Picked);
-                press = true;
+                if (pointer.Drive(relist, hud.ChoiceAt(player.Pointer), player.PointerPressed, player.PointerReleased)) press = true;
+                hud.SetChoice(relist);
             }
-            if (hud != null) hud.SetChoice(relist);
             if (!press) return;
             var target = DiveIds.Listed[relist.Index];
             ConsoleLog.Picked(relist.Question, roster[target].row);
