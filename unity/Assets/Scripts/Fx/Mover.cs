@@ -156,6 +156,7 @@ namespace HalfAware
         public void Play(float t, float after)
         {
             started = t >= at;
+            Backing = Backs(t, after);
             // **鳩は自分で置く。** 線は飛び立ちと降りてくる所の秒と行き先として読むだけで、
             // 一直線に運ぶと、ついばんでいる鳩が合図の前から地面を滑り、飛び立った後は空に止まる
             if (Bird != null) { bird.Cue(t, after); return; }
@@ -175,6 +176,35 @@ namespace HalfAware
             // （TurnPerTick）、振り向きはそちらで段々に回って見える
             if (turns) transform.localRotation = Quaternion.Euler(0f, Yaw(t, after), 0f);
             if (ground) Land();
+        }
+
+        /// <summary>後ろや横へ小さく下がる二本目とみなす、線の長さの上限（m）と、向きと進む向きの差の下限（度）</summary>
+        public const float BackMost = 0.8f, BackTurn = 100f;
+
+        /// <summary>
+        /// いま、向きを変えずに後ろや横へ小さく下がる二本目を動いているか。椅子の前まで来て、椅子に背を向けて下がる人のため。
+        /// 進む向きへ体を向けると、椅子の方を向いてから回り直す事になる。長い二本目（駆けて戻る人）は進む向きを向く
+        /// </summary>
+        public bool Backing { get; private set; }
+
+        /// <summary>二本目の着く所までの残り。世界の座</summary>
+        public Vector3 Remaining
+        {
+            get
+            {
+                var left = next - transform.localPosition;
+                left.y = 0f;
+                return transform.parent != null ? transform.parent.TransformVector(left) : left;
+            }
+        }
+
+        bool Backs(float t, float after)
+        {
+            var second = nextCue < 0 ? t : after;
+            if (!turns || !settles || !Returns || second < nextAt || second >= nextAt + nextSpan) return false;
+            var way = next - to;
+            way.y = 0f;
+            return way.magnitude <= BackMost && way.sqrMagnitude > 1e-6f && Mathf.Abs(Mathf.DeltaAngle(yawNext, Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg)) > BackTurn;
         }
 
         /// <summary>

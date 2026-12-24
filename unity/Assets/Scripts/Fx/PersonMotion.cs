@@ -962,7 +962,9 @@ namespace HalfAware
             var speed = seated ? 0f : travelled / span;
             var natural = Natural;
             var stood = Upright;
-            gait = walk == null || seated ? Gait.Stand : Choose(speed, natural, gait, run != null);
+            // 後ろへ小さく下がる間は立ちのまま、足の踏み替えで付いて行かせる
+            backing = Steps && act == null && Mover != null && mover.Backing;
+            gait = walk == null || seated || backing ? Gait.Stand : Choose(speed, natural, gait, run != null);
             running = Mathf.MoveTowards(running, gait == Gait.Run ? 1f : 0f, n / (float)RunBlendTicks);
             if (Steps && act == null && stood != Upright)
             {
@@ -1563,10 +1565,20 @@ namespace HalfAware
         /// <summary>据えた形を解いているか。letsGo の人が、Mover で歩き出したあと</summary>
         bool LetGo()
         {
-            if (!letsGo) return false;
-            var mover = GetComponent<Mover>();
-            return mover != null && mover.Started;
+            return letsGo && Mover != null && mover.Started;
         }
+
+        /// <summary>同じ物に付いた、根を運ぶ線。無ければ null</summary>
+        Mover Mover
+        {
+            get
+            {
+                if (!moverLooked) { mover = GetComponent<Mover>(); moverLooked = true; }
+                return mover;
+            }
+        }
+        Mover mover;
+        bool moverLooked;
 
         /// <summary>
         /// 首と頭を主の目へ向ける。姿勢のままの顔の向きから、向ける先（<see cref="GazeAt"/>）までの差を

@@ -1140,12 +1140,18 @@ namespace HalfAware.EditorTools
             var man = Cast(take, "Husband", stood, 195f, 0);
             Move(man, new Vector3(RoomWalk, EstateTop, EstateFace - 0.70f), stood, 1.5f, 5.5f, true, true, 1);
             // **居間に着いたら北の肘掛け椅子に座る**（設計書 2026-12-14 の 3.2 節の 5）。椅子の前まで寄って、暖炉の方を向いて腰を下ろす。
+            // **着いたらすぐ暖炉の方へ向き直り、椅子へ背を向けたまま小さく下がって座る。** 立つ所は、ふくらはぎが座面の前の縁に触れる所。
+            // 椅子の真ん中まで寄ると脚が座面に入る。
             // 立ったままでは、南の椅子から見た廊下の先の玄関の外に夫の体が重なり、通りすがりの人の板が夫の胸に出ていた。
             // 椅子の真ん中は x 9.62（南の椅子と同じ並び）。記憶 9 のエレナと同じく 12 cm 背の側へ寄せて掛ける
+            const float Hearth = 100f;
             var chair = new Vector3(9.72f, EstateTop, -20.70f);
-            Then(man, chair, 7.2f, 1.2f);
-            Face(man, Toward(new Vector3(RoomWalk, EstateTop, EstateFace - 0.70f), stood), 195f, 100f);
-            Posture(man, 0, 5, new Vector3(0f, 0f, -0.30f), 1, 8.6f, 0.7f);
+            var front = new Vector3(9.62f + ArmchairEdge - 0.12f + 0.08f, EstateTop, chair.z);
+            Then(man, front, 7.9f, 1.0f);
+            Face(man, Toward(new Vector3(RoomWalk, EstateTop, EstateFace - 0.70f), stood), Hearth, Hearth);
+            // 座った腰の場所は chair の 30 cm 後ろ。前へ出て立つ分だけ余計に下がる
+            var seat = Quaternion.Inverse(Quaternion.Euler(0f, Hearth, 0f)) * (chair - front) + new Vector3(0f, 0f, -0.30f);
+            Posture(man, 0, 5, seat, 1, 9.0f, 0.7f);
             // 取ってきた新聞を持っている
             Paper(man);
 

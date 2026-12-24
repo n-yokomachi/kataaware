@@ -207,6 +207,11 @@ namespace HalfAware
         /// <summary>このこまで進んだ歩きの周期</summary>
         float pacing;
 
+        /// <summary>向きを変えずに後ろや横へ小さく下がっている途中か（<see cref="HalfAware.Mover.Backing"/>）</summary>
+        bool backing;
+        /// <summary>下がる間に踏み替える足を、着いてから何こま後の体に合う所へ着けるか</summary>
+        const float BackAhead = 1.5f;
+
         /// <summary>歩き出しに大きく回っている途中か。回り始めてから足を運んだか</summary>
         bool spinning, stepped;
 
@@ -387,7 +392,7 @@ namespace HalfAware
         // ---- 座る・立つ -------------------------------------------------------------
 
         /// <summary>座る・立つの移り（<see cref="Shift"/>）の中で、左右の足を運ぶ所。0〜1</summary>
-        static readonly Vector2[] ShiftSteps = { new Vector2(0.03f, 0.25f), new Vector2(0.2f, 0.45f) };
+        static readonly Vector2[] ShiftSteps = { new Vector2(0.03f, 0.25f), new Vector2(0.3f, 0.55f) };
         /// <summary>足を運ぶ間に、腰を足の方へ出す割合</summary>
         const float ShiftHips = 0.5f;
 
@@ -467,6 +472,17 @@ namespace HalfAware
         /// <summary>立ったまま回る時に、踏み出す足を着ける向き。体が頭を待っている間は、待つ分だけ手前にする</summary>
         float StepYaw { get { return Mathf.MoveTowardsAngle(heldYaw, turnTo, StandTurnPerTick * (StepLong + 3 - Mathf.Max(0, LeadTicks + 1 - leadWait))); } }
 
+        /// <summary>下がる途中の足の置き場を、体より先へずらす分。left は着くまでのこま数</summary>
+        Vector3 Leading(float left)
+        {
+            if (!backing || Mover == null) return Vector3.zero;
+            var go = body.position - bodyWas;
+            go.y = 0f;
+            var rest = mover.Remaining;
+            rest.y = 0f;
+            return Vector3.ClampMagnitude(rest.normalized * (go.magnitude * (left + BackAhead)), rest.magnitude);
+        }
+
         /// <summary>立ちの置き場へ一歩を踏み出す。体が回っている途中なら、着く頃の少し先の向きへ</summary>
         void Lift(int i, float scale)
         {
@@ -475,6 +491,7 @@ namespace HalfAware
             Vector3 to;
             Quaternion turn;
             RestOf(i, soles[i].yaw, out to, out turn);
+            to += Leading(StepLong);
             if (Flat(to - soles[i].at) < TurnGap * scale && Quaternion.Angle(turn, soles[i].turn) < TurnTurn) soles[i].span = StepShort;
         }
 
@@ -662,14 +679,15 @@ namespace HalfAware
                 Vector3 to;
                 Quaternion turn;
                 RestOf(i, turning ? StepYaw : turnTo, out to, out turn);
+                to += Leading(StepLong);
                 float gap = Flat(to - soles[i].at) / scale, twist = Quaternion.Angle(turn, soles[i].turn);
-                if (turning ? gap > TurnGap || twist > TurnTurn : gap > SettleGap || twist > SettleTurn || Mathf.Abs(to.y - soles[i].at.y) > SettleGap * scale)
+                if (turning || backing ? gap > TurnGap || twist > TurnTurn : gap > SettleGap || twist > SettleTurn || Mathf.Abs(to.y - soles[i].at.y) > SettleGap * scale)
                 {
                     var need = gap / TurnGap + twist / TurnTurn;
                     if (need > worst) { worst = need; pick = i; }
                     continue;
                 }
-                if (turning) continue;
+                if (turning || backing) continue;
                 // 立ちの形がまだ戻り切っていなければ、そこへ来るまで留めて待つ
                 var near = Vector3.Distance(soles[i].aim, soles[i].at) < SettleGap * 1.2f * scale && Quaternion.Angle(soles[i].aimTurn, soles[i].turn) < SettleTurn * 1.2f;
                 soles[i].wait += n;
@@ -778,6 +796,7 @@ namespace HalfAware
                         if (rested) RestOf(i, soles[i].yaw, out made.at, out made.turn);
                     if (soles[i].spun && rested) SpinGoal(i, out made.at, out made.turn);
                     soles[i].done += n;
+                    if (Working == Footwork.Stand) made.at += Leading(Mathf.Max(0, soles[i].span - soles[i].done));
                     var s = Mathf.Clamp01(soles[i].done / (float)Mathf.Max(1, soles[i].span));
                     Vector3 to = made.at;
                     var turn = made.turn;
