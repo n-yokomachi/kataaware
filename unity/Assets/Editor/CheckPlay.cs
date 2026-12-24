@@ -740,12 +740,15 @@ namespace HalfAware.EditorTools
         static void Meet(Transform who, Vector3 goal, float near, string word, double since)
         {
             var ready = dive.Shown == who && lastPrompt.Contains(word);
-            // 相手が歩いている間は待って見る。近すぎたら下がる
+            // 相手が歩いている間は待って見る。近すぎたら下がる。
+            // 手をつないで並んで歩く相手は、行き先が別にある間は待たずに一緒に進む
+            var apart = Flat(who.position - player.transform.position).magnitude;
+            var along = goal != who.position && apart < 1.2f;
             var body = who.GetComponent<Mover>();
             var from = Flat(who.position - lastWho).magnitude;
             lastWho = who.position;
-            if (body != null && from > 0.001f && from < 1f) { LookAt(Chest(who)); stuckAt = Now; return; }
-            if (!ready && Flat(who.position - player.transform.position).magnitude < 0.75f) { LookAt(Chest(who)); Press(Key.S, 0.05); return; }
+            if (!along && body != null && from > 0.001f && from < 1f) { LookAt(Chest(who)); stuckAt = Now; return; }
+            if (!along && !ready && apart < 0.75f) { LookAt(Chest(who)); Press(Key.S, 0.05); return; }
             seek = goal == who.position ? who : null;
             var there = ready || WalkTo(goal, near);
             seek = null;
