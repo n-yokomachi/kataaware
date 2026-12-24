@@ -107,7 +107,7 @@ namespace HalfAware
         [SerializeField] float callSeconds = 0.7f;
         [SerializeField] float callHold = 1.4f;
         [Tooltip("一歩下がる長さ（m）と秒")]
-        [SerializeField] float retreatLength = 0.9f;
+        [SerializeField] float retreatLength = 0.75f;
         [SerializeField] float retreatSeconds = 1.5f;
         [SerializeField] float turnChairSeconds = 2.4f;
         [SerializeField] float walkSpeed = 0.8f;
@@ -917,7 +917,9 @@ namespace HalfAware
             yield return Go(walkSpeed * 0.8f, faceStand);
             FaceEye();
             Watch(null);
-            Carry(cup, Chair, new Vector3(-0.17f, 0.95f, 0.55f), Quaternion.identity, 0.9f);
+            // カップと顔が同じ画に入る高さへ差し出す
+            Carry(cup, Chair, new Vector3(-0.17f, 1.0f, 0.53f), Quaternion.identity, 0.9f);
+            Look(() => Vector3.Lerp(stage.Face(), cup.position, 0.5f), 0.9f);
             yield return Over(0.9f, k => bend = 8f * k);
             Want(GardenMemoryDirector.SmileMood, 0.85f);
             yield return Asked(Reunion.DrinkLabel);
@@ -964,12 +966,13 @@ namespace HalfAware
             // 片割れが下がりながらつないだ手を引き上げ、手と片割れの顔が一緒に見える所まで目を上げる
             Want(GardenMemoryDirector.SmileMood, 1f);
             wants[ReunionDirector.NameMood] = 0.3f;
-            var raised = new Vector3(-0.2f, 1.10f, 0.55f);
-            Run(Steps(faceStand, 1.2f));
+            // 主人公の手を横から渡す向きに替え、肘を脇へ開く。指どうしを向かい合わせたまま引き上げると、片割れの手が主人公の手と袖の陰に隠れる
+            var raised = new Vector3(-0.2f, 1.06f, 0.48f);
+            Run(Steps(ChairFrame(new Vector3(-0.43f, 0f, 0.80f)), 1.2f));
             Reach(twinRight, Held(raised, new Vector3(0.3f, -0.55f, -0.78f)), 1.2f);
-            Reach(heroineLeft, Clasp(raised + new Vector3(0f, 0.025f, -0.015f), new Vector3(-0.25f, 0.45f, 0.86f), new Vector3(0f, 1f, -0.2f)), 1.2f);
+            Reach(heroineLeft, Across(raised + new Vector3(0f, 0.025f, 0f), new Vector3(0.75f, 0.05f, 0.65f), new Vector3(0f, 1f, -0.25f)), 1.2f);
             Run(Over(1.0f, k => bend = 10f * (1f - k)));
-            Look(() => Vector3.Lerp(stage.Face(), ChairFrame(raised), 0.65f), 1.2f);
+            Look(() => Vector3.Lerp(stage.Face(), ChairFrame(raised), 0.55f), 1.2f);
             yield return Wait(handHold);
         }
 
@@ -1010,6 +1013,16 @@ namespace HalfAware
             hold.wrap = 1f;
             hold.thumb = new Vector3(0.25f, 0.7f, 0.65f);
             hold.tip = new Vector3(-0.35f, 0.7f, 0.6f);
+            return hold;
+        }
+
+        /// <summary>片割れの手のひらに横から渡して握られた、主人公の左手。肘を脇へ開き、親指は人差し指へ添える。片割れの四本の指が、目に近い縁へ手前から回る</summary>
+        Hold Across(Vector3 at, Vector3 fingers, Vector3 back)
+        {
+            var hold = Grip(Chair, at, fingers, back, new Vector3(-1f, -0.55f, 0f), 0.35f, 0.2f);
+            hold.wrap = 1f;
+            hold.thumb = new Vector3(0.35f, 0.35f, 0.85f);
+            hold.tip = new Vector3(0.1f, 0.35f, 0.93f);
             return hold;
         }
 

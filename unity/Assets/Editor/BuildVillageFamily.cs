@@ -51,7 +51,7 @@ namespace HalfAware.EditorTools
         };
 
         /// <summary>片割れが椅子へ回り込んで椅子を回す間、近すぎるプレイヤーをよけさせる所。椅子の東（卓の縁のすぐ脇。北を片割れが通る）と西</summary>
-        static readonly Vector3 AsideEast = new Vector3(-0.25f, TerraceTopY, 17.42f);
+        static readonly Vector3 AsideEast = new Vector3(-0.12f, TerraceTopY, 17.45f);
         static readonly Vector3 AsideWest = new Vector3(-2.95f, TerraceTopY, 17.7f);
 
         /// <summary>二人の手首をつなぐケーブルの長さ。m。向かい合った手首の間（0.42 m ほど）より長く、間で緩く垂れる</summary>
