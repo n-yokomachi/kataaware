@@ -56,6 +56,22 @@ namespace HalfAware.EditorTools
         public int Count { get { return tris.Count / 3; } }
 
         /// <summary>
+        /// ほかの入れ物の面をすべて写す。uv は一点に揃える。
+        /// 一色の升を引くマテリアル一つに、素材ごとに分けて作った形をまとめる時に使う
+        /// </summary>
+        public void Absorb(Bank other, Vector2 uv)
+        {
+            var from = verts.Count;
+            foreach (var v in other.verts)
+            {
+                verts.Add(v);
+                uvs.Add(uv);
+                Root(v);
+            }
+            foreach (var i in other.tris) tris.Add(from + i);
+        }
+
+        /// <summary>
         /// 4 隅で面を 1 枚。a→b→c→d は表から見て左回り。
         /// uv は a を原点に、ab を横、ad を縦として実寸から振る
         /// </summary>
