@@ -9,7 +9,8 @@ namespace HalfAware.EditorTools
     /// <summary>
     /// 場面 9 の終わりと場面 10（対面）の物を村に置く（シナリオ設計書 12 節）。村の組み立て（<c>HalfAware/Build the village</c>）の終わりに呼ぶ。
     ///
-    /// - <c>Village/Reunion</c>（伏せて置く）: 片割れ（<c>Twin</c>）、裏口の戸の音（<c>DoorSound</c>）、片割れの顔を起こす灯り（<c>FaceLight</c>、片割れの子）
+    /// - <c>Village/Reunion</c>（伏せて置く）: 片割れ（<c>Twin</c>）、裏口の戸の音（<c>DoorSound</c>）、片割れの顔を起こす灯り（<c>FaceLight</c>、片割れの子）、
+    ///   名を呼ばれてから手を取るまでの進行（<c>Family</c>、<see cref="FamilyDirector"/>）と、その物（BuildVillageFamily）
     /// - <c>Village/ReunionDirector</c>: 進行（<see cref="ReunionDirector"/>）。場面 6 では何もしない。暗転の後はエンディング（<c>Ending</c>、別の場面）を読む
     ///
     /// 並び（世界の値。+x が東、+z が北）:
@@ -72,7 +73,6 @@ namespace HalfAware.EditorTools
         /// <summary>モンタージュの前もって撮った絵（<see cref="ReunionShots"/>）</summary>
         public const string MirrorShotPath = "Assets/Textures/Reunion/montage_mirror.png";
         public const string TwinShotPath = "Assets/Textures/Reunion/montage_twin.png";
-        public const string GardenShotPath = "Assets/Textures/Reunion/montage_garden.png";
 
         /// <summary>片割れが歩けるテラスの上。x の小・大、z の小・大（戸口の前の段と、北の縁の手前）</summary>
         static Vector4 TerraceWalk
@@ -233,10 +233,13 @@ namespace HalfAware.EditorTools
             so.FindProperty("touchApart").floatValue = TouchApart;
             so.FindProperty("mirrorShot").objectReferenceValue = Picture(MirrorShotPath, note);
             so.FindProperty("twinShot").objectReferenceValue = Picture(TwinShotPath, note);
-            so.FindProperty("gardenShot").objectReferenceValue = Picture(GardenShotPath, note);
+            so.FindProperty("family").objectReferenceValue = twin != null ? Family(root, reunion, twin, hud, caption, note) : null;
             so.FindProperty("nextScene").stringValue = ReunionDirector.EndingScene;
             if (!InBuild(ReunionDirector.EndingScene)) note.AppendLine("エンディング（" + ReunionDirector.EndingScene + "）がまだ組み立ての一覧に無い。暗転の後はタイトルの画面へ戻る");
             so.ApplyModifiedPropertiesWithoutUndo();
+
+            // アーチの木漏れ日を受ける（BuildVillageLight。村を組み直した後の「Light the garden arch」と同じ印）
+            foreach (var r in reunion.GetComponentsInChildren<Renderer>(true)) r.renderingLayerMask |= DappleLayer;
 
             // 場面 9 では伏せたまま。起こすのは場面 10 の演出
             reunion.gameObject.SetActive(false);
@@ -415,7 +418,7 @@ namespace HalfAware.EditorTools
         static readonly bool[] FacePaired = { true, true, true, false, true, true, true, true, true, false };
 
         /// <summary>庭の女性がほほえむ顔の番号。<see cref="Faces"/> の最後の列</summary>
-        internal const int SmileMood = 5;
+        internal const int SmileMood = GardenMemoryDirector.SmileMood;
 
         /// <summary>
         /// 表情のずらし。mm。x が上、y が顔の真ん中から外へ。行は <see cref="FaceParts"/>、列は気づく・こみ上げる・触れる・名を呼ぶ・口を開ける・ほほえむ。

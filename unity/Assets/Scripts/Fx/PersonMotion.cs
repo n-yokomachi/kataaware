@@ -500,6 +500,12 @@ namespace HalfAware
         /// <summary>有効になってから置き直した回数</summary>
         public int Ticks { get { return ticks; } }
         public bool Attends { get { return attends; } }
+
+        /// <summary>
+        /// 進む向きへ体を回さない。後ずさりに使う。向きと逆へ進む間は歩きの周期を逆に進める（足が前へ滑らない）
+        /// </summary>
+        public bool KeepFacing { get; set; }
+
         /// <summary>据えた形が立ち方で、歩くあいだだけ解くか</summary>
         public bool Stance { get { return stance; } }
         /// <summary>据えた形をどれだけ解いたか。0 で据えたまま、1 で動きのまま</summary>
@@ -653,6 +659,9 @@ namespace HalfAware
         {
             return Quaternion.Euler(0f, 0f, -degrees);
         }
+
+        /// <summary>話す口（<see cref="Speak"/>）の今の開き。度。口の形の表情を合わせるために読む</summary>
+        public float TalkOpen { get { return talkOpen; } }
 
         /// <summary>今の頭の傾けと伏せ（度）と、顎の開き（度）</summary>
         public Vector3 Leaning { get { return new Vector3(leanRoll, leanBow, jawOpen); } }
@@ -962,11 +971,12 @@ namespace HalfAware
             var natural = Natural;
             gait = walk == null || seated ? Gait.Stand : Choose(speed, natural, gait, run != null);
             running = Mathf.MoveTowards(running, gait == Gait.Run ? 1f : 0f, n / (float)RunBlendTicks);
+            var way = KeepFacing && Vector3.Dot(moved, transform.forward) < 0f ? -1f : 1f;
             switch (gait)
             {
                 case Gait.Walk:
                     reach = ReachOf(speed, natural);
-                    phase = Mathf.Repeat(phase + travelled / Mathf.Max(0.05f, Mathf.Lerp(StrideAt(strides, reach), runStride, running)), 1f);
+                    phase = Mathf.Repeat(phase + way * travelled / Mathf.Max(0.05f, Mathf.Lerp(StrideAt(strides, reach), runStride, running)), 1f);
                     idleTime += span;
                     break;
                 case Gait.Run:
@@ -982,7 +992,7 @@ namespace HalfAware
             // 歩いているあいだは進む向きへ体を回す。止まったら据えた向きへ戻す。
             // 根の向きは変えないので、立ち位置の向き（会話の相手を向く向き）はそのまま
             var toward = transform.eulerAngles.y;
-            if (gait != Gait.Stand && moved.sqrMagnitude > 1e-6f)
+            if (!KeepFacing && gait != Gait.Stand && moved.sqrMagnitude > 1e-6f)
                 toward = Mathf.Atan2(moved.x, moved.z) * Mathf.Rad2Deg;
             heldYaw = Mathf.MoveTowardsAngle(heldYaw, toward, TurnPerTick * n);
             heldAt = transform.TransformPoint(SeatNow);

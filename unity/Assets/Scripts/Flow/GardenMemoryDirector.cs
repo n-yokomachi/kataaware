@@ -47,7 +47,7 @@ namespace HalfAware
     /// 女性が気づいた時（<see cref="NoticeAt"/>）から数える
     /// </summary>
     [DefaultExecutionOrder(-50)]
-    public sealed class GardenMemoryDirector : MonoBehaviour, ISceneMemory
+    public sealed partial class GardenMemoryDirector : MonoBehaviour, ISceneMemory
     {
         /// <summary>段</summary>
         public enum Beat
@@ -62,6 +62,8 @@ namespace HalfAware
             Garden,
             /// <summary>途切れた</summary>
             Cut,
+            /// <summary>場面 10 で、片割れの手首からもう一度見る。進めるのは <see cref="FamilyDirector"/>（<see cref="BeginRecall"/>）</summary>
+            Recall,
         }
 
         /// <summary>聞き返す案内の言葉</summary>
@@ -378,6 +380,12 @@ namespace HalfAware
         {
             beat = Beat.Calling;
             GardenHandoff.Active = true;
+            Wake();
+        }
+
+        /// <summary>時刻を夕方にし、場面 6 の物を起こし、場面 9 の物を切り、女性の骨と色を拾う。場面 6 と、場面 10 でもう一度見る時に使う</summary>
+        void Wake()
+        {
             // 庭の曲は Start で流す。Web で展開を待たないよう、先に読み始めておく
             if (Application.isPlaying) MusicBed.Warm(MusicCue.Garden);
             if (hour != null) hour.Set(VillageHour.Hour.Evening);
@@ -445,7 +453,7 @@ namespace HalfAware
             boardSeen = 0f;
             turnedAt = -1f;
             walkWatched = false;
-            if (pins == null && hud != null) pins = SightPins.Make(hud.transform);
+            if (pins == null && hud != null && beat != Beat.Recall) pins = SightPins.Make(hud.transform);
             thinning = -1f;
             sights = GardenSight.All();
             aimed = null;
@@ -515,7 +523,7 @@ namespace HalfAware
 
         void Update()
         {
-            if (beat == Beat.Off || beat == Beat.Cut) return;
+            if (beat == Beat.Off || beat == Beat.Cut || beat == Beat.Recall) return;
             // TAB のコンソールを開いている間は、記憶の時計も止める
             if (ImplantConsole.IsOpen)
             {
@@ -644,8 +652,8 @@ namespace HalfAware
         {
             if (jaw == null || !jawKept) return;
             var open = 0f;
-            var t = clock - voiceAt;
-            if (Speaking)
+            var t = beat == Beat.Recall ? callClock - callWait : clock - voiceAt;
+            if (Speaking || RecallSpeaking)
             {
                 var tick = Mathf.Floor(t * PersonMotion.Fps);
                 // こまごとに開きを変える。一定の間で開け閉めすると機械じみる
@@ -860,7 +868,7 @@ namespace HalfAware
             var near = mouthFrom <= mouthFull ? 1f : Mathf.Clamp01((mouthFrom - d) / (mouthFrom - mouthFull));
             if (skins.Length > 0 && block != null)
             {
-                var s = Mathf.Lerp(shadeDark, shadeNear, near);
+                var s = Mathf.Lerp(Mathf.Lerp(shadeDark, shadeNear, near), shadeLit, lit);
                 if (Mathf.Abs(s - shade) >= 1e-3f)
                 {
                     shade = s;
@@ -903,6 +911,7 @@ namespace HalfAware
                 mouthLight.transform.SetPositionAndRotation(at, Quaternion.LookRotation(mouth - at));
                 mouthLight.intensity = mouthIntensity * near * near;
                 mouthLight.enabled = near > 0f;
+                if (lit > 0f) FaceLit(eye, top);
             }
         }
 

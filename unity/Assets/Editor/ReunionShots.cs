@@ -10,12 +10,12 @@ using Object = UnityEngine.Object;
 namespace HalfAware.EditorTools
 {
     /// <summary>
-    /// 場面 10 のモンタージュの (a)・(b) の絵を、ゲームの見え方で前もって撮る（タイトルの背景の撮り方 <see cref="TitleShots"/> に倣う）。
+    /// 場面 10 で今の景色に重ねる絵を、ゲームの見え方で前もって撮る（タイトルの背景の撮り方 <see cref="TitleShots"/> に倣う）。
     ///
     /// - (a) 場面 1 で端末の黒い画面に映った自分（口元・顎・首）。自室（<c>Room.unity</c>）を開き、端末の前に座らせ、
     ///   映り込み（<see cref="TerminalReflection"/>）を浮かべて、正面のモニターを近くから撮る
-    /// - (b) 場面 6 の続き。振り返った女性（過去の主人公。黒い髪、黒子は口元の左）の顔が初めて見える。村を夕方の庭にして、
-    ///   主の座った目から、寄ってきた女性の顔を撮る。逆光の影（場面 6 の演出が色に掛ける暗さ）は掛けない
+    /// - (b) 同じ構図の片割れの口元。(a) と行き来させる
+    /// - (c) 前の晩に同じ椅子から見た庭。主人公が片割れの椅子に座った所で重ねる（<see cref="FamilyDirector"/>）
     ///
     /// 場面の Player/Main Camera を写したカメラで 960×540 に撮り（render scale 1/3 で中は 320×180）、中の 320×180 を
     /// <c>Assets/Textures/Reunion/</c> に置く（最近傍で画面に敷けば同じ絵）。
@@ -123,17 +123,6 @@ namespace HalfAware.EditorTools
                 Object.DestroyImmediate(tex);
             }
         }
-
-        /// <summary>
-        /// (c) の女性の顔と、主の目の隔たり（上から見て）。m。途切れる所（1.6 m）より近く、歩いてくる線の終わり（主の椅子の前）の近く
-        /// </summary>
-        public const float GardenApart = 0.6f;
-
-        /// <summary>(c) を撮る目と女性の目の隔たり。m。主の目から女性の顔への線の上で、顔へ寄せる</summary>
-        public const float GardenLean = 0.42f;
-
-        /// <summary>(c) で女性の顔を起こす灯り（撮る間だけ）。顔の上前から。強さ。0 なら足さない</summary>
-        public const float GardenFill = 1.4f;
 
         [MenuItem("HalfAware/Shoot the reunion montage", false, 185)]
         public static void ShootMenu()
@@ -305,65 +294,36 @@ namespace HalfAware.EditorTools
             }
         }
 
-        /// <summary>(c) 場面 6 の続き。振り返った女性の顔</summary>
+        /// <summary>(c) 前の晩に同じ椅子から見た庭。椅子に座った目の正面で、水を撒く女性が夕日を背にしている</summary>
         static string Garden()
         {
             EditorSceneManager.OpenScene(BuildVillage.ScenePath, OpenSceneMode.Single);
             var d = Object.FindFirstObjectByType<GardenMemoryDirector>(FindObjectsInactive.Include);
             if (d == null) return "(c) 村に場面 6 の進行が無い";
-            var so = new SerializedObject(d);
-            var motion = (PersonMotion)so.FindProperty("womanMotion").objectReferenceValue;
-            var mover = (Mover)so.FindProperty("woman").objectReferenceValue;
-            var player = (PlayerController)so.FindProperty("player").objectReferenceValue;
-            GardenHandoff.Pending = true;
-            GardenHandoff.Take();
-            d.Begin();
-            d.Open();
-            var an = motion.GetComponentInChildren<Animator>();
-            var eye = player.Eye.position;
-            // 歩いてくる線の上で、顔と目の隔たりが GardenApart になる所
-            var t = mover.At;
-            for (; t < mover.Until; t += 0.02f)
-            {
-                mover.Play(t);
-                var face = BodyPoser.Eyes(an);
-                if (new Vector2(face.x - eye.x, face.z - eye.z).magnitude <= GardenApart) break;
-            }
-            mover.Play(t);
-            var toward = eye - mover.transform.position;
-            mover.transform.rotation = Quaternion.Euler(0f, Mathf.Atan2(toward.x, toward.z) * Mathf.Rad2Deg, 0f);
-            motion.Watch(player.Eye);
-            motion.Sample(motion.Idle, 0.3f);
-            // 逆光の影は掛けない（顔が初めて見える一枚）。女性だけを照らす縁の光と口元の灯り（場面 6 の演出が毎こま置き場を決める）も切り、
-            // 顔は撮る間だけの灯り（GardenFill）で起こす
-            foreach (var r in motion.GetComponentsInChildren<Renderer>(true)) r.SetPropertyBlock(null);
-            foreach (var l in mover.GetComponentsInChildren<Light>(true)) l.enabled = false;
-            foreach (var l in motion.GetComponentsInChildren<Light>(true)) l.enabled = false;
-            var at = BodyPoser.Eyes(an);
-            var look = at + Vector3.down * 0.03f - eye;
-            GameObject lamp = null;
+            var woman = d.WomanMotion;
+            foreach (var smr in woman.GetComponentsInChildren<SkinnedMeshRenderer>(true)) smr.forceMatrixRecalculationPerRender = true;
+            var spray = (ParticleSystem)new SerializedObject(d).FindProperty("spray").objectReferenceValue;
+            d.BeginRecall();
             try
             {
-                if (GardenFill > 0f)
+                const float Dt = 1f / 30f;
+                woman.Blinks = false;
+                woman.Restart();
+                for (var t = 0f; t < 1.5f; t += Dt)
                 {
-                    // 夕日は女性の背の側にあり、顔は影になる。撮る間だけ、主の目の側から顔の近くを弱く照らす
-                    lamp = new GameObject("ReunionShotFill") { hideFlags = HideFlags.HideAndDontSave };
-                    var l = lamp.AddComponent<Light>();
-                    l.type = LightType.Point;
-                    l.range = 1.2f;
-                    l.intensity = GardenFill;
-                    l.color = new Color(1f, 0.9f, 0.78f);
-                    l.shadows = LightShadows.None;
-                    // 顔の正面の高さに置くと、目の玉の艶がこちらへまっすぐ返って目が白く光った。上から当て、艶の返りを上瞼の下に隠す
-                    lamp.transform.position = at - look.normalized * 0.45f + Vector3.up * 0.45f;
+                    d.RecallStep(Dt);
+                    woman.Step(Dt);
+                    woman.Late();
                 }
-                var from = at - look.normalized * GardenLean;
-                return string.Format("(c) 主の目から女性の目まで {0:0.00} m（上から見て {1:0.00} m）・撮る目は顔から {2:0.00} m・灯り {3} → {4}", look.magnitude,
-                    new Vector2(look.x, look.z).magnitude, GardenLean, GardenFill, Shoot(from, Quaternion.LookRotation(look, Vector3.up), BuildVillage.GardenShotPath));
+                // 粒は再生していないと出ないので、水の弧が伸び切る所まで進めておく
+                if (spray != null) spray.Simulate(2f, true, true, true);
+                var seat = d.SeatSpot;
+                var from = seat.position + Vector3.up * d.SeatEyeHeight + seat.forward * BuildVillage.SeatLead;
+                return "(c) 椅子に座った目 " + from.ToString("F2") + " から → " + Shoot(from, seat.rotation, BuildVillage.SeatShotPath);
             }
             finally
             {
-                if (lamp != null) Object.DestroyImmediate(lamp);
+                woman.Close();
             }
         }
 

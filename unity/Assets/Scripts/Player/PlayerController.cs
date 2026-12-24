@@ -250,6 +250,19 @@ namespace HalfAware
             if (eye != null) Aim();
         }
 
+        /// <summary>
+        /// 向きを変えずに足元だけを運ぶ。演出がプレイヤーを少しずつ下がらせる時や、椅子へ座らせる時に毎フレーム呼ぶ。
+        /// CharacterController のコライダーを切ってから動かす（<see cref="PlaceAt"/> と同じ）
+        /// </summary>
+        public void Slide(Vector3 position)
+        {
+            var hull = body != null ? body : GetComponent<CharacterController>();
+            var was = hull != null && hull.enabled;
+            if (was) hull.enabled = false;
+            transform.position = position;
+            if (was) hull.enabled = true;
+        }
+
         /// <summary>左右の向き。度。体と首を合わせた向きを指す。演出から正面へ戻すのに使う</summary>
         public float Yaw
         {

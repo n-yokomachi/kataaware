@@ -1,0 +1,1602 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+
+namespace HalfAware
+{
+    /// <summary>
+    /// 場面 10 の、同じ顔だと分かった後から手を取るまで（終盤の絵コンテの 3〜8 カット目）。
+    /// <see cref="ReunionDirector"/> がモンタージュを閉じた所で <see cref="Begin"/> を呼び、毎フレーム <see cref="Step"/> を渡す。
+    /// <see cref="Finished"/> になったら <see cref="ReunionDirector"/> が黒へ落とす。
+    ///
+    /// - **呼ばれた名前**。片割れが名を呼び、右上の行の空いた鉤括弧へ名が入る。主人公が覚えていないと言うと、手が頬から離れて一歩下がる。
+    ///   片割れは椅子を花のアーチの方へ向け、お茶を淹れに家へ戻る
+    /// - **同じ椅子**。主人公が一人で椅子に座る（E）。座った所で、前の晩に同じ椅子から見た画が重なる
+    /// - **ケーブル**。お茶を淹れる間は黒で飛ばす。片割れが盆を卓へ出す。主人公の出したケーブルの片方を片割れが自分の手首へ挿し、もう片方を差し出す（E）
+    /// - **片割れの記憶**。同じ夕方の庭を最後まで見る（<see cref="GardenMemoryDirector.BeginRecall"/>）。女性の顔から影が外れ、板に主人公の名が出る
+    /// - **見つけた家族**。朝の庭へ戻る。場面 4 で潜った人たちの画を、独白の間だけ重ねる
+    /// - **出かける理由**。お茶を飲み（E）、差し出された手を取る（E）
+    ///
+    /// **進行は一本の列挙子で書く。** 字を送る・歩き終える・押されるのを待つ所が並ぶだけなので、段の番号と時計を持つより、起きる順がそのまま読める。
+    /// 待ちは全部 <see cref="Step"/> の dt で数える（エディタで撮る時は dt を渡して進める）。
+    ///
+    /// **持ち物は先に決めた道を通り、手は持ち物を追う。** 手から手へ渡す所で、持ち物が跳ばない。片割れは 12 こまで動くので、
+    /// 片割れの手にある間は持ち物もこまの頭でだけ動かす（間のフレームで持ち物だけが滑らない）
+    /// </summary>
+    [DefaultExecutionOrder(28)]
+    public sealed class FamilyDirector : MonoBehaviour
+    {
+        /// <summary>どこを流しているか。確認の道具が読む</summary>
+        public enum Part { None, Name, Chair, Alone, Tea, Cable, Recall, Found, Leave, Done }
+
+        [Header("繋ぎ")]
+        [SerializeField] PlayerController player;
+        [SerializeField] HudView hud;
+        [Tooltip("画面の右上の行")]
+        [SerializeField] TMP_Text caption;
+        [Tooltip("片割れ")]
+        [SerializeField] PersonMotion twin;
+        [Tooltip("片割れの顔を起こす灯り")]
+        [SerializeField] Light faceLight;
+        [Tooltip("椅子に座った主人公の体。座るまで伏せる")]
+        [SerializeField] GameObject heroine;
+        [SerializeField] SeatedPose heroineSeat;
+        [Tooltip("差し出されたジャックを取って手首へ挿すしぐさ（場面 3 と同じ部品）。流れはこちらが進める")]
+        [SerializeField] JackPlug plug;
+
+        [Header("持ち物")]
+        [Tooltip("お茶の盆。ポットとカップが子に付く")]
+        [SerializeField] Transform tray;
+        [Tooltip("片割れが主人公へ渡すカップ（盆の子）")]
+        [SerializeField] Transform cup;
+        [Tooltip("巻いたケーブル。両端のジャックが付いた形")]
+        [SerializeField] Transform coil;
+        [Tooltip("片割れの手首に挿さったジャック")]
+        [SerializeField] GameObject twinJack;
+        [Tooltip("差し出すジャックの置き場。動かすのはこの置き場")]
+        [SerializeField] Transform offer;
+        [Tooltip("ジャックを差し出す所。椅子の足元から見た値")]
+        [SerializeField] Vector3 offerAt = new Vector3(-0.2f, 0.97f, 0.55f);
+        [Tooltip("差し出すジャック（置き場の子）")]
+        [SerializeField] GameObject offeredJack;
+        [Tooltip("二人の手首をつなぐケーブル")]
+        [SerializeField] GameObject cable;
+
+        [Header("絵")]
+        [Tooltip("前の晩に同じ椅子から見た庭。前もって撮った 320×180")]
+        [SerializeField] Texture2D seatShot;
+        [Tooltip("場面 4 で潜った人たち。前もって撮った 320×180")]
+        [SerializeField] Texture2D[] people = new Texture2D[0];
+
+        [Header("音")]
+        [Tooltip("耳の音源（2D）")]
+        [SerializeField] AudioSource voice;
+        [SerializeField] AudioClip plugClip;
+        [SerializeField] AudioClip chairClip;
+        [SerializeField, Range(0f, 1f)] float plugVolume = 0.8f;
+        [SerializeField, Range(0f, 1f)] float chairVolume = 0.35f;
+        [SerializeField, Range(0f, 1f)] float glitchVolume = 0.35f;
+
+        [Header("片割れの道")]
+        [Tooltip("戸口の奥の暗がりと、戸口を出た所")]
+        [SerializeField] Vector3 twinInside;
+        [SerializeField] Vector3 twinOut;
+        [Tooltip("片割れが歩ける所。x の小・大、z の小・大")]
+        [SerializeField] Vector4 walkArea;
+        [Tooltip("卓と椅子の広がり。x の小・大、z の小・大")]
+        [SerializeField] Vector4 tableBox;
+        [SerializeField] float walkY = 0.1f;
+        [Tooltip("家へ戻る道の途中")]
+        [SerializeField] Vector3[] homeward = new Vector3[0];
+        [Tooltip("盆を持って戻る道。黒が明けた時に立っている所から、卓へ着くまで")]
+        [SerializeField] Vector3[] teaward = new Vector3[0];
+        [Tooltip("盆を卓へ出す時に立つ所と、盆の真ん中を下ろす所")]
+        [SerializeField] Vector3 trayStand;
+        [SerializeField] Vector3 traySpot;
+        [Tooltip("座った主人公の前に立つ所。記憶の中の女性が歩き終える所と同じ")]
+        [SerializeField] Vector3 faceStand;
+        [Tooltip("椅子の東と西。片割れが椅子を回す間、近すぎるプレイヤーを下がらせる所")]
+        [SerializeField] Vector3 asideEast;
+        [SerializeField] Vector3 asideWest;
+        [SerializeField] float asideWithin = 1.15f;
+
+        [Header("秒と速さ")]
+        [Tooltip("名を呼ぶ口が動いている秒と、名が入ってから次の言葉まで")]
+        [SerializeField] float callSeconds = 0.7f;
+        [SerializeField] float callHold = 1.4f;
+        [Tooltip("一歩下がる長さ（m）と秒")]
+        [SerializeField] float retreatLength = 0.75f;
+        [SerializeField] float retreatSeconds = 1.5f;
+        [SerializeField] float turnChairSeconds = 2.4f;
+        [SerializeField] float walkSpeed = 0.8f;
+        [SerializeField] float homeSpeed = 1.0f;
+        [SerializeField] float sitSeconds = 1.3f;
+        [Tooltip("前の晩の画を重ねる、出る・見せる・消える秒")]
+        [SerializeField] Vector3 seatFlash = new Vector3(0.15f, 0.8f, 0.5f);
+        [Tooltip("記憶の中の女性が名を呼ぶ口の秒")]
+        [SerializeField] float voiceSeconds = 2.8f;
+        [Tooltip("女性の顔から影が外れる秒")]
+        [SerializeField] float unveilSeconds = 1.8f;
+        [Tooltip("人たちの画の一枚の秒と、移る秒と、濃さ")]
+        [SerializeField] float peopleSeconds = 0.9f;
+        [SerializeField] float peopleBlend = 0.3f;
+        [SerializeField, Range(0f, 1f)] float peopleAlpha = 0.85f;
+        [Tooltip("お茶を淹れる間を飛ばす黒の、落とす・置く・明ける秒")]
+        [SerializeField] Vector3 teaBlack = new Vector3(0.8f, 1.2f, 1.0f);
+        [Tooltip("取った手を見ている秒と、目を片割れの顔へ上げてから黒へ落とし始めるまで")]
+        [SerializeField] float claspHold = 1.1f;
+        [SerializeField] float handHold = 2.2f;
+
+        [Header("片割れの口と表情")]
+        [SerializeField] float mouthOpen = 5f;
+        [Tooltip("一字あたりの口の秒と、一ページの上限")]
+        [SerializeField] float perLetter = 0.1f;
+        [SerializeField] float talkMost = 4.5f;
+        [SerializeField] float moodSeconds = 0.7f;
+        [Tooltip("向き直る速さ。度/秒")]
+        [SerializeField] float turnRate = 190f;
+
+        [Tooltip("座っている間に下を向ける限り。度")]
+        [SerializeField] float seatPitchDown = 46f;
+
+        // ---- 列挙子を回す ------------------------------------------------------------
+
+        /// <summary>列挙子が返した列挙子を先に流し切る、一本の流れ</summary>
+        sealed class Thread
+        {
+            readonly Stack<IEnumerator> stack = new Stack<IEnumerator>();
+            public Thread(IEnumerator script) { stack.Push(script); }
+
+            /// <summary>一フレーム分。まだ続くなら true</summary>
+            public bool Advance()
+            {
+                while (stack.Count > 0)
+                {
+                    var top = stack.Peek();
+                    if (!top.MoveNext()) { stack.Pop(); continue; }
+                    var inner = top.Current as IEnumerator;
+                    if (inner == null) return true;
+                    stack.Push(inner);
+                }
+                return false;
+            }
+        }
+
+        ReunionDirector stage;
+        GardenMemoryDirector garden;
+        Thread main;
+        readonly List<Thread> side = new List<Thread>();
+        float delta;
+        bool pressed;
+        bool running;
+
+        /// <summary>どこを流しているか</summary>
+        public Part At { get; private set; }
+
+        /// <summary>手を取り終えた。黒へ落としてよい</summary>
+        public bool Finished { get; private set; }
+
+        public bool Running { get { return running && !Finished; } }
+
+        /// <summary>いま出している操作の案内。無ければ null</summary>
+        public string Asking { get; private set; }
+
+        /// <summary>字を出していて E で送れるか</summary>
+        public bool Reading { get; private set; }
+
+        /// <summary>いま出している字</summary>
+        public string Line { get; private set; }
+
+        /// <summary>同じ記憶をもう一度見ているか</summary>
+        public bool Recalling { get; private set; }
+
+        /// <summary>プレイヤーが歩けて、椅子へ座るのを待っているか。自動の通しが椅子へ歩くために読む</summary>
+        public bool WaitsAtChair { get; private set; }
+
+        /// <summary>椅子の座面。自動の通しと案内が狙う所</summary>
+        public Vector3 ChairPoint { get { return ChairAt + Vector3.up * 0.5f; } }
+
+        /// <summary>今の景色に重ねている絵。始まるまでは null。撮る道具が読む</summary>
+        public PictureVeil Veil { get { return veil; } }
+
+        Vector3 ChairAt { get { return garden != null && garden.HostSeat != null ? garden.HostSeat.position : transform.position; } }
+
+        // ---- 始まり ----------------------------------------------------------------
+
+        void Awake()
+        {
+            Stow();
+        }
+
+        /// <summary>持ち物と座った体を伏せる（組み立ても伏せて保存している）</summary>
+        void Stow()
+        {
+            if (heroine != null) heroine.SetActive(false);
+            if (tray != null) tray.gameObject.SetActive(false);
+            if (coil != null) coil.gameObject.SetActive(false);
+            if (twinJack != null) twinJack.SetActive(false);
+            if (offeredJack != null) offeredJack.SetActive(false);
+            if (cable != null) cable.SetActive(false);
+        }
+
+        /// <summary>モンタージュが閉じた所から始める。片割れは手を頬に当てたまま、目は片割れの顔を追っている</summary>
+        public void Begin(ReunionDirector from, GardenMemoryDirector memory)
+        {
+            stage = from;
+            garden = memory;
+            Stow();
+            running = true;
+            Finished = false;
+            At = Part.None;
+            if (focus == null)
+            {
+                focus = new GameObject("FamilyFocus").transform;
+                focus.SetParent(transform, false);
+            }
+            if (veil == null) veil = new PictureVeil("FamilyVeil", gameObject.scene);
+            twinRight = new Arm(new HandGuide(twin.GetComponentInChildren<Animator>(true), true), true);
+            twinLeft = new Arm(new HandGuide(twin.GetComponentInChildren<Animator>(true), false), true);
+            row = Reunion.Row;
+            stretch = 0f;
+            Array.Clear(moods, 0, moods.Length);
+            Array.Clear(wants, 0, wants.Length);
+            moods[ReunionDirector.TouchMood] = wants[ReunionDirector.TouchMood] = 1f;
+            cheek = 1f;
+            twinTicks = -1;
+            LookFace(PlayerController.FaceSeconds);
+            main = new Thread(Play());
+        }
+
+        void OnDisable()
+        {
+            if (player == null || !running) return;
+            player.EyeTilt = Vector2.zero;
+            player.FreeLook(this);
+            player.FreeMove(this);
+        }
+
+        void OnDestroy()
+        {
+            if (veil != null) veil.Dispose();
+        }
+
+        /// <summary>一フレーム分。<see cref="ReunionDirector.Step"/> から呼ぶ</summary>
+        public void Step(float dt, bool press)
+        {
+            if (!running || Finished) return;
+            delta = dt;
+            pressed = press;
+            if (Recalling && garden != null) garden.RecallStep(dt);
+            for (var i = side.Count - 1; i >= 0; i--)
+                if (!side[i].Advance()) side.RemoveAt(i);
+            if (!main.Advance()) { Finished = true; At = Part.Done; }
+            if (lookAt != null) focus.position = lookAt();
+            Turn(dt);
+            Speak(dt);
+        }
+
+        Thread Run(IEnumerator script)
+        {
+            var thread = new Thread(script);
+            side.Add(thread);
+            return thread;
+        }
+
+        bool Take()
+        {
+            if (!pressed) return false;
+            pressed = false;
+            return true;
+        }
+
+        IEnumerator Wait(float seconds)
+        {
+            for (var t = 0f; t < seconds; t += delta) yield return null;
+        }
+
+        /// <summary>seconds かけて 0→1（端はなめらか）を渡す</summary>
+        IEnumerator Over(float seconds, Action<float> step)
+        {
+            for (var t = 0f; t < seconds; t += delta)
+            {
+                step(Gaze.Ease(t / seconds));
+                yield return null;
+            }
+            step(1f);
+        }
+
+        // ---- 流れ ------------------------------------------------------------------
+
+        IEnumerator Play()
+        {
+            yield return Called();
+            yield return TurnsChair();
+            yield return Alone();
+            yield return Cabled();
+            yield return Recalled();
+            yield return Found();
+            yield return Leaves();
+        }
+
+        // ---- 呼ばれた名前 ------------------------------------------------------------
+
+        IEnumerator Called()
+        {
+            At = Part.Name;
+            // 空いた名の欄。場面 1 の走査条件で点滅していた物と同じ
+            Row(0);
+            yield return Wait(0.6f);
+            Want(ReunionDirector.NameMood, 1f);
+            Mouthing(callSeconds, 2f);
+            var length = RowType.NameLength(Reunion.Row);
+            var shown = -1;
+            for (var t = 0f; t < callSeconds; t += delta)
+            {
+                var n = RowType.Shown(t, callSeconds, length);
+                if (n != shown)
+                {
+                    shown = n;
+                    Row(n);
+                    if (hud != null) hud.SetSubtitle(Reunion.CallUpTo(n), SubtitleKind.Line, false);
+                }
+                yield return null;
+            }
+            Row(length);
+            if (hud != null) hud.SetSubtitle(Reunion.CallUpTo(length), SubtitleKind.Line, false);
+            Sound(garden != null ? garden.Breath : null, 0.6f);
+            yield return Wait(callHold);
+            yield return Read(new[] { Reunion.CallLine });
+            Want(ReunionDirector.TouchMood, 1f);
+            yield return Read(Reunion.NameLines);
+
+            // 手が頬から離れ、一歩下がって顔を見る
+            Want(ReunionDirector.NoticeMood, 0.8f);
+            Run(Over(1.0f, k => cheek = 1f - k));
+            yield return Wait(0.25f);
+            yield return Retreat();
+            yield return Wait(0.5f);
+            Lean(6f, 0f);
+            yield return Read(Reunion.DoubtLines, i =>
+            {
+                if (i == 0) { Want(ReunionDirector.NoticeMood, 0.5f); wants[ReunionDirector.WellMood] = 0.5f; }
+                else Want(ReunionDirector.WellMood, 0.8f);
+            });
+            // 覚えていない、と首を横に振る
+            yield return Shake();
+            Lean(0f, 0f);
+            yield return Wait(0.4f);
+        }
+
+        /// <summary>右上の行の、名の入りきった形。お茶が来ると時刻が進む</summary>
+        string row = Reunion.Row;
+
+        /// <summary>右上の行。名の頭から shown 字まで入れる。全部入るまで名の欄の点滅を出す</summary>
+        void Row(int shown)
+        {
+            if (caption == null) return;
+            caption.text = RowType.Named(row, shown);
+            var cursor = TextCursor.On(caption);
+            if (cursor != null) cursor.After(shown < RowType.NameLength(row) ? row.IndexOf(RowDrain.Open) + shown : -1);
+        }
+
+        /// <summary>片割れが顔を向けたまま後ずさる。卓と椅子の広がりへは入らない</summary>
+        IEnumerator Retreat()
+        {
+            var from = twin.transform.position;
+            var away = Flat(from - player.Eye.position);
+            away = away.sqrMagnitude > 1e-6f ? away.normalized : Vector3.forward;
+            var to = from;
+            foreach (var part in new[] { 1f, 0.6f, 0.3f })
+            {
+                var want = Clamp(from + away * retreatLength * part);
+                if (Inside(want)) continue;
+                to = want;
+                break;
+            }
+            twin.KeepFacing = true;
+            yield return Over(retreatSeconds, k => twin.transform.position = Vector3.Lerp(from, to, k));
+            yield return Wait(2f * PersonMotion.Tick);
+            twin.KeepFacing = false;
+        }
+
+        bool Inside(Vector3 p)
+        {
+            return p.x > tableBox.x && p.x < tableBox.y && p.z > tableBox.z && p.z < tableBox.w;
+        }
+
+        /// <summary>主人公が首を横に振る。目が左右へ二度</summary>
+        IEnumerator Shake()
+        {
+            const float Seconds = 1.3f, Side = 7f;
+            for (var t = 0f; t < Seconds; t += delta)
+            {
+                var k = t / Seconds;
+                player.EyeTilt = new Vector2(0f, Side * Mathf.Sin(k * Mathf.PI * 4f) * Mathf.Sin(k * Mathf.PI));
+                yield return null;
+            }
+            player.EyeTilt = Vector2.zero;
+        }
+
+        /// <summary>
+        /// 椅子のそばか、片割れがこれから椅子へ歩く線 path の上に立っているプレイヤーを、卓の側へよけさせる。
+        /// 片割れが向かいに立っている間によけると、目が片割れの顔へめり込むので、歩き出す直前に呼ぶ
+        /// </summary>
+        IEnumerator MakeRoom(List<Vector3> path)
+        {
+            var from = player.transform.position;
+            if (Flat(from - ChairAt).magnitude >= asideWithin && Off(from, twin.transform.position, path) >= PassBy) yield break;
+            var to = from.x >= ChairAt.x ? asideEast : asideWest;
+            to.y = from.y;
+            Run(Over(1.5f, k => player.Slide(Vector3.Lerp(from, to, k))));
+            yield return Wait(0.8f);
+        }
+
+        /// <summary>すれ違う二人の間に要る隔たり。m</summary>
+        const float PassBy = 0.6f;
+
+        /// <summary>上から見た、点 p と start から path を通る線との隔たり。m</summary>
+        static float Off(Vector3 p, Vector3 start, List<Vector3> path)
+        {
+            var least = float.MaxValue;
+            var a = Flat(start);
+            p = Flat(p);
+            foreach (var next in path)
+            {
+                var b = Flat(next);
+                var d = b - a;
+                var t = d.sqrMagnitude < 1e-8f ? 0f : Mathf.Clamp01(Vector3.Dot(p - a, d) / d.sqrMagnitude);
+                least = Mathf.Min(least, Vector3.Distance(p, a + d * t));
+                a = b;
+            }
+            return least;
+        }
+
+        // ---- 椅子を花のアーチの方へ -----------------------------------------------------
+
+        IEnumerator TurnsChair()
+        {
+            At = Part.Chair;
+            var chair = garden.HostSeat;
+            var from = chair.eulerAngles.y;
+            var to = garden.HostSeatYaw;
+            var turn = Mathf.DeltaAngle(from, to);
+            // 背もたれの後ろへ回り、右手を背もたれに掛けて、背もたれと一緒に回り込む
+            var first = Around(chair.position, from + 180f, 0.62f);
+            var path = ReunionDirector.Route(twin.transform.position, first, tableBox);
+            yield return MakeRoom(path);
+            Watch(chair);
+            // 片割れが椅子へ着くにつれて、顔から椅子の方へ目を寄せる。離れている間に寄せると、狙いが目のすぐそばへ来て向きが暴れる
+            Look(() => Vector3.Lerp(stage.Face(), ChairAt + Vector3.up * 0.7f, 0.35f * Mathf.InverseLerp(1.5f, 0.8f, Flat(twin.transform.position - ChairAt).magnitude)), 1.4f);
+            yield return Go(walkSpeed, path.ToArray());
+            var back = Grip(Chair, new Vector3(0f, 0.975f, -0.25f), new Vector3(0.25f, -0.15f, 1f), Vector3.up, new Vector3(0.25f, -0.4f, -0.1f), 0.75f, 0.4f);
+            Face(from + 270f);
+            Reach(twinRight, back, 0.55f);
+            yield return Wait(0.6f);
+            Sound(chairClip, chairVolume);
+            var last = Mathf.Min(1f, 95f / Mathf.Max(1f, Mathf.Abs(turn)));
+            yield return Over(turnChairSeconds, k =>
+            {
+                chair.rotation = Quaternion.Euler(0f, from + turn * k, 0f);
+                var walked = from + 180f + turn * Mathf.Min(k, last);
+                twin.transform.position = Around(chair.position, walked, 0.62f);
+                Face(walked + 90f * Mathf.Sign(turn));
+            });
+            Drop(twinRight, 0.5f);
+            FaceEye();
+            Watch(null);
+            LookFace(0.9f);
+            Want(ReunionDirector.TouchMood, 0.8f);
+            yield return Wait(0.5f);
+            yield return Read(Reunion.TeaLines);
+        }
+
+        Vector3 Around(Vector3 centre, float yaw, float radius)
+        {
+            var p = centre + Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * radius;
+            p.y = walkY;
+            return p;
+        }
+
+        // ---- 同じ椅子 ---------------------------------------------------------------
+
+        IEnumerator Alone()
+        {
+            At = Part.Alone;
+            var home = Run(GoesHome());
+            yield return Wait(1.6f);
+            FreeEyes();
+            player.FreeMove(this);
+            yield return SitDown();
+            yield return Overlap();
+            FreeEyes();
+            yield return Read(Reunion.SeatLines);
+            yield return BringsTea(home);
+        }
+
+        /// <summary>家へ戻る。踏み石の所で一度振り返ってから戸口へ入る</summary>
+        IEnumerator GoesHome()
+        {
+            Watch(null);
+            var way = new List<Vector3>(homeward);
+            way.Add(twinOut);
+            yield return Go(homeSpeed, way.ToArray());
+            FaceEye();
+            yield return Wait(1.2f);
+            yield return Go(homeSpeed * 0.8f, twinInside);
+            Shown(false);
+        }
+
+        /// <summary>椅子を狙うと案内を出し、E で座る。しばらく座らなければ、一度だけ目を椅子へ向ける</summary>
+        IEnumerator SitDown()
+        {
+            WaitsAtChair = true;
+            var waited = 0f;
+            var nudged = false;
+            while (true)
+            {
+                var to = ChairPoint - player.Eye.position;
+                var near = Flat(to).magnitude <= 2.6f && Vector3.Angle(player.Eye.forward, to) * Mathf.Deg2Rad <= InteractionPicker.MaxAngle;
+                Ask(near ? Reunion.SitLabel : null);
+                if (near && Take()) break;
+                waited += delta;
+                if (!nudged && waited >= 12f && !near)
+                {
+                    nudged = true;
+                    player.Face(ChairPoint);
+                }
+                yield return null;
+            }
+            WaitsAtChair = false;
+            Ask(null);
+            player.HoldLook(this);
+            player.HoldMove(this);
+            player.StopFacing();
+            player.CanMove = false;
+            var seat = garden.SeatSpot;
+            var at = player.transform.position;
+            var yaw = player.Yaw;
+            var pitch = player.Pitch;
+            var height = player.EyeHeight;
+            var turn = Mathf.DeltaAngle(yaw, seat.eulerAngles.y);
+            Sound(chairClip, chairVolume * 0.8f);
+            yield return Over(sitSeconds, k =>
+            {
+                // 先に向きを変えてから腰を下ろす
+                var down = Gaze.Ease(Mathf.Clamp01((k - 0.25f) / 0.75f));
+                player.PlaceAt(Vector3.Lerp(at, seat.position, k), yaw + turn * Mathf.Clamp01(k * 1.25f), 0f, 0f,
+                    Mathf.Lerp(pitch, 0f, k), Mathf.Lerp(height, garden.SeatEyeHeight, down));
+            });
+            Sit();
+        }
+
+        /// <summary>主人公を椅子に据える。座った体を出し、首の届く範囲だけ見回せるようにする</summary>
+        void Sit()
+        {
+            var seat = garden.SeatSpot;
+            if (heroine != null) heroine.SetActive(true);
+            if (heroineRight == null && heroineSeat != null)
+            {
+                heroineSeat.Bind();
+                heroineRight = new Arm(new HandGuide(heroineSeat.Animator, true), false);
+                heroineLeft = new Arm(new HandGuide(heroineSeat.Animator, false), false);
+            }
+            player.PlaceAt(seat.position, seat.eulerAngles.y, HeadTurn.DefaultLimit, 0f, 0f, garden.SeatEyeHeight);
+            player.CanMove = false;
+            player.CanLook = true;
+            player.PitchDown = seatPitchDown;
+        }
+
+        /// <summary>前の晩に同じ椅子から見た画を、いまの景色に重ねて消す。画が全部を覆っている間に、夕方の庭を一度だけ起こして読み込みを済ませる</summary>
+        IEnumerator Overlap()
+        {
+            yield return Wait(0.5f);
+            if (seatShot == null) yield break;
+            Sound(garden.Glitch, glitchVolume);
+            yield return Over(seatFlash.x, k => veil.Show(0, seatShot, k));
+            yield return null;
+            garden.WarmRecall(true);
+            yield return null;
+            yield return null;
+            garden.WarmRecall(false);
+            yield return Wait(seatFlash.y);
+            if (voice != null) voice.Stop();
+            yield return Over(seatFlash.z, k => veil.Show(0, seatShot, 1f - k));
+            veil.Clear();
+        }
+
+        /// <summary>
+        /// お茶を淹れる間を黒で飛ばし、盆を持って卓の向こうから来た所で明ける。卓へ出し、座った主人公の前に立つ。
+        /// home は家へ戻る歩き。まだ着いていなければ黒の間にやめる
+        /// </summary>
+        IEnumerator BringsTea(Thread home)
+        {
+            player.HoldLook(this);
+            yield return Over(teaBlack.x, k => { if (hud != null) hud.SetFade(k); });
+            side.Remove(home);
+            var from = teaward.Length > 0 ? teaward[0] : twinOut;
+            twin.transform.position = from;
+            Face(Bearing((teaward.Length > 1 ? teaward[1] : trayStand) - from));
+            twin.transform.rotation = Quaternion.Euler(0f, twinYaw, 0f);
+            Shown(true);
+            Watch(null);
+            Want(GardenMemoryDirector.SmileMood, 0.35f);
+            row = Reunion.TeaRow;
+            Row(RowType.NameLength(row));
+            tray.gameObject.SetActive(true);
+            Carry(tray, Twin, new Vector3(0f, 0.98f, 0.33f), Quaternion.identity, 0f);
+            Reach(twinRight, TrayGrip(1f), 0f);
+            Reach(twinLeft, TrayGrip(-1f), 0f);
+            Look(() => Vector3.Lerp(stage.Face(), tray.position, 0.45f), 0f);
+            yield return Wait(teaBlack.y);
+            Run(Over(teaBlack.z, k => { if (hud != null) hud.SetFade(1f - k); }));
+            yield return Wait(teaBlack.z * 0.3f);
+            var way = new List<Vector3>();
+            for (var i = 1; i < teaward.Length; i++) way.Add(teaward[i]);
+            way.Add(trayStand);
+            yield return Go(walkSpeed, way.ToArray());
+            Face(Bearing(traySpot - trayStand));
+            Watch(tray);
+            yield return Wait(0.6f);
+            var turn = Quaternion.Euler(0f, Bearing(traySpot - trayStand), 0f);
+            // 先に身を屈めきる手前まで屈めてから下ろす。同時に始めると、盆に手が置いていかれる
+            Run(Over(1.0f, k => bend = StoopMost * k));
+            yield return Wait(0.6f);
+            Carry(tray, World, traySpot, turn, 1.2f, 0.03f);
+            yield return Wait(1.35f);
+            Drop(twinRight, 0.5f);
+            Drop(twinLeft, 0.5f);
+            LookFace(0.9f);
+            yield return Over(0.9f, k => bend = StoopMost * (1f - k));
+            yield return Go(walkSpeed * 0.8f, faceStand);
+            FaceEye();
+            Watch(null);
+        }
+
+        Hold TrayGrip(float side)
+        {
+            // 盆の両の短い辺の手前寄りを、開いた手のひらで下から支える。真ん中を持つと、卓の奥へ下ろす時に手が届かない
+            return Grip(() => PoseOf(tray), new Vector3(side * 0.185f, -0.01f, -0.10f), new Vector3(-side * 0.35f, 0.1f, 1f), new Vector3(side * 0.5f, -1f, 0f),
+                new Vector3(side * 0.35f, -0.45f, -0.1f), 0.2f, 0.2f, 1f);
+        }
+
+        // ---- ケーブル ---------------------------------------------------------------
+
+        IEnumerator Cabled()
+        {
+            At = Part.Cable;
+            LookFace(1.0f);
+            yield return Wait(0.9f);
+            yield return Read(Reunion.CableLines, i =>
+            {
+                if (i == 0) Want(ReunionDirector.NoticeMood, 0.45f);
+                else if (i == 2) { Want(ReunionDirector.NoticeMood, 0.5f); wants[ReunionDirector.WellMood] = 0.4f; }
+            });
+            Want(GardenMemoryDirector.SmileMood, 0.3f);
+
+            // 主人公がジャケットの内からケーブルを出して渡す
+            var pocket = new Vector3(-0.02f, 1.0f, 0.16f);
+            var hand = new Vector3(-0.19f, 0.98f, 0.52f);
+            Reach(heroineLeft, Grip(Chair, pocket, new Vector3(0.8f, 0.1f, -0.2f), new Vector3(0f, 0.1f, 1f), new Vector3(-0.4f, -0.35f, 0f), 0.6f, 0.4f), 0.7f);
+            Look(() => Vector3.Lerp(ChairFrame(new Vector3(-0.2f, 0.98f, 0.6f)), stage.Face(), 0.3f), 0.9f);
+            yield return Wait(0.95f);
+            coil.gameObject.SetActive(true);
+            Carry(coil, Chair, pocket, Quaternion.Euler(70f, 0f, 0f), 0f);
+            Carry(coil, Chair, hand, Quaternion.Euler(8f, -30f, 0f), 0.85f, 0.02f);
+            Reach(heroineLeft, Grip(CoilFrame, new Vector3(0f, -0.018f, -0.03f), new Vector3(-0.35f, 0.1f, 0.9f), Vector3.down, new Vector3(-0.35f, -0.4f, -0.1f), 0.35f, 0.3f), 0.85f);
+            yield return Wait(0.55f);
+            Watch(coil);
+            Reach(twinRight, Grip(CoilFrame, new Vector3(0f, -0.02f, 0.045f), new Vector3(0.45f, 0f, -0.85f), Vector3.down, new Vector3(0.25f, -0.4f, -0.1f), 0.4f, 0.4f), 0.8f);
+            yield return Wait(0.95f);
+            Drop(heroineLeft, 0.8f);
+
+            // 片割れが自分の左の手首へ片方を挿す
+            var wrist = Grip(Twin, new Vector3(-0.10f, 1.06f, 0.33f), new Vector3(0.45f, 0.12f, 0.8f), new Vector3(0f, -1f, 0.1f), new Vector3(-0.4f, -0.35f, -0.05f), 0.25f, 0.15f);
+            Reach(twinLeft, wrist, 0.8f);
+            Carry(coil, Twin, new Vector3(0.09f, 1.12f, 0.27f), Quaternion.Euler(10f, 0f, 0f), 0.8f, 0.03f);
+            Look(() => Vector3.Lerp(twinLeft.guide.Hand.position, stage.Face(), 0.3f), 0.9f);
+            yield return Wait(0.95f);
+            Carry(coil, TwinWrist, Vector3.zero, Quaternion.identity, 0.35f);
+            yield return Wait(0.4f);
+            Sound(plugClip, plugVolume * 0.8f);
+            twinJack.SetActive(true);
+            yield return Wait(0.35f);
+
+            // もう片方を差し出す
+            coil.gameObject.SetActive(false);
+            offeredJack.SetActive(true);
+            cable.SetActive(true);
+            var tail = Quaternion.LookRotation(new Vector3(-0.7f, 0.05f, 0.7f), Vector3.up);
+            Carry(offer, Twin, new Vector3(0.10f, 1.05f, 0.30f), Quaternion.Euler(0f, 90f, 0f), 0f);
+            Carry(offer, Chair, offerAt, tail, 0.9f, 0.02f);
+            Reach(twinRight, OfferGrip(), 0.9f);
+            Look(() => Vector3.Lerp(offer.position, stage.Face(), 0.3f), 1.0f);
+            Watch(null);
+            yield return Wait(0.95f);
+            yield return Asked(Reunion.PlugLabel);
+
+            // 場面 3 と同じしぐさで、右の手首へ挿す
+            Func<Vector3> port = () => plug.Socket != null ? plug.Socket.position : offer.position;
+            Look(port, 0.8f);
+            plugAt = 0f;
+            var clicked = false;
+            var given = false;
+            var shown = false;
+            for (; plugAt < PlugTimeline.Total; plugAt += delta)
+            {
+                plug.Step(plugAt);
+                if (!given && PlugTimeline.Held(plugAt)) { given = true; Drop(twinRight, 0.8f); }
+                if (!clicked && PlugTimeline.In(plugAt)) { clicked = true; Sound(plugClip, plugVolume); }
+                if (!shown && PlugTimeline.LetGo(plugAt))
+                {
+                    // 左手を戻す間も右の手首は下ろさず、二人の手首の間に渡ったケーブルを見る
+                    shown = true;
+                    Reach(heroineRight, WristShown(), PlugTimeline.ReturnSeconds);
+                    Look(() => Vector3.Lerp(port(), twinJack.transform.position, 0.22f), 1.0f);
+                }
+                yield return null;
+            }
+            plugAt = PlugTimeline.Total;
+            plug.Step(plugAt);
+            yield return Read(Reunion.PlugLines);
+        }
+
+        Hold OfferGrip()
+        {
+            // 開いた手のひらに載せて差し出す
+            return Grip(() => new Pose(offer.position, ChairPose().rotation), new Vector3(-0.015f, -0.022f, 0.02f), new Vector3(0.5f, -0.05f, -0.8f), Vector3.down,
+                new Vector3(0.25f, -0.4f, -0.1f), 0.3f, 0.25f, 1f);
+        }
+
+        /// <summary>挿さった右の手首を、手のひらを上へ向けて目の前に見せておく形</summary>
+        Hold WristShown()
+        {
+            return Grip(Chair, new Vector3(-0.02f, 0.95f, 0.51f), new Vector3(-0.75f, 0.05f, 0.6f), new Vector3(0.15f, -1f, -0.1f), new Vector3(0.35f, -0.4f, -0.1f), 0.3f, 0.25f);
+        }
+
+        // ---- 片割れの記憶 ------------------------------------------------------------
+
+        IEnumerator Recalled()
+        {
+            At = Part.Recall;
+            player.StopFacing();
+            Sound(garden.Glitch, glitchVolume);
+            yield return Over(0.25f, k => { if (hud != null) hud.SetFade(k); });
+            Shown(false);
+            if (heroine != null) heroine.SetActive(false);
+            tray.gameObject.SetActive(false);
+            offeredJack.SetActive(false);
+            cable.SetActive(false);
+            plugAt = -1f;
+            Recalling = true;
+            garden.BeginRecall();
+            ImplantConsole.SetPlace(ConsolePlace.Garden);
+            MusicBed.Play(MusicCue.Garden, 1f);
+            yield return Wait(0.5f);
+            if (voice != null) voice.Stop();
+            FreeEyes();
+            Sound(garden.Breath, garden.BreathVolume);
+            yield return Over(0.6f, k => { if (hud != null) hud.SetFade(1f - k); });
+            yield return Wait(1.2f);
+            yield return Read(Reunion.RecallLines);
+
+            // 前の晩は聞き取れなかった言葉が、今度は全部聞こえる
+            const float Before = 0.7f;
+            garden.RecallCall(Before, voiceSeconds);
+            yield return Wait(Before);
+            var line = Reunion.Voice;
+            var shown = -1;
+            for (var t = 0f; t < voiceSeconds; t += delta)
+            {
+                var n = RowType.Shown(t, voiceSeconds, line.Length);
+                if (n != shown)
+                {
+                    shown = n;
+                    if (hud != null) hud.SetSubtitle(line.Substring(0, n) + new string('　', line.Length - n), SubtitleKind.Line, false);
+                }
+                yield return null;
+            }
+            yield return Read(new[] { line });
+            garden.RecallWork();
+            yield return Wait(0.8f);
+            yield return Read(Reunion.VoiceLines);
+            garden.RecallCome();
+            while (!garden.Arrived) yield return null;
+
+            // 前の晩より先。女性の顔から影が外れ、板の化けた名が主人公の名に変わる
+            garden.RecallLook();
+            yield return Wait(0.5f);
+            garden.RecallBoard(GardenMemory.WomanRow, true);
+            yield return Wait(0.9f);
+            MusicBed.CrossFade(MusicCue.Reunion, 3f);
+            Run(Over(unveilSeconds, k => garden.Lit = k));
+            yield return Wait(unveilSeconds * 0.6f);
+            var name = Reunion.HeroineName;
+            var garbled = GardenMemory.WomanRow;
+            for (var n = 1; n <= name.Length; n++)
+            {
+                garden.RecallBoard(Resolve(garbled, name, n), n < name.Length);
+                yield return Wait(0.3f);
+            }
+            yield return Wait(0.8f);
+            yield return Read(Reunion.FaceLines);
+        }
+
+        /// <summary>化けた名の行を、頭から n 字だけ本当の名に替えた形。n が名の長さに届いたら、名だけになる</summary>
+        public static string Resolve(string garbled, string name, int n)
+        {
+            var open = garbled.IndexOf(RowDrain.Open) + 1;
+            var shut = garbled.IndexOf(RowDrain.Close);
+            if (open <= 0 || shut < open) return garbled;
+            var was = garbled.Substring(open, shut - open);
+            var rest = n >= name.Length || n >= was.Length ? string.Empty : was.Substring(n);
+            return garbled.Substring(0, open) + name.Substring(0, Mathf.Min(n, name.Length)) + rest + garbled.Substring(shut);
+        }
+
+        // ---- 見つけた家族 ------------------------------------------------------------
+
+        IEnumerator Found()
+        {
+            At = Part.Found;
+            // 記憶の中の主人公が立っていた所に、今の片割れが立っている。間を挟まずに切り替える
+            garden.EndRecall();
+            Recalling = false;
+            ImplantConsole.SetPlace(null);
+            Row(RowType.NameLength(row));
+            RowShade.Under(caption);
+            twin.transform.position = faceStand;
+            Drop(twinRight, 0f);
+            Drop(twinLeft, 0f);
+            Drop(heroineRight, 0f);
+            Want(ReunionDirector.WellMood, 0.6f);
+            wants[ReunionDirector.TouchMood] = 0.5f;
+            Array.Copy(wants, moods, moods.Length);
+            FaceEye();
+            Shown(true);
+            tray.gameObject.SetActive(true);
+            twinJack.SetActive(false);
+            Sit();
+            LookFace(0f);
+            yield return Wait(1.6f);
+
+            var passing = true;
+            Run(PeoplePass(() => passing));
+            yield return Read(Reunion.FoundLines);
+            passing = false;
+            yield return Wait(0.9f);
+            yield return Read(Reunion.InviteLines, i =>
+            {
+                if (i == 0) Want(ReunionDirector.WellMood, 0.5f);
+                else if (i == 2) Want(GardenMemoryDirector.SmileMood, 0.75f);
+                else if (i == 3) { Want(GardenMemoryDirector.SmileMood, 0.9f); wants[ReunionDirector.NameMood] = 0.3f; }
+            });
+        }
+
+        /// <summary>
+        /// 場面 4 で潜った人たちの画を、一枚ずつ一度だけ重ねて移していく。見せ終わると片割れの顔だけが残る。
+        /// 途中でページを送られたら（on が false）、そこで薄れて消える
+        /// </summary>
+        IEnumerator PeoplePass(Func<bool> on)
+        {
+            if (people.Length == 0) yield break;
+            var level = 0f;
+            var last = people.Length * peopleSeconds - peopleBlend;
+            for (var t = 0f; t < last && on() || level > 0f; t += delta)
+            {
+                level = Mathf.MoveTowards(level, t < last && on() ? 1f : 0f, delta / 0.5f);
+                var i = Mathf.FloorToInt(t / peopleSeconds);
+                var into = t - i * peopleSeconds;
+                var next = Mathf.Clamp01((into - (peopleSeconds - peopleBlend)) / peopleBlend);
+                var under = people[i % people.Length];
+                var over = people[(i + 1) % people.Length];
+                // 上の一枚が濃くなる分だけ下を薄くして、移る間も今の庭の見え方を変えない
+                var a = peopleAlpha * level;
+                veil.Show(0, under, a * (1f - next) / Mathf.Max(1e-3f, 1f - a * next));
+                veil.Show(1, over, a * next);
+                yield return null;
+            }
+            veil.Clear();
+        }
+
+        // ---- 出かける理由 ------------------------------------------------------------
+
+        IEnumerator Leaves()
+        {
+            At = Part.Leave;
+            // 盆のカップを取って戻り、主人公へ差し出す
+            Look(() => Vector3.Lerp(stage.Face(), cup.position, 0.4f), 1.0f);
+            yield return Go(walkSpeed, trayStand);
+            Face(Bearing(traySpot - trayStand));
+            Watch(cup);
+            Run(Over(0.9f, k => bend = StoopMost * k));
+            Reach(twinRight, CupGrip(Twin), 0.9f);
+            yield return Wait(1.25f);
+            Carry(cup, Twin, new Vector3(0.16f, 1.0f, 0.34f), Quaternion.identity, 0.7f, 0.04f);
+            yield return Over(0.8f, k => bend = StoopMost * (1f - k));
+            yield return Go(walkSpeed * 0.8f, faceStand);
+            FaceEye();
+            Watch(null);
+            // カップと顔が同じ画に入る高さへ差し出す
+            Carry(cup, Chair, new Vector3(-0.17f, 1.0f, 0.53f), Quaternion.identity, 0.9f);
+            Look(() => Vector3.Lerp(stage.Face(), cup.position, 0.5f), 0.9f);
+            yield return Over(0.9f, k => bend = 8f * k);
+            Want(GardenMemoryDirector.SmileMood, 0.85f);
+            yield return Asked(Reunion.DrinkLabel);
+
+            Reach(heroineRight, CupGrip(Chair), 0.7f);
+            Look(() => cup.position, 0.6f);
+            yield return Wait(0.8f);
+            Drop(twinRight, 0.7f);
+            Carry(cup, Chair, new Vector3(0.05f, 0.95f, 0.36f), Quaternion.identity, 0.6f);
+            Run(Over(0.7f, k => bend = 8f * (1f - k)));
+            yield return Wait(0.5f);
+            LookFace(0.9f);
+            Carry(cup, Mouth, Vector3.zero, Quaternion.identity, 0.9f);
+            Reach(heroineRight, SipGrip(), 0.9f);
+            yield return Wait(0.9f);
+            Carry(cup, Mouth, new Vector3(0f, 0.015f, 0f), Quaternion.Euler(-34f, 0f, 0f), 0.6f);
+            yield return Wait(1.4f);
+            Carry(cup, Chair, new Vector3(0.13f, 0.72f, 0.31f), Quaternion.identity, 1.1f);
+            Reach(heroineRight, CupGrip(Chair), 1.1f);
+            yield return Wait(1.1f);
+            FreeEyes();
+            yield return Read(Reunion.LeaveLines);
+
+            // 差し出された右手を、主人公の左手が取る
+            Want(GardenMemoryDirector.SmileMood, 0.8f);
+            LookFace(0.8f);
+            yield return Wait(0.5f);
+            // 半歩寄って手を差し出す。重ねる所は、主人公が自分の手を上から見下ろせる近さ（遠いと、伸ばした袖が手を隠す）
+            var palm = new Vector3(-0.14f, 0.93f, 0.43f);
+            var give = new Vector3(0.45f, -0.35f, -0.85f);
+            Run(Steps(ChairFrame(new Vector3(-0.42f, 0f, 0.74f)), 0.9f));
+            Reach(twinRight, Palm(palm, give, 0.1f), 0.9f);
+            Run(Over(0.9f, k => bend = 10f * k));
+            Look(() => Vector3.Lerp(ChairFrame(palm), stage.Face(), 0.4f), 0.9f);
+            yield return Wait(1.0f);
+            yield return Asked(Reunion.HandLabel);
+            // 手が重なる所を見る
+            Look(() => Vector3.Lerp(ChairFrame(palm), stage.Face(), 0.12f), 0.7f);
+            Reach(heroineLeft, Clasp(palm, give), 0.8f);
+            yield return Wait(0.75f);
+            Reach(twinRight, Held(palm, give), 0.3f);
+            yield return Wait(claspHold);
+            // 片割れが下がりながらつないだ手を引き上げ、手と片割れの顔が一緒に見える所まで目を上げる
+            Want(GardenMemoryDirector.SmileMood, 1f);
+            wants[ReunionDirector.NameMood] = 0.3f;
+            var raised = new Vector3(-0.2f, 1.06f, 0.48f);
+            Run(Steps(ChairFrame(new Vector3(-0.43f, 0f, 0.80f)), 1.2f));
+            var lead = new Vector3(0.3f, -0.55f, -0.78f);
+            Reach(twinRight, Held(raised, lead), 1.2f);
+            Reach(heroineLeft, Clasp(raised, lead), 1.2f);
+            Run(Over(1.0f, k => bend = 10f * (1f - k)));
+            Look(() => Vector3.Lerp(stage.Face(), ChairFrame(raised), 0.55f), 1.2f);
+            yield return Wait(handHold);
+        }
+
+        /// <summary>体の向きを変えずに、to まで半歩寄る・下がる</summary>
+        IEnumerator Steps(Vector3 to, float seconds)
+        {
+            var from = twin.transform.position;
+            to.y = from.y;
+            twin.KeepFacing = true;
+            yield return Over(seconds, k => twin.transform.position = Vector3.Lerp(from, to, k));
+            yield return Wait(2f * PersonMotion.Tick);
+            twin.KeepFacing = false;
+        }
+
+        /// <summary>片割れが差し出す手の甲の向き。手のひらを上へ向ける</summary>
+        static readonly Vector3 PalmBack = new Vector3(0f, -1f, 0.1f);
+
+        /// <summary>片割れが差し出す手。手のひらを上へ向けて開く。curl で握る</summary>
+        Hold Palm(Vector3 at, Vector3 fingers, float curl)
+        {
+            return Grip(Chair, at, fingers, PalmBack, new Vector3(0.25f, -0.4f, -0.1f), curl, curl * 0.8f, 1f);
+        }
+
+        /// <summary>重ねられた手を握り返す片割れの手。親指を主人公の手の甲へ回して掛ける</summary>
+        Hold Held(Vector3 at, Vector3 fingers)
+        {
+            var hold = Palm(at, fingers, 0.65f);
+            hold.wrap = 1f;
+            hold.thumb = new Vector3(0.35f, 0.9f, 0.3f);
+            hold.tip = new Vector3(-0.6f, 0.6f, 0.5f);
+            return hold;
+        }
+
+        /// <summary>
+        /// 片割れが差し出した手（手のひらの真ん中 palm、指の向き give）を取る、主人公の左手。手のひらどうしを合わせ、指を片割れの手の幅の向きへ渡す。
+        /// 指どうしを向かい合わせて重ねると、片割れの手が主人公の手と袖の陰に隠れる。
+        /// 二人の指がそれぞれ相手の手の縁を外から回るように、指の付け根の分だけずらす。ずらさないと、曲げた指が相手の手の甲を突き抜ける
+        /// </summary>
+        Hold Clasp(Vector3 palm, Vector3 give)
+        {
+            const float Turn = 25f * Mathf.Deg2Rad;
+            give = give.normalized;
+            var up = -Vector3.ProjectOnPlane(PalmBack, give).normalized;
+            var across = Vector3.Cross(up, give);
+            if (across.x < 0f) across = -across;
+            var fingers = across * Mathf.Cos(Turn) - give * Mathf.Sin(Turn);
+            var hold = Grip(Chair, palm + up * 0.006f - give * 0.03f + fingers * 0.02f, fingers, up, new Vector3(-0.9f, -0.65f, 0f), 0.5f, 0.2f);
+            hold.wrap = 1f;
+            // 親指は人差し指へ添える
+            hold.thumb = new Vector3(0.35f, 0.35f, 0.85f);
+            hold.tip = new Vector3(0.1f, 0.35f, 0.93f);
+            return hold;
+        }
+
+        /// <summary>
+        /// 口元のカップを持つ手。手首をカップの右の下へ落とし、指を上へ向けて脇を包む。
+        /// 横から包む形（<see cref="CupGrip"/>）のまま口元へ運ぶと、手首と前腕が目のすぐ前に来て、大きく崩れて映る
+        /// </summary>
+        Hold SipGrip()
+        {
+            return Grip(() => PoseOf(cup), new Vector3(0.053f, 0.026f, 0.004f), new Vector3(-0.3f, 0.75f, 0.55f), new Vector3(1f, 0.25f, 0.2f),
+                new Vector3(0.35f, -0.5f, 0.05f), 0.7f, 0.6f);
+        }
+
+        /// <summary>カップの脇を手のひらで包む。frame は持つ人の枠（右手の側へ手を当てる）</summary>
+        Hold CupGrip(Func<Pose> frame)
+        {
+            return Grip(() => new Pose(cup.position, frame().rotation), new Vector3(0.052f, 0.03f, -0.005f), new Vector3(-0.45f, 0.05f, 0.9f), new Vector3(1f, 0f, 0.35f),
+                new Vector3(0.35f, -0.4f, -0.1f), 0.75f, 0.6f);
+        }
+
+        // ---- 字と操作 ---------------------------------------------------------------
+
+        /// <summary>一ページずつ出し、E で送る。片割れの台詞の間は口を動かす。shown は出したページの番号を受け取る</summary>
+        IEnumerator Read(string[] lines, Action<int> shown = null)
+        {
+            for (var i = 0; i < lines.Length; i++)
+            {
+                Line = lines[i];
+                Reading = true;
+                if (hud != null) hud.SetSubtitle(Line, SubtitleKind.Line, true);
+                ConsoleLog.Said(Line);
+                talk = 0f;
+                var who = Speech.Who(Line);
+                if (!Recalling && who == GardenMemory.TwinName) twin.Speak(Mathf.Min(talkMost, Line.Length * perLetter));
+                else twin.Hush();
+                // 主人公の話を聞いてうなずく。覚えていないと言われた所（名を呼ぶ段）ではうなずかない
+                if (!Recalling && who == Reunion.HeroineName && At != Part.Name) twin.Nod(Mathf.Min(2.4f, Line.Length * perLetter * 0.5f), 1);
+                if (shown != null) shown(i);
+                // 前のページを送った E で続けて送らない
+                pressed = false;
+                yield return null;
+                while (!Take()) yield return null;
+            }
+            Reading = false;
+            Line = null;
+            talk = 0f;
+            twin.Hush();
+            if (hud != null) hud.SetSubtitle(null);
+        }
+
+        /// <summary>操作の案内を出し、E を待つ</summary>
+        IEnumerator Asked(string label)
+        {
+            Ask(label);
+            pressed = false;
+            yield return null;
+            while (!Take()) yield return null;
+            Ask(null);
+        }
+
+        void Ask(string label)
+        {
+            if (label == Asking) return;
+            Asking = label;
+            if (hud != null) hud.SetPrompt(label != null ? HudView.Prompt(label) : null);
+        }
+
+        void Sound(AudioClip clip, float volume)
+        {
+            if (voice == null || clip == null || !Application.isPlaying) return;
+            voice.clip = clip;
+            voice.volume = volume;
+            voice.time = 0f;
+            voice.Play();
+        }
+
+        // ---- 目 --------------------------------------------------------------------
+
+        Transform focus;
+        Func<Vector3> lookAt;
+
+        /// <summary>見回しを預かり、at の返す所を追う</summary>
+        void Look(Func<Vector3> at, float seconds)
+        {
+            lookAt = at;
+            focus.position = at();
+            player.HoldLook(this);
+            player.HoldMove(this);
+            player.Follow(focus, Vector3.zero, seconds);
+        }
+
+        /// <summary>片割れの顔を見る。椅子に座ってからは、見上げた顔が画面の上の三分の一に来るように狙いを下げる（<see cref="GardenMemoryDirector.SeatedDrop"/>）</summary>
+        void LookFace(float seconds)
+        {
+            var drop = heroine != null && heroine.activeSelf ? GardenMemoryDirector.SeatedDrop : 0f;
+            Look(() => stage.Face() + Vector3.down * drop, seconds);
+        }
+
+        /// <summary>見回しを返す</summary>
+        void FreeEyes()
+        {
+            lookAt = null;
+            player.StopFacing();
+            player.FreeLook(this);
+        }
+
+        // ---- 片割れの体 --------------------------------------------------------------
+
+        float cheek;
+        float bend;
+        float twinYaw;
+        bool facesEye = true;
+        bool leading;
+
+        /// <summary>いつもプレイヤーの目の方を向く</summary>
+        void FaceEye() { facesEye = true; leading = false; }
+
+        void Face(float yaw) { facesEye = false; leading = false; twinYaw = yaw; }
+
+        void Turn(float dt)
+        {
+            if (twin == null || Recalling) return;
+            twin.Pose(cheek > 0f ? ReunionDirector.CheekPose : -1, cheek);
+            if (leading) return;
+            var want = twinYaw;
+            if (facesEye)
+            {
+                var to = Flat(player.Eye.position - twin.transform.position);
+                if (to.sqrMagnitude < 1e-6f) return;
+                want = Bearing(to);
+            }
+            twin.transform.rotation = Quaternion.Euler(0f, Mathf.MoveTowardsAngle(twin.transform.eulerAngles.y, want, turnRate * dt), 0f);
+        }
+
+        /// <summary>片割れの目を向ける先。null ならプレイヤーの目</summary>
+        void Watch(Transform at) { twin.Watch(at != null ? at : player.Eye); }
+
+        /// <summary>
+        /// 点を順に通って歩く。端で速さを上げ下げし、角は丸めて通る。体は進む向きへ向く
+        /// </summary>
+        IEnumerator Go(float speed, params Vector3[] points)
+        {
+            var path = new List<Vector3> { twin.transform.position };
+            path.AddRange(points);
+            var length = 0f;
+            for (var i = 1; i < path.Count; i++) length += Flat(path[i] - path[i - 1]).magnitude;
+            if (length < 1e-3f) yield break;
+            const float Ramp = 0.45f;
+            var ramp = Mathf.Min(Ramp, length / speed);
+            var total = length / speed + ramp;
+            leading = true;
+            for (var t = 0f; t < total; t += delta)
+            {
+                // 速さを台形に上げ下げした時の、進んだ長さ
+                var gone = t < ramp ? 0.5f * speed * t * t / ramp
+                    : t > total - ramp ? length - 0.5f * speed * (total - t) * (total - t) / ramp
+                    : speed * (t - ramp * 0.5f);
+                var at = Along(path, gone, length);
+                var ahead = Flat(Along(path, Mathf.Min(length, gone + 0.15f), length) - Along(path, Mathf.Max(0f, gone - 0.05f), length));
+                twin.transform.position = at;
+                if (ahead.sqrMagnitude > 1e-6f)
+                    twin.transform.rotation = Quaternion.Euler(0f, Mathf.MoveTowardsAngle(twin.transform.eulerAngles.y, Bearing(ahead), 300f * delta), 0f);
+                yield return null;
+            }
+            twin.transform.position = path[path.Count - 1];
+            leading = false;
+            twinYaw = twin.transform.eulerAngles.y;
+            facesEye = false;
+        }
+
+        /// <summary>道 path の、頭から gone 進んだ所。角は前後の点と均して丸める</summary>
+        static Vector3 Along(List<Vector3> path, float gone, float length)
+        {
+            var round = Mathf.Min(0.3f, Mathf.Min(gone, length - gone));
+            return (At_(path, gone - round) + At_(path, gone) * 2f + At_(path, gone + round)) * 0.25f;
+        }
+
+        static Vector3 At_(List<Vector3> path, float gone)
+        {
+            for (var i = 1; i < path.Count; i++)
+            {
+                var span = Flat(path[i] - path[i - 1]).magnitude;
+                if (gone <= span || i == path.Count - 1) return Vector3.Lerp(path[i - 1], path[i], span > 0f ? gone / span : 1f);
+                gone -= span;
+            }
+            return path[path.Count - 1];
+        }
+
+        Renderer[] twinSkins;
+        bool[] twinSeen;
+
+        /// <summary>片割れを見せる・伏せる。動きは止めない（起こし直すと立ちの形の頭から流れ直す）</summary>
+        void Shown(bool on)
+        {
+            if (twinSkins == null)
+            {
+                twinSkins = twin.GetComponentsInChildren<Renderer>(true);
+                twinSeen = Array.ConvertAll(twinSkins, r => r.enabled);
+            }
+            for (var i = 0; i < twinSkins.Length; i++)
+                if (twinSkins[i] != null) twinSkins[i].enabled = on && twinSeen[i];
+            if (faceLight != null) faceLight.enabled = on;
+        }
+
+        // ---- 口と表情 ---------------------------------------------------------------
+
+        const int Moods = GardenMemoryDirector.SmileMood + 1;
+        readonly float[] moods = new float[Moods];
+        readonly float[] wants = new float[Moods];
+        float talk;
+        float talkClock;
+        /// <summary>一言の間に口を開く回数</summary>
+        float beats;
+        float roll, bow, rollGoal, bowGoal;
+
+        /// <summary>表情を mood だけにする</summary>
+        void Want(int mood, float weight)
+        {
+            Array.Clear(wants, 0, wants.Length);
+            wants[mood] = weight;
+        }
+
+        void Lean(float side, float down) { rollGoal = side; bowGoal = down; }
+
+        void Mouthing(float seconds, float count)
+        {
+            talk = seconds;
+            talkClock = 0f;
+            beats = count;
+        }
+
+        void Speak(float dt)
+        {
+            if (twin == null || Recalling) return;
+            var step = moodSeconds > 0f ? dt / moodSeconds : 1f;
+            for (var i = 0; i < Moods; i++)
+            {
+                if (i == ReunionDirector.SpeakMood) continue;
+                moods[i] = Mathf.MoveTowards(moods[i], wants[i], step);
+                twin.Mood(i, Gaze.Ease(moods[i]));
+            }
+            roll = Mathf.MoveTowards(roll, rollGoal, 10f * dt);
+            bow = Mathf.MoveTowards(bow, bowGoal, 10f * dt);
+            twin.Lean(roll, bow);
+            twin.Eyes(1f);
+            var open = 0f;
+            if (talkClock < talk)
+            {
+                talkClock += dt;
+                var tick = Mathf.Floor(talkClock * PersonMotion.Fps);
+                open = mouthOpen * Mathf.Abs(Mathf.Sin(tick / (PersonMotion.Fps * talk) * Mathf.PI * beats));
+            }
+            twin.Jaw(open);
+            twin.Mood(ReunionDirector.SpeakMood, Mathf.Clamp01(Mathf.Max(open, twin.TalkOpen) / Mathf.Max(0.1f, mouthOpen)));
+        }
+
+        // ---- 枠 --------------------------------------------------------------------
+
+        static Pose PoseOf(Transform t) { return new Pose(t.position, t.rotation); }
+
+        static Pose World() { return Pose.identity; }
+
+        /// <summary>片割れの、いま映っているこまの置き場。+z が体の前、+x が見た目の右</summary>
+        Pose Twin()
+        {
+            var body = twin.Body != null ? twin.Body : twin.transform;
+            return new Pose(new Vector3(body.position.x, twin.transform.position.y, body.position.z), Quaternion.Euler(0f, body.eulerAngles.y, 0f));
+        }
+
+        /// <summary>片割れの手首のジャックの受け口。手首は腕を寄せた後に決まるので、これに付く持ち物は腕の後に動かす（<see cref="Late"/>）</summary>
+        Pose TwinWrist()
+        {
+            var port = twinJack.GetComponentInParent<SkinPoint>(true);
+            if (port != null) port.Follow();
+            return PoseOf(twinJack.transform);
+        }
+
+        /// <summary>椅子の足元。+z が座った体の前</summary>
+        Pose ChairPose() { return new Pose(ChairAt, Quaternion.Euler(0f, garden.HostSeat.eulerAngles.y, 0f)); }
+
+        Pose Chair() { return ChairPose(); }
+
+        Vector3 ChairFrame(Vector3 local)
+        {
+            var c = ChairPose();
+            return c.position + c.rotation * local;
+        }
+
+        /// <summary>主人公の口元</summary>
+        Pose Mouth()
+        {
+            var eye = player.Eye;
+            return new Pose(eye.position + eye.rotation * new Vector3(0.01f, -0.145f, 0.165f), eye.rotation);
+        }
+
+        /// <summary>巻いたケーブルの真ん中。向きは椅子の枠（手の置き所を、束の傾きに引きずられないように）</summary>
+        Pose CoilFrame() { return new Pose(coil.position, ChairPose().rotation); }
+
+        // ---- 持ち物 -----------------------------------------------------------------
+
+        sealed class Thing
+        {
+            public Transform item;
+            public Func<Pose> from, to;
+            public Pose at, into;
+            public float clock, seconds, lift;
+            /// <summary>片割れの手にあるか。こまの頭でだけ動かす</summary>
+            public bool ticked;
+            /// <summary>片割れの手首に付くか。左腕を寄せた後で動かす</summary>
+            public bool wrist;
+        }
+
+        readonly List<Thing> things = new List<Thing>();
+
+        /// <summary>item を、いまの所から frame の枠の at・turn へ seconds 秒かけて運び、そこに付けておく。lift は途中で持ち上げる高さ</summary>
+        void Carry(Transform item, Func<Pose> frame, Vector3 at, Quaternion turn, float seconds, float lift = 0f)
+        {
+            var was = things.Find(t => t.item == item);
+            if (was != null) things.Remove(was);
+            var thing = new Thing { item = item, to = frame, into = new Pose(at, turn), seconds = seconds, lift = lift };
+            // 動いている枠から離れる間、元の枠と一緒に動きながら移る
+            thing.from = was != null ? was.to : (Func<Pose>)World;
+            var f = thing.from();
+            var back = Quaternion.Inverse(f.rotation);
+            thing.at = new Pose(back * (item.position - f.position), back * item.rotation);
+            thing.ticked = frame == (Func<Pose>)Twin || thing.from == (Func<Pose>)Twin;
+            thing.wrist = frame == (Func<Pose>)TwinWrist;
+            things.Add(thing);
+            if (seconds <= 0f) Place(thing);
+        }
+
+        static Pose Into(Pose frame, Pose local)
+        {
+            return new Pose(frame.position + frame.rotation * local.position, frame.rotation * local.rotation);
+        }
+
+        static void Place(Thing t)
+        {
+            var goal = Into(t.to(), t.into);
+            if (t.seconds > 0f && t.clock < t.seconds)
+            {
+                var start = Into(t.from(), t.at);
+                var k = Gaze.Ease(t.clock / t.seconds);
+                goal = new Pose(Vector3.Lerp(start.position, goal.position, k) + Vector3.up * (t.lift * Mathf.Sin(k * Mathf.PI)), Quaternion.Slerp(start.rotation, goal.rotation, k));
+            }
+            t.item.SetPositionAndRotation(goal.position, goal.rotation);
+        }
+
+        // ---- 手 --------------------------------------------------------------------
+
+        /// <summary>手の置き所。枠 frame から見た値</summary>
+        struct Hold
+        {
+            public Func<Pose> frame;
+            public Vector3 palm, fingers, back, pole;
+            public float curl, grip, open, wrap;
+            public Vector3 thumb, tip;
+
+            public HandHold World(Quaternion body)
+            {
+                var f = frame();
+                var hold = HandHold.Palm(f.position + f.rotation * palm, f.rotation * fingers, f.rotation * back, body * pole, curl, grip);
+                hold.open = open;
+                hold.wrap = wrap;
+                hold.thumb = thumb;
+                hold.tip = tip;
+                return hold;
+            }
+        }
+
+        /// <summary>palm は手のひらの真ん中、fingers は指の向き、back は甲の向き（枠から見て）。pole は肘を寄せる向き（体から見て、肩から）。open は、動きの付けた指の曲がりを伸ばしてから曲げる強さ</summary>
+        static Hold Grip(Func<Pose> frame, Vector3 palm, Vector3 fingers, Vector3 back, Vector3 pole, float curl, float grip, float open = 0f)
+        {
+            return new Hold { frame = frame, palm = palm, fingers = fingers, back = back, pole = pole, curl = curl, grip = grip, open = open };
+        }
+
+        sealed class Arm
+        {
+            public readonly HandGuide guide;
+            public readonly bool twins;
+            public Hold from, to;
+            public float weight, weightFrom, weightTo;
+            public float clock, seconds;
+            public bool moving;
+            /// <summary>置き所の手のひらの真ん中と、寄せた手の手のひらの真ん中の隔たり。m。添えきっていなければ 0</summary>
+            public float miss;
+
+            public Arm(HandGuide guide, bool twins) { this.guide = guide; this.twins = twins; }
+
+            public float K { get { return seconds > 0f ? Gaze.Ease(Mathf.Clamp01(clock / seconds)) : 1f; } }
+        }
+
+        Arm twinRight, twinLeft, heroineRight, heroineLeft;
+
+        /// <summary>手を置き所へ運ぶ</summary>
+        static void Reach(Arm arm, Hold to, float seconds)
+        {
+            if (arm == null) return;
+            arm.moving = arm.weight > 0f;
+            arm.from = arm.moving ? arm.to : to;
+            arm.to = to;
+            arm.weightFrom = arm.weight;
+            arm.weightTo = 1f;
+            arm.clock = 0f;
+            arm.seconds = seconds;
+            if (seconds <= 0f) arm.weight = 1f;
+        }
+
+        /// <summary>手を動きの置いた形へ戻す</summary>
+        static void Drop(Arm arm, float seconds)
+        {
+            if (arm == null) return;
+            arm.from = arm.to;
+            arm.moving = false;
+            arm.weightFrom = arm.weight;
+            arm.weightTo = 0f;
+            arm.clock = 0f;
+            arm.seconds = seconds;
+            if (seconds <= 0f) arm.weight = 0f;
+        }
+
+        void Bend(Arm arm, Quaternion body)
+        {
+            if (arm == null) return;
+            arm.miss = 0f;
+            HandHold hold;
+            if (!Now(arm, body, out hold)) return;
+            arm.guide.Apply(hold, arm.weight);
+            if (arm.weight < 1f || arm.K < 1f) return;
+            Vector3 palm, fingers, back;
+            arm.guide.Read(out palm, out fingers, out back);
+            arm.miss = Vector3.Distance(palm, hold.PalmPoint);
+        }
+
+        /// <summary>今の手の置き所と、寄せる強さ。寄せていなければ false</summary>
+        static bool Now(Arm arm, Quaternion body, out HandHold hold)
+        {
+            hold = default(HandHold);
+            if (arm == null || arm.guide == null) return false;
+            var k = arm.K;
+            arm.weight = Mathf.Lerp(arm.weightFrom, arm.weightTo, k);
+            if (arm.weight <= 0f || arm.to.frame == null) return false;
+            hold = arm.to.World(body);
+            if (arm.moving && k < 1f) hold = HandHold.Lerp(arm.from.World(body), hold, k);
+            return true;
+        }
+
+        /// <summary>添えた手と置き所の隔たり（m）。片割れの右・左、主人公の右・左の順。確認の道具が読む</summary>
+        public Vector4 Misses
+        {
+            get
+            {
+                return new Vector4(twinRight != null ? twinRight.miss : 0f, twinLeft != null ? twinLeft.miss : 0f,
+                    heroineRight != null ? heroineRight.miss : 0f, heroineLeft != null ? heroineLeft.miss : 0f);
+            }
+        }
+
+        /// <summary>腕を伸ばしても届かない時に、片割れが足す前かがみ。度</summary>
+        float stretch;
+        /// <summary>前かがみの角のうち、空いた腕を真下へ戻す割合</summary>
+        const float HangShare = 0.9f;
+        const float StretchMost = 34f, StretchRate = 90f, StretchBack = 40f;
+        /// <summary>卓の物を下ろす・取る時の前かがみと、手を届かせる分を足した前かがみの上限。度</summary>
+        const float StoopMost = 44f, BowMost = 64f;
+        /// <summary>前かがみと一緒に腰を落とす角の幅（度）と、落としきった深さ（m）。背だけを丸めると、低い卓まで手が届かない。膝はスカートの中</summary>
+        const float KneeFrom = 12f, KneeTo = 48f, KneeDrop = 0.10f;
+        /// <summary>前かがみの角のうち、首で起こして元の向きへ戻す分の上限。度。戻さないと、人を見ている顔が下を向く</summary>
+        const float LevelMost = 40f;
+
+        /// <summary>
+        /// 片割れの手が置き所へ届くだけの前かがみを決める。背を傾けた後の今の形で測り、足りない分を次のこまで足す。
+        /// 人は腕だけを棒のように伸ばさず、体ごと寄せて物を渡す
+        /// </summary>
+        void Stretch(Quaternion body)
+        {
+            var need = 0f;
+            var slack = float.MaxValue;
+            foreach (var arm in new[] { twinRight, twinLeft })
+            {
+                HandHold hold;
+                if (!Now(arm, body, out hold)) continue;
+                var over = arm.guide.Short(hold);
+                need = Mathf.Max(need, over * arm.weight);
+                slack = Mathf.Min(slack, -over);
+            }
+            // 肩は腰から 0.4 m ほど上なので、足りない長さをその半径の弧で割る
+            if (need > 0f) stretch += Mathf.Min(need / 0.4f * Mathf.Rad2Deg, StretchRate * PersonMotion.Tick);
+            else if (slack > 0.05f) stretch -= StretchBack * PersonMotion.Tick;
+            stretch = Mathf.Clamp(stretch, 0f, StretchMost);
+        }
+
+        /// <summary>前かがみで下を向いた顔を、首と頭で半分ずつ degrees 度だけ起こす</summary>
+        void Level(Animator an, float degrees)
+        {
+            var turn = Quaternion.AngleAxis(-degrees * 0.5f, twin.Body.right);
+            foreach (var b in new[] { HumanBodyBones.Neck, HumanBodyBones.Head })
+            {
+                var t = an.GetBoneTransform(b);
+                if (t != null) t.rotation = turn * t.rotation;
+            }
+        }
+
+        // ---- 骨が置かれた後 -----------------------------------------------------------
+
+        /// <summary>挿すしぐさの秒。流していなければ負</summary>
+        float plugAt = -1f;
+        int twinTicks = -1;
+        PictureVeil veil;
+
+        void LateUpdate()
+        {
+            if (!Application.isPlaying || !running) return;
+            Late(ImplantConsole.IsOpen ? 0f : Time.deltaTime);
+        }
+
+        /// <summary>
+        /// 人の動きと座った形が骨を置いた後の一フレーム分。持ち物を運び、手を持ち物へ寄せる。
+        /// 片割れの骨はこま（<see cref="PersonMotion.Ticks"/>）が替わった時にだけ置き直されるので、寄せるのもその時だけ
+        /// </summary>
+        public void Late(float dt)
+        {
+            if (!running) return;
+            if (Recalling)
+            {
+                if (garden != null) garden.Mouth();
+                return;
+            }
+            var ticked = twin != null && twin.Ticks != twinTicks;
+            if (twin != null) twinTicks = twin.Ticks;
+            foreach (var t in things)
+            {
+                if (t.item == null) continue;
+                t.clock += dt;
+                if (!t.wrist && (!t.ticked || ticked)) Place(t);
+            }
+            foreach (var a in new[] { twinRight, twinLeft, heroineRight, heroineLeft })
+                if (a != null) a.clock += dt;
+            if (ticked)
+            {
+                var an = twin.GetComponentInChildren<Animator>(true);
+                var body = Twin().rotation;
+                var bow = Mathf.Min(bend + stretch, BowMost);
+                if (bow > 0f)
+                {
+                    ArmReach.Lean(an, twin.Body, 0f, bow, 0f, 1f);
+                    Level(an, Mathf.Min(bow, LevelMost));
+                    var hips = an.GetBoneTransform(HumanBodyBones.Hips);
+                    if (hips != null) hips.position += Vector3.down * (KneeDrop * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(KneeFrom, KneeTo, bow)));
+                    // 何も持たない腕は、傾けた背に付いて後ろへ跳ねずに真下へ下がる
+                    foreach (var a in new[] { twinRight, twinLeft })
+                        if (a != null) a.guide.Hang(twin.Body.right, bow * HangShare);
+                }
+                Stretch(body);
+                Bend(twinLeft, body);
+                foreach (var t in things)
+                    if (t.wrist && t.item != null) Place(t);
+                Bend(twinRight, body);
+            }
+            if (heroine == null || !heroine.activeInHierarchy) return;
+            if (plug != null && plugAt >= 0f) plug.Apply(plugAt);
+            var seat = Chair().rotation;
+            Bend(heroineRight, seat);
+            Bend(heroineLeft, seat);
+        }
+
+        // ---- 値 --------------------------------------------------------------------
+
+        static Vector3 Flat(Vector3 v) { return new Vector3(v.x, 0f, v.z); }
+
+        static float Bearing(Vector3 d) { return Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg; }
+
+        Vector3 Clamp(Vector3 p)
+        {
+            return new Vector3(Mathf.Clamp(p.x, walkArea.x, walkArea.y), p.y, Mathf.Clamp(p.z, walkArea.z, walkArea.w));
+        }
+    }
+}

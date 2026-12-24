@@ -288,7 +288,7 @@ namespace HalfAware.EditorTools
             lit.transform.localScale = Vector3.one;
             Need<MeshFilter>(lit).sharedMesh = band;
             var litR = Need<MeshRenderer>(lit);
-            litR.sharedMaterial = Glow("JackLight", new Color(0.36f, 0.82f, 0.86f), 2.4f);
+            litR.sharedMaterial = Glow("JackLight", JackGlow, JackGlowStrength);
             litR.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
             var endT = go.transform.Find("CableEnd");
@@ -298,6 +298,25 @@ namespace HalfAware.EditorTools
             end.transform.localPosition = new Vector3(0f, 0f, 0.026f);
             return go;
         }
+
+        /// <summary>
+        /// ジャックの見た目だけを go に付ける（手首に挿さない、巻いたケーブルの端のジャック）。形と帯は <see cref="BuildJack"/> の物を使うので、先にそちらを呼んでおく
+        /// </summary>
+        public static void JackLook(GameObject go)
+        {
+            Need<MeshFilter>(go).sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>(Generated + "Jack.asset");
+            Need<MeshRenderer>(go).sharedMaterial = Mat("SteelDark");
+            var lit = new GameObject("Band");
+            lit.transform.SetParent(go.transform, false);
+            Need<MeshFilter>(lit).sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>(Generated + "JackBand.asset");
+            var r = Need<MeshRenderer>(lit);
+            r.sharedMaterial = Glow("JackLight", JackGlow, JackGlowStrength);
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        /// <summary>ジャックの帯の色と強さ</summary>
+        static readonly Color JackGlow = new Color(0.36f, 0.82f, 0.86f);
+        const float JackGlowStrength = 2.4f;
 
         /// <summary>
         /// ProcMesh.Loft の筒の側の面は内へ向いている（両端の蓋だけが外を向く）。ジャックは抜くときに座金の下まで見え、
@@ -1231,8 +1250,11 @@ namespace HalfAware.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
             // 被膜は明るい灰の樹脂にする。前は机の墨（Ink）と同じ黒で、暗い部屋と机に溶けて、抜いたジャックから伸びる線が見えなかった
             var r = cable.GetComponent<Renderer>();
-            if (r != null) r.sharedMaterial = Tinted("Cable", CableColour, 0f, 0.35f);
+            if (r != null) r.sharedMaterial = CableMat();
         }
+
+        /// <summary>ケーブルの被膜の素材</summary>
+        public static Material CableMat() { return Tinted("Cable", CableColour, 0f, 0.35f); }
 
         /// <summary>ケーブルの被膜の色。暗い部屋でも机と床から分かれる明るさの灰</summary>
         public static readonly Color CableColour = new Color(0.36f, 0.37f, 0.39f);
