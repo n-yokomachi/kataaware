@@ -194,23 +194,37 @@ namespace HalfAware.EditorTools
 
         /// <summary>
         /// 助手席と、そこに置いてあった物の範囲（車の座標）。この中の頂点だけを下ろす。
-        /// - 座面と土手と枠: 座面の真ん中（x -0.42）の左右 0.29、高さ 1.09 まで。変速の把手の頭（x -0.15 から、高さ 1.108 から）には届かない
-        /// - 背もたれと枕と枕の脚: 座面の後ろ（z -0.16 より後ろ）
+        /// - 座面と土手と枠: 座面の真ん中（x -0.42）の左右 0.29、高さ 1.09 まで。変速の把手の頭（x -0.144 から、高さ 1.115 から）には届かない
+        /// - 背もたれと枕と枕の脚と背の裏の物入れ: 座面の後ろ（z -0.12 より後ろ）。背は 5 度倒してあり、枕の裏は z -0.38 まで下がる
         /// - チップの束（-0.42, 1.08, -0.02）とログの写し（-0.42, 1.05, 0.14）: その周りの球
         /// </summary>
         static bool InPassenger(Vector3 p)
         {
             if (p.x < -0.73f || p.x > -0.145f) return false;
             if (p.y > 0.85f && p.y < 1.09f && p.z > -0.20f && p.z < 0.32f) return true;
-            if (p.y > 0.85f && p.y < 1.77f && p.z > -0.36f && p.z <= -0.16f) return true;
+            if (p.y > 0.85f && p.y < 1.77f && p.z > -0.40f && p.z <= -0.12f) return true;
             if ((p - new Vector3(-0.42f, 1.08f, -0.02f)).sqrMagnitude < 0.10f * 0.10f) return true;
             if ((p - new Vector3(-0.42f, 1.05f, 0.14f)).sqrMagnitude < 0.11f * 0.11f) return true;
             return false;
         }
 
         /// <summary>
+        /// 助手席の背もたれを前へ起こす量。片割れは背筋を立てて座るので、場面 8 のままの倒れでは肩の後ろが 10 cm 空き、
+        /// 空気にもたれて見える。根元で <see cref="BackShift"/>、上へ行くほど <see cref="BackTilt"/> 度ぶん多く寄せる。
+        /// 座面の後ろの縁（z -0.17 から -0.12）では 0 へ薄めて、座面の皮が裏返らないようにする
+        /// </summary>
+        static float BackForward(Vector3 p)
+        {
+            var behind = Mathf.InverseLerp(-0.12f, -0.17f, p.z);
+            return behind * (BackShift + Mathf.Tan(BackTilt * Mathf.Deg2Rad) * Mathf.Max(0f, p.y - 1.01f));
+        }
+
+        const float BackShift = 0.042f;
+        const float BackTilt = 2.5f;
+
+        /// <summary>
         /// 場面 8 の車を、この場面の写しとして手直しする。場面 8 のメッシュは書き換えず、下ろした形を別のメッシュにして差し替える。
-        /// - 助手席を運転席と同じ高さへ下ろす（<see cref="PassengerDrop"/>）
+        /// - 助手席を運転席と同じ高さへ下ろし（<see cref="PassengerDrop"/>）、背もたれを片割れの背へ寄せる（<see cref="BackForward"/>）
         /// - 助手席に置いてあったチップの束とログの写しも一緒に下ろして、片割れの腿の下に隠す（チップの基板と端子は伏せる）
         /// - 風防の雨（Rain）は伏せる。前照灯の照らし（Beam）は夜の帯だけ点く（帯の空の beam。EndingDirector が差し替える）
         /// </summary>
@@ -227,6 +241,8 @@ namespace HalfAware.EditorTools
                 if (mf.sharedMesh == null || !mf.gameObject.activeSelf) continue;
                 // 開くドアは助手席の反対の側なので触らない
                 if (mf.transform.parent != car) continue;
+                // 変速機の覆い（ゴムの敷物）は左の肩が座面の下へ 2 cm 入り込んでいる。座席ではないので下ろさない
+                if (mf.name == "CarMat") continue;
                 var src = mf.sharedMesh;
                 var v = src.vertices;
                 var count = 0;
@@ -234,6 +250,7 @@ namespace HalfAware.EditorTools
                 {
                     var p = car.InverseTransformPoint(mf.transform.TransformPoint(v[i]));
                     if (!InPassenger(p)) continue;
+                    p.z += BackForward(p);
                     p.y -= PassengerDrop;
                     v[i] = mf.transform.InverseTransformPoint(car.TransformPoint(p));
                     count++;
@@ -260,8 +277,8 @@ namespace HalfAware.EditorTools
         {
             var speed = 0f;
             foreach (var leg in BuildEndingLand.Route) speed += leg.speed / BuildEndingLand.Route.Length;
-            car.Find(BuildDrive.SpeedNeedleName).GetComponent<GaugeNeedle>().Show(GaugeNeedle.OfSpeed(speed));
-            car.Find(BuildDrive.RevNeedleName).GetComponent<GaugeNeedle>().Show(0.36f);
+            car.Find(DriveDirector.SpeedNeedleName).GetComponent<GaugeNeedle>().Show(GaugeNeedle.OfSpeed(speed));
+            car.Find(DriveDirector.RevNeedleName).GetComponent<GaugeNeedle>().Show(0.36f);
         }
 
         /// <summary>

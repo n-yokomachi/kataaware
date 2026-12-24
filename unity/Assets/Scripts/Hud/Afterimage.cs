@@ -7,8 +7,8 @@ namespace HalfAware
     /// 場面1の冒頭で目に残っている記憶の景色を画面いっぱいに重ねる層。<see cref="RoomIntroDirector"/>が冒頭の間だけ作って消す。
     /// 濃さと色の段取りは<see cref="AfterimageBeats"/>が持つ。
     ///
-    /// 絵は前もって撮った1枚（Resources/<see cref="Picture"/>）。写っているのは場面4の最初の記憶の団地である。タイトルの背景の絵（<see cref="TitleBackdrop.Dive"/>）と同じファイルを使う。
-    /// タイトルの背景を撮り直した時は同じファイルをここへ写す。
+    /// 絵は前もって撮った1枚（Resources/<see cref="Picture"/>）。写っているのは冒頭の回想の最後のカットの、雨の夜の路地である（docs/scenario/00-prologue.md）。
+    /// 回想の路地を組み直した時は <c>CheckPrologue</c> の -afterimage で撮り直す。
     /// 灰色の絵は読み込んだ時に色の絵から作る。灰色の絵の上に色の絵を重ねる。色の残りは2枚の濃さの割り振りで決める（<see cref="Split"/>）。
     ///
     /// 層は暗転の層のすぐ上に入れる（<see cref="HudView.OverFade"/>）。瞬きの黒の下に入れると開きかけの暗さで色が見分けられない。

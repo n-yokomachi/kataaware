@@ -77,6 +77,7 @@ namespace HalfAware.EditorTools
         static RocketboxMob FindMob(string model)
         {
             foreach (var w in RocketboxMob.All) if (w.Name == model) return w;
+            foreach (var w in RocketboxMob.Dive) if (w.Name == model) return w;
             throw new System.ArgumentException("取り込んでいない模型: " + model);
         }
 

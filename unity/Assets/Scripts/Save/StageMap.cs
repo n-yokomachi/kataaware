@@ -74,7 +74,7 @@ namespace HalfAware
         /// タイトルの画面と、場面 10 の後に流れるエンディング（クリアした後の場面。タイトルの背景はクリアの印で朝の村になるので、
         /// エンディングの所をセーブに残す要が無い）。表（<see cref="Rows"/>）には載せない
         /// </summary>
-        public static readonly string[] Unsaved = { SaveFlow.TitleScene, ReunionDirector.EndingScene };
+        public static readonly string[] Unsaved = { SaveFlow.TitleScene, PrologueBeats.Scene, ReunionDirector.EndingScene };
 
         /// <summary>場面の番号を持たない（セーブを書かない）シーンか</summary>
         public static bool IsUnsaved(string scene)

@@ -2,6 +2,7 @@
 
 場面ごとの台詞の原稿を置く。**ゲームの文面（`unity/Assets/Data/*Script.asset`や演出のInspectorの文）はここから写す。** オーナーが直接書き換えて添削する。
 
+- [00-prologue.md](00-prologue.md) — 冒頭の回想
 - [01-room.md](01-room.md) — 場面 1　自室・導入
 - [02-alley.md](02-alley.md) — 場面 2　路地裏
 - [03-connect.md](03-connect.md) — 場面3　自室・接続

@@ -62,6 +62,7 @@ namespace HalfAware
                 case "Alley":
                     return 1.2f;
                 case "Dive":
+                case "Prologue":
                     return 1.1f;
                 case "Room":
                 case "Connect":
