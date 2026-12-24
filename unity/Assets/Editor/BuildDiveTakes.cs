@@ -696,8 +696,9 @@ namespace HalfAware.EditorTools
             Aside(teen);
             Earphones(teen);
             // 会話を全部終えた後（最後の行、ソフィア「引っぱってないよ…」）、水飲み場の脇でイヤホンを耳に押し込む。
-            // 歩いて着く前（13 秒）には始めない。手は腰から耳まで約 85 cm 動く。0.35 秒で上げると 1 こまに 50 cm 跳ぶので 0.7 秒かける
-            ArmGesture(teen, Arm.Ear, 11, 0.6f, 0.7f, 0.9f, 13.5f);
+            // 歩いて着く前（13 秒）には始めない。最後の行の間は主の目がつないだ手にあるので、目がこの人へ向くのを待って上げる。
+            // 目が着いた時に手が耳まで来ているように、待った後はすぐ上げ始めて 0.5 秒で上げ、1.5 秒は耳に当てておく
+            Seen(ArmGesture(teen, Arm.Ear, 11, 0f, 0.5f, 1.5f, 13.5f), 20f);
             Move(teen, outside, gap, 3f, 2.4f, false);
             Then(teen, stop, 5.4f, 7.6f);
             Face(teen, Toward(outside, gap), Toward(outside, gap), Toward(gap, stop));

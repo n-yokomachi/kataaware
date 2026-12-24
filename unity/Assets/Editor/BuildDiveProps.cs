@@ -273,6 +273,15 @@ namespace HalfAware.EditorTools
             return g;
         }
 
+        /// <summary>合図の後も、主の目がその人の頭へ within 度の内まで向くのを待たせる</summary>
+        static void Seen(Gesture g, float within)
+        {
+            if (g == null) return;
+            var so = new SerializedObject(g);
+            so.FindProperty("seen").floatValue = within;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
         /// <summary>仕草に音を添える。strikes 回、gap 秒おきに</summary>
         static void Sound(Gesture g, string clip, float at, int strikes, float gap, float volume)
         {

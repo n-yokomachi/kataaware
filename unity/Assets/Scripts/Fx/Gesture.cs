@@ -48,6 +48,13 @@ namespace HalfAware
         [SerializeField] bool lets;
         [Tooltip("合図が来たら、主の目からこの距離（m、上から見て）の所へ寄る。もっと近ければそこまで下がる。0 なら動かない")]
         [SerializeField] float near;
+        [Tooltip("合図が来ても、主の目がこの人の頭へこの度の内まで向くのを待ってから動き出す。0 なら待たない")]
+        [SerializeField] float seen;
+
+        /// <summary>目が向かなくても動き出すまでの、合図からの秒</summary>
+        public const float SeenWait = 2.5f;
+        /// <summary>目が向かないまま動き出した時に、形を保って待つ秒の上限</summary>
+        public const float SeenKeep = 12f;
 
         /// <summary>打つ前に手を引き始める秒。人のこま（<see cref="PersonMotion.Tick"/>）二つより少し長くして、引いたこまが必ず一つ入るようにする</summary>
         public const float RapBack = 0.2f;
@@ -61,6 +68,10 @@ namespace HalfAware
         bool quiet;
         /// <summary>戻り始めた時の、合図からの秒。まだなら負</summary>
         float ended = -1f;
+        /// <summary>合図の行が出た記憶の時計の秒。まだなら負</summary>
+        float called = -1f;
+        /// <summary>目が向いた時の、動き出しの基準からの秒。まだなら負</summary>
+        float met = -1f;
         GesturePart part;
         /// <summary>寄る線。決まっていなければ paced は負</summary>
         Vector3 paceFrom, paceTo;
@@ -107,7 +118,7 @@ namespace HalfAware
         {
             started = -1f;
             last = -1f;
-            ended = paced = -1f;
+            ended = paced = called = met = -1f;
             backs = gone = false;
             quiet = false;
             if (part == null) part = GetComponent<GesturePart>();
@@ -146,6 +157,29 @@ namespace HalfAware
             return 0f;
         }
 
+        /// <summary>合図から since 秒たち、主の目と頭への向きの差が off 度の時に、まだ動き出さずに待つか</summary>
+        bool Waits(float since, float off)
+        {
+            return since < 0f || off > seen && since < SeenWait;
+        }
+
+        /// <summary>
+        /// 形を保つ秒。met は目が向いた秒で、まだなら負。up は形へ移りきる秒。
+        /// 移りきった後に目が向いたら、そこから hold 秒は保つ
+        /// </summary>
+        public static float Stay(float met, float up, float hold)
+        {
+            return met < 0f ? SeenKeep : Mathf.Min(SeenKeep, Mathf.Max(0f, met - up) + hold);
+        }
+
+        /// <summary>主の目の向きと、この人の頭への向きの差。度。目を渡されていなければ 0</summary>
+        float Off()
+        {
+            if (motion == null) motion = GetComponent<PersonMotion>();
+            var eye = motion != null ? motion.Watched : null;
+            return eye == null ? 0f : Vector3.Angle(eye.forward, motion.HeadAt - eye.position);
+        }
+
         /// <summary>音を鳴らす k 打目の秒（合図から）</summary>
         public float Strike(int k)
         {
@@ -161,12 +195,19 @@ namespace HalfAware
             if (started < 0f)
             {
                 if (spoken < cue) { Apply(0f); return; }
-                started = Mathf.Max(clock, notBefore);
+                if (seen > 0f && !silent)
+                {
+                    if (called < 0f) called = Mathf.Max(clock, notBefore);
+                    if (!Waits(clock - called, Off())) started = clock;
+                    if (started < 0f) { Apply(0f); return; }
+                }
+                else started = Mathf.Max(clock, notBefore);
             }
             var t = clock - started;
+            if (seen > 0f && met < 0f && (silent || Off() <= seen)) met = t;
             if (t < 0f) { Apply(0f); return; }
             if (near > 0f) Approach(t);
-            var w = Weight(t, Rest, rise, until > 0 ? 0f : hold) * (1f - rapDepth * Rap(t, rapAt, rapGap, raps));
+            var w = Weight(t, Rest, rise, until > 0 ? 0f : seen > 0f ? Stay(met, Rest + rise, hold) : hold) * (1f - rapDepth * Rap(t, rapAt, rapGap, raps));
             if (until > 0 && (spoken >= until || ended >= 0f || lets && t > Rest + rise && HandInHand.Free(motion)))
             {
                 if (ended < 0f) ended = t;
@@ -187,6 +228,7 @@ namespace HalfAware
             if (spoken < cue) return;
             started = clock - (at + rise + Mathf.Max(0f, hold) + rise + Strike(Mathf.Max(1, strikes)) + 1f);
             last = clock - started;
+            met = 0f;
             if (until > 0 && spoken >= until) ended = 0f;
         }
 
