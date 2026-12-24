@@ -63,6 +63,22 @@ namespace HalfAware.Tests
         }
 
         [Test]
+        public void LaterMatchesRunFasterUpToALimit()
+        {
+            Assert.AreEqual(1f, DiveMatch.Pace(0), 1e-5f, "初めの照合は元の速さ");
+            Assert.AreEqual(1f, DiveMatch.Pace(-3), 1e-5f);
+            Assert.Greater(DiveMatch.Pace(1), DiveMatch.Pace(0));
+            Assert.Greater(DiveMatch.Pace(4), DiveMatch.Pace(3));
+            Assert.AreEqual(2f, DiveMatch.Pace(4), 1e-5f, "5回目は半分の秒で終わる");
+            Assert.AreEqual(DiveMatch.PaceMost, DiveMatch.Pace(8), 1e-5f);
+            Assert.AreEqual(DiveMatch.PaceMost, DiveMatch.Pace(15), 1e-5f, "上限より速くしない");
+            // 3人の照合は初めが3.35秒。いちばん速くても1秒より長く見せる
+            var match = new DiveMatch();
+            match.Begin(3);
+            Assert.Greater(match.Total / DiveMatch.PaceMost, 1f);
+        }
+
+        [Test]
         public void AMemoryAlreadyMatchedStartsWithItsVerdict()
         {
             var match = new DiveMatch();

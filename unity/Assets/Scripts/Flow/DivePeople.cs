@@ -34,6 +34,10 @@ namespace HalfAware
         public const string NoMatch = "一致なし";
         /// <summary>コンソールのログに残す時に使う端末のした事の名</summary>
         public const string Matching = "照合";
+        /// <summary>照合が終わる前に別の記憶へ渡った時に、利用者の行とログへ付ける字</summary>
+        public const string Broken = "中断";
+        /// <summary>潜る相手の板に出す行の見出し。その人の記憶にいる人のうち、まだ照合していない人の数を後ろに付ける</summary>
+        public const string Unmatched = "未照合";
         /// <summary>一つの数で持てる人数</summary>
         public const int Most = 31;
 
@@ -85,21 +89,30 @@ namespace HalfAware
             return line.ToString();
         }
 
-        /// <summary>利用者の行。名は空のまま。lit なら空の名を白くする。told なら後ろに照合の結果を付ける</summary>
-        public static string UserLine(bool lit, bool told)
+        /// <summary>
+        /// 利用者の行。名は空のまま。lit なら空の名を白くする。
+        /// result があれば後ろに付ける。照合の結果（<see cref="Verdict"/>）か、途中で渡った時の <see cref="Broken"/>
+        /// </summary>
+        public static string UserLine(bool lit, string result = null)
         {
-            return User + "　" + (lit ? Lit + Blank + Unlit : Blank) + (told ? "　" + NoMatch : "");
+            return User + "　" + (lit ? Lit + Blank + Unlit : Blank) + (string.IsNullOrEmpty(result) ? "" : "　" + result);
+        }
+
+        /// <summary>利用者の行に付ける照合の結果。nth は何回目に終えた照合か。0以下なら回数を付けない</summary>
+        public static string Verdict(int nth)
+        {
+            return nth > 0 ? nth + "回目　" + NoMatch : NoMatch;
         }
 
         /// <summary>
         /// 右上に出す字。一行目は記憶の主の行 row、二行目は名の並び、三行目は利用者の行。人が居なければ row だけ。
-        /// at は照合している所（<see cref="DiveMatch.At"/>）。人数と同じなら利用者の行。told は照合の結果が出たか
+        /// at は照合している所（<see cref="DiveMatch.At"/>）。人数と同じなら利用者の行。result は利用者の行の後ろに付ける字（<see cref="UserLine"/>）
         /// </summary>
-        public static string Caption(string row, string[] names, int known, int dived, int at = -1, bool told = false)
+        public static string Caption(string row, string[] names, int known, int dived, int at = -1, string result = null)
         {
             var people = Line(names, known, dived, at);
             if (people.Length == 0) return row ?? "";
-            return (row ?? "") + "\n" + people + "\n" + UserLine(at >= names.Length, told);
+            return (row ?? "") + "\n" + people + "\n" + UserLine(at >= names.Length, result);
         }
 
         /// <summary>コンソールのログに残す照合の結果。nth は何回目の照合か。names は照合した人の名</summary>
@@ -107,9 +120,37 @@ namespace HalfAware
         {
             var line = new StringBuilder();
             line.Append(nth).Append("回目　");
+            return Quoted(line, names).Append('　').Append(NoMatch).ToString();
+        }
+
+        /// <summary>コンソールのログに残す、終わる前に止めた照合。names は照合していた人の名。終えた照合ではないので回数を付けない</summary>
+        public static string Dropped(string[] names)
+        {
+            return Quoted(new StringBuilder(), names).Append('　').Append(Broken).ToString();
+        }
+
+        /// <summary>line の後ろへ names を一人ずつ『』で囲んで続ける</summary>
+        static StringBuilder Quoted(StringBuilder line, string[] names)
+        {
             if (names != null)
                 foreach (var name in names) line.Append(RowDrain.Open).Append(name).Append(RowDrain.Close);
-            return line.Append('　').Append(NoMatch).ToString();
+            return line;
+        }
+
+        /// <summary>names のうち、照合を終えた名 done に無い人の数。空の名は数えない</summary>
+        public static int Pending(string[] names, ICollection<string> done)
+        {
+            if (names == null) return 0;
+            var n = 0;
+            foreach (var name in names)
+                if (!string.IsNullOrEmpty(name) && (done == null || !done.Contains(name))) n++;
+            return n;
+        }
+
+        /// <summary>潜る相手の板に出す行。pending はその人の記憶でまだ照合していない人の数。0以下なら空を返す。板は行ごと出さない</summary>
+        public static string Waiting(int pending)
+        {
+            return pending > 0 ? Unmatched + "　" + pending + "人" : "";
         }
 
         /// <summary>names の中でまだ into に無い名を後ろへ入れる。空の名は入れない</summary>

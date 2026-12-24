@@ -43,11 +43,43 @@ namespace HalfAware.Tests
         [Test]
         public void TheUserRowStaysBlankAndTakesTheVerdict()
         {
-            Assert.AreEqual(User, DivePeople.UserLine(false, false));
-            Assert.AreEqual(DivePeople.User + "　" + DivePeople.Lit + "『　　』" + DivePeople.Unlit, DivePeople.UserLine(true, false));
-            Assert.AreEqual(User + "　" + DivePeople.NoMatch, DivePeople.UserLine(false, true));
-            // カーソルは最後の開く鉤括弧の後ろに出す（TextCursor.AfterLast）。結果の字に鉤括弧が混ざると利用者の名を指さなくなる
-            Assert.Less(DivePeople.NoMatch.IndexOf(RowDrain.Open), 0);
+            Assert.AreEqual(User, DivePeople.UserLine(false));
+            Assert.AreEqual(DivePeople.User + "　" + DivePeople.Lit + "『　　』" + DivePeople.Unlit, DivePeople.UserLine(true));
+            Assert.AreEqual(User + "　" + DivePeople.NoMatch, DivePeople.UserLine(false, DivePeople.NoMatch));
+            Assert.AreEqual(User + "　中断", DivePeople.UserLine(false, DivePeople.Broken));
+            // カーソルは最後の開く鉤括弧の後ろに出す（TextCursor.AfterLast）。後ろに付ける字に鉤括弧が混ざると利用者の名を指さなくなる
+            Assert.Less(DivePeople.Verdict(12).IndexOf(RowDrain.Open), 0);
+            Assert.Less(DivePeople.Broken.IndexOf(RowDrain.Open), 0);
+        }
+
+        [Test]
+        public void TheVerdictSaysWhichMatchItWas()
+        {
+            Assert.AreEqual("3回目　一致なし", DivePeople.Verdict(3));
+            Assert.AreEqual("12回目　一致なし", DivePeople.Verdict(12));
+            Assert.AreEqual("一致なし", DivePeople.Verdict(0), "何回目か分からない時は回数を付けない");
+        }
+
+        [Test]
+        public void ADroppedMatchIsLoggedWithoutACount()
+        {
+            Assert.AreEqual("『ハンナ』『ジョルジョ』『カルラ』　中断", DivePeople.Dropped(Names));
+            Assert.AreEqual("　中断", DivePeople.Dropped(null));
+        }
+
+        [Test]
+        public void TheBoardCountsThePeopleNotYetMatched()
+        {
+            var done = new System.Collections.Generic.List<string> { "ハンナ" };
+            Assert.AreEqual(2, DivePeople.Pending(Names, done));
+            Assert.AreEqual(3, DivePeople.Pending(Names, null), "まだ何も照合していない");
+            done.Add("ジョルジョ");
+            done.Add("カルラ");
+            Assert.AreEqual(0, DivePeople.Pending(Names, done));
+            Assert.AreEqual(1, DivePeople.Pending(new[] { "", "エレナ", null }, done), "一覧に居ない飛び先の空の名は数えない");
+            Assert.AreEqual(0, DivePeople.Pending(null, done));
+            Assert.AreEqual("未照合　2人", DivePeople.Waiting(2));
+            Assert.AreEqual("", DivePeople.Waiting(0), "残りが居ない板には行ごと出さない");
         }
 
         [Test]
@@ -98,8 +130,9 @@ namespace HalfAware.Tests
             Assert.AreEqual("", DivePeople.Caption(null, null, 0, 0));
             // 照合は名、利用者の行、結果の順に進む
             Assert.AreEqual(row + "\n" + Head + DivePeople.Lit + "『ハンナ』" + DivePeople.Unlit + "\n" + User, DivePeople.Caption(row, one, 1, 0, 0));
-            Assert.AreEqual(row + "\n" + Head + "『ハンナ』\n" + DivePeople.UserLine(true, false), DivePeople.Caption(row, one, 1, 0, 1));
-            Assert.AreEqual(row + "\n" + Head + "『ハンナ』\n" + User + "　" + DivePeople.NoMatch, DivePeople.Caption(row, one, 1, 0, -1, true));
+            Assert.AreEqual(row + "\n" + Head + "『ハンナ』\n" + DivePeople.UserLine(true), DivePeople.Caption(row, one, 1, 0, 1));
+            Assert.AreEqual(row + "\n" + Head + "『ハンナ』\n" + User + "　3回目　" + DivePeople.NoMatch, DivePeople.Caption(row, one, 1, 0, -1, DivePeople.Verdict(3)));
+            Assert.AreEqual(row + "\n" + Head + "『ハンナ』\n" + User + "　" + DivePeople.Broken, DivePeople.Caption(row, one, 1, 0, -1, DivePeople.Broken));
         }
 
         [Test]

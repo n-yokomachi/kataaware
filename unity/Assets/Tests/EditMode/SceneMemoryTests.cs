@@ -516,6 +516,45 @@ namespace HalfAware.Tests
             Assert.AreEqual(0, old.matched.Length);
         }
 
+        [Test]
+        public void TheDiveKeepsTheMemoriesLeftHalfMatched()
+        {
+            var memo = new DiveDirector.Memo { path = new[] { 0, 1, 8, 1 }, matched = new[] { 0 }, dropped = new[] { 8, 1 } };
+            var scene = new SceneMemo { parts = new[] { new MemoPart(DiveDirector.MemoryKey, JsonUtility.ToJson(memo)) } };
+            var back = JsonUtility.FromJson<DiveDirector.Memo>(ThroughTheStore(scene, 4, "Dive").Part(DiveDirector.MemoryKey));
+            CollectionAssert.AreEqual(new[] { 8, 1 }, back.dropped, "途中で渡った順のまま戻る");
+
+            // 中断を持たない頃のセーブは空で戻る
+            var old = JsonUtility.FromJson<DiveDirector.Memo>("{\"path\":[0,9],\"matched\":[0]}");
+            Assert.AreEqual(0, old.dropped.Length);
+        }
+
+        // 残した番号を戻す時は、一覧に無い番号と二度目の番号を捨てる。照合を終えた記憶は、途中で渡った記憶に数えない
+        [Test]
+        public void TheDiveDropsNumbersItCannotUseWhenItRecalls()
+        {
+            var matched = new System.Collections.Generic.List<int> { 5 };
+            DiveDirector.Refill(matched, new[] { 0, 9, 16, -1, 9 }, 16);
+            CollectionAssert.AreEqual(new[] { 0, 9 }, matched, "前の中身は消えて、使える番号だけが順のまま入る");
+            var dropped = new System.Collections.Generic.List<int>();
+            DiveDirector.Refill(dropped, new[] { 8, 9, 1 }, 16, matched);
+            CollectionAssert.AreEqual(new[] { 8, 1 }, dropped);
+            DiveDirector.Refill(dropped, null, 16, matched);
+            Assert.AreEqual(0, dropped.Count);
+        }
+
+        // 残した並びは、いまの並びと中身が違う時だけ書き直す。数が同じでも中身が違えば違うと見る
+        [Test]
+        public void TheDiveRewritesTheHalfMatchedListOnlyWhenItChanges()
+        {
+            var now = new System.Collections.Generic.List<int> { 8, 1 };
+            Assert.IsTrue(DiveDirector.Same(new[] { 8, 1 }, now));
+            Assert.IsFalse(DiveDirector.Same(new[] { 8, 4 }, now));
+            Assert.IsFalse(DiveDirector.Same(new[] { 8 }, now));
+            Assert.IsFalse(DiveDirector.Same(null, now));
+            Assert.IsTrue(DiveDirector.Same(new int[0], new System.Collections.Generic.List<int>()));
+        }
+
         // ---- 場面 5（小休止） --------------------------------------------------
 
         [Test]
