@@ -55,6 +55,19 @@ namespace HalfAware.EditorTools
                     var side = s == 0 ? -1f : 1f;
                     var axis = h.Way(Vector3.right * side);
                     var at = h.At(side * (m.half - 0.105f), h.HubY, z);
+                    if (m.far)
+                    {
+                        // 遠い車輪。踏み面と側面だけの輪に、鉄の皿を一枚
+                        const float half = 0.095f;
+                        Sweep(tyre, at, axis, new[]
+                        {
+                            new Vector3(-half, m.tyre, 0f), new Vector3(half, m.tyre, 0.50f),
+                            new Vector3(half, m.tyre, 0.50f), new Vector3(half * 0.8f, m.tyre * 0.66f, 1f)
+                        }, 10, 0f, 360f);
+                        Sweep(steel, at, axis, Run(steel, new Vector2(half * 0.8f, m.tyre * 0.68f), new Vector2(half * 0.3f, m.tyre * 0.45f), new Vector2(half * 0.7f, 0f)), 8, 0f, 360f);
+                        Sweep(dark, h.At(side * (m.half - 0.230f), h.HubY, z), axis, Run(dark, new Vector2(0f, h.Arch), new Vector2(0f, 0f)), 8, -90f, 180f);
+                        continue;
+                    }
                     // 止めねじと抜き穴は、すぐ隣の車だけに付ける
                     Tyre(tyre, at, axis, m.tyre, 0.195f, m.near ? 18 : 12);
                     RoadWheel(steel, dark, at, axis, m.tyre, 0.195f, m.near ? 14 : 8, m.near);
@@ -78,13 +91,16 @@ namespace HalfAware.EditorTools
             readonly Quaternion turn;
 
             /// <param name="origin">車の中心を置く所。地面の高さは 0</param>
-            public MotorSkin(Motor m, Vector3 origin)
+            public MotorSkin(Motor m, Vector3 origin) : this(m, origin, Quaternion.Euler(0f, m.face > 0f ? 0f : 180f, 0f)) { }
+
+            /// <param name="turn">鼻の向き。回さなければ +z</param>
+            public MotorSkin(Motor m, Vector3 origin, Quaternion turn)
             {
                 M = m;
                 HubY = GarageFloorY + m.tyre;
                 Arch = m.tyre + 0.065f;
                 this.origin = origin;
-                turn = Quaternion.Euler(0f, m.face > 0f ? 0f : 180f, 0f);
+                this.turn = turn;
                 Eaves = m.roof - 0.055f;
                 // 窓の倒れ。背の高い車と四輪駆動は立ち、背の低い車は寝る
                 var tall = Eaves - m.belt;
@@ -133,6 +149,70 @@ namespace HalfAware.EditorTools
             {
                 return Mathf.InverseLerp(Mathf.Lerp(LowBack, TopBack, up), Mathf.Lerp(LowFront, TopFront, up), z);
             }
+        }
+
+        /// <summary>通りに停める車の種。0 と 1 は小さなハッチバック、2 は箱型のセダン、3 は長いエステート</summary>
+        static readonly Motor[] StreetCars =
+        {
+            new Motor { half = 0.80f, nose = 1.92f, tail = -1.92f, sill = 0.32f, belt = 0.98f, roof = 1.44f, hood = 0.93f,
+                cabBack = -1.12f, cabNose = 0.56f, axleF = 1.22f, axleR = -1.20f, tyre = 0.29f, box = true },
+            new Motor { half = 0.82f, nose = 1.98f, tail = -1.94f, sill = 0.33f, belt = 0.95f, roof = 1.40f, hood = 0.89f,
+                cabBack = -1.12f, cabNose = 0.50f, axleF = 1.27f, axleR = -1.23f, tyre = 0.30f, box = true },
+            new Motor { half = 0.85f, nose = 2.18f, tail = -2.18f, sill = 0.34f, belt = 1.00f, roof = 1.43f, hood = 0.95f,
+                cabBack = -0.88f, cabNose = 0.70f, axleF = 1.34f, axleR = -1.30f, tyre = 0.30f, box = false },
+            new Motor { half = 0.85f, nose = 2.16f, tail = -2.18f, sill = 0.34f, belt = 1.00f, roof = 1.45f, hood = 0.95f,
+                cabBack = -0.62f, cabNose = 0.72f, axleF = 1.33f, axleR = -1.30f, tyre = 0.30f, box = true }
+        };
+
+        /// <summary>
+        /// 通りや敷地に停めてある車を 1 台置く。ほかの場面の組み立てからも呼ぶ。
+        ///
+        /// at は車の真ん中の地面、yaw は鼻の向き（0 が +z、東回り）、kind は車の種（<see cref="StreetCars"/> を巡る）。
+        /// far なら遠くから見る粗い形で、1 台が 1,000 ポリゴンほど。
+        /// 入れ物は塗り・鉄・黒（ゴムと奥の暗がり）・ガラス・淡い灯り・赤い灯りの順で、同じ物を渡せば混ざる
+        /// </summary>
+        public static void StreetCar(Bank paint, Bank steel, Bank dark, Bank glass, Bank lens, Bank red, Vector3 at, float yaw, int kind, bool far)
+        {
+            var m = StreetCars[(kind % StreetCars.Length + StreetCars.Length) % StreetCars.Length];
+            m.far = far;
+            m.face = 1f;
+            // 高さは車庫の床（GarageFloorY）から測ってあるので、そのぶん下げて地面へ着ける
+            var h = new MotorSkin(m, at + Vector3.down * GarageFloorY, Quaternion.Euler(0f, yaw, 0f));
+            Skin(paint, h);
+            Glazing(paint, glass, dark, steel, h);
+            Muzzle(steel, dark, lens, h, -1);
+            Rump(steel, dark, lens, red, h, -1);
+            Wheels(dark, steel, dark, h);
+            h.Box(dark, new Vector3(0f, m.sill - 0.085f, (m.tail + m.nose) * 0.5f), new Vector3(m.half * 2f - 0.40f, 0.230f, m.nose - m.tail - 0.40f));
+            // 番号板。遠い車は、白い板に字の並びの帯を一本
+            var front = new Vector3(0f, m.sill + 0.165f, m.nose + 0.012f);
+            var back = new Vector3(0f, m.sill + 0.200f, m.tail - 0.012f);
+            if (far)
+            {
+                foreach (var plate in new[] { front, back })
+                {
+                    h.Box(lens, plate, new Vector3(0.460f, 0.110f, 0.014f));
+                    h.Box(dark, plate, new Vector3(0.380f, 0.050f, 0.020f));
+                }
+                return;
+            }
+            var text = StreetPlate(at, kind);
+            NumberPlate(lens, dark, h.At(front), h.Way(Vector3.forward), text);
+            NumberPlate(lens, dark, h.At(back), h.Way(Vector3.back), text);
+        }
+
+        /// <summary>停めた所と種から番号を決める。組み直しても同じ車は同じ番号になる</summary>
+        static string StreetPlate(Vector3 at, int kind)
+        {
+            const string digits = "124780";                // PlateFont が持っている数字
+            var seed = Mathf.Abs(Mathf.RoundToInt(at.x * 37f) * 131 + Mathf.RoundToInt(at.z * 29f) * 17 + kind * 53);
+            var text = seed % 2 == 0 ? "HL " : "LH ";
+            for (var i = 0; i < 5; i++)
+            {
+                text += digits[seed % (i == 0 ? 5 : 6)];
+                seed = seed / 3 + 7 * i + 11;
+            }
+            return text;
         }
 
         // ---- 外板 --------------------------------------------------------------------------
@@ -450,7 +530,7 @@ namespace HalfAware.EditorTools
             var lamp = h.Side(y, m.nose) - 0.185f;
             // 格子の窪みと桟
             Panel3(dark, h, new Vector3(0f, y, face - 0.012f), new Vector3((lamp - 0.125f) * 2f, 0.030f, 0.165f), 1f, 0.020f);
-            for (var k = 0; k < (m.near ? 5 : 3); k++)
+            for (var k = 0; k < (m.near ? 5 : m.far ? 0 : 3); k++)
             {
                 var step = 0.130f / (m.near ? 4f : 2f);
                 h.Box(steel, new Vector3(0f, y - 0.065f + k * step, face + 0.004f), new Vector3((lamp - 0.140f) * 2f, 0.010f, 0.014f));
@@ -458,7 +538,7 @@ namespace HalfAware.EditorTools
             for (var s = 0; s < 2; s++)
             {
                 var side = s == 0 ? -1f : 1f;
-                if (which % 2 == 1)
+                if (which % 2 == 1 && !m.far)
                     HeadLamp(steel, dark, lens, h.At(side * lamp, y, face - 0.014f), fwd, 0.088f);
                 else
                 {
@@ -466,7 +546,7 @@ namespace HalfAware.EditorTools
                     Panel3(lens, h, new Vector3(side * lamp, y, face), new Vector3(0.222f, 0.036f, 0.137f), 1f, 0.016f);
                 }
                 // 緩衝器の下の小さな灯り
-                SmallLamp(steel, lens, h.At(side * (lamp + 0.02f), m.sill + 0.150f, m.nose - 0.004f), fwd, 0.026f);
+                if (!m.far) SmallLamp(steel, lens, h.At(side * (lamp + 0.02f), m.sill + 0.150f, m.nose - 0.004f), fwd, 0.026f);
             }
             if (which >= 0 && NeighbourPlates[which].Length > 0)
                 NumberPlate(lens, dark, h.At(0f, m.sill + 0.165f, m.nose + 0.012f), fwd, NeighbourPlates[which]);
@@ -496,6 +576,11 @@ namespace HalfAware.EditorTools
         /// <summary>前か後ろを向いた、縁の丸い板。size は x 幅、y 出、z 高さ</summary>
         static void Panel3(Bank bank, MotorSkin h, Vector3 at, Vector3 size, float way, float round)
         {
+            if (h.M.far)
+            {
+                h.Box(bank, at, new Vector3(size.x, size.z, size.y));
+                return;
+            }
             new Cushion
             {
                 At = h.At(at), Size = size, Turn = h.Turn(Vector3.up, Vector3.forward * way),

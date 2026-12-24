@@ -303,33 +303,26 @@ namespace HalfAware.EditorTools
             y.Line.Box(new Vector3(-9.2f, 1.95f, YardEdge - 0.46f), new Vector3(0.50f, 0.66f, 0.03f));
             y.Iron.Box(new Vector3(-9.2f, 2.20f, YardEdge - 0.44f), new Vector3(0.44f, 0.08f, 0.01f));
 
-            // 五台。色を分けるのは、同じ色が並ぶと一つの塊に見えるため
+            // 五台。色と種と向きを分けるのは、同じ車が並ぶと一つの塊に見えるため。頭から入れた車と尻から入れた車が混ざる
             const float zA = (southA + northA) * 0.5f + 0.2f;
             const float zB = (southB + northB) * 0.5f;
-            YardCar(y, y.Red, -13.0f + bay * 0.5f, zA);
-            YardCar(y, y.Pole, -13.0f + bay * 1.5f, zA);
-            YardCar(y, y.Iron, -13.0f + bay * 3.5f, zA);
-            YardCar(y, y.Line, -9.4f + bay * 0.5f, zB);
-            YardCar(y, y.Pole, -9.4f + bay * 1.5f, zB);
+            YardCar(y, y.Red, new Vector3(-13.0f + bay * 0.5f, 0f, zA), 0f, 0, false);
+            YardCar(y, y.Pole, new Vector3(-13.0f + bay * 1.5f + 0.08f, 0f, zA), 180f, 2, false);
+            YardCar(y, y.Iron, new Vector3(-13.0f + bay * 3.5f - 0.05f, 0f, zA), 1.5f, 1, false);
+            YardCar(y, y.Line, new Vector3(-9.4f + bay * 0.5f, 0f, zB), 179f, 3, false);
+            YardCar(y, y.Pole, new Vector3(-9.4f + bay * 1.5f, 0f, zB), 0f, 0, false);
         }
 
         /// <summary>
-        /// 車一台。ロンドンの路上に多い小さなハッチバック。地と客室の箱に、窓の帯と車輪を重ねる。
-        /// 窓の帯が無いと、白い箱が冷蔵庫に見える
+        /// 車一台。ロンドンの路上に多い小さなハッチバックかセダン。形は場面 8 の車庫の隣の車と同じ皮
+        /// （<see cref="BuildDrive.StreetCar"/>）で、塗りだけ敷地の入れ物から選ぶ
         /// </summary>
-        static void YardCar(YardBanks y, Bank paint, float x, float z)
+        /// <param name="yaw">鼻の向き。+z が 0、東回り</param>
+        /// <param name="kind">車の種</param>
+        /// <param name="far">通りの向こうの車。車輪と灯りを粗くする</param>
+        static void YardCar(YardBanks y, Bank paint, Vector3 at, float yaw, int kind, bool far)
         {
-            paint.Box(new Vector3(x, 0.55f, z), new Vector3(1.72f, 0.62f, 4.05f));
-            paint.Box(new Vector3(x, 1.10f, z - 0.25f), new Vector3(1.56f, 0.56f, 2.50f));
-            y.Glass.Box(new Vector3(x, 1.14f, z - 0.25f), new Vector3(1.60f, 0.36f, 2.54f));
-            // 前の窓は斜めに寝かせる。立てると箱に見える
-            y.Glass.Box(new Vector3(x, 1.06f, z + 1.10f), new Vector3(1.50f, 0.05f, 0.62f), Quaternion.Euler(-32f, 0f, 0f));
-            for (var i = 0; i < 2; i++)
-                for (var j = 0; j < 2; j++)
-                    y.Iron.Box(new Vector3(x + (i * 2 - 1) * 0.78f, 0.30f, z + (j * 2 - 1) * 1.30f), new Vector3(0.22f, 0.60f, 0.60f));
-            // 灯り。前は白、後ろは赤
-            y.Line.Box(new Vector3(x, 0.72f, z + 2.03f), new Vector3(1.40f, 0.12f, 0.02f));
-            y.Red.Box(new Vector3(x, 0.78f, z - 2.03f), new Vector3(1.40f, 0.12f, 0.02f));
+            BuildDrive.StreetCar(paint, y.Pole, y.Iron, y.Glass, y.Line, y.Red, at, yaw, kind, far);
         }
 
         /// <summary>

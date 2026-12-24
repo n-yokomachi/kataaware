@@ -119,6 +119,22 @@ namespace HalfAware.EditorTools
                 }
         }
 
+        /// <summary>
+        /// 別の入れ物の面を丸ごと写す。uv を渡すと、全部の頂点の uv をその一点にする
+        /// （色見本の絵の升を指して、素材ごとに分けて作った形を一色ずつ同じ mesh へまとめる時に使う）
+        /// </summary>
+        public void Pour(Bank from, Vector2? uv = null)
+        {
+            var i = verts.Count;
+            for (var k = 0; k < from.verts.Count; k++)
+            {
+                verts.Add(from.verts[k]);
+                uvs.Add(uv ?? from.uvs[k]);
+                Root(from.verts[k]);
+            }
+            foreach (var t in from.tris) tris.Add(i + t);
+        }
+
         /// <summary>面積の無いポリゴンは張らない。丸めた隅で頂点が重なる所に出る</summary>
         void Corner(int i, Vector3[] p, int a, int b, int c)
         {

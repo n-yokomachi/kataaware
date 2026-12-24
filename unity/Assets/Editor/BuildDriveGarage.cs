@@ -374,6 +374,7 @@ namespace HalfAware.EditorTools
             public float tyre;              // 車輪の外径の半分
             public bool box;                // 尻が箱（ワゴン・バン）。false なら段（セダン）
             public bool near;               // すぐ隣に停まっている。CloseUp が細部を足す
+            public bool far;                // 通りの向こうなど、遠くからだけ見る。灯りと緩衝器を箱で済ませ、ポリゴン数を 3 分の 1 にする
         }
 
         /// <summary>

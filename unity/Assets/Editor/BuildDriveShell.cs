@@ -104,9 +104,10 @@ namespace HalfAware.EditorTools
         {
             const float wide = 0.460f;
             const float tall = 0.110f;
-            lens.Box(at, new Vector3(wide, tall, 0.012f));
+            var turn = Quaternion.LookRotation(way, Vector3.up);
+            lens.Box(at, new Vector3(wide, tall, 0.012f), turn);
             // 縁。板の外を細く囲う
-            gap.Box(at - way * 0.004f, new Vector3(wide + 0.020f, tall + 0.020f, 0.010f));
+            gap.Box(at - way * 0.004f, new Vector3(wide + 0.020f, tall + 0.020f, 0.010f), turn);
             var right = Vector3.Cross(Vector3.up, -way);
             const float cell = 0.0138f;
             var x = -wide * 0.5f + 0.030f;
