@@ -1032,11 +1032,10 @@ namespace HalfAware.EditorTools
             Do(her, A(StagedActor.Kind.Lean, split, 0.25f, V(-14f, 10f, 8f), 1f, 0.3f, 0.5f));
             // 伸ばした手のひらは、こちらの目と顔の間に来る（顔は終盤まで見せない）
             Do(her, A(StagedActor.Kind.Lean, split + 0.7f, 0.4f, V(0f, 14f, 0f)));
-            // 回っている途中は顔の右脇から、回りきったら正面から、こちらの目を遮る
+            // 人に押されて体が先に回り、顔は遅れて付いて来る。こちらを向く時には、手のひらが顔の前へ上がっている
+            Do(her, A(StagedActor.Kind.Head, split, 0.12f, V(8f, -78f, 0f), 1f, 0.36f, 0.16f));
             var seen = V(0.04f, 1.58f, 0.13f);
-            Do(her, Hand(false, her.Model.body, V(0.30f, 1.50f, 0.22f), V(0.05f, 1f, 0.2f), V(-1f, 0.3f, -0.4f), V(0.8f, -0.7f, -0.2f), -0.30f, -0.25f, split, 0.16f));
-            Cover(her, her.Script.acts.Length - 1, c.root, seen, split + 0.26f);
-            Do(her, Hand(false, her.Model.body, V(0.05f, 1.52f, 0.42f), V(0.05f, 1f, 0.35f), V(0f, 0.3f, -1f), V(0.9f, -0.6f, 0f), -0.30f, -0.25f, split + 0.26f, 0.2f));
+            Do(her, Hand(false, her.Model.body, V(0.05f, 1.52f, 0.42f), V(0.05f, 1f, 0.35f), V(0f, 0.3f, -1f), V(0.9f, -0.6f, 0f), -0.30f, -0.25f, split + 0.08f, 0.3f));
             Cover(her, her.Script.acts.Length - 1, c.root, seen, 1.7f);
             // 押し流されて離れる間も遮り続ける
             Do(her, Hand(false, her.Model.body, her.Script.acts[her.Script.acts.Length - 1].a, V(0.05f, 1f, 0.35f), V(0f, 0.3f, -1f), V(0.9f, -0.6f, 0f), -0.30f, -0.25f, 1.7f, 0.7f));
