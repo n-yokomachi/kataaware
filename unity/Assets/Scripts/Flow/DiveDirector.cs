@@ -121,6 +121,8 @@ namespace HalfAware
         [SerializeField] float skimMost = 3f;
         [Tooltip("目を移す行（鳩の群れを見上げる行）を流す時、目が向き終えてから見ている秒。流す秒はこれより短くしない")]
         [SerializeField] float skimLook = 1.2f;
+        [SerializeField, Range(0f, 0.06f), Tooltip("電車の揺れ（Said.lurch）で、目を傾ける 1 度あたりに体ごと進む向きへ出る長さ。m。傾きと同じ波で出て戻る。0 なら傾くだけ")]
+        float lurchStep = 0.03f;
         [Tooltip("行が流れて替わった後、Eを受けない秒。流れる行を急いで押したEが、替わったばかりのまだ読んでいない行まで送らないようにする")]
         [SerializeField] float skimGuard = 0.3f;
 
@@ -161,10 +163,17 @@ namespace HalfAware
 
         DiveChain chain;
         DiveEntry entry;
+        /// <summary>行き止まりか。今の記憶から新しい人へ辿れず、`切断` もまだ押せない。記憶に入る時に決める</summary>
+        bool stranded;
+        /// <summary>行き止まりで開いた、場面 3 と同じ 6 行のリスト。開いていなければ null</summary>
+        Choice relist;
+        readonly ChoicePointer pointer = new ChoicePointer();
         /// <summary>環境音と耳鳴りと渡る音の音源。場面に一つずつ、初めて要る時に作る</summary>
         AudioSource ambience, ring, blip;
         Take take;
         Transform place;
+        /// <summary>電車の揺れ（<see cref="Lurch"/>）が始まった時計の値と、出きった時の角。度。揺れていなければ角は 0</summary>
+        float lurchAt, lurchSize;
         Mover[] movers = new Mover[0];
         /// <summary>台詞の合図で手から手へ渡る持ち物</summary>
         Handed[] handed = new Handed[0];
@@ -336,7 +345,7 @@ namespace HalfAware
             if (!resumed)
             {
                 Ready();
-                chain = new DiveChain(roster.Count, DiveIds.Listed, cutAfter, new System.Random());
+                chain = new DiveChain(roster.Count, DiveIds.Listed, cutAfter, new System.Random(), DiveHandoff.First);
                 path.Clear();
                 path.Add(chain.Current);
                 Shut();
@@ -373,6 +382,8 @@ namespace HalfAware
             if (daze != null) daze.Unfocus();
             if (player == null) return;
             Unattend();
+            CloseList();
+            Steady();
             player.CanLook = true;
             // 借りた体の速さは場面の外へ持ち出さない
             player.SpeedScale = 1f;
@@ -413,6 +424,7 @@ namespace HalfAware
             Wearing();
             Rise();
             Track();
+            Sway();
             Voice();
             Lull(dt);
             Clarify(dt);
@@ -421,6 +433,12 @@ namespace HalfAware
             {
                 breaking -= dt;
                 if (breaking < 0f) Leave(breakTo);
+                return;
+            }
+            // 行き止まりで開いたリスト。相手を選ぶまで、ほかの操作を受けない
+            if (relist != null)
+            {
+                Relist(press);
                 return;
             }
             // 記憶の頭の、名を呼ぶ声。目を声の主へ回し、E で送る
@@ -464,10 +482,12 @@ namespace HalfAware
         {
             if (roster == null || i < 0 || i >= roster.Count) return;
             Quiet();
+            Steady();
             if (take != null) take.gameObject.SetActive(false);
             if (place != null) place.gameObject.SetActive(false);
 
             entry = roster[i];
+            stranded = chain != null && chain.Stranded(Links(roster));
             place = Where(entry.place);
             take = i < takes.Length && takes[i] != null ? takes[i].GetComponent<Take>() : null;
             if (take == null) { Debug.LogWarning("DiveDirector: 記憶 " + i + " が無い", this); return; }
@@ -1115,8 +1135,103 @@ namespace HalfAware
                 else hud.SetSubtitle(said.line, SubtitleKind.Line, true);
             }
             var turn = Glance(said.look);
+            if (said.lurch > 0f) Lurch(said.lurch);
             skim.Show(again ? Skim(said, turn) : 0f);
             Speak(at, skim.Left);
+        }
+
+        /// <summary>電車の揺れで目が出きるまでの秒と、戻るまでの秒</summary>
+        public const float LurchOut = 0.25f, LurchBack = 0.8f;
+
+        /// <summary>電車の揺れの波。<see cref="LurchOut"/> 秒で出きり、保たずに <see cref="LurchBack"/> 秒で戻る</summary>
+        static readonly EchoPulse Jolt = new EchoPulse(1f, LurchOut, 0f, LurchBack);
+
+        /// <summary>
+        /// 行が持つ揺れ（<see cref="Said.lurch"/>）を始める。主の目を乗り物の進む向き（Take のローカルの +z）へ degrees 度だけ傾け、
+        /// 体ごと同じ向きへ少し出す（<see cref="lurchStep"/>。先に物があれば手前で止める、<see cref="LurchRoom"/>）。
+        /// 見回しの向きへ上乗せするだけで（<see cref="PlayerController.EyeTilt"/>、<see cref="PlayerController.EyeOffset"/>）、目を留めている相手は変わらない
+        /// </summary>
+        void Lurch(float degrees)
+        {
+            lurchSize = degrees;
+            lurchAt = clock;
+        }
+
+        /// <summary>揺れを途中でやめて、目の傾きと位置を元へ返す。記憶を替える時と場面を離れる時</summary>
+        void Steady()
+        {
+            lurchSize = 0f;
+            if (player == null) return;
+            player.EyeTilt = Vector2.zero;
+            player.EyeOffset = Vector3.zero;
+        }
+
+        /// <summary>
+        /// 揺れの 1 フレーム分。出きって戻ったら目の傾きと位置を元へ返して終わる。
+        /// 向きは毎フレーム取り直すので、揺れている間に目が相手の方へ回っても、揺れる先は乗り物の進む向きのまま
+        /// </summary>
+        void Sway()
+        {
+            if (lurchSize <= 0f) return;
+            var t = clock - lurchAt;
+            var size = lurchSize * Lurched(t);
+            if (t >= Jolt.Length) lurchSize = 0f;
+            var way = take != null ? take.transform.forward : Vector3.zero;
+            var body = player.transform.rotation;
+            player.EyeTilt = LurchTilt(way, Quaternion.Euler(0f, player.Yaw, 0f) * Vector3.forward, size);
+            var rest = player.Eye.position - body * player.EyeOffset;
+            player.EyeOffset = LurchStep(way, body, Mathf.Min(size * lurchStep, LurchRoom(rest, way, lurchSize * lurchStep)));
+        }
+
+        /// <summary>目を出す先に壁や人がある時に、目との間に残す長さ。m。画面の手前の切れ目（near の面の角まで 0.14 m）が物へ入らない長さ</summary>
+        public const float LurchKeep = 0.2f;
+
+        /// <summary>
+        /// 目の元の位置 from から way の向き（水平の成分）へ meters m 出す時に、出せる長さ。
+        /// 先に壁や人があれば <see cref="LurchKeep"/> を残して手前で止める。壁や相手のすぐ前に立っていても、物の中が見えない
+        /// </summary>
+        public static float LurchRoom(Vector3 from, Vector3 way, float meters)
+        {
+            way.y = 0f;
+            RaycastHit hit;
+            if (way.sqrMagnitude < 1e-6f || !Physics.Raycast(from, way.normalized, out hit, meters + LurchKeep,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return meters;
+            return Mathf.Max(0f, hit.distance - LurchKeep);
+        }
+
+        /// <summary>
+        /// 揺れ始めてから t 秒の時の揺れの割合。0〜1。<see cref="LurchOut"/> 秒で出きり、<see cref="LurchBack"/> 秒で戻って終わる。
+        /// **戻る時に行き過ぎない。** 揺れ返すと眩暈に見える。場面 4 の早い所で眩暈に見える動きは使わない
+        /// </summary>
+        public static float Lurched(float t)
+        {
+            return Mathf.Clamp01(Jolt.At(t));
+        }
+
+        /// <summary>
+        /// 目を way の向き（水平の成分）へ degrees 度だけ揺らす時の、目の向きへ上乗せする傾き。x が上下（正が下）、y が左右（正が右）。
+        /// way が目の横なら左右へ、目の前なら下へ、目の後ろなら上へ傾く。forward は傾きを乗せる前の目の向き
+        /// </summary>
+        public static Vector2 LurchTilt(Vector3 way, Vector3 forward, float degrees)
+        {
+            way.y = 0f;
+            forward.y = 0f;
+            if (way.sqrMagnitude < 1e-6f || forward.sqrMagnitude < 1e-6f) return Vector2.zero;
+            way.Normalize();
+            forward.Normalize();
+            var right = new Vector3(forward.z, 0f, -forward.x);
+            return new Vector2(Vector3.Dot(way, forward), Vector3.Dot(way, right)) * degrees;
+        }
+
+        /// <summary>
+        /// 目を way の向き（水平の成分）へ meters m だけ出す時の、目の位置へ上乗せする分（<see cref="PlayerController.EyeOffset"/>）。
+        /// 体（body）から見た向きで返す
+        /// </summary>
+        public static Vector3 LurchStep(Vector3 way, Quaternion body, float meters)
+        {
+            way.y = 0f;
+            if (way.sqrMagnitude < 1e-6f) return Vector3.zero;
+            return Quaternion.Inverse(body) * way.normalized * meters;
         }
 
         /// <summary>行を話す秒。台詞の1字あたりと、下限と上限</summary>
@@ -1468,7 +1583,7 @@ namespace HalfAware
         /// **一度出た板は、中央から外れたくらいでは消さない。** 目の中央から外れて
         /// 半秒で消していた頃は、歩きながら人を画面の中央に留め続けられず、
         /// 近づくだけで消えていた（オーナーの差し戻し）。消えるのは、
-        /// その人が画面から外れたときと、別の人がもっと中央へ来たときの二つだけ
+        /// その人が画面からも目を留める角からも外れたとき（<see cref="Held"/>）と、別の人がもっと中央へ来たときの二つだけ
         /// </summary>
         void Watch(float dt)
         {
@@ -1620,24 +1735,37 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// その人がまだ画面に映っているか。一度出た板を消してよいかは、これだけで決める。
-        /// 端でふつりと消えないように、少し外へ出るまでは映っていることにする
+        /// 一度出た板と案内を残してよいか。消してよいかは、これだけで決める
         /// </summary>
         bool OnScreen(Transform who)
         {
             if (who == null || !who.gameObject.activeInHierarchy) return false;
             if (lens == null) return true;
-            Vector3 face, chest, hips;
-            Aims(who, out face, out chest, out hips);
-            return InView(face) || InView(chest) || InView(hips);
+            return Held(lens, player.Eye, who, edgeMargin, player.PitchDown, watchAngle);
         }
 
-        bool InView(Vector3 point)
+        /// <summary>
+        /// その人の板と案内を残してよいか。顔・胸・腰のどれかが画面に映っている間は残す。
+        /// 端でふつりと消えないように、画面の縁から margin だけ外へ出るまでは映っていることにする。
+        ///
+        /// **目を留めたことになる角（within）の内側にいる間も残す。** 手をつないだ子どもは主のすぐ脇に付くので、
+        /// いちばん下まで見下ろしても顔・胸・腰が画面の下へ外れる。拾う側（<see cref="Nearest"/>）は見下ろせる限り（down）で
+        /// 測った角で拾うので、映っているかだけで消すと、拾った次のフレームに消えて、`話す` が半秒ごとに 1 フレームしか出ない
+        /// </summary>
+        public static bool Held(Camera lens, Transform eye, Transform who, float margin, float down, float within)
+        {
+            Vector3 face, chest, hips;
+            Aims(who, out face, out chest, out hips);
+            if (InView(lens, face, margin) || InView(lens, chest, margin) || InView(lens, hips, margin)) return true;
+            return eye != null && Apart(eye, who, down) < within;
+        }
+
+        static bool InView(Camera lens, Vector3 point, float margin)
         {
             var at = lens.WorldToViewportPoint(point);
             if (at.z <= 0f) return false;
-            return at.x >= -edgeMargin && at.x <= 1f + edgeMargin
-                && at.y >= -edgeMargin && at.y <= 1f + edgeMargin;
+            return at.x >= -margin && at.x <= 1f + margin
+                && at.y >= -margin && at.y <= 1f + margin;
         }
 
         /// <summary>顔の真ん中。頭の骨（首の付け根寄りにある）からこれだけ上。m</summary>
@@ -1897,6 +2025,9 @@ namespace HalfAware
         /// <summary>もう頭を借りた人の板での言い方。同じ記憶が頭から流れると先に分かる</summary>
         const string AgainLabel = "この人の記憶へもう一度潜る";
 
+        /// <summary>行き止まりの時の板での言い方。E でリストが開く。場面 3 のモニターの対象の名と同じ言葉</summary>
+        public const string ListLabel = "リストを見る";
+
         /// <summary>次の会話の相手に目を留めたときの、案内の鍵の後ろに続く言い方</summary>
         const string TalkLabel = "話す";
 
@@ -1923,7 +2054,7 @@ namespace HalfAware
         void Guide()
         {
             if (hud == null || panel == null || chain == null) return;
-            var label = chain.Visited(Target(shown)) ? AgainLabel : DiveLabel;
+            var label = stranded ? ListLabel : chain.Visited(Target(shown)) ? AgainLabel : DiveLabel;
             if (!chain.CanCut) { hud.SetPrompt(HudView.Prompt(label)); return; }
             var dive = (panel.Index == 0 ? Choice.Cursor : Blank) + label;
             var cut = (panel.Index == 1 ? Choice.Cursor : Blank) + HoloPanel.Cut;
@@ -1991,10 +2122,106 @@ namespace HalfAware
             }
             if (!press) return;
             if (panel.Index == 1 && chain.CanCut) { Cut(); return; }
+            if (stranded) { OpenList(); return; }
             var target = Target(shown);
             if (target < 0) return;
             if (match.Running) Break(target);
             else Leave(target);
+        }
+
+        // ---- 行き止まりのリスト ------------------------------------------------
+
+        /// <summary>記憶ごとの、見える人の飛び先。一覧の並びのまま</summary>
+        public static int[][] Links(DiveRoster roster)
+        {
+            var all = new int[roster != null ? roster.Count : 0][];
+            for (var i = 0; i < all.Length; i++)
+            {
+                var seen = roster[i].seen;
+                all[i] = new int[seen != null ? seen.Length : 0];
+                for (var k = 0; k < all[i].Length; k++) all[i][k] = seen[k].target;
+            }
+            return all;
+        }
+
+        /// <summary>
+        /// 行き止まりで開くリストの行。場面 3 のモニターの列（<see cref="DiveIds.Listed"/>）と同じ 6 人で、右上の行と同じ字。
+        /// もう頭を借りた人の行には印（<see cref="DivePeople.Been"/>）を付ける。その人の記憶を通って先へ行けるので、印の付いた行も選べる
+        /// </summary>
+        public static string[] ListRows(DiveRoster roster, DiveChain chain)
+        {
+            var rows = new string[DiveIds.Listed.Length];
+            for (var i = 0; i < rows.Length; i++)
+            {
+                var at = DiveIds.Listed[i];
+                rows[i] = chain != null && chain.Visited(at) ? Marked(roster[at].row) : roster[at].row;
+            }
+            return rows;
+        }
+
+        /// <summary>
+        /// 行き止まりのリストを開いた時に選んでおく行。まだ頭を借りていない人のうち一番上。全員借りていれば一番上。
+        /// E を続けて押しただけで、もう潜った人の記憶へ戻らない
+        /// </summary>
+        public static int FirstNew(DiveChain chain)
+        {
+            for (var i = 0; i < DiveIds.Listed.Length; i++)
+                if (chain == null || !chain.Visited(DiveIds.Listed[i])) return i;
+            return 0;
+        }
+
+        /// <summary>リストの行に、もう頭を借りた印を付ける。印の字と大きさは右上の行（<see cref="DivePeople"/>）と同じ</summary>
+        public static string Marked(string row)
+        {
+            return row + "　" + DivePeople.BeenSize + DivePeople.Been + DivePeople.BeenEnd;
+        }
+
+        /// <summary>
+        /// 行き止まりの板で E を押した所。場面 3 の「潜る」と同じ問いを出す。初めに選んでおくのは、まだ潜っていない一番上の行（<see cref="FirstNew"/>）。板と案内は伏せる。
+        /// 出している間はカーソルを出して、見回しと歩きを止める（<see cref="PlayerController.Pointing"/>）
+        /// </summary>
+        void OpenList()
+        {
+            relist = Choice.Rows(HoloPanel.Dive, ListRows(roster, chain));
+            relist.Hover(FirstNew(chain));
+            relist.Hold(player.ChoiceRowStep);
+            pointer.Reset();
+            if (panel != null) panel.Hide();
+            if (hud != null)
+            {
+                hud.SetPrompt(null);
+                hud.SetChoice(relist);
+            }
+            player.Pointing = true;
+        }
+
+        /// <summary>
+        /// リストを出している間。選び方は場面 3 と同じ（<see cref="SceneFlow"/>）。前後の入力か上下の矢印かホイールで行を選び、E で決めてその人の記憶へ渡る。
+        /// マウスでは行に入ると選び、行の上で押して離すと決める
+        /// </summary>
+        void Relist(bool press)
+        {
+            relist.Tilt(player.ChoiceRowStep);
+            if (hud != null)
+            {
+                if (pointer.Drive(relist, hud.ChoiceAt(player.Pointer), player.PointerPressed, player.PointerReleased)) press = true;
+                hud.SetChoice(relist);
+            }
+            if (!press) return;
+            var target = DiveIds.Listed[relist.Index];
+            ConsoleLog.Picked(relist.Question, roster[target].row);
+            CloseList();
+            if (match.Running) Break(target);
+            else Leave(target);
+        }
+
+        void CloseList()
+        {
+            if (relist == null) return;
+            relist = null;
+            pointer.Reset();
+            if (hud != null) hud.SetChoice(null);
+            if (player != null) player.Pointing = false;
         }
 
         /// <summary>一覧の target 番の人へ渡って、その記憶を頭から流す</summary>
@@ -2180,13 +2407,13 @@ namespace HalfAware
         public System.Collections.Generic.IReadOnlyList<int> Path { get { return path; } }
 
         /// <summary>
-        /// 道筋 trail を頭から辿り直した渡り歩き。先頭は最初の一人（列の一番上なので読まない）、二つ目から板で渡った先。
+        /// 道筋 trail を頭から辿り直した渡り歩き。先頭は最初の一人（場面 3 のリストで選んだ相手）、二つ目から板で渡った先。
         /// 同じ人へ戻っても人数は増えないので、`切断` の大きさも目の疲れも、渡った時と同じになる。
         /// into があれば、辿り直した順をそこへ書く
         /// </summary>
         public static DiveChain Retrace(int count, int threshold, int[] trail, System.Collections.Generic.List<int> into)
         {
-            var c = new DiveChain(count, DiveIds.Listed, threshold, new System.Random());
+            var c = new DiveChain(count, DiveIds.Listed, threshold, new System.Random(), trail != null && trail.Length > 0 ? trail[0] : -1);
             if (into != null)
             {
                 into.Clear();

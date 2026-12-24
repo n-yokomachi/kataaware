@@ -10,6 +10,7 @@ namespace HalfAware
     ///
     /// - 問いを出し、その下に細い線を引く
     /// - 選ぶ物は、四隅の括弧で囲んだ札にして横に並べる。選んでいる札は薄い青緑で塗り、字と括弧を明るくする
+    /// - 行を選ぶ問い（<see cref="Choice.Stacked"/>）では、同じ幅の札を上から積み、字を左へ揃える
     /// - 問いと札を、半ば透ける暗い板で囲む。板にはコンソールと同じ青緑の細い枠と、左上と右下の鉤
     ///
     /// **見た目はここで組む。** シーンにもプレハブにも置かない。<see cref="HudView"/> が初めて二択を出すときに、
@@ -156,9 +157,10 @@ namespace HalfAware
                 if (!on) continue;
                 cards[i].label.text = Ruby.Expand(choice.Options[i]);
                 widths[i] = cards[i].label.GetPreferredValues(cards[i].label.text).x;
+                cards[i].Align(choice.Stacked);
             }
             var q = string.IsNullOrEmpty(question.text) ? 0f : question.GetPreferredValues(question.text).x;
-            frame = ChoiceLayout.Lay(q, widths);
+            frame = ChoiceLayout.Lay(q, widths, choice.Stacked);
             root.sizeDelta = frame.size;
             Place(question.rectTransform, frame.question);
             Place(rule, frame.line);
@@ -197,6 +199,15 @@ namespace HalfAware
             public Image fill;
             public Image[] brackets;
             public TMP_Text label;
+
+            /// <summary>縦に積む札は行の頭を揃えるので、字を左揃えにして札の中の余白だけ内へ入れる。横に並べる札は真ん中に置く</summary>
+            public void Align(bool stacked)
+            {
+                label.alignment = stacked ? TextAlignmentOptions.Left : TextAlignmentOptions.Center;
+                var inset = stacked ? ChoiceLayout.CardInset : 0f;
+                label.rectTransform.offsetMin = new Vector2(inset, 0f);
+                label.rectTransform.offsetMax = new Vector2(-inset, 0f);
+            }
 
             public void Paint(bool on)
             {

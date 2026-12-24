@@ -57,5 +57,129 @@ namespace HalfAware.Tests
             var far = new Vector3(0f, 0f, 4f);
             Assert.AreEqual(far, DiveDirector.Shallow(eye, far, Vector3.forward, 50f));
         }
+
+        [Test]
+        public void AChildAtTheFeetKeepsThePromptThoughSheIsBelowTheScreen()
+        {
+            var eye = new GameObject("eye");
+            var child = new GameObject("child");
+            try
+            {
+                var lens = eye.AddComponent<Camera>();
+                lens.enabled = false;
+                lens.fieldOfView = 70f;
+                lens.aspect = 16f / 9f;
+                // 目の高さ 1.83 m の大人が、目の 0.12 m 先に立つ子どもをいちばん下（40 度）まで見下ろす。
+                // 骨もレンダラーも無い人は足元の 1.2 m 上が顔、0.9 m 上が胸と腰なので、顔が 1.07 m に来るように足元を下げる
+                eye.transform.position = new Vector3(0f, 1.83f, 0f);
+                eye.transform.rotation = Quaternion.Euler(40f, 0f, 0f);
+                child.transform.position = new Vector3(0f, 1.07f - 1.2f, 0.12f);
+                Vector3 face, chest, hips;
+                DiveDirector.Aims(child.transform, out face, out chest, out hips);
+                Assert.Less(lens.WorldToViewportPoint(face).y, -0.08f, "顔は画面の下の縁より外");
+                Assert.Less(lens.WorldToViewportPoint(chest).y, -0.08f, "胸も外");
+                Assert.Less(lens.WorldToViewportPoint(hips).y, -0.08f, "腰も外");
+                Assert.IsTrue(DiveDirector.Held(lens, eye.transform, child.transform, 0.08f, 40f, 12f),
+                    "拾う側と同じ角の内側にいる間は残す");
+
+                // 横を向けば、目を留める角からも画面からも外れるので消す
+                eye.transform.rotation = Quaternion.Euler(40f, 90f, 0f);
+                Assert.IsFalse(DiveDirector.Held(lens, eye.transform, child.transform, 0.08f, 40f, 12f));
+
+                // 画面に映っている人は、中央から 12 度より外れていても残す
+                eye.transform.rotation = Quaternion.identity;
+                child.transform.position = new Vector3(1.2f, 0f, 2f);
+                Assert.IsTrue(DiveDirector.Held(lens, eye.transform, child.transform, 0.08f, 40f, 12f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(eye);
+                Object.DestroyImmediate(child);
+            }
+        }
+
+        [Test]
+        public void TheLurchGoesOutOnceAndComesBackWithoutSwingingPast()
+        {
+            Assert.AreEqual(0f, DiveDirector.Lurched(0f));
+            Assert.AreEqual(1f, DiveDirector.Lurched(DiveDirector.LurchOut), 1e-4f, "0.25 秒で出きる");
+            Assert.AreEqual(0f, DiveDirector.Lurched(DiveDirector.LurchOut + DiveDirector.LurchBack), "0.8 秒で戻りきる");
+            Assert.AreEqual(0f, DiveDirector.Lurched(5f), "その後は揺れない");
+            var was = 0f;
+            for (var t = 0f; t <= DiveDirector.LurchOut; t += 0.01f)
+            {
+                var k = DiveDirector.Lurched(t);
+                Assert.GreaterOrEqual(k, was - 1e-5f, "出る間は増えるだけ");
+                was = k;
+            }
+            was = 1f;
+            for (var t = DiveDirector.LurchOut; t <= DiveDirector.LurchOut + DiveDirector.LurchBack + 0.2f; t += 0.01f)
+            {
+                var k = DiveDirector.Lurched(t);
+                Assert.LessOrEqual(k, was + 1e-5f, "戻る間は減るだけ");
+                Assert.GreaterOrEqual(k, 0f, "行き過ぎて逆へ振れない");
+                was = k;
+            }
+        }
+
+        [Test]
+        public void TheLurchTiltsTheEyesTowardTheWayTheTrainRuns()
+        {
+            var way = Vector3.forward;
+            // 進む向きが目の右にあれば右へ、左にあれば左へ。上下は動かない
+            var right = DiveDirector.LurchTilt(way, Vector3.left, 2.5f);
+            Assert.AreEqual(2.5f, right.y, 1e-4f);
+            Assert.AreEqual(0f, right.x, 1e-4f);
+            var left = DiveDirector.LurchTilt(way, Vector3.right, 2.5f);
+            Assert.AreEqual(-2.5f, left.y, 1e-4f);
+            // 進む向きを向いていれば下へ、背にしていれば上へ
+            Assert.AreEqual(2.5f, DiveDirector.LurchTilt(way, Vector3.forward, 2.5f).x, 1e-4f);
+            Assert.AreEqual(-2.5f, DiveDirector.LurchTilt(way, Vector3.back, 2.5f).x, 1e-4f);
+            // 見上げていても見下ろしていても、揺れの大きさは水平の向きだけで決まる
+            var down = DiveDirector.LurchTilt(way, new Vector3(-1f, -0.6f, 0f), 2.5f);
+            Assert.AreEqual(2.5f, down.y, 1e-4f);
+            Assert.AreEqual(Vector2.zero, DiveDirector.LurchTilt(Vector3.up, Vector3.forward, 2.5f));
+        }
+
+        [Test]
+        public void TheLurchCarriesTheBodyTheSameWay()
+        {
+            // 体が +z を向いていれば前へ、+x を向いていれば（進む向きが体の左にあるので）左へ出る
+            var ahead = DiveDirector.LurchStep(Vector3.forward, Quaternion.identity, 0.075f);
+            Assert.AreEqual(0.075f, ahead.z, 1e-5f);
+            Assert.AreEqual(0f, ahead.x, 1e-5f);
+            var left = DiveDirector.LurchStep(Vector3.forward, Quaternion.Euler(0f, 90f, 0f), 0.075f);
+            Assert.AreEqual(-0.075f, left.x, 1e-5f);
+            Assert.AreEqual(0f, left.z, 1e-5f);
+            Assert.AreEqual(0f, left.y, 1e-5f, "上下へは動かない");
+            Assert.AreEqual(Vector3.zero, DiveDirector.LurchStep(Vector3.up, Quaternion.identity, 0.075f));
+        }
+
+        [Test]
+        public void TheLurchStopsShortOfAWall()
+        {
+            // ほかのテストの物が無い離れた所に、+z を塞ぐ壁を1枚立てる
+            var from = new Vector3(-700f, 300f, 700f);
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
+            {
+                wall.transform.localScale = new Vector3(2f, 2f, 0.1f);
+                // 壁の手前の面が目から 0.25 m 先
+                wall.transform.position = from + new Vector3(0f, 0f, 0.3f);
+                Physics.SyncTransforms();
+                Assert.AreEqual(0.25f - DiveDirector.LurchKeep, DiveDirector.LurchRoom(from, Vector3.forward, 0.075f), 1e-3f, "壁の手前で止まる");
+                Assert.AreEqual(0.075f, DiveDirector.LurchRoom(from, Vector3.back, 0.075f), 1e-5f, "壁の無い向きへは全部出る");
+                wall.transform.position = from + new Vector3(0f, 0f, 0.15f);
+                Physics.SyncTransforms();
+                Assert.AreEqual(0f, DiveDirector.LurchRoom(from, Vector3.forward, 0.075f), 1e-5f, "すぐ前が壁なら出ない");
+                wall.transform.position = from + new Vector3(0f, 0f, 1f);
+                Physics.SyncTransforms();
+                Assert.AreEqual(0.075f, DiveDirector.LurchRoom(from, Vector3.forward, 0.075f), 1e-5f, "遠い壁には止められない");
+            }
+            finally
+            {
+                Object.DestroyImmediate(wall);
+            }
+        }
     }
 }

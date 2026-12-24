@@ -457,6 +457,14 @@ namespace HalfAware.Tests
             Assert.AreEqual(2, chain.Hops, "同じ人へ戻っても人数は増えない");
             CollectionAssert.AreEqual(new[] { DiveIds.Listed[0], 4, DiveIds.Listed[0], 7, 4 }, trail);
 
+            // 場面3のリストで列の一番上でない相手を選んで始めた道筋も、その相手から辿り直す
+            var picked = DiveDirector.Retrace(16, 8, new[] { 5, 9, 5 }, trail);
+            Assert.AreEqual(5, picked.Current);
+            Assert.AreEqual(1, picked.Hops);
+            Assert.IsFalse(picked.Visited(DiveIds.Listed[0]), "列の一番上には潜っていない");
+            CollectionAssert.AreEqual(new[] { 5, 9, 5 }, trail);
+            DiveDirector.Retrace(16, 8, new[] { DiveIds.Listed[0], 4, DiveIds.Listed[0], 7, 4 }, trail);
+
             var memo = new DiveDirector.Memo { path = trail.ToArray(), clock = 31.5f, spoken = 7, talked = 2, cued = new[] { -1f, 12f }, cued2 = new[] { -1f, -1f } };
             var scene = new SceneMemo { parts = new[] { new MemoPart(DiveDirector.MemoryKey, JsonUtility.ToJson(memo)) } };
             var back = JsonUtility.FromJson<DiveDirector.Memo>(ThroughTheStore(scene, 4, "Dive").Part(DiveDirector.MemoryKey));

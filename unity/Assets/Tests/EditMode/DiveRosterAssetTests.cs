@@ -104,6 +104,24 @@ namespace HalfAware.Tests
             Assert.That(held, Is.EqualTo(hands.Count));
         }
 
+        // 主の目が揺れるのは、同じ電車の同じ揺れの「わっ」だけ。よろけるプリヤの記憶（11）は 2.5 度、
+        // 吊り革に掴まっているエミリーの記憶（4）は 1.5 度。ほかの行で揺らすと眩暈に見える
+        [Test]
+        public void OnlyTheJoltOnTheTrainSwaysTheEyes()
+        {
+            var roster = Load();
+            var swayed = 0;
+            for (var i = 0; i < roster.Count; i++)
+                foreach (var s in roster[i].said)
+                {
+                    var jolt = s.line == "プリヤ「わっ」";
+                    var want = jolt && i == 11 ? 2.5f : jolt && i == 4 ? 1.5f : 0f;
+                    Assert.That(s.lurch, Is.EqualTo(want).Within(1e-4f), "記憶 " + i + " の " + s.line);
+                    if (want > 0f) swayed++;
+                }
+            Assert.That(swayed, Is.EqualTo(2));
+        }
+
         // 最初の会話を相手のそばまで歩いてからにするのは、記憶 8（ジョルジョは居間まで入ってから、設計書 7 節）だけ
         [Test]
         public void OnlyGiorgioWalksInBeforeTheFirstTalk()

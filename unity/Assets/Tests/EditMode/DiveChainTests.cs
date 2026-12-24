@@ -15,6 +15,52 @@ namespace HalfAware.Tests
             Assert.AreEqual(0, chain.Hops);
         }
 
+        // 場面3のリストで選んだ相手から始まる。端末が次を選ぶ時は列の上から辿り、もう潜った人を飛ばす
+        [Test]
+        public void SheStartsWithWhomeverShePickedOnTheList()
+        {
+            var listed = new[] { 0, 1, 2, 4, 5, 7 };
+            var chain = new DiveChain(16, listed, 8, new Random(1), 4);
+            Assert.AreEqual(4, chain.Current);
+            Assert.AreEqual(0, chain.Hops, "最初の一人は渡った数に入らない");
+            chain.Next();
+            Assert.AreEqual(0, chain.Current, "端末は列の一番上へ");
+            chain.Next();
+            chain.Next();
+            chain.Next();
+            Assert.AreEqual(5, chain.Current, "選んで始めた 4 番は飛ばす");
+            Assert.AreEqual(0, new DiveChain(16, listed, 8, new Random(1), 16).Current, "一覧に無い番号なら列の一番上");
+            Assert.AreEqual(0, new DiveChain(16, listed, 8, new Random(1), -1).Current);
+        }
+
+        // 0 → 1 → 2 と一方向に見えて、3 は 4 だけが見える。4 からは誰も見えない
+        static int[][] Lane() { return new[] { new[] { 1 }, new[] { 2 }, new int[0], new[] { 4 }, new int[0] }; }
+
+        // 見える人を辿って新しい人へ着けるなら行き止まりではない。もう潜った人の記憶を通った先も数える
+        [Test]
+        public void SheIsNotStrandedWhileSomeoneNewIsStillAhead()
+        {
+            var chain = new DiveChain(5, new[] { 0, 3 }, 3, new Random(1));
+            Assert.IsFalse(chain.Stranded(Lane()), "0 番から 1 番が見える");
+            chain.Hop(1);
+            chain.Hop(0);
+            Assert.IsFalse(chain.Stranded(Lane()), "潜った 1 番を通って 2 番へ着ける");
+        }
+
+        // 見える人を辿っても新しい人がいなくなり、切断もまだ押せない所が行き止まり
+        [Test]
+        public void SheIsStrandedWhenNoOneNewIsAheadAndTheCutIsStillShut()
+        {
+            var chain = new DiveChain(5, new[] { 0, 3 }, 3, new Random(1));
+            chain.Hop(1);
+            chain.Hop(2);
+            Assert.IsFalse(chain.CanCut);
+            Assert.IsTrue(chain.Stranded(Lane()), "2 番からは誰も見えない");
+            chain.Hop(3);
+            Assert.IsTrue(chain.CanCut);
+            Assert.IsFalse(chain.Stranded(Lane()), "切断が押せるなら行き止まりではない");
+        }
+
         [Test]
         public void TheSameHeadTwiceIsStillOneHead()
         {
