@@ -675,7 +675,7 @@ namespace HalfAware.EditorTools
             // 膝のつき方と秒は人ごとに変える
             Kneeler(c, "Business_Female_02", -1.5f, 4.6f, 150f);
             // 歩いて来て、うなじを押さえたまま後ろへ倒れる人。倒れて動かなくなるまで録画のまま流す
-            Burnt(Recorded(c, "Male_Adult_08", "back", V(1.5f, 0f, 6.9f), 200f, 0.6f), 0.35f, 7f);
+            Burnt(Recorded(c, "Male_Adult_08", "back", V(-0.1f, 0f, 7.6f), 200f, 0.6f), 0.35f, 7f);
             Kneeler(c, "Business_Male_07", -3f, 7.4f, 60f, 2.0f);
             Sufferer(c, "Business_Female_01", 0.6f, 7.4f, 190f);
             Lying(c, "Male_Adult_13", -0.75f, 3.4f, 70f, false);
@@ -830,7 +830,7 @@ namespace HalfAware.EditorTools
             var way = new[]
             {
                 new Vector4(0.95f, 0.3f, 3.5f, 12f), new Vector4(1.0f, 0.62f, 3.4f, 16f), new Vector4(-0.32f, split - 0.15f, 4.2f, 14f), new Vector4(0.55f, 1.35f, 3.5f, 14f), new Vector4(-1.9f, 1.6f, 3.4f, 16f),
-                new Vector4(-0.85f, 2.15f, 3.6f, 12f), new Vector4(0.6f, 1.9f, 3.3f, 14f), new Vector4(0.8f, 2.5f, 3.5f, 15f), new Vector4(-0.9f, 2.95f, 3.6f, 12f),
+                new Vector4(-0.85f, 2.15f, 3.6f, 12f), new Vector4(0.6f, 1.9f, 3.3f, 14f), new Vector4(0.8f, 2.5f, 3.5f, 15f), new Vector4(0.35f, 2.9f, 3.6f, 12f),
             };
             for (var i = 0; i < who.Length; i++)
             {
