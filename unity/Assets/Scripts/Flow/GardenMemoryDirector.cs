@@ -148,7 +148,7 @@ namespace HalfAware
         [Tooltip("口の開き。度")]
         [SerializeField] float mouthOpen = 9f;
 
-        [Header("呼ばれる口元へ目を寄せる")]
+        [Header("呼ばれる口元へ画角を狭める")]
         [Tooltip("目が女性へ回る速さの上限。度/秒。75 度を 1.9 秒ほどで回る。1 秒で回ると、どこへ向いたのかを目で追えない")]
         [SerializeField] float turnRate = 75f;
         [Tooltip("口元へ寄っている間の画角。度（縦）。遠い女性の口が動いた事が分かる所まで狭める")]

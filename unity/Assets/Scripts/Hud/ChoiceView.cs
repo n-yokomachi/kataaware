@@ -200,7 +200,7 @@ namespace HalfAware
             public Image[] brackets;
             public TMP_Text label;
 
-            /// <summary>縦に積む札は行の頭を揃えるので、字を左へ寄せて札の中の余白だけ内へ入れる。横に並べる札は真ん中に置く</summary>
+            /// <summary>縦に積む札は行の頭を揃えるので、字を左揃えにして札の中の余白だけ内へ入れる。横に並べる札は真ん中に置く</summary>
             public void Align(bool stacked)
             {
                 label.alignment = stacked ? TextAlignmentOptions.Left : TextAlignmentOptions.Center;
