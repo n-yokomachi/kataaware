@@ -195,6 +195,25 @@ namespace HalfAware.Tests
             Assert.AreEqual(3, DiveHandoff.Hops);
         }
 
+        // 場面3のリストで選んだ最初の相手。場面4の頭で書いたセーブから読み直しても同じ相手から始まる
+        [Test]
+        public void TheFirstTargetIsSavedAndOldSavesStartAtTheTopOfTheList()
+        {
+            DiveHandoff.Clear();
+            DiveHandoff.First = 5;
+            var head = SaveStore.Capture(4, "Dive", null);
+            Assert.AreEqual(5, head.diveFirst);
+            SaveStore.Write(SaveSlot.First, head, At(1));
+            DiveHandoff.Clear();
+            Assert.AreEqual(0, DiveHandoff.First);
+            SaveStore.Restore(SaveStore.Read(SaveSlot.First));
+            Assert.AreEqual(5, DiveHandoff.First);
+
+            SaveStore.Restore(UnityEngine.JsonUtility.FromJson<SaveData>("{\"stage\":4,\"scene\":\"Dive\"}"));
+            Assert.AreEqual(DiveIds.Listed[0], DiveHandoff.First, "選ぶ形になる前のセーブは列の一番上から");
+            DiveHandoff.Clear();
+        }
+
         [Test]
         public void TheLogIsNotSaved()
         {

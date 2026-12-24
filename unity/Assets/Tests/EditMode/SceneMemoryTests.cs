@@ -457,6 +457,14 @@ namespace HalfAware.Tests
             Assert.AreEqual(2, chain.Hops, "同じ人へ戻っても人数は増えない");
             CollectionAssert.AreEqual(new[] { DiveIds.Listed[0], 4, DiveIds.Listed[0], 7, 4 }, trail);
 
+            // 場面3のリストで列の一番上でない相手を選んで始めた道筋も、その相手から辿り直す
+            var picked = DiveDirector.Retrace(16, 8, new[] { 5, 9, 5 }, trail);
+            Assert.AreEqual(5, picked.Current);
+            Assert.AreEqual(1, picked.Hops);
+            Assert.IsFalse(picked.Visited(DiveIds.Listed[0]), "列の一番上には潜っていない");
+            CollectionAssert.AreEqual(new[] { 5, 9, 5 }, trail);
+            DiveDirector.Retrace(16, 8, new[] { DiveIds.Listed[0], 4, DiveIds.Listed[0], 7, 4 }, trail);
+
             var memo = new DiveDirector.Memo { path = trail.ToArray(), clock = 31.5f, spoken = 7, talked = 2, cued = new[] { -1f, 12f }, cued2 = new[] { -1f, -1f } };
             var scene = new SceneMemo { parts = new[] { new MemoPart(DiveDirector.MemoryKey, JsonUtility.ToJson(memo)) } };
             var back = JsonUtility.FromJson<DiveDirector.Memo>(ThroughTheStore(scene, 4, "Dive").Part(DiveDirector.MemoryKey));
@@ -514,6 +522,45 @@ namespace HalfAware.Tests
             // 照合を持たない頃のセーブは空で戻る
             var old = JsonUtility.FromJson<DiveDirector.Memo>("{\"path\":[0,9],\"clock\":3.0,\"spoken\":1,\"talked\":0}");
             Assert.AreEqual(0, old.matched.Length);
+        }
+
+        [Test]
+        public void TheDiveKeepsTheMemoriesLeftHalfMatched()
+        {
+            var memo = new DiveDirector.Memo { path = new[] { 0, 1, 8, 1 }, matched = new[] { 0 }, dropped = new[] { 8, 1 } };
+            var scene = new SceneMemo { parts = new[] { new MemoPart(DiveDirector.MemoryKey, JsonUtility.ToJson(memo)) } };
+            var back = JsonUtility.FromJson<DiveDirector.Memo>(ThroughTheStore(scene, 4, "Dive").Part(DiveDirector.MemoryKey));
+            CollectionAssert.AreEqual(new[] { 8, 1 }, back.dropped, "途中で渡った順のまま戻る");
+
+            // 中断を持たない頃のセーブは空で戻る
+            var old = JsonUtility.FromJson<DiveDirector.Memo>("{\"path\":[0,9],\"matched\":[0]}");
+            Assert.AreEqual(0, old.dropped.Length);
+        }
+
+        // 残した番号を戻す時は、一覧に無い番号と二度目の番号を捨てる。照合を終えた記憶は、途中で渡った記憶に数えない
+        [Test]
+        public void TheDiveDropsNumbersItCannotUseWhenItRecalls()
+        {
+            var matched = new System.Collections.Generic.List<int> { 5 };
+            DiveDirector.Refill(matched, new[] { 0, 9, 16, -1, 9 }, 16);
+            CollectionAssert.AreEqual(new[] { 0, 9 }, matched, "前の中身は消えて、使える番号だけが順のまま入る");
+            var dropped = new System.Collections.Generic.List<int>();
+            DiveDirector.Refill(dropped, new[] { 8, 9, 1 }, 16, matched);
+            CollectionAssert.AreEqual(new[] { 8, 1 }, dropped);
+            DiveDirector.Refill(dropped, null, 16, matched);
+            Assert.AreEqual(0, dropped.Count);
+        }
+
+        // 残した並びは、いまの並びと中身が違う時だけ書き直す。数が同じでも中身が違えば違うと見る
+        [Test]
+        public void TheDiveRewritesTheHalfMatchedListOnlyWhenItChanges()
+        {
+            var now = new System.Collections.Generic.List<int> { 8, 1 };
+            Assert.IsTrue(DiveDirector.Same(new[] { 8, 1 }, now));
+            Assert.IsFalse(DiveDirector.Same(new[] { 8, 4 }, now));
+            Assert.IsFalse(DiveDirector.Same(new[] { 8 }, now));
+            Assert.IsFalse(DiveDirector.Same(null, now));
+            Assert.IsTrue(DiveDirector.Same(new int[0], new System.Collections.Generic.List<int>()));
         }
 
         // ---- 場面 5（小休止） --------------------------------------------------

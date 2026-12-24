@@ -45,6 +45,9 @@ namespace HalfAware
         /// <summary>村の時刻（<see cref="StageMap.Morning"/>・<see cref="StageMap.Evening"/>）。村でなければ空</summary>
         public string hour = string.Empty;
 
+        /// <summary>場面 3 のリストで選んだ、最初に潜る相手（<see cref="DiveHandoff.First"/>）。前のセーブには無いので 0（列の一番上）になる</summary>
+        public int diveFirst;
+
         /// <summary>場面 4 で切断するまでに渡り歩いた人数（<see cref="DiveHandoff.Hops"/>）</summary>
         public int diveHops;
 

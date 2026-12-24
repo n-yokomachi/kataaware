@@ -20,6 +20,10 @@ namespace HalfAware
     /// その途中で次の対象が拾えてしまう。演出の終わりで開けば、開く時刻が演出の終わりと一致する。
     /// SceneFlow.Awake は切ってある対象も数えるので、伏せて始めても必須の数え上げは狂わない
     ///
+    /// **「潜る」では、モニターのリストの行から最初に潜る相手を選ぶ。** はい / いいえ の代わりに、リストの 6 行を縦に並べた問いを出す
+    /// （<see cref="SceneFlow.Offer"/>）。選んだ行の人の記憶から場面 4 が始まる（<see cref="DiveHandoff.First"/>）。
+    /// 初めに選ばれているのは一番上の行。行は文面のリストのページから引く（<see cref="Targets"/>）
+    ///
     /// **リストを送る間は間をおく行でモニターの文字の流れが止まる。** 原作の「個人情報リストのスクロールが止まっているのに気づいて」に当たる。
     /// 次の行へ送ると流れが戻る（<see cref="TerminalScreen.Pace"/>）
     ///
@@ -125,6 +129,7 @@ namespace HalfAware
             Shut(jackItem);
             Shut(monitorItem);
             pauseLine = PauseLine();
+            flow.Offer(ConnectIds.Dive, Targets(script));
             // Web: 潜る音は読み替えの直前に鳴らすので、頭で展開を始めておく
             SoundLoad.Warm(divePlug, diveGlitch);
             flow.Examined += OnExamined;
@@ -248,8 +253,9 @@ namespace HalfAware
                 return;
             }
             if (item.Id != ConnectIds.Dive) return;
-            // 「はい」を選んだところで来る。ここで送りを止めると、
-            // 暗転していく画面が流れたままにならない
+            // 相手を選んだところで来る。選んだ行の人から場面 4 を始める
+            DiveHandoff.First = First(flow.Picked);
+            // ここで送りを止めると、暗転していく画面が流れたままにならない
             scrolling = false;
             if (screen != null) screen.Scroll(false);
             // 潜る音。次の場面を読んでも鳴り残る
@@ -409,6 +415,30 @@ namespace HalfAware
             if (pauseAfterLine < lines.Count) return lines[pauseAfterLine];
             Debug.LogWarning("ConnectDirector: list に " + pauseAfterLine + " 行目が無い", this);
             return null;
+        }
+
+        /// <summary>
+        /// 潜る相手の行。モニターの文のうち、行の数が列（<see cref="DiveIds.Listed"/>）と同じリストのページから引く。
+        /// 文をここへ書き写さないので、行を修正してもここだけ取り残されない。見つからなければ null（問いは はい / いいえ のまま）
+        /// </summary>
+        public static string[] Targets(RoomScript script)
+        {
+            if (script == null) return null;
+            var pages = script.Find(ConnectIds.Monitor).Lines;
+            for (var i = pages.Count - 1; i >= 0; i--)
+            {
+                var page = pages[i];
+                if (string.IsNullOrEmpty(page) || page[0] != ListFormat.Mark) continue;
+                var rows = page.TrimStart(ListFormat.Mark).Split('\n');
+                if (rows.Length == DiveIds.Listed.Length) return rows;
+            }
+            return null;
+        }
+
+        /// <summary>リストの picked 行目（上から 0）の人の、記憶の一覧での番号。行の外（はい / いいえ で答えた時も）なら列の一番上</summary>
+        public static int First(int picked)
+        {
+            return DiveIds.Listed[picked >= 0 && picked < DiveIds.Listed.Length ? picked : 0];
         }
 
         /// <summary>対象を開く。Interactable.Active は isActiveAndEnabled を見ている</summary>

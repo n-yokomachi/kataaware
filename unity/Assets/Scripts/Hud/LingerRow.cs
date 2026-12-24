@@ -81,8 +81,7 @@ namespace HalfAware
                 if (label == null) Drop();
                 return;
             }
-            // コンソールを開いている間はHUDのほかの字と同じく隠す。秒はコンソールがtimeScaleで止めている
-            label.enabled = !ImplantConsole.IsOpen;
+            // コンソールを開いている間は行の後ろの影（RowShade）が行を伏せる。秒はコンソールがtimeScaleで止めている
             clock += Time.deltaTime;
             if (clock >= drain.Total)
             {
@@ -130,7 +129,6 @@ namespace HalfAware
             gone = 0;
             label.text = drain.Text(0);
             RowShade.Under(label);
-            label.enabled = !ImplantConsole.IsOpen;
         }
 
         /// <summary>行を消して受け取った値も捨てる</summary>

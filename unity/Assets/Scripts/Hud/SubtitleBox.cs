@@ -11,6 +11,12 @@ namespace HalfAware
         /// <summary>何も入っていなくてもこの行数ぶんの高さを取る</summary>
         public const int BaseRows = 2;
 
+        /// <summary>
+        /// 記憶の中の窓が取るいちばん少ない行数。1行の台詞では窓を1行の高さにする。
+        /// 記憶の中では窓の後ろで人が話していて、2行ぶんの窓は1行の台詞でも顔や手元を隠す
+        /// </summary>
+        public const int MemoryRows = 1;
+
         /// <summary>これを超えたら字を小さくする</summary>
         public const int ShrinkOver = 4;
 
@@ -81,10 +87,10 @@ namespace HalfAware
             return n;
         }
 
-        /// <summary>ウインドウが取る行数。既定を下回らず、上限も超えない</summary>
-        public static int Rows(string text)
+        /// <summary>ウインドウが取る行数。least（渡さなければ既定の <see cref="BaseRows"/>）を下回らず、上限も超えない</summary>
+        public static int Rows(string text, int least = BaseRows)
         {
-            return Mathf.Clamp(LineCount(text), BaseRows, MaxRows);
+            return Mathf.Clamp(LineCount(text), Mathf.Max(1, least), MaxRows);
         }
 
         /// <summary>字の大きさの倍率。行数が増えるほど小さくする</summary>

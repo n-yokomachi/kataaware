@@ -170,15 +170,17 @@ namespace HalfAware
         [Tooltip("家が見えると読む区切りの位置。m。x が手前で y が奥。農家の乗った区切りの頭の z がこの間にあれば、停めると村へ着く")]
         [SerializeField] Vector2 villageSpan = new Vector2(-30f, 55f);
         [Tooltip("村の入口の前で停める案内を出す距離。m。x が手前で y が奥。入口の区切りの頭がこの間にあれば、停めると村へ着く。" +
-            "頭が25 mから75 mにある時に停めると塔と家と村の名の札が前の窓に収まる")]
-        [SerializeField] Vector2 landmarkSpan = new Vector2(10f, 75f);
-        [Tooltip("独白を送り切った所から村の入口までの距離の下限。m。霧は1 mごとに0.0058の濃さで掛かるので、320 m先の物は16%しか見えない。" +
-            "これより近くに置くと、置いた時に入口が急に現れたように見える")]
-        [SerializeField] float landmarkAhead = 320f;
-        [Tooltip("最後の曲がりの終わりから村の入口までの真っ直ぐな道の長さの下限。m。停める案内の距離（landmarkSpan の奥の端）より長くすると、案内は曲がりを抜けてから出る")]
-        [SerializeField] float landmarkStraight = 80f;
-        [Tooltip("村の入口の前まで来ても走っていた時に車が自分で停まる所。入口の区切りの頭までの距離。m")]
-        [SerializeField] float landmarkStop = 30f;
+            "奥の端の145 m先では塔と家並みが靄の中に見えている。上限の速さで踏んだまま走っても、車が自分で停まり始めるまで案内を5秒より長く読める")]
+        [SerializeField] Vector2 landmarkSpan = new Vector2(10f, 145f);
+        [Tooltip("独白を送り切った所から村の入口までの距離の下限。m。霧は1 mごとに0.0058の濃さで掛かるので、290 m先の物は19%しか見えない。" +
+            "これより近くに置くと、置いた時に入口が急に現れたように見える。遠くに置くと、独白の後に木だけの道が長く続く")]
+        [SerializeField] float landmarkAhead = 290f;
+        [Tooltip("最後の曲がりの終わりから村の入口までの真っ直ぐな道の長さの下限。m。車が自分で停まり始める所（上限の速さで入口の73 m手前）より長くする。" +
+            "停める案内は曲がりの終わりの45 m手前から出る事がある")]
+        [SerializeField] float landmarkStraight = 100f;
+        [Tooltip("村の入口の前まで来ても走っていた時に車が自分で停まる所。入口の区切りの頭までの距離。m。" +
+            "55 m手前で停まると塔と家が前の窓に収まる。30 m手前では塔の先が天井とルームミラーに隠れる")]
+        [SerializeField] float landmarkStop = 55f;
         [Tooltip("車が自分で停まる時のブレーキの強さ。踏みきった時を1とする")]
         [SerializeField, Range(0.2f, 1f)] float landmarkBrake = 0.8f;
 

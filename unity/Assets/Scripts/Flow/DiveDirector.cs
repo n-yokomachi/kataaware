@@ -133,6 +133,19 @@ namespace HalfAware
         [Header("眩暈")]
         [Tooltip("`切断` が押せるようになってから、さらに cutAfter 人渡ったときの眩暈の濃さ")]
         [SerializeField] float dazeMax = 0.8f;
+        [Tooltip("会話の間、眩暈のぼかしと二重像を薄める円の半径。話している相手の顔の真ん中からの m。横と縦")]
+        [SerializeField] Vector2 clearRadius = new Vector2(0.34f, 0.46f);
+        [Tooltip("円の内で薄める割合。1 で素のまま")]
+        [SerializeField, Range(0f, 1f)] float clearMost = 0.9f;
+        [Tooltip("会話の頭で薄め終えるまでの秒と、会話の後で戻し終えるまでの秒")]
+        [SerializeField] float clearIn = 0.4f;
+        [SerializeField] float clearOut = 0.5f;
+        [Tooltip("円が別の人の顔へ移る秒")]
+        [SerializeField] float clearShift = 0.3f;
+        [Tooltip("会話の間の目の疲れ（HostBody.Strain）の上限。0.6 なら借りた目のぼけは 10 m より先から始まる")]
+        [SerializeField, Range(0f, 1f)] float talkStrain = 0.6f;
+        [Tooltip("疲れが出きった時に角の白い膜を濃くする割合")]
+        [SerializeField] float wearHaze = 1.2f;
 
         [Header("切り替え")]
         [Tooltip("場面の頭で黒から明ける秒数")]
@@ -234,6 +247,23 @@ namespace HalfAware
         int playing = -1;
         /// <summary>いま出している行を話している人。見える人でなければ null</summary>
         PersonMotion talker;
+        /// <summary>話している人の顔を追うための物と、そこからのずれ（<see cref="FaceAnchor"/>）</summary>
+        Transform talkerFace;
+        Vector3 talkerOffset;
+        /// <summary>目を向けている先を追うための物と、そこからのずれ</summary>
+        Transform attendAim;
+        Vector3 attendOffset;
+        /// <summary>眩暈を薄める円の濃さ。0 で円なし、1 で <see cref="clearMost"/> まで薄めている</summary>
+        float clearing;
+        /// <summary>円を合わせている物と、円の真ん中と半径（画面の割合）</summary>
+        Transform clearOn;
+        Vector2 clearAt = new Vector2(0.5f, 0.5f);
+        Vector2 clearSize;
+        /// <summary>円が別の顔へ移り始めた所と、移り終えるまでの残り（1 から 0）</summary>
+        Vector2 shiftFrom;
+        float shifting;
+        /// <summary>渡る瞬間に角の白い膜を濃くしている割合。<see cref="Hop"/> が動かす</summary>
+        float hopBoost;
         /// <summary>いまの記憶で板が出る人の名前。entry.seen と同じ並び</summary>
         string[] seenNames = new string[0];
         /// <summary>記憶ごとの、名が分かった人（<see cref="DivePeople.Has"/>）。一覧の番号の並び。同じ記憶へ戻っても残る</summary>
@@ -242,6 +272,12 @@ namespace HalfAware
         readonly System.Collections.Generic.List<int> matched = new System.Collections.Generic.List<int>();
         /// <summary>いまの記憶の照合の時計。結果が出た後の環境音の引きも持つ</summary>
         readonly DiveMatch match = new DiveMatch();
+        /// <summary>照合の途中で別の人へ渡った記憶。一覧の番号を渡った順に持つ。戻ると利用者の行に <see cref="DivePeople.Broken"/> が残っていて、照合を終えると外れる</summary>
+        readonly System.Collections.Generic.List<int> dropped = new System.Collections.Generic.List<int>();
+        /// <summary>照合の途中で渡る時に、利用者の行の <see cref="DivePeople.Broken"/> を見せておく残りの秒。見せていなければ負</summary>
+        float breaking = -1f;
+        /// <summary><see cref="breaking"/> の後で渡る先。一覧の番号</summary>
+        int breakTo = -1;
 
         /// <summary>いま潜っている人。一覧での番号。動作確認から読む</summary>
         public int Current { get { return chain != null ? chain.Current : -1; } }
@@ -300,7 +336,7 @@ namespace HalfAware
             if (!resumed)
             {
                 Ready();
-                chain = new DiveChain(roster.Count, DiveIds.Listed, cutAfter, new System.Random());
+                chain = new DiveChain(roster.Count, DiveIds.Listed, cutAfter, new System.Random(), DiveHandoff.First);
                 path.Clear();
                 path.Add(chain.Current);
                 Shut();
@@ -334,6 +370,7 @@ namespace HalfAware
         void OnDisable()
         {
             if (body != null) body.Clear();
+            if (daze != null) daze.Unfocus();
             if (player == null) return;
             Unattend();
             player.CanLook = true;
@@ -378,6 +415,14 @@ namespace HalfAware
             Track();
             Voice();
             Lull(dt);
+            Clarify(dt);
+            // 照合の途中で渡る所。利用者の行の「中断」を見せ終えてから渡る。その間の E は受けない
+            if (breaking >= 0f)
+            {
+                breaking -= dt;
+                if (breaking < 0f) Leave(breakTo);
+                return;
+            }
             // 記憶の頭の、名を呼ぶ声。目を声の主へ回し、E で送る
             if (leading)
             {
@@ -385,7 +430,13 @@ namespace HalfAware
                 if (press) Answer();
                 return;
             }
-            if (Talking) { Converse(skim.Tick(dt, press, skimGuard)); return; }
+            if (Talking)
+            {
+                // もう読んだ行が流れている間は読む物が無いので、照合を進める
+                if (skim.Left > 0f) Collate(dt);
+                Converse(skim.Tick(dt, press, skimGuard));
+                return;
+            }
             Call();
             Watch(dt);
             Collate(dt);
@@ -468,6 +519,7 @@ namespace HalfAware
             seenNames = DivePeople.Names(entry.seen);
             if (known.Length != roster.Count) known = new int[roster.Count];
             match.Reset(matched.Contains(i));
+            breaking = -1f;
             Roll();
             hushed = false;
             pending = false;
@@ -475,7 +527,8 @@ namespace HalfAware
             caller = null;
             glanced = null;
             Unattend();
-            if (panel != null) { panel.Hide(); panel.Avoid(take.People); }
+            // 板は人を避けて置くので、奥の人の板が手前の人の頭の横に出る事がある。板と相手を線でつないで誰の板かを見せる
+            if (panel != null) { panel.Hide(); panel.Avoid(take.People); panel.Tether(); }
             if (hud != null) { hud.SetSubtitle(null); hud.SetPrompt(null); }
             // 首は溜めた向きを体へ渡して正面へ戻す。前の記憶で振り向いたままだと、
             // 次の記憶が始まった瞬間に壁を見ていることになる
@@ -650,10 +703,21 @@ namespace HalfAware
             {
                 // 頭で一気に濃くして、残りで戻す
                 var k = 1f - Mathf.Clamp01(t / hopHazeSeconds);
-                hud.HazeBoost(hopHaze * k);
+                hopBoost = hopHaze * k;
+                Veiling();
                 yield return null;
             }
-            hud.HazeBoost(0f);
+            hopBoost = 0f;
+            Veiling();
+        }
+
+        /// <summary>
+        /// 角の白い膜の濃さを入れる。渡る瞬間の分（<see cref="hopBoost"/>）と、渡り歩いた疲れの分（<see cref="wearHaze"/>）を合わせる。
+        /// 疲れの分は <see cref="DiveChain.Past"/> で上がるので、`切断` が押せるようになるまでは出ない
+        /// </summary>
+        void Veiling()
+        {
+            if (hud != null) hud.HazeBoost(hopBoost + (chain != null ? chain.Past * wearHaze : 0f));
         }
 
         /// <summary>`切断` が押せるかで決まる、記憶の曲</summary>
@@ -764,6 +828,8 @@ namespace HalfAware
             // 群れの真ん中を追う点は、顔ではなくその点そのものへ向ける
             var offset = Vector3.zero;
             var aim = who == flockPoint ? who : FaceAnchor(who, out offset);
+            attendAim = aim;
+            attendOffset = offset;
             // 大きく回る時は秒が延びる。1秒のままだと途中の絵が目で追えない
             return player.Follow(aim, offset, seconds, turnRate);
         }
@@ -1020,8 +1086,6 @@ namespace HalfAware
         {
             leading = false;
             if (DiveEntry.AllDone(talks, done)) return;
-            // 照合の途中で話し始めたら照合を止める。会話が閉じた後に頭から照合し直す
-            if (match.Running) { match.Reset(); Roll(); }
             Hush();
             Drop();
             line = 0;
@@ -1074,7 +1138,12 @@ namespace HalfAware
             var who = i < 0 ? Partner(done) : take.Person(entry.seen[i].name);
             var motion = who != null && who.gameObject.activeInHierarchy ? who.GetComponent<PersonMotion>() : null;
             if (motion == null) return;
-            if (i >= 0) { talker = motion; motion.Speak(seconds); }
+            if (i >= 0)
+            {
+                talker = motion;
+                talkerFace = FaceAnchor(who, out talkerOffset);
+                motion.Speak(seconds);
+            }
             else if (unchecked((uint)at * 2654435761u) >> 31 == 0u) motion.Nod(seconds * 0.6f, 1);
         }
 
@@ -1122,8 +1191,21 @@ namespace HalfAware
         void Roll()
         {
             if (caption == null) return;
-            caption.text = DivePeople.Caption(entry.row, seenNames, known[playing], Dived(), match.At, match.Told);
+            caption.text = DivePeople.Caption(entry.row, seenNames, known[playing], Dived(), match.At, Result());
             Point();
+        }
+
+        /// <summary>
+        /// 利用者の行の後ろに付ける字。照合を終えた記憶では何回目に終えた照合かと結果（<see cref="DivePeople.Verdict"/>）。
+        /// 照合の途中で渡る所と、途中で渡った記憶へ戻って照合が名へ進むまでは <see cref="DivePeople.Broken"/>。それ以外は付けない
+        /// </summary>
+        string Result()
+        {
+            if (match.Told) return DivePeople.Verdict(matched.IndexOf(playing) + 1);
+            // 渡る瞬間は白くして目に入るようにする
+            if (breaking >= 0f) return DivePeople.Lit + DivePeople.Broken + DivePeople.Unlit;
+            if (dropped.Contains(playing) && match.At < 0) return DivePeople.Broken;
+            return null;
         }
 
         /// <summary>いまの記憶で板が出る人の中でもう頭を借りた人（<see cref="DivePeople.Has"/>）</summary>
@@ -1144,15 +1226,18 @@ namespace HalfAware
             if (!Application.isPlaying) return;
             var cursor = TextCursor.On(caption);
             if (cursor == null) return;
-            if (match.Told || seenNames.Length == 0) cursor.Hide();
+            if (match.Told || breaking >= 0f || seenNames.Length == 0) cursor.Hide();
             else cursor.AfterLast(RowDrain.Open);
         }
 
         /// <summary>
         /// この記憶にいる人の全員の名が右上の並びに入ると端末が名を頭から順に利用者と照合する（<see cref="DiveMatch"/>）。
-        /// 結果が出ると利用者の行のカーソルが消えて環境音が少し引く。コンソールのログには何回目の照合かが残る。
-        /// 会話の間は進めない。照合の途中で話し始めると止まって会話の後に頭から照合し直す（<see cref="Begin"/>）。
-        /// 名が揃う前に別の人へ潜った記憶は照合しないままになる。照合を終えた記憶では何もしない
+        /// 結果が出ると利用者の行のカーソルが消えて、何回目に終えた照合かと結果が付き、環境音が少し引く。コンソールのログにも同じ回数が残る。
+        /// 初めて読む行を出している間は進めない。照合の途中で話し始めると白くなった名のまま止まり、その行を送ると続きから進む。
+        /// もう読んだ行が流れている間は進める。同じ朝を別の人から見る記憶では、聞いた会話が流れる間に照合が済む。
+        /// 最初の照合だけは、その記憶の会話を全部終えるまで始めない。会話の字幕を読んでいる間に右上で済んでしまうと見逃す。
+        /// 照合を終えるたびに次の照合は速くなる（<see cref="DiveMatch.Pace"/>）。同じ見せ方が続くので短く済ませる。
+        /// 名が揃う前に別の人へ潜った記憶は照合しないままになる。照合の途中で潜ると中断になる（<see cref="Break"/>）。照合を終えた記憶では何もしない
         /// </summary>
         void Collate(float dt)
         {
@@ -1160,16 +1245,56 @@ namespace HalfAware
             if (!match.Running)
             {
                 if (!DivePeople.All(seenNames.Length, known[playing] | Dived())) return;
+                if (matched.Count == 0 && !DiveEntry.AllDone(talks, done)) return;
                 match.Begin(seenNames.Length);
             }
             var before = match.At;
-            if (match.Tick(dt))
+            if (match.Tick(dt * DiveMatch.Pace(matched.Count)))
             {
                 matched.Add(playing);
+                dropped.Remove(playing);
                 ConsoleLog.Reported(DivePeople.Matching, DivePeople.Report(matched.Count, seenNames));
+                // 出ている板の「未照合」の数も、いま照合した人の分だけ減る
+                if (panel != null && shown != null && Divable(shown)) panel.Note(Waiting(Target(shown)));
             }
             else if (match.At == before) return;
             Roll();
+        }
+
+        /// <summary>照合の途中で渡る時に、利用者の行の <see cref="DivePeople.Broken"/> を見せておく秒</summary>
+        public const float BreakBeat = 0.5f;
+
+        /// <summary>
+        /// 照合の途中で別の人へ潜った。利用者の行に <see cref="DivePeople.Broken"/> を付けて <see cref="BreakBeat"/> 秒だけ見せてから to へ渡る。
+        /// コンソールのログにも、照合していた名と中断を残す。終えた照合ではないので回数は数えない。
+        /// 急いで渡り続けると照合が済まないままになる。それを渡る瞬間に分かるようにする。
+        /// 名が揃ってから最初の名が白くなるまでの間（<see cref="DiveMatch.Settle"/>）に渡った時も中断にする。端末はもう照合を始めている
+        /// </summary>
+        void Break(int to)
+        {
+            Abandon();
+            breaking = BreakBeat;
+            breakTo = to;
+            Drop();
+            Roll();
+        }
+
+        /// <summary>いまの照合が途中なら、中断としてログに残して覚える。途中でなければ何もしない</summary>
+        void Abandon()
+        {
+            if (!match.Running) return;
+            if (!dropped.Contains(playing)) dropped.Add(playing);
+            ConsoleLog.Reported(DivePeople.Matching, DivePeople.Dropped(seenNames));
+        }
+
+        /// <summary>
+        /// 一覧の target 番の人の板に出す「未照合　N人」。その人の記憶にいる人のうち、まだ照合していない人の数。
+        /// 0人なら空で、板は行ごと出さない。潜る相手を選ぶ手がかりになる
+        /// </summary>
+        string Waiting(int target)
+        {
+            if (roster == null || target < 0 || target >= roster.Count) return "";
+            return DivePeople.Waiting(DivePeople.Pending(DivePeople.Names(roster[target].seen), Collated()));
         }
 
         /// <summary>照合の結果が出た後の環境音。少し引いてからゆっくり戻す（<see cref="DiveMatch.Gain"/>）。会話の間もコンソールを開いている間も進める</summary>
@@ -1197,6 +1322,9 @@ namespace HalfAware
         /// 目を移した時は、向き終えるまでの秒を返す。移さなければ0。
         ///
         /// **行き先が人なら、その顔へ向けて追う。** 「おや。誰か上がってくるぞ」では、話している老人から階段の口の娘へ目を移す（記憶 1）
+        ///
+        /// **「うわっ！　全部こっち来た」では空から足元へ降りてくる群れを追う**（記憶 10）。相手の顔を見たままだと、寄ってくる鳩が画に入らない。
+        /// 行が出た瞬間は群れがまだ空の向こうで見えないので、追う点を今見ている先に置いて待つ。足元の群れは <see cref="FlockSteepest"/> 度より深くは見下ろさない
         /// </summary>
         float Glance(string what)
         {
@@ -1222,8 +1350,39 @@ namespace HalfAware
                 go.hideFlags = HideFlags.HideAndDontSave;
                 flockPoint = go.transform;
             }
+            // 鳩が1羽も見えていなければ、見え始めるまで今見ている先を追う。前の記憶で追った所へ目が飛ばない
+            var eye = player.Eye;
+            if (eye != null) flockPoint.position = eye.position + eye.forward * FlockAhead;
             Track();
             return Attend(flockPoint, PlayerController.FaceSeconds);
+        }
+
+        /// <summary>群れが見えるまで追う点を置く、目の前の距離。m</summary>
+        const float FlockAhead = 3f;
+
+        /// <summary>群れを見下ろす角のいちばん深い所。度。足元の輪の真ん中を真下に近い角で見ると、輪の手前の鳩と降りてくる鳩が画から出る</summary>
+        public const float FlockSteepest = 50f;
+
+        /// <summary>
+        /// 目 eye から点 point を見下ろす角が steepest 度より深ければ、点を目から水平に遠ざけてその角で見える所へ動かす。高さは変えない。
+        /// 点が目の真下にあって向きが決まらない時は ahead の向きへ動かす。見上げる点と浅く見下ろす点はそのまま返す
+        /// </summary>
+        public static Vector3 Shallow(Vector3 eye, Vector3 point, Vector3 ahead, float steepest)
+        {
+            var drop = eye.y - point.y;
+            if (drop <= 0f) return point;
+            var least = drop / Mathf.Tan(Mathf.Clamp(steepest, 1f, 89f) * Mathf.Deg2Rad);
+            var flat = new Vector3(point.x - eye.x, 0f, point.z - eye.z);
+            var reach = flat.magnitude;
+            if (reach >= least) return point;
+            if (reach < 1e-3f)
+            {
+                flat = new Vector3(ahead.x, 0f, ahead.z);
+                reach = flat.magnitude;
+                if (reach < 1e-4f) return point;
+            }
+            flat *= least / reach;
+            return new Vector3(eye.x + flat.x, point.y, eye.z + flat.z);
         }
 
         /// <summary>
@@ -1244,7 +1403,9 @@ namespace HalfAware
             }
             if (flock.Length == 0)
                 foreach (Transform child in glanced) { sum += child.position; n++; }
-            if (n > 0) flockPoint.position = sum / n;
+            if (n == 0) return;
+            var eye = player.Eye;
+            flockPoint.position = eye != null ? Shallow(eye.position, sum / n, eye.forward, FlockSteepest) : sum / n;
         }
 
         void OnDestroy()
@@ -1327,7 +1488,7 @@ namespace HalfAware
                 lastStep = 0;
                 Know(Index(shown));
                 // 板は潜ってよい人にだけ出す。次の会話の相手には、画面の下の `話す` の案内だけ
-                if (Divable(shown)) panel.Show(shown, entry.row, Row(Target(shown)));
+                if (Divable(shown)) panel.Show(shown, entry.row, Row(Target(shown)), Waiting(Target(shown)));
                 else panel.Hide();
             }
             if (shown == null) return;
@@ -1381,8 +1542,71 @@ namespace HalfAware
         /// </summary>
         void Wear()
         {
-            if (body != null) body.Strain = chain.Past;
+            Strain();
             if (hud != null) hud.SetHaze(1f);
+            Veiling();
+        }
+
+        /// <summary>いまの目の疲れ（<see cref="Strained"/>）を体へ渡す</summary>
+        void Strain()
+        {
+            if (body != null) body.Strain = Strained(chain.Past, clearing, talkStrain);
+        }
+
+        /// <summary>
+        /// 体へ渡す目の疲れ。渡り歩いた分 past を、会話の間（clearing が 1）は ceiling までに抑える。
+        /// 疲れが出きると（1）年寄りの目は 1.6 m 先からぼけ始めて、向かい合って話す相手の顔が溶ける
+        /// </summary>
+        public static float Strained(float past, float clearing, float ceiling)
+        {
+            return Mathf.Min(past, Mathf.Lerp(1f, ceiling, Mathf.Clamp01(clearing)));
+        }
+
+        /// <summary>
+        /// 会話の間、話している相手の顔のまわりだけ眩暈のぼかしと二重像を薄めて、目の疲れのぼやけを相手の顔より遠くへ下げる。
+        ///
+        /// 眩暈が深い所では、画面の全体に掛かるぼかしと二重像で相手の口も表情も読めなくなる。疲れは円の外のぼかしと二重像、
+        /// 画面の漂い、角の白い膜（<see cref="Veiling"/>）で見せる。円は、行を話している人が画面の内にいればその顔に、
+        /// いなければ目を向けている先に合わせる。記憶の頭で声の主へ目を向けている間も同じに合わせる。
+        /// 話し手が替わった時は <see cref="clearShift"/> 秒で円を次の顔へ移す
+        /// </summary>
+        void Clarify(float dt)
+        {
+            if (daze == null || lens == null) return;
+            Vector3 view;
+            var on = Focal(out view);
+            var was = clearing;
+            clearing = Mathf.MoveTowards(clearing, on != null ? 1f : 0f, dt / Mathf.Max(1e-3f, on != null ? clearIn : clearOut));
+            if (on != null)
+            {
+                var at = new Vector2(view.x, view.y);
+                if (was <= 0f) shifting = 0f;
+                else if (on != clearOn) { shiftFrom = clearAt; shifting = 1f; }
+                clearOn = on;
+                shifting = Mathf.MoveTowards(shifting, 0f, dt / Mathf.Max(1e-3f, clearShift));
+                clearAt = Vector2.Lerp(at, shiftFrom, Mathf.SmoothStep(0f, 1f, shifting));
+                clearSize = clearRadius * Mathf.Min(1f, DazeVolume.Apparent(1f, view.z, lens.fieldOfView));
+            }
+            daze.Focus(clearAt, clearSize, lens.aspect, clearing * clearMost);
+            if (!Mathf.Approximately(was, clearing)) Strain();
+        }
+
+        /// <summary>
+        /// 円を合わせる物と、その画面の上の所（xy は画面の割合、z は目からの奥行き）。会話と、記憶の頭で声の主へ目を向けている間だけ返す。
+        /// 目の後ろにある時と、その間でない時は null
+        /// </summary>
+        Transform Focal(out Vector3 view)
+        {
+            view = default(Vector3);
+            if (!Talking && !leading) return null;
+            if (talker != null && talkerFace != null)
+            {
+                view = lens.WorldToViewportPoint(talkerFace.position + talkerOffset);
+                if (view.z > 0f && view.x >= 0f && view.x <= 1f && view.y >= 0f && view.y <= 1f) return talkerFace;
+            }
+            if (attending == null || attendAim == null) return null;
+            view = lens.WorldToViewportPoint(attendAim.position + attendOffset);
+            return view.z > 0f ? attendAim : null;
         }
 
         /// <summary>板と、画面の下の案内をまとめて下げる</summary>
@@ -1769,6 +1993,13 @@ namespace HalfAware
             if (panel.Index == 1 && chain.CanCut) { Cut(); return; }
             var target = Target(shown);
             if (target < 0) return;
+            if (match.Running) Break(target);
+            else Leave(target);
+        }
+
+        /// <summary>一覧の target 番の人へ渡って、その記憶を頭から流す</summary>
+        void Leave(int target)
+        {
             chain.Hop(target);
             path.Add(chain.Current);
             StartCoroutine(Hop());
@@ -1796,6 +2027,7 @@ namespace HalfAware
         {
             if (cutting) return;
             cutting = true;
+            Abandon();
             DiveHandoff.Hops = chain.Hops;
             DiveHandoff.FromDive = true;
             DiveHandoff.KeepMatches(matched.Count, Collated());
@@ -1883,6 +2115,8 @@ namespace HalfAware
             public int[] known = new int[0];
             /// <summary>照合を終えた記憶（<see cref="matched"/>）。一覧の番号を終えた順に持つ</summary>
             public int[] matched = new int[0];
+            /// <summary>照合の途中で別の人へ渡った記憶（<see cref="dropped"/>）。一覧の番号を渡った順に持つ</summary>
+            public int[] dropped = new int[0];
         }
 
         /// <summary>movers の並びの名前。記憶の下の道筋（<see cref="Names"/>）</summary>
@@ -1946,13 +2180,13 @@ namespace HalfAware
         public System.Collections.Generic.IReadOnlyList<int> Path { get { return path; } }
 
         /// <summary>
-        /// 道筋 trail を頭から辿り直した渡り歩き。先頭は最初の一人（列の一番上なので読まない）、二つ目から板で渡った先。
+        /// 道筋 trail を頭から辿り直した渡り歩き。先頭は最初の一人（場面 3 のリストで選んだ相手）、二つ目から板で渡った先。
         /// 同じ人へ戻っても人数は増えないので、`切断` の大きさも目の疲れも、渡った時と同じになる。
         /// into があれば、辿り直した順をそこへ書く
         /// </summary>
         public static DiveChain Retrace(int count, int threshold, int[] trail, System.Collections.Generic.List<int> into)
         {
-            var c = new DiveChain(count, DiveIds.Listed, threshold, new System.Random());
+            var c = new DiveChain(count, DiveIds.Listed, threshold, new System.Random(), trail != null && trail.Length > 0 ? trail[0] : -1);
             if (into != null)
             {
                 into.Clear();
@@ -2009,6 +2243,28 @@ namespace HalfAware
             System.Array.Copy(known, into.known, known.Length);
             // 照合を終えた記憶は増えるだけなので数が同じなら中身も同じ
             if (into.matched == null || into.matched.Length != matched.Count) into.matched = matched.ToArray();
+            // 途中で渡った記憶は照合を終えると外れるので、中身を比べる
+            if (!Same(into.dropped, dropped)) into.dropped = dropped.ToArray();
+        }
+
+        /// <summary>残した並び kept が now と同じ中身か</summary>
+        public static bool Same(int[] kept, System.Collections.Generic.List<int> now)
+        {
+            if (kept == null || kept.Length != now.Count) return false;
+            for (var i = 0; i < kept.Length; i++)
+                if (kept[i] != now[i]) return false;
+            return true;
+        }
+
+        /// <summary>
+        /// 残した番号の並び from を into へ戻す。0〜count-1 に無い番号、二度目の番号、without にある番号は捨てる
+        /// </summary>
+        public static void Refill(System.Collections.Generic.List<int> into, int[] from, int count, System.Collections.Generic.List<int> without = null)
+        {
+            into.Clear();
+            if (from == null) return;
+            foreach (var n in from)
+                if (n >= 0 && n < count && !into.Contains(n) && (without == null || !without.Contains(n))) into.Add(n);
         }
 
         /// <summary>
@@ -2055,10 +2311,9 @@ namespace HalfAware
             heard.Restore(m.heard);
             known = new int[roster.Count];
             if (m.known != null) System.Array.Copy(m.known, known, Mathf.Min(m.known.Length, known.Length));
-            matched.Clear();
-            if (m.matched != null)
-                foreach (var memory in m.matched)
-                    if (memory >= 0 && memory < roster.Count && !matched.Contains(memory)) matched.Add(memory);
+            Refill(matched, m.matched, roster.Count);
+            // 照合を終えた記憶は、途中で渡った記憶に数えない
+            Refill(dropped, m.dropped, roster.Count, matched);
             Shut();
             turnDelay = 0f;
             Play(chain.Current, false);

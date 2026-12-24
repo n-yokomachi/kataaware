@@ -62,7 +62,8 @@ namespace HalfAware.Tests
             Assert.That(roster[0].approach, Is.False);
         }
 
-        // 目を相手でなくほかへ向ける行。「見て！　鳩がいっせいに飛んだ」は鳩の群れ（Doves、記憶 2・3）、
+        // 目を相手でなくほかへ向ける行。「見て！　鳩がいっせいに飛んだ」は飛び立つ鳩の群れ（Doves、記憶 2・3）、
+        // 「うわっ！　全部こっち来た」は足元へ降りてくる同じ群れ（記憶 10）、
         // 「おや。誰か上がってくるぞ」は階段を駆け上がってくる娘（記憶 1）。娘の行は、着くまで流さずに残す。
         // 白い石を渡す行は手の石へ、手をつないでいる行はつないだ手へ向ける
         [Test]
@@ -80,21 +81,25 @@ namespace HalfAware.Tests
             var held = 0;
             var roster = Load();
             var found = 0;
+            var fed = 0;
             var ran = 0;
             for (var i = 0; i < roster.Count; i++)
                 foreach (var s in roster[i].said)
                 {
-                    var doves = s.line == "ソフィア「見て！　鳩がいっせいに飛んだ」";
+                    var flies = s.line == "ソフィア「見て！　鳩がいっせいに飛んだ」";
+                    var lands = s.line == "ルーカス「うわっ！　全部こっち来た」";
                     var runs = i == 1 && s.line == "ジョルジョ「おや。誰か上がってくるぞ」";
                     string hand;
                     if (!hands.TryGetValue(i + s.line, out hand)) hand = "";
                     else held++;
-                    Assert.That(s.look ?? "", Is.EqualTo(doves ? "Doves" : runs ? "Daughter" : hand), "記憶 " + i + " の " + s.line);
+                    Assert.That(s.look ?? "", Is.EqualTo(flies || lands ? "Doves" : runs ? "Daughter" : hand), "記憶 " + i + " の " + s.line);
                     Assert.That(s.hold, Is.EqualTo(runs ? 3.9f : 0f).Within(1e-4f), "記憶 " + i + " の " + s.line);
                     if (runs) ran++;
-                    if (doves) { found++; Assert.That(i == 2 || i == 3, Is.True); }
+                    if (flies) { found++; Assert.That(i == 2 || i == 3, Is.True); }
+                    if (lands) { fed++; Assert.That(i, Is.EqualTo(10)); }
                 }
             Assert.That(found, Is.EqualTo(2));
+            Assert.That(fed, Is.EqualTo(1));
             Assert.That(ran, Is.EqualTo(1));
             Assert.That(held, Is.EqualTo(hands.Count));
         }

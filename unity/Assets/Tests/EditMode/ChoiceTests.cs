@@ -57,6 +57,23 @@ namespace HalfAware.Tests
             Assert.IsFalse(c.Accepted);
         }
 
+        // 場面3で潜る相手をリストから選ぶ問い。どの行も先へ進める答えで、断る行は無い
+        [Test]
+        public void StackedRowsStartAtTheTopAndAnyRowGoesAhead()
+        {
+            var c = Choice.Rows("潜る", new[] { "一行目", "二行目", "三行目" });
+            Assert.IsTrue(c.Stacked);
+            Assert.AreEqual(0, c.Index, "一番上を選んだ状態で始まる");
+            Assert.IsTrue(c.Accepted);
+            c.Tilt(1);
+            Assert.AreEqual("二行目", c.Label);
+            Assert.IsTrue(c.Accepted, "下の行を選んでも先へ進める");
+            for (var i = 0; i < 5; i++) c.Move(1);
+            Assert.AreEqual(2, c.Index, "一番下で止まる");
+            Assert.IsTrue(c.Accepted);
+            Assert.IsFalse(new Choice("問い", new[] { "一", "二" }).Stacked, "横に並べる問いは今のまま");
+        }
+
         [Test]
         public void EmptyOptionsFallBackToYesAndNo()
         {
@@ -97,6 +114,14 @@ namespace HalfAware.Tests
             Assert.AreEqual(1, PlayerController.SideStep(new Vector2(1f, 0f)));
             Assert.AreEqual(-1, PlayerController.SideStep(new Vector2(-1f, 0f)));
             Assert.AreEqual(0, PlayerController.SideStep(new Vector2(0.3f, 1f)), "前へ歩くだけでは動かない");
+        }
+
+        [Test]
+        public void TheBackAndForthKeysTurnIntoRowSteps()
+        {
+            Assert.AreEqual(1, PlayerController.RowStep(new Vector2(0f, -1f)), "手前へ倒すと下の行");
+            Assert.AreEqual(-1, PlayerController.RowStep(new Vector2(0f, 1f)), "奥へ倒すと上の行");
+            Assert.AreEqual(0, PlayerController.RowStep(new Vector2(1f, 0.3f)), "横へ倒すだけでは動かない");
         }
     }
 }

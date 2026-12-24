@@ -136,6 +136,62 @@ namespace HalfAware.Tests
             Assert.AreEqual(-1, view.At(between), "札のあいだ");
         }
 
+        // ---- 行を縦に並べる問い -------------------------------------------------
+
+        [Test]
+        public void StackedRowsShareAWidthAndRunDownwardWithoutOverlap()
+        {
+            var widths = new[] { Label(21), Label(23), Label(25), Label(23), Label(22), Label(20) };
+            var f = ChoiceLayout.Lay(Label(2), widths, true);
+            Assert.AreEqual(6, f.cards.Length);
+            for (var i = 1; i < f.cards.Length; i++)
+            {
+                Assert.AreEqual(f.cards[0].xMin, f.cards[i].xMin, 1e-3f, "行の左の縁が揃う");
+                Assert.AreEqual(f.cards[0].width, f.cards[i].width, 1e-3f, "行の幅が揃う");
+                Assert.Less(f.cards[i].yMax, f.cards[i - 1].yMin, "行 " + i + " は前の行の下に離れて並ぶ");
+            }
+            Assert.GreaterOrEqual(f.cards[0].width, Label(25) + ChoiceLayout.CardInset * 2f - 1e-3f, "いちばん長い行が札に収まる");
+            Assert.LessOrEqual(f.cards[0].yMax, f.line.yMin, "行は線の下");
+            Assert.GreaterOrEqual(f.cards[5].yMin, -f.size.y * 0.5f, "一番下の行も板の中");
+            Assert.LessOrEqual(f.cards[0].xMax, f.size.x * 0.5f, "行は板の幅に収まる");
+            Assert.LessOrEqual(f.size.x, 1280f * 0.75f, "板は画面の幅に収まる");
+            Assert.LessOrEqual(f.size.y * 0.5f + ChoiceLayout.Lift, 360f, "板の上の縁は画面の中");
+            for (var i = 0; i < f.cards.Length; i++) Assert.AreEqual(i, ChoiceLayout.Hit(f, f.cards[i].center));
+        }
+
+        [Test]
+        public void TheStackedBoardIsAnOddNumberOfDotsTall()
+        {
+            for (var n = 1; n <= 8; n++)
+                Assert.AreEqual(1, ChoiceLayout.StackedHeightDots(n) % 2, n + " 行の板の高さは Dot の奇数倍");
+            Assert.AreEqual(ChoiceLayout.HeightDots, ChoiceLayout.StackedHeightDots(1), "1 行なら横の並びと同じ高さ");
+        }
+
+        [Test]
+        public void TheBuiltRowsAnswerAtTheirPlaceAndReadFromTheLeft()
+        {
+            canvasObject = new GameObject("ChoiceTestCanvas", typeof(RectTransform), typeof(Canvas));
+            canvasObject.hideFlags = HideFlags.HideAndDontSave;
+            canvasObject.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+            var view = ChoiceView.Build((RectTransform)canvasObject.transform);
+            var choice = Choice.Rows("潜る", new[] { "女　6　『メイ』　2156/03/02 07:14", "男　78　『アルベルト』　2156/03/02 15:47", "男　41　『リー』　2156/03/03 11:38" });
+            view.Show(choice);
+            view.Visible = true;
+            var corners = new Vector3[4];
+            for (var i = 0; i < choice.Count; i++)
+            {
+                var card = view.Card(i);
+                Assert.IsNotNull(card);
+                card.GetWorldCorners(corners);
+                Assert.AreEqual(i, view.At((corners[0] + corners[2]) * 0.5f), "行 " + i + " の真ん中");
+                var label = card.GetComponentInChildren<TMPro.TMP_Text>();
+                Assert.AreEqual(TMPro.TextAlignmentOptions.Left, label.alignment, "行の字は左へ揃える");
+            }
+            // 同じ板を横の並びに使い直すと、字は真ん中へ戻る
+            view.Show(new Choice("チップを抜く"));
+            Assert.AreEqual(TMPro.TextAlignmentOptions.Center, view.Card(0).GetComponentInChildren<TMPro.TMP_Text>().alignment);
+        }
+
         // ---- マウスの出入り ----------------------------------------------------
 
         [Test]
