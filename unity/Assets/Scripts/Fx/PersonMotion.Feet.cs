@@ -55,6 +55,14 @@ namespace HalfAware
         const float SpinFrom = 60f, SpinTo = 25f;
         /// <summary>踏み替えながら回る間の、一こまで向きを変える上限。度</summary>
         const float SpinPerTick = 25f;
+        /// <summary>踏み替えながら回る間に、留めた足が次のこまで体よりこれだけ後ろへ残るなら、残りの向きは歩きながら回す。m</summary>
+        const float SpinBack = 0.35f;
+        /// <summary>回りながら前へ出す足を、着いている足よりこれだけ外側に通す。m</summary>
+        const float SpinClear = 0.02f;
+        /// <summary>踏み替える先が体より前へ出てよい上限。立ちの高さの腰から脚が届く所まで。m</summary>
+        const float SpinFore = 0.26f;
+        /// <summary>後ろの足を放す最初のこまに、歩きの一こま分のうちどれだけ運ぶか</summary>
+        const float SpinPush = 0.1f;
         /// <summary>立ちの形へ寄り切るのを待つこま数</summary>
         const int WaitMost = 12;
         /// <summary>一こまでこれより離れたら、演出が人を別の所へ移したとみなす。m</summary>
@@ -87,6 +95,8 @@ namespace HalfAware
             public float yaw;
             /// <summary>放し始めた時の、着くまでの周期</summary>
             public float left;
+            /// <summary>回って歩き出す一歩で運ぶ足か。一歩目は立ちの置き場へ着け、次の足は遅れずに前へ出す</summary>
+            public bool spun;
             /// <summary>前のこまに見えていた所と、一こまで動いた m</summary>
             public Vector3 was;
             public Quaternion wasTurn;
@@ -194,6 +204,9 @@ namespace HalfAware
             phase = ahead <= 0f ? paces.passL : paces.passR;
         }
 
+        /// <summary>このこまで進んだ歩きの周期</summary>
+        float pacing;
+
         /// <summary>歩き出しに大きく回っている途中か。回り始めてから足を運んだか</summary>
         bool spinning, stepped;
 
@@ -204,15 +217,31 @@ namespace HalfAware
             var was = spinning;
             if (gait != Gait.Walk || act != null || !Steps || !paced || !footed) spinning = false;
             else if (!was) spinning = work == Footwork.Stand && Mathf.Abs(Mathf.DeltaAngle(yawWas, turnTo)) > SpinFrom;
-            // 運んでいる足が着くまでは、歩きへ移らない
-            else spinning = left > SpinTo || soles[0].how == Sole.Step || soles[1].how == Sole.Step;
+            // 運んでいる足が着くまでは、歩きへ移らない。後ろの足が残り過ぎるなら、向き切る前でも移る
+            else spinning = Lifted(0) || Lifted(1) || (left > SpinTo && !(stepped && Behind() > SpinBack));
             if (!was) stepped = false;
             if (spinning) phase = paces.passL;
-            else if (was)
+            else if (was && gait == Gait.Walk)
             {
-                rested = false;
-                if (gait == Gait.Walk) Depart();
+                Depart();
+                var rear = phase == paces.passL ? 0 : 1;
+                soles[rear].spun = soles[rear].how == Sole.Held;
             }
+            if (!spinning && gait != Gait.Stand && !(soles[0].how == Sole.Step && soles[0].spun) && !(soles[1].how == Sole.Step && soles[1].spun)) rested = false;
+        }
+
+        /// <summary>このこまでは着かない、運んでいる途中の足か</summary>
+        bool Lifted(int i) { return soles[i].how == Sole.Step && soles[i].done + footTicks < soles[i].span; }
+
+        /// <summary>留めた足のうち後ろの方が、次のこまで進む向きに体より何 m 遅れるか。縮尺で割った値</summary>
+        float Behind()
+        {
+            var go = moved;
+            go.y = 0f;
+            var next = go.magnitude;
+            go.Normalize();
+            var here = Vector3.Dot(transform.position, go) + next;
+            return (here - Mathf.Min(Vector3.Dot(soles[0].was, go), Vector3.Dot(soles[1].was, go))) / Mathf.Abs(body.lossyScale.y);
         }
 
         /// <summary>体を toward へ回す。立っている人は頭が先に向き、体は遅れてゆっくり回る</summary>
@@ -432,6 +461,7 @@ namespace HalfAware
             soles[i].done = 0;
             soles[i].wait = 0;
             soles[i].span = span;
+            soles[i].spun = false;
         }
 
         /// <summary>立ったまま回る時に、踏み出す足を着ける向き。体が頭を待っている間は、待つ分だけ手前にする</summary>
@@ -463,7 +493,8 @@ namespace HalfAware
         /// <summary>立ち・歩き・走り・一度きりの動きが替わった最初のこま</summary>
         void Change(Footwork now, float scale)
         {
-            if (now != Footwork.Stand) rested = false;
+            // 回って歩き出す一歩目は、立っていた時の置き場からすぐ踏み出す
+            if (now != Footwork.Stand && !spinning) rested = false;
             float toeL = ToeWas(0), toeR = ToeWas(1);
             for (var i = 0; i < 2; i++)
             {
@@ -516,8 +547,11 @@ namespace HalfAware
                     case Sole.Held:
                     case Sole.Step:
                         if (!swing) { Hurry(i, n); break; }
+                        if (soles[i].how == Sole.Step && soles[i].spun) break;
+                        var spun = soles[i].spun;
                         Begin(i, Sole.Swing);
-                        soles[i].left = left + 1f / PaceSamples;
+                        soles[i].left = left + (spun ? pacing * SpinPush : 1f / PaceSamples);
+                        soles[i].spun = spun;
                         break;
                     case Sole.Swing:
                         // 曲がる途中では、この先の向きへ着けた所に留める
@@ -528,7 +562,7 @@ namespace HalfAware
                         }
                         else if (!swing) soles[i].how = Sole.Free;
                         // 横へ開いたまま残った足は、早く体の下へ運ぶ。周期が早く進む分、支える足は留めておく
-                        else if (Mathf.Abs(Vector3.Dot(soles[i].at - soles[i].aim, body.right)) > StrayMost * scale)
+                        else if (!soles[i].spun && Mathf.Abs(Vector3.Dot(soles[i].at - soles[i].aim, body.right)) > StrayMost * scale)
                         {
                             skip = Mathf.Max(skip, Mathf.Min(StrayHurry * 0.5f * n, left));
                             if (soles[1 - i].how == Sole.Free) Begin(1 - i, Sole.Held);
@@ -573,6 +607,7 @@ namespace HalfAware
             }
             stepped = true;
             Begin(pick, Sole.Step, StepShort);
+            soles[pick].spun = true;
         }
 
         /// <summary>踏み替える先</summary>
@@ -582,6 +617,8 @@ namespace HalfAware
             var go = body.position - bodyWas;
             go.y = 0f;
             at += go * StepShort;
+            var fore = Vector3.Dot(at - body.position, go.normalized) - SpinFore * Mathf.Abs(body.lossyScale.y);
+            if (fore > 0f) at -= go.normalized * fore;
         }
 
         float SpinGap(int i)
@@ -595,11 +632,11 @@ namespace HalfAware
         /// <summary>歩きながら曲がる時に、体がこの先の何こまかで回る角。運んでいる足は、回った後の体に合う所へ着ける</summary>
         float Ahead { get { return Mathf.Clamp(Mathf.DeltaAngle(heldYaw, turnTo), -TurnPerTick * 2f, TurnPerTick * 2f); } }
 
-        /// <summary>曲がった後などで体が留めた足より先へ行くか、体の回りで足が横へ外れたら、もう一方の足を早く着ける</summary>
+        /// <summary>曲がった後などで体が留めた足より先へ行くか、体の回りで足が横へ外れたら、もう一方の足を早く着ける。回って歩き出す一歩は初めから急いでいるので早めない</summary>
         void Hurry(int i, int n)
         {
             float left;
-            if (!Swinging(1 - i, out left)) return;
+            if (!Swinging(1 - i, out left) || soles[1 - i].spun) return;
             var side = Mathf.Abs(Vector3.Dot(soles[i].at - soles[i].aim, body.right)) / Mathf.Abs(body.lossyScale.y);
             var over = Beyond(i * 3, soles[i].at, body.up) / Mathf.Abs(body.lossyScale.y);
             // 遠くへ残した足ほど早く。次のこまで届かなくなりそうなら、もう一方をすぐ着ける
@@ -739,7 +776,7 @@ namespace HalfAware
                 {
                     if (Working == Footwork.Stand)
                         if (rested) RestOf(i, soles[i].yaw, out made.at, out made.turn);
-                    if (spinning && rested) SpinGoal(i, out made.at, out made.turn);
+                    if (soles[i].spun && rested) SpinGoal(i, out made.at, out made.turn);
                     soles[i].done += n;
                     var s = Mathf.Clamp01(soles[i].done / (float)Mathf.Max(1, soles[i].span));
                     Vector3 to = made.at;
@@ -747,10 +784,11 @@ namespace HalfAware
                     made.at = Vector3.Lerp(soles[i].at, to, s) + body.up * (Mathf.Sin(Mathf.PI * s) * StepLift * scale);
                     made.turn = Quaternion.Slerp(soles[i].turn, turn, s);
                     if (s < 1f) break;
-                    soles[i].how = Working == Footwork.Stand || spinning ? Sole.Held : Sole.Free;
+                    soles[i].how = Working == Footwork.Stand || soles[i].spun ? Sole.Held : Sole.Free;
                     soles[i].at = to;
                     soles[i].turn = turn;
                     soles[i].wait = 0;
+                    soles[i].spun = false;
                     break;
                 }
                 case Sole.Swing:
@@ -761,9 +799,17 @@ namespace HalfAware
                     var from = soles[i].at;
                     Vector3 to;
                     Landing(i, out to, out made.turn);
-                    made.at = Vector3.Lerp(from, to, Mathf.SmoothStep(0f, 1f, s));
+                    // 回って歩き出す時は体がもう先へ行っているので、初めから同じ速さで運ぶ
+                    var go = soles[i].spun ? s : Mathf.SmoothStep(0f, 1f, s);
+                    made.at = Vector3.Lerp(from, to, go);
                     // 横のずれは、前へ出すより先に戻す
-                    made.at += body.right * (Vector3.Dot(from - to, body.right) * (Mathf.SmoothStep(0f, 1f, s) - Mathf.Clamp01(s * 2.5f)));
+                    if (!soles[i].spun) made.at += body.right * (Vector3.Dot(from - to, body.right) * (go - Mathf.Clamp01(s * 2.5f)));
+                    else
+                    {
+                        // 体が回る分だけ左右が入れ替わるので、着いている足と交差しない側を通す
+                        var side = body.right * Mathf.Sign((restAt[i].x - restAt[1 - i].x) * body.lossyScale.x);
+                        made.at += side * Mathf.Max(0f, SpinClear * scale - Vector3.Dot(made.at - soles[1 - i].at, side));
+                    }
                     // 前へ運ぶより先に持ち上げる
                     made.at.y = Mathf.Lerp(from.y, to.y, Mathf.Clamp01(s * 3f));
                     made.turn = Quaternion.Slerp(soles[i].turn, made.turn, s);

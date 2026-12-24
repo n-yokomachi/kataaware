@@ -972,6 +972,7 @@ namespace HalfAware
                 if (stood) Depart();
             }
             footTicks += n;
+            var paceWas = phase;
             switch (gait)
             {
                 case Gait.Walk:
@@ -989,6 +990,7 @@ namespace HalfAware
                     break;
             }
 
+            pacing = Mathf.Repeat(phase - paceWas, 1f);
             // 歩いているあいだは進む向きへ体を回す。止まったら据えた向きへ戻す。
             // 根の向きは変えないので、立ち位置の向き（会話の相手を向く向き）はそのまま
             var toward = transform.eulerAngles.y;

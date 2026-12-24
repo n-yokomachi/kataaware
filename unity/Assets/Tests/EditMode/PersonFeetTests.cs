@@ -136,6 +136,33 @@ namespace HalfAware.Tests
             });
         }
 
+        [TestCase(100f)]
+        [TestCase(-100f)]
+        [TestCase(180f)]
+        public void StartingAroundDoesNotSpreadTheLegsWiderThanWalking(float turn)
+        {
+            With(go =>
+            {
+                var rig = Person(go);
+                Slide(rig, 6, i => { });
+                Transform left = rig.animator.GetBoneTransform(HumanBodyBones.LeftFoot), right = rig.animator.GetBoneTransform(HumanBodyBones.RightFoot);
+                var way = Quaternion.Euler(0f, turn, 0f) * Vector3.forward;
+                float first = 0f, usual = 0f;
+                var worst = Slide(rig, 40, i =>
+                {
+                    var gap = right.position - left.position;
+                    gap.y = 0f;
+                    // 回っている間と、普通の歩きの一周期
+                    if (i <= 8) first = Mathf.Max(first, gap.magnitude);
+                    else if (i >= 20) usual = Mathf.Max(usual, gap.magnitude);
+                    go.transform.position += way * (Pace * PersonMotion.Tick);
+                });
+                Assert.That(worst, Is.LessThan(Most));
+                Assert.That(first, Is.LessThan(usual * 1.15f), "一歩目が普通の歩きより深い");
+                rig.Dispose();
+            });
+        }
+
         [Test]
         public void AnActEntersAndLeavesWithoutSliding()
         {
