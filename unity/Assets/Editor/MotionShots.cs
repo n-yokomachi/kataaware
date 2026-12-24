@@ -450,7 +450,7 @@ namespace HalfAware.EditorTools
         {
             var all = new List<Scene4>(Scenes);
             // 記憶の頭の、名を呼ぶ声
-            for (var i = 0; i < 16; i++) all.Add(new Scene4 { name = "lead_" + (i + 1).ToString("00"), take = i, seconds = 9f, every = i < 2 ? 2 : 1000 });
+            for (var i = 0; i < 16; i++) all.Add(new Scene4 { name = "lead_" + (i + 1).ToString("00"), take = i, seconds = 9f, every = i < 2 || i == 6 ? 2 : 1000 });
             foreach (var s in all)
                 if (Wanted(s.name))
                 {

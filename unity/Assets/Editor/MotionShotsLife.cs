@@ -25,6 +25,12 @@ namespace HalfAware.EditorTools
         public static void Arms() { Run(TableArms); }
         /// <summary>座る・立つの途中を真横から撮る。話す身振りも同じ所で撮る</summary>
         public static void Sits() { Run(ShootSits); }
+        /// <summary>場面 4 の歩く人の、歩き出す前から止まった後までの、こまごとの足首とつま先の場所。その場で向きを変える人も流す</summary>
+        public static void Soles() { Run(TableSoles); }
+        /// <summary>一度きりの動きに、立ちと歩きから入って戻る間の、こまごとの足首とつま先の場所。-list は行ごとに動きのパス</summary>
+        public static void ActSoles() { Run(TableActSoles); }
+        /// <summary>歩き出す・止まる・その場で回る所を、足を留める前と後で真横から撮る。足元の寄りも撮る</summary>
+        public static void Feet() { Run(ShootFeet); }
 
         /// <summary>揺れの大きさ（-life）。渡さなければ組み立てた値のまま</summary>
         static void Enliven(PersonMotion who)
@@ -166,7 +172,7 @@ namespace HalfAware.EditorTools
         {
             var d = OpenDive();
             var takes = (Transform[])Of(d, "takes");
-            var rows = new StringBuilder("記憶\t人\t線\t距離 m\t秒\t平均 m/s\t頂点 m/s\t自然な速さ\t比\t歩き方\t走ったこま\n");
+            var rows = new StringBuilder(SoleHeader);
             for (var n = 0; n < takes.Length; n++)
             {
                 takes[n].gameObject.SetActive(true);
@@ -274,6 +280,150 @@ namespace HalfAware.EditorTools
                     Range(still, 6, 0, 36) * 1000f, head[0] * 1000f, head[head.Count / 2] * 1000f, head[head.Count - 1] * 1000f,
                     Mathf.Max(Range(alive, 0, 0, alive.Count), Range(alive, 2, 0, alive.Count)) * 1000f, Frozen(still), Frozen(alive), handL * 1000f, handR * 1000f, gap * 1000f, near, sways ? "揺れる" : "", ((Transform[])Of(who, "posed")).Length > 0 ? ((Quaternion[])Of(who, "poses")).Length / ((Transform[])Of(who, "posed")).Length : 0);
             }
+        }
+
+        static void TableActSoles()
+        {
+            var takes = (Transform[])Of(OpenDive(), "takes");
+            var who = Copy(takes, 15, "Husband");
+            Put(who, "ladenBy", new Renderer[0]);
+            var an = who.Body.GetComponentInChildren<Animator>(true);
+            var root = who.transform;
+            var feet = Of(who, "feet");
+            foreach (var held in new[] { false, true })
+            {
+                Put(who, "feet", held ? feet : new Transform[1]);
+                var rows = new StringBuilder(SoleHeader);
+                foreach (var line in File.ReadAllLines(Arg("-list", null)))
+                    foreach (var pace in new[] { 0f, 1.2f })
+                    {
+                        var clip = UnityEditor.AssetDatabase.LoadAssetAtPath<AnimationClip>(line.Trim());
+                        root.SetPositionAndRotation(Stage, Quaternion.identity);
+                        var acted = false;
+                        Sole(rows, 0, who, an, clip.name + (pace > 0f ? "_歩き" : "_立ち"), 0f, clip.length + 4f, t =>
+                        {
+                            if (!acted && t >= 1.5f) { acted = true; who.Act(clip); }
+                            if (!who.Acting && t > 0f) root.position += root.forward * (pace * Dt);
+                        });
+                    }
+                File.WriteAllText(Path.Combine(dir, held ? "act_on.tsv" : "act_off.tsv"), rows.ToString());
+            }
+        }
+
+        static void ShootFeet()
+        {
+            var takes = (Transform[])Of(OpenDive(), "takes");
+            var all = new[] { Copy(takes, 12, "Mother"), Copy(takes, 6, "Husband"), Copy(takes, 9, "Grandson") };
+            Build();
+            foreach (var p in all) p.gameObject.SetActive(false);
+            foreach (var who in all)
+            {
+                who.gameObject.SetActive(true);
+                who.Life = 0f;
+                var feet = Of(who, "feet");
+                foreach (var held in new[] { false, true })
+                {
+                    // 足首を付け直す模型とみなされた人は、足を留めない
+                    Put(who, "feet", held ? feet : new Transform[1]);
+                    Treads(who, who.name + (held ? "_on" : "_off"));
+                }
+                who.gameObject.SetActive(false);
+            }
+        }
+
+        /// <summary>1 秒立ち、横を向いて 2.6 m 歩いて止まり、その場で真後ろへ向く</summary>
+        static void Treads(PersonMotion who, string name)
+        {
+            const float go = 1f, span = 2.8f, far = 2.6f, turn = 4.8f, end = 7f;
+            var root = who.transform;
+            Action<float> place = t => root.SetPositionAndRotation(
+                Stage + Vector3.forward * (far * Mathf.SmoothStep(0f, 1f, (t - go) / span)),
+                Quaternion.Euler(0f, t < go ? 90f : t < turn ? 0f : 180f, 0f));
+            place(0f);
+            who.Restart();
+            who.Late();
+            var folder = Path.Combine(dir, name);
+            Directory.CreateDirectory(folder);
+            var seen = who.Ticks;
+            var made = 0;
+            for (var clock = 0f; clock < end; clock += Dt)
+            {
+                place(clock);
+                who.Step(Dt);
+                who.Late();
+                if (who.Ticks == seen) continue;
+                seen = who.Ticks;
+                var z = clock < 2.4f ? 0.5f : far;
+                Shoot(Side(z), Path.Combine(folder, string.Format("side_{0:000}.png", made)));
+                var near = Side(z, 0.42f);
+                near.at.y = 0.9f;
+                Shoot(near, Path.Combine(folder, string.Format("feet_{0:000}.png", made)));
+                made++;
+            }
+            who.Close();
+        }
+
+        const string SoleHeader = "記憶\t人\t線\t距離 m\t秒\t平均 m/s\t頂点 m/s\t自然な速さ\t比\t歩き方\t走ったこま\n";
+
+        static void TableSoles()
+        {
+            var takes = (Transform[])Of(OpenDive(), "takes");
+            var rows = new StringBuilder("記憶\t人\t線\tこま\t歩き方\t体の向き\t大きさ\t足首L\t\t\t足首R\t\t\tつま先L\t\t\tつま先R\t\t\t腰\t\t\t頭の向き\n");
+            PersonMotion spin = null;
+            for (var n = 0; n < takes.Length; n++)
+            {
+                takes[n].gameObject.SetActive(true);
+                foreach (var m in takes[n].GetComponentsInChildren<Mover>(true))
+                {
+                    var who = m.GetComponent<PersonMotion>();
+                    if (who == null) continue;
+                    var an = who.Body.GetComponentInChildren<Animator>(true);
+                    if (an == null || !an.isHuman) continue;
+                    if (spin == null) spin = who;
+                    for (var t = who.transform; t != takes[n]; t = t.parent) t.gameObject.SetActive(true);
+                    foreach (var s in who.GetComponentsInChildren<SkinnedMeshRenderer>(true)) s.forceMatrixRecalculationPerRender = true;
+                    var parted = m.Returns && m.NextCue >= 0;
+                    Sole(rows, n, who, an, "1", m.At - 1f, m.At + m.Span + 2.5f, t => m.Play(t, -1f));
+                    if (m.Returns) Sole(rows, n, who, an, "2", m.NextAt - 1f, m.NextAt + m.NextSpan + 2.5f, t => m.Play(parted ? m.At + m.Span + 5f : t, t));
+                }
+                if (spin != null && spin.transform.IsChildOf(takes[n]))
+                {
+                    var turning = spin.transform;
+                    var at = turning.localPosition;
+                    foreach (var yaw in new[] { 45f, 90f, 180f })
+                        Sole(rows, n, spin, spin.Body.GetComponentInChildren<Animator>(true), "回る" + yaw, 0f, 4f, t => { turning.localPosition = at; turning.localRotation = Quaternion.Euler(0f, t < 1f ? 0f : yaw, 0f); });
+                }
+                takes[n].gameObject.SetActive(false);
+            }
+            File.WriteAllText(Path.Combine(dir, "soles.tsv"), rows.ToString());
+        }
+
+        static void Sole(StringBuilder rows, int take, PersonMotion who, Animator an, string leg, float from, float to, Action<float> place)
+        {
+            var clock = from;
+            place(clock);
+            Physics.SyncTransforms();
+            who.Restart();
+            who.Late();
+            var seen = who.Ticks;
+            while (clock < to)
+            {
+                clock += Dt;
+                place(clock);
+                Physics.SyncTransforms();
+                who.Step(Dt);
+                who.Late();
+                if (who.Ticks == seen) continue;
+                seen = who.Ticks;
+                rows.AppendFormat(CultureInfo.InvariantCulture, "{0}\t{1}\t{2}\t{3}\t{4}\t{5:0.0}\t{6:0.000}", take + 1, who.name, leg, seen, who.Acting ? "Act" : who.Current.ToString(), who.Body.eulerAngles.y, who.Body.lossyScale.y);
+                foreach (var b in new[] { HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot, HumanBodyBones.LeftToes, HumanBodyBones.RightToes, HumanBodyBones.Hips })
+                {
+                    var p = an.GetBoneTransform(b).position;
+                    rows.AppendFormat(CultureInfo.InvariantCulture, "\t{0:0.0000}\t{1:0.0000}\t{2:0.0000}", p.x, p.y, p.z);
+                }
+                rows.AppendFormat(CultureInfo.InvariantCulture, "\t{0:0.0}\n", an.GetBoneTransform(HumanBodyBones.Head).eulerAngles.y);
+            }
+            who.Close();
         }
 
         static void TableTouches()

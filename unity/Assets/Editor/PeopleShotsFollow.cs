@@ -20,7 +20,7 @@ namespace HalfAware.EditorTools
                 var tag = (garden ? "garden" : "reunion") + (life > 0f ? "_on" : "_off");
                 var folder = Path.Combine(dir, tag);
                 Directory.CreateDirectory(folder);
-                var rows = new StringBuilder("こま\t段\tyaw\tpitch\n");
+                var rows = new StringBuilder("こま\t段\tyaw\tpitch\t形\t左手\t\t\t右手\t\t\n");
                 var run = new Puppet(garden ? typeof(CheckGarden) : typeof(CheckReunion));
                 try
                 {
@@ -32,6 +32,8 @@ namespace HalfAware.EditorTools
                     Fresh(who);
                     var steer = typeof(PlayerController).GetMethod("Steer", Hid);
                     var aim = typeof(PlayerController).GetMethod("Aim", Hid);
+                    var weight = typeof(PersonMotion).GetField("poseWeight", Hid);
+                    var an = who.Body.GetComponentInChildren<Animator>(true);
                     var seen = 0;
                     var made = 0;
                     var shown = "";
@@ -43,7 +45,7 @@ namespace HalfAware.EditorTools
                         Physics.SyncTransforms();
                         if (!shoot || who.Ticks == seen) return;
                         seen = who.Ticks;
-                        rows.AppendFormat(CultureInfo.InvariantCulture, "{0}\t{1}\t{2:0.000}\t{3:0.000}\n", made, shown, player.Yaw, player.Pitch);
+                        rows.AppendFormat(CultureInfo.InvariantCulture, "{0}\t{1}\t{2:0.000}\t{3:0.000}\t{4:0.00}\t{5}\t{6}\n", made, shown, player.Yaw, player.Pitch, weight.GetValue(who), Tip(an, true), Tip(an, false));
                         var t = TitleShots.Main().transform;
                         var shot = Look(t.position, t.rotation, false);
                         File.WriteAllBytes(Path.Combine(folder, string.Format("eye_{0:000}.png", made++)), shot.EncodeToPNG());
@@ -60,6 +62,14 @@ namespace HalfAware.EditorTools
                     File.WriteAllText(Path.Combine(folder, "eyes.tsv"), rows.ToString());
                 }
             }
+        }
+
+        /// <summary>中指の先のボーンの場所。mm</summary>
+        static string Tip(Animator an, bool left)
+        {
+            var t = an.GetBoneTransform(left ? HumanBodyBones.LeftMiddleDistal : HumanBodyBones.RightMiddleDistal) ?? an.GetBoneTransform(left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
+            var p = t.position * 1000f;
+            return string.Format(CultureInfo.InvariantCulture, "{0:0.0}\t{1:0.0}\t{2:0.0}", p.x, p.y, p.z);
         }
 
         /// <summary>場面 6。女性が歩き出してから細り始めるまで</summary>
