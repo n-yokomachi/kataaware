@@ -48,6 +48,25 @@ namespace HalfAware.Tests
             Assert.That(HandInHand.Astray(new Vector3(x, 0f, z), new Vector3(0f, 0.3f, 2f)), Is.EqualTo(astray));
         }
 
+        // いちばん近づいた時より 1.2 m 遠くなるか、行き先の方へ歩かないまま 4 秒たったら前へ回り込む。まだつないでいない（負）間は長さで見ない
+        [TestCase(3f, 4.1f, 0f, false)]
+        [TestCase(3f, 4.3f, 0f, true)]
+        [TestCase(-1f, 9f, 0f, false)]
+        [TestCase(3f, 3f, 4.1f, true)]
+        public void FetchesTheHostWhoKeepsStraying(float nearest, float now, float lost, bool fetches)
+        {
+            Assert.That(HandInHand.Fetches(nearest, now, lost), Is.EqualTo(fetches));
+        }
+
+        // 手招きは、上げて下ろし終えてから次を始める
+        [Test]
+        public void BeckoningRisesAndComesBackDown()
+        {
+            Assert.That(HandInHand.Beckoning(0f), Is.EqualTo(0f));
+            Assert.That(HandInHand.Beckoning(0.65f), Is.EqualTo(1f));
+            Assert.That(HandInHand.Beckoning(1.3f), Is.EqualTo(0f));
+        }
+
         // 着いたかは水平の距離で見る。行き先の無い手つなぎ（0）は着かない
         [TestCase(1.6f, 1.7f, true)]
         [TestCase(1.8f, 1.7f, false)]

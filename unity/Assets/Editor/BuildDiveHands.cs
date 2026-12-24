@@ -96,12 +96,21 @@ namespace HalfAware.EditorTools
         /// <summary>着いたとみなす長さ。DiveDirector の reach（1.6 m）より少し長くして、先に手を離して前へ出る</summary>
         const float LeadsWithin = 1.7f;
 
+        /// <summary>
+        /// 手をつないだ相手が立ち入らない所。門へ上がる小径の東の生け垣（ParkHedge の二つ目）と、門の外の歩道。
+        /// 生け垣には当たり判定が無く、門は開いているので、先回りの所に選ばれる
+        /// </summary>
+        static readonly Rect[] Shuns = { Rect.MinMaxRect(1.5f, 3.2f, 2.4f, 8.7f), Rect.MinMaxRect(-12f, GateZ - 0.45f, 12f, GateZ + 8f) };
+
         /// <summary>手をつないだ相手が知っている行き先。次の会話の行き先（<see cref="Take.Stop"/>）と揃える</summary>
         static void Leads(Transform joined, Vector3 goal)
         {
             var so = new SerializedObject(joined.GetComponent<HandInHand>());
             so.FindProperty("goal").vector3Value = goal;
             so.FindProperty("arrive").floatValue = LeadsWithin;
+            var shuns = so.FindProperty("shuns");
+            shuns.arraySize = Shuns.Length;
+            for (var i = 0; i < Shuns.Length; i++) shuns.GetArrayElementAtIndex(i).rectValue = Shuns[i];
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
