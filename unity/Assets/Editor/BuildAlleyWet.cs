@@ -49,24 +49,75 @@ namespace HalfAware.EditorTools
         {
             for (var i = parent.childCount - 1; i >= 0; i--) Object.DestroyImmediate(parent.GetChild(i).gameObject);
             var cells = new List<string>();
-            var glows = Gather(root, cells);
-            var neon = Atlas(cells);
+            var glows = Gather(root, cells, new Vector2(BuildAlley.StreetSouth - 4f, BuildAlley.StreetNorth + 6f));
+            var neon = Atlas(cells, "WetNeon");
             var covers = Covers(root);
 
             var street = new Rect(-BuildAlley.StreetHalf, BuildAlley.StreetSouth, BuildAlley.StreetHalf * 2f, BuildAlley.StreetNorth - BuildAlley.StreetSouth);
             Lay(parent, "WetStreet", glows.FindAll(g => g.at.x > -BuildAlley.StreetHalf - 0.8f), neon,
                 Map("WetPuddlesStreet", street, pools, covers), street,
-                new Vector4(0f, BuildAlley.KerbRise, BuildAlley.RoadHalf, 0f));
+                new Vector4(0f, BuildAlley.KerbRise, BuildAlley.RoadHalf, 0f), BuildAlley.Generated, BuildAlley.Materials);
 
             var yard = Rect.MinMaxRect(BuildAlley.YardWest, BuildAlley.YardSouth, -BuildAlley.StreetHalf, BuildAlley.YardNorth);
             Lay(parent, "WetYard", glows.FindAll(g => g.at.x < -BuildAlley.StreetHalf + 0.2f && g.at.z > BuildAlley.YardSouth - 2f && g.at.z < BuildAlley.YardNorth + 2f), neon,
                 Map("WetPuddlesYard", yard, pools, covers), yard,
-                new Vector4(0.02f, 0.02f, 1000f, 0f));
+                new Vector4(0.02f, 0.02f, 1000f, 0f), BuildAlley.Generated, BuildAlley.Materials);
+        }
+
+        /// <summary>ほかの場面へ貸す水たまりの置き方</summary>
+        public struct Loan
+        {
+            /// <summary>作る物の名の頭。絵とメッシュとマテリアルの名にもなる</summary>
+            public string name;
+            /// <summary>水たまりの地図の範囲。x と z。m</summary>
+            public Rect region;
+            /// <summary>映す灯りの z の範囲。目の後ろの物は入れない</summary>
+            public Vector2 span;
+            /// <summary>目から見える灯りかどうか。壁の向こうの灯りは路面に映らないが、返した板は壁に隠れないので先に外す</summary>
+            public System.Predicate<Vector3> seen;
+            /// <summary>水たまり。真ん中の x と z、幅、奥行き。m</summary>
+            public Vector4[] pools;
+            public int seed;
+            /// <summary>濡れた縁と水面のマテリアル。下の路面と同じ絵を貼る</summary>
+            public Material damp;
+            public Material water;
+            /// <summary>窓のマテリアルの名と、映る色（リニア）</summary>
+            public Dictionary<string, Color> panes;
+            /// <summary>メッシュとマテリアルを書く先。/ で終わる</summary>
+            public string meshes;
+            public string materials;
+        }
+
+        /// <summary>
+        /// 平らな路面（y = 0）の場面に、水たまりと映り込みを組む。
+        /// glowing の下の看板（<c>Neon_</c>）と、loan.panes に挙げた窓を映す
+        /// </summary>
+        public static void Lend(Transform parent, Transform glowing, Loan loan)
+        {
+            var damp = new Bank { Texel = 0.22f };
+            var water = new Bank { Texel = 0.22f };
+            var rims = new List<Vector2[]>();
+            var rng = new System.Random(loan.seed);
+            foreach (var p in loan.pools) BuildAlley.Pool(damp, water, 0.006f, p.x, p.y, p.z, p.w, rng, rims);
+            damp.Emit(parent, loan.name + "Damp", loan.damp, false, loan.meshes);
+            water.Emit(parent, loan.name + "Water", loan.water, false, loan.meshes);
+
+            var cells = new List<string>();
+            var glows = Gather(glowing, cells, loan.span);
+            foreach (var r in glowing.GetComponentsInChildren<MeshRenderer>(false))
+            {
+                Color tint;
+                if (r.sharedMaterial == null || loan.panes == null || !loan.panes.TryGetValue(r.sharedMaterial.name, out tint)) continue;
+                Panes(glows, r.GetComponent<MeshFilter>().sharedMesh, r.transform, tint, loan.span);
+            }
+            if (loan.seen != null) glows.RemoveAll(g => !loan.seen(g.at));
+            Lay(parent, loan.name, glows, Atlas(cells, loan.name + "Neon"), Map(loan.name + "Puddles", loan.region, rims, new List<Rect>()), loan.region,
+                new Vector4(0f, 0f, 1000f, 0f), loan.meshes, loan.materials);
         }
 
         // ---- 光る物を拾う ------------------------------------------------------------
 
-        static List<Glow> Gather(Transform root, List<string> cells)
+        static List<Glow> Gather(Transform root, List<string> cells, Vector2 span)
         {
             var found = new List<Glow>();
             foreach (var r in root.GetComponentsInChildren<MeshRenderer>(false))
@@ -91,13 +142,13 @@ namespace HalfAware.EditorTools
                     Add(found, new Glow
                     {
                         at = t.position, right = t.right, halfWide = Mathf.Abs(size.x) * 0.5f, halfHigh = Mathf.Abs(size.y) * 0.5f, cell = cell, tint = tint,
-                    });
+                    }, span);
                     continue;
                 }
                 var mesh = r.GetComponent<MeshFilter>().sharedMesh;
                 if (mesh == null) continue;
-                if (r.name.StartsWith("Window")) Panes(found, mesh, t, tint);
-                else Add(found, Lump(r.bounds, tint));
+                if (r.name.StartsWith("Window")) Panes(found, mesh, t, tint, span);
+                else Add(found, Lump(r.bounds, tint), span);
             }
             // 自動販売機の面は店の絵と同じ mesh に焼いてあるので、前に置いた灯りから板に戻す
             var clutter = root.Find("Clutter");
@@ -114,20 +165,20 @@ namespace HalfAware.EditorTools
                     {
                         at = t.position - n.normalized * 0.06f - Vector3.up * 0.30f, right = Vector3.Cross(Vector3.up, n.normalized),
                         halfWide = BuildAlley.VendWide * 0.5f, halfHigh = BuildAlley.VendHigh * 0.5f, cell = -1, tint = hue * 0.45f,
-                    });
+                    }, span);
                 }
             return found;
         }
 
-        static void Add(List<Glow> found, Glow g)
+        static void Add(List<Glow> found, Glow g, Vector2 span)
         {
             if (g.at.y > Ceiling || g.at.y < 0.2f) return;
-            if (g.at.z < BuildAlley.StreetSouth - 4f || g.at.z > BuildAlley.StreetNorth + 6f) return;
+            if (g.at.z < span.x || g.at.z > span.y) return;
             found.Add(g);
         }
 
         /// <summary>窓の灯り。まとめて焼いた mesh の面（4 隅ずつ）を一つずつの板に戻す</summary>
-        static void Panes(List<Glow> found, Mesh mesh, Transform t, Color tint)
+        static void Panes(List<Glow> found, Mesh mesh, Transform t, Color tint, Vector2 span)
         {
             var v = mesh.vertices;
             for (var i = 0; i + 3 < v.Length; i += 4)
@@ -146,7 +197,7 @@ namespace HalfAware.EditorTools
                 Add(found, new Glow
                 {
                     at = a + (across + up) * 0.5f, right = across.normalized, halfWide = across.magnitude * 0.5f, halfHigh = Mathf.Abs(up.y) * 0.5f, cell = -1, tint = tint,
-                });
+                }, span);
             }
         }
 
@@ -172,7 +223,7 @@ namespace HalfAware.EditorTools
 
         // ---- mesh --------------------------------------------------------------------
 
-        static void Lay(Transform parent, string name, List<Glow> glows, Texture2D neon, Texture2D map, Rect region, Vector4 ground)
+        static void Lay(Transform parent, string name, List<Glow> glows, Texture2D neon, Texture2D map, Rect region, Vector4 ground, string meshes, string materials)
         {
             var verts = new List<Vector3>();
             var local = new List<Vector2>();
@@ -215,7 +266,7 @@ namespace HalfAware.EditorTools
             var b = mesh.bounds;
             b.Expand(new Vector3(1f, 0f, 1f));
             mesh.bounds = b;
-            var path = BuildAlley.Generated + name + ".asset";
+            var path = meshes + name + ".asset";
             // ProcMesh.Save は uv を 2 組までしか写さない。ここは 3 組を 4 成分で使うので、丸ごと写して GUID を保つ
             var saved = AssetDatabase.LoadAssetAtPath<Mesh>(path);
             if (saved != null) EditorUtility.CopySerialized(mesh, saved);
@@ -230,7 +281,7 @@ namespace HalfAware.EditorTools
             go.transform.SetParent(parent, false);
             go.AddComponent<MeshFilter>().sharedMesh = saved;
             var r = go.AddComponent<MeshRenderer>();
-            r.sharedMaterial = Skin(name, neon, map, region, ground);
+            r.sharedMaterial = Skin(name, neon, map, region, ground, materials);
             r.shadowCastingMode = ShadowCastingMode.Off;
             r.receiveShadows = false;
             r.lightProbeUsage = LightProbeUsage.Off;
@@ -238,9 +289,9 @@ namespace HalfAware.EditorTools
             Debug.Log("路面の映り込み: " + name + "、灯り " + glows.Count + " 枚");
         }
 
-        static Material Skin(string name, Texture2D neon, Texture2D map, Rect region, Vector4 ground)
+        static Material Skin(string name, Texture2D neon, Texture2D map, Rect region, Vector4 ground, string materials)
         {
-            var path = BuildAlley.Materials + name + ".mat";
+            var path = materials + name + ".mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (m == null)
             {
@@ -259,7 +310,7 @@ namespace HalfAware.EditorTools
         // ---- 看板の絵のアトラス ------------------------------------------------------
 
         /// <summary>看板の絵を 128×128 の升へ縮めて 1 枚に並べる。映り込みは荒れるので、元の細かさは要らない</summary>
-        static Texture2D Atlas(List<string> cells)
+        static Texture2D Atlas(List<string> cells, string name)
         {
             if (cells.Count > Columns * Rows) Debug.LogWarning("看板の絵が " + cells.Count + " 種類ある。映り込みのアトラスには " + Columns * Rows + " 種類まで");
             var atlas = new Texture2D(CellSize * Columns, CellSize * Rows, TextureFormat.RGB24, false, false);
@@ -293,7 +344,7 @@ namespace HalfAware.EditorTools
             }
             atlas.SetPixels32(pixels);
             atlas.Apply();
-            return Png(atlas, "WetNeon", true, true);
+            return Png(atlas, name, true, true);
         }
 
         // ---- 水たまりの地図 ----------------------------------------------------------
