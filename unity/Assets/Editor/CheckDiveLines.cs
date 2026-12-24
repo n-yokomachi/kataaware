@@ -63,6 +63,8 @@ namespace HalfAware.EditorTools
             type.GetMethod("Shut", Any).Invoke(d, null);
             type.GetMethod("Play", Any).Invoke(d, new object[] { index, true });
             var motions = take.GetComponentsInChildren<PersonMotion>(true);
+            // 一回の起動の中で何枚も撮るので、撮るたびに肌をボーンへ合わせ直す。無いと最初の一枚の形のまま映る
+            foreach (var skin in take.GetComponentsInChildren<SkinnedMeshRenderer>(true)) skin.forceMatrixRecalculationPerRender = true;
             foreach (var m in motions)
             {
                 var said = Of(m, "talkAsked");
