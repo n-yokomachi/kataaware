@@ -286,6 +286,18 @@ namespace HalfAware.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
+        /// <summary>仕草の手を、形へ移りきった後に count 回引いて打ち直させる（戸を叩く）。at は最初に打つ秒（合図から）</summary>
+        static void Rap(Gesture g, float at, int count, float gap, float depth)
+        {
+            if (g == null) return;
+            var so = new SerializedObject(g);
+            so.FindProperty("raps").intValue = count;
+            so.FindProperty("rapAt").floatValue = at;
+            so.FindProperty("rapGap").floatValue = gap;
+            so.FindProperty("rapDepth").floatValue = depth;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
         /// <summary>
         /// 腕の形の骨の向き。その人のプレハブの写しを原点に +z 向きで立たせ（<see cref="FigureHolds"/> と同じ）、
         /// 右の腕を寄せて、上腕・前腕・手の向きを模型の根から見た向きとして取る

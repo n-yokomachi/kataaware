@@ -114,6 +114,24 @@ namespace HalfAware.Tests
             Assert.That(Gesture.Weight(9f, 0.5f, 0.4f, 0f), Is.EqualTo(1f).Within(1e-4f));
         }
 
+        // 戸を叩く手は、打つ前に引いて打つ時刻に戻る。上げたまま止まっていると叩いて見えない
+        [Test]
+        public void AKnockingHandDrawsBackBeforeEachRap()
+        {
+            Assert.That(Gesture.Rap(1f, 1f, 0.37f, 2), Is.EqualTo(0f), "打つ時刻には戻っている");
+            Assert.That(Gesture.Rap(0.7f, 1f, 0.37f, 2), Is.EqualTo(0f), "引くのは打つ前だけ");
+            Assert.That(Gesture.Rap(1f - Gesture.RapBack * 0.4f, 1f, 0.37f, 2), Is.EqualTo(1f).Within(1e-4f));
+            Assert.That(Gesture.Rap(1.27f, 1f, 0.37f, 2), Is.GreaterThan(0.4f), "二度目の前にも引く");
+            Assert.That(Gesture.Rap(1.27f, 1f, 0.37f, 1), Is.EqualTo(0f), "一度だけなら二度目は引かない");
+            // 人のこまの間ごとに見ても、引いたこまが必ず一つ入る
+            for (var phase = 0f; phase < PersonMotion.Tick; phase += 0.01f)
+            {
+                var most = 0f;
+                for (var t = phase; t < 2f; t += PersonMotion.Tick) most = Mathf.Max(most, Gesture.Rap(t, 1f, 0.37f, 1));
+                Assert.That(most, Is.GreaterThan(0.45f), "こまの頭のずれ " + phase);
+            }
+        }
+
         // 画面の右へはみ出した板は、はみ出した分だけ左へ寄せる。収まっていれば動かさない
         [Test]
         public void ABoardPastTheEdgeComesBackInside()
