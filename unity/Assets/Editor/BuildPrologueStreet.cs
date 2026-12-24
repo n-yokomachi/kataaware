@@ -297,6 +297,7 @@ namespace HalfAware.EditorTools
         {
             var root = Child(parent, name);
             var b = new Bank();
+            var steel = new Bank();
             var glass = new Bank();
             var dark = new Bank();
             var lamps = new Bank();
@@ -324,27 +325,15 @@ namespace HalfAware.EditorTools
             }
             else
             {
-                Extrude(b, new[] { new Vector2(-2.2f, 0.32f), new Vector2(2.2f, 0.32f), new Vector2(2.24f, 0.78f), new Vector2(2.02f, 0.98f), new Vector2(0.95f, 1.06f), new Vector2(-2.0f, 1.06f), new Vector2(-2.24f, 0.9f) }, 0.88f);
-                Extrude(glass, new[] { new Vector2(-1.9f, 1.05f), new Vector2(0.9f, 1.05f), new Vector2(0.42f, 1.62f), new Vector2(-1.62f, 1.62f) }, 0.78f);
-                Extrude(b, new[] { new Vector2(-1.68f, 1.6f), new Vector2(0.46f, 1.6f), new Vector2(0.3f, 1.7f), new Vector2(-1.5f, 1.7f) }, 0.8f);
-                foreach (var z in new[] { -0.55f, -1.75f }) b.Box(new Vector3(0f, 1.33f, z), new Vector3(1.6f, 0.58f, 0.1f));
-                b.Box(new Vector3(0.74f, 1.33f, 0.66f), new Vector3(0.08f, 0.66f, 0.1f), Quaternion.Euler(-40f, 0f, 0f));
-                b.Box(new Vector3(-0.74f, 1.33f, 0.66f), new Vector3(0.08f, 0.66f, 0.1f), Quaternion.Euler(-40f, 0f, 0f));
-                foreach (var x in new[] { -0.8f, 0.8f })
-                    foreach (var z in new[] { -1.4f, 1.4f }) Wheel(dark, x, z, 0.34f);
-                dark.Box(new Vector3(0f, 0.62f, 2.22f), new Vector3(0.7f, 0.28f, 0.06f));
-                dark.Box(new Vector3(0f, 0.36f, 0f), new Vector3(1.8f, 0.12f, 4.6f));
-                foreach (var x in new[] { -0.62f, 0.62f })
-                {
-                    lamps.Box(new Vector3(x, 0.72f, 2.24f), new Vector3(0.26f, 0.2f, 0.06f));
-                    tail.Box(new Vector3(x, 0.78f, -2.24f), new Vector3(0.18f, 0.22f, 0.06f));
-                }
-                if (shape == "Cab") lamps.Box(new Vector3(0f, 1.78f, 0.1f), new Vector3(0.5f, 0.14f, 0.2f));
+                // 場面 4 と 8 の街の車と同じ形。タクシーは箱型のセダンの屋根に灯りを載せる
+                BuildDrive.StreetCar(b, steel, dark, glass, lamps, tail, Vector3.zero, 0f, shape == "Cab" ? 2 : shape == "Estate" ? 3 : 1, false);
+                if (shape == "Cab") lamps.Box(new Vector3(0f, 1.49f, -0.05f), new Vector3(0.5f, 0.14f, 0.2f));
             }
             b.Emit(root, shape + "Paint", paint, false, Generated);
             glass.Emit(root, shape + "Glass", on && shape == "Bus" ? Bright("BusLit", Hex(0xffdca0)) : Lit("CarGlass", Hex(0x2a333c), 0.75f), false, Generated);
             dark.Emit(root, shape + "Dark", Lit("Tyre", Hex(0x101011), 0.2f), false, Generated);
             lamps.Emit(root, shape + "Lamps", on ? Bright("LampOn", Hex(0xfff0c4) * 1.3f) : Lit("LampOff", Hex(0x8a8c8c), 0.6f), false, Generated);
+            if (shape != "Bus") steel.Emit(root, shape + "Steel", Lit("CarSteel", Hex(0x7c8084), 0.55f), false, Generated);
             tail.Emit(root, shape + "Tail", on ? Bright("TailOn", Hex(0xff2a20)) : Lit("TailOff", Hex(0x5a1414), 0.5f), false, Generated);
             if (shape == "Bus")
             {
@@ -435,14 +424,8 @@ namespace HalfAware.EditorTools
                     }
             }
             brick.FaceZ(AlleyEnd, -AlleyHalf, AlleyHalf, 0f, 9f, 1);
-            // ごみ箱と木箱。倒れた目の高さで、口までの奥行きが読める
-            foreach (var p in new[] { new Vector4(-1.85f, 2.6f, 0.75f, 1.1f), new Vector4(-1.95f, 3.7f, 0.6f, 0.9f), new Vector4(1.9f, 6.4f, 0.75f, 1.15f), new Vector4(-1.9f, 8.6f, 0.75f, 1.1f), new Vector4(1.95f, -3f, 0.8f, 1.1f), new Vector4(-1.9f, -7.5f, 0.8f, 1.1f) })
-            {
-                iron.Box(new Vector3(p.x, p.w * 0.5f, p.y), new Vector3(p.z, p.w, p.z));
-                junk.Box(new Vector3(p.x, p.w + 0.05f, p.y), new Vector3(p.z + 0.06f, 0.1f, p.z + 0.06f));
-            }
-            foreach (var p in new[] { new Vector3(1.9f, 0.2f, 3.4f), new Vector3(1.75f, 0.2f, 4.1f), new Vector3(1.88f, 0.58f, 3.6f), new Vector3(-1.95f, 0.2f, 5.4f), new Vector3(1.9f, 0.2f, -6f) })
-                junk.Box(p, new Vector3(0.5f, 0.38f, 0.42f), Quaternion.Euler(0f, p.z * 50f, 0f));
+            // ごみ箱と木箱と段ボール。倒れた目の高さで、口までの奥行きが読める。物は路地裏（場面 2）と同じで、場面 1 の前に見ても同じ街だと分かる
+            BuildAlley.Lend(junk, new Bank(), new List<BuildAlley.Leak>(), () => Litter(junk));
 
             brick.Emit(alley, "AlleyBrick", Lit("AlleyBrick", Hex(0xa08478), 0.12f, "CityBrickWall"), false, Generated);
             buff.Emit(alley, "AlleyBuff", Lit("AlleyBuff", Hex(0x9a8f80), 0.12f, "CityBrickWall"), false, Generated);
@@ -450,7 +433,7 @@ namespace HalfAware.EditorTools
             iron.Emit(alley, "AlleyIron", Lit("AlleyIron", Hex(0x3a4044), 0.35f), false, Generated);
             door.Emit(alley, "AlleyDoor", Lit("AlleyDoor", Hex(0x2c3a3c), 0.3f), false, Generated);
             glass.Emit(alley, "AlleyGlass", Lit("PaneDead", Hex(0x232a33), 0.6f, "AlleyShops"), false, Generated);
-            junk.Emit(alley, "AlleyJunk", Lit("AlleyJunk", Hex(0x6a5a46), 0.1f), false, Generated);
+            junk.Emit(alley, "AlleyJunk", BuildAlley.JunkMat(), false, Generated);
 
             // 口の先の大通りと、向かいの建物
             var road = new Bank { Texel = 0.35f };
@@ -485,6 +468,27 @@ namespace HalfAware.EditorTools
             Neon(night, "NeonHotel", new Vector3(1.9f, 3.4f, 8.8f), 0.85f, 1.7f, new Color(1.00f, 0.24f, 0.24f));
             Lamp(night, "Street", new Vector3(0f, 5f, 16f), Hex(0x9fb4ff), 26f, 20f);
             Lamp(s.alleyDusk.transform, "Mouth", new Vector3(0f, 5f, 16.5f), Hex(0xffb48a), 20f, 14f);
+        }
+
+        /// <summary>路地の壁際の荷。真ん中の 2.6 m は、走り込む道と倒れた目からの見通しのために空ける</summary>
+        static void Litter(Bank junk)
+        {
+            var rng = new System.Random(27);
+            const float wall = AlleyHalf - 0.45f;
+            // x は左右、y は置く z
+            foreach (var p in new[] { new Vector2(-1f, 2.6f), new Vector2(-1f, 3.45f), new Vector2(1f, 6.4f), new Vector2(-1f, 8.6f), new Vector2(1f, -3f), new Vector2(-1f, -7.5f), new Vector2(-1f, -8.4f) })
+                BuildAlley.Wheelie(new Vector3(p.x * wall, 0f, p.y), 90f * p.x, rng);
+            BuildAlley.CrateStack(new Vector3(wall, 0f, 3.4f), 90f, rng, 2);
+            BuildAlley.CrateStack(new Vector3(-wall, 0f, 5.4f), -90f, rng, 3);
+            BuildAlley.CrateStack(new Vector3(wall, 0f, -6f), 90f, rng, 4);
+            BuildAlley.CartonStack(new Vector3(wall, 0f, 4.15f), rng, 2);
+            BuildAlley.CartonStack(new Vector3(-wall, 0f, -1.4f), rng, 3);
+            BuildAlley.CartonStack(new Vector3(-wall, 0f, 9.5f), rng, 3);
+            BuildAlley.Bags(new Vector3(-wall, 0f, 4.3f), rng, 3);
+            BuildAlley.Bags(new Vector3(wall, 0f, 7.3f), rng, 4);
+            BuildAlley.Bags(new Vector3(wall, 0f, -4f), rng, 3);
+            BuildAlley.Cylinders(new Vector3(wall + 0.15f, 0f, 1.2f), rng);
+            BuildAlley.Cylinders(new Vector3(-wall - 0.15f, 0f, 7.2f), rng);
         }
 
         static void Neon(Transform parent, string tex, Vector3 at, float wide, float high, Color c, float power = 7f)
