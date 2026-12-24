@@ -36,6 +36,13 @@ namespace HalfAware
             public float wait;
             /// <summary>場面の状態。セーブから戻すときと同じ JSON。車内を走行中の帯から始めるために使う</summary>
             public string state;
+            /// <summary>冒頭の回想のカット。計測のあいだ、このカットの中だけを繰り返す。-1 なら回想ではない</summary>
+            public int cut;
+
+            public View(PrologueCut cut) : this("prologue_" + ((int)cut + 1).ToString("00") + "_" + cut, PrologueBeats.Scene)
+            {
+                this.cut = (int)cut;
+            }
 
             public View(string name, string entry, float x, float y, float z, float yaw, float pitch)
             {
@@ -47,6 +54,7 @@ namespace HalfAware
                 asIs = false;
                 wait = 0f;
                 state = null;
+                cut = -1;
             }
 
             public View(string name, string entry, float wait = 0f, string state = null)
@@ -59,12 +67,23 @@ namespace HalfAware
                 asIs = true;
                 this.wait = wait;
                 this.state = state;
+                cut = -1;
             }
         }
 
         static readonly View[] Views =
         {
             new View("title", "Title"),
+            new View(PrologueCut.Called),
+            new View(PrologueCut.Hands),
+            new View(PrologueCut.City),
+            new View(PrologueCut.Stopped),
+            new View(PrologueCut.Flight),
+            new View(PrologueCut.Parted),
+            new View(PrologueCut.Cloud),
+            new View(PrologueCut.Refuge),
+            new View(PrologueCut.Fallen),
+            new View(PrologueCut.Night),
             new View("room", "Room", 1.50f, 1.6f, -0.9f, -12f, 4f),
             new View("alley_wide", "Alley", 0f, 1.7f, -2.9f, 0f, -14f),
             new View("alley_play", "Alley"),
@@ -140,12 +159,14 @@ namespace HalfAware
                 {
                     entry = v.entry;
                     placing = false;
+                    reel = null;
                     yield return Load(entry);
                 }
                 view = v;
                 placing = !v.asIs;
                 Quiet(!v.asIs);
                 if (v.state != null) Put(v.state);
+                Reel(v.cut);
                 if (v.wait > 0f) yield return new WaitForSecondsRealtime(v.wait);
                 yield return Measure(v.name);
                 foreach (var change in vary)
@@ -207,6 +228,32 @@ namespace HalfAware
         {
             var drive = FindFirstObjectByType<DriveDirector>();
             if (drive != null) drive.Restore(state);
+        }
+
+        PrologueDirector reel;
+        float reelFrom;
+
+        /// <summary>
+        /// 回想を、決めたカットの中だけで流す。回想は時計で先へ進むので、放っておくと計測の途中で次のカットへ替わる。
+        /// 自分の時計を止めて（Update を切って）、絵だけをこちらから進める。音は鳴らさない
+        /// </summary>
+        void Reel(int cut)
+        {
+            reel = null;
+            if (cut < 0) return;
+            var found = FindFirstObjectByType<PrologueDirector>();
+            if (found == null) return;
+            found.enabled = false;
+            reel = found;
+            reelFrom = Time.realtimeSinceStartup;
+        }
+
+        void Update()
+        {
+            if (reel == null) return;
+            var cut = (PrologueCut)view.cut;
+            var length = PrologueBeats.Length(cut) - 0.05f;
+            reel.Apply(PrologueBeats.From(cut) + Mathf.Repeat(Time.realtimeSinceStartup - reelFrom, length));
         }
 
         void LateUpdate()
