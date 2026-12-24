@@ -98,8 +98,16 @@ namespace HalfAware
             var who = Speech.Who(lines[0]);
             if (string.IsNullOrEmpty(who)) return null;
             for (var k = lines.Count - 1; k >= 0; k--)
-                if (Speech.Who(lines[k]) == who) return lines[k];
+                if (Own(lines, lines[k])) return lines[k];
             return null;
+        }
+
+        /// <summary>line が買い手の行か。lines の頭の行と同じ話者なら true。話者の無い行は false</summary>
+        public static bool Own(IReadOnlyList<string> lines, string line)
+        {
+            if (lines == null || lines.Count == 0) return false;
+            var who = Speech.Who(line);
+            return !string.IsNullOrEmpty(who) && who == Speech.Who(lines[0]);
         }
 
         /// <summary>i 人目が置く煙草の数</summary>
