@@ -27,6 +27,36 @@ namespace HalfAware.Tests
             Assert.That(Vector3.Dot(small.back, way * Vector3.right) * side, Is.LessThan(0f));
         }
 
+        // 立ち止まりは 0.8 秒、違う方への歩きは 0.6 秒を越えたら手を引く
+        [TestCase(0.7f, 0f, false)]
+        [TestCase(0.9f, 0f, true)]
+        [TestCase(0f, 0.5f, false)]
+        [TestCase(0f, 0.7f, true)]
+        public void PullsWhenTheHostLingersOrStrays(float still, float away, bool pulls)
+        {
+            Assert.That(HandInHand.Pulls(still, away), Is.EqualTo(pulls));
+        }
+
+        // 行き先と違う方は、進む向きと行き先への向きの内積が 0 以下。止まっている間は違う方とみなさない
+        [TestCase(0f, 1.4f, false)]
+        [TestCase(1f, 1f, false)]
+        [TestCase(1.4f, 0f, true)]
+        [TestCase(0.5f, -1.2f, true)]
+        [TestCase(0f, -0.2f, false)]
+        public void AstrayIsWalkingAwayFromTheGoal(float x, float z, bool astray)
+        {
+            Assert.That(HandInHand.Astray(new Vector3(x, 0f, z), new Vector3(0f, 0.3f, 2f)), Is.EqualTo(astray));
+        }
+
+        // 着いたかは水平の距離で見る。行き先の無い手つなぎ（0）は着かない
+        [TestCase(1.6f, 1.7f, true)]
+        [TestCase(1.8f, 1.7f, false)]
+        [TestCase(0f, 0f, false)]
+        public void ReachesWithinTheGivenLength(float far, float arrive, bool reaches)
+        {
+            Assert.That(HandInHand.Reaches(Vector3.zero, new Vector3(far, 0.9f, 0f), arrive), Is.EqualTo(reaches));
+        }
+
         // 主の目を渡されていない人は、主が歩けるようになったとみなさない
         [Test]
         public void NobodyIsFreeWithoutEyes()
