@@ -76,7 +76,7 @@ namespace HalfAware
         [Tooltip("`切断` が押せるようになってから、何人渡ると目の疲れと眩暈が出きるか。押せるようになる照合の人数は DiveChain.Goal")]
         [SerializeField] int cutAfter = 6;
         [Tooltip("会話を全部終えた記憶で、まだ名の分からない人の名を端末が入れるまでの、歩ける秒。1人ごと")]
-        [SerializeField] float nameAfter = 5f;
+        [SerializeField] float nameAfter = 3f;
 
         [Header("板")]
         [Tooltip("目の中央からこの角度の内側にいる人だけ拾う。度")]
@@ -306,8 +306,8 @@ namespace HalfAware
         /// <summary>利用者と照合した人の数。動作確認から読む</summary>
         public int People { get { return chain != null ? chain.People : 0; } }
 
-        /// <summary>いまの記憶の照合が済んだか。動作確認から読む</summary>
-        public bool Matched { get { return match.Told; } }
+        /// <summary>いまの記憶の照合が済んだか。照合する人の居ない記憶は済んだ事にする。動作確認から読む</summary>
+        public bool Matched { get { return match.Told || seenNames.Length == 0; } }
 
         /// <summary>いまの記憶の再生位置。秒。動作確認から読む</summary>
         public float Clock { get { return clock; } }
