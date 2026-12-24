@@ -26,7 +26,7 @@ namespace HalfAware.EditorTools
     ///
     /// **シーンは保存しない。** Ps1.mat と URP のアセットの値は一枚撮るごとに元へ戻す
     /// </summary>
-    public static class PeopleShots
+    public static partial class PeopleShots
     {
         const BindingFlags Hid = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static;
         const float Dt = 1f / 30f;
@@ -116,6 +116,8 @@ namespace HalfAware.EditorTools
             yield return Job("B7_drive", Drive);
             yield return Job("B8_reunion", () => Reunion(false));
             yield return Job("B9_ending", Ending);
+            yield return Job("F_follow_garden", () => Followed(true));
+            yield return Job("F_follow_reunion", () => Followed(false));
             yield return Job("C_protagonist", ProtagonistMotion);
             yield return Job("C_dive", DiveMotion);
             yield return Job("C_stance", Stances);

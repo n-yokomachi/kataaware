@@ -28,7 +28,7 @@ namespace HalfAware.EditorTools
     /// 人は組み立てた場面から写し、<see cref="Mover"/> と <see cref="PersonMotion"/> をそのまま流す。シーンは保存しない。
     /// batchmode で <c>-shots フォルダ</c> と、組を選ぶなら <c>-only 名前,名前</c> を渡す
     /// </summary>
-    public static class MotionShots
+    public static partial class MotionShots
     {
         const BindingFlags Any = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance;
         const float Dt = 1f / 60f;
@@ -304,6 +304,7 @@ namespace HalfAware.EditorTools
                 if (way.speed == null) { mover.Play(t); return; }
                 root.position = Stage + way.from + Vector3.forward * gone;
             };
+            Enliven(who);
             place(0f);
             who.Restart();
             who.Late();
@@ -434,11 +435,23 @@ namespace HalfAware.EditorTools
             new Scene4 { name = "talk_hanna", take = 0, who = "Mother", line = 1, after = 0f, seconds = 3f, talk = true, near = 1.8f },
             new Scene4 { name = "talk_giorgio", take = 1, who = "Neighbour", line = 8, after = 0f, seconds = 3f, talk = true, near = 1.8f },
             new Scene4 { name = "talk_pupil", take = 7, who = "Pupil", line = 1, after = 0f, seconds = 3f, talk = true },
+            new Scene4 { name = "say_giorgio", take = 1, who = "Neighbour", line = 3, seconds = 3.4f, near = 1.6f },
+            new Scene4 { name = "say_hanna", take = 0, who = "Mother", line = 10, seconds = 4f, near = 1.6f },
+            new Scene4 { name = "say_hanna_near", take = 0, who = "Mother", line = 10, seconds = 4f, near = 0.8f },
+            new Scene4 { name = "nod_hanna", take = 0, who = "Mother", line = 11, seconds = 2f, near = 1.6f },
+            new Scene4 { name = "hold_giorgio", take = 1, who = "Neighbour", line = 3, seconds = 20f, every = 1000, near = 1.6f },
+            new Scene4 { name = "hold_hanna", take = 0, who = "Mother", line = 10, seconds = 20f, every = 1000, near = 1.6f },
+            new Scene4 { name = "bag_carla", take = 10, who = "Grandmother", line = 1, after = 1.5f, seconds = 0.5f, every = 6 },
+            new Scene4 { name = "bag_carla_near", take = 10, who = "Grandmother", line = 1, after = 1.5f, seconds = 0.5f, every = 6, near = 1.6f },
+            new Scene4 { name = "bag_lucas", take = 9, who = "Grandson", line = 7, after = 1.3f, seconds = 0.5f, every = 6, near = 1.4f },
         };
 
         static void ShootMemories()
         {
-            foreach (var s in Scenes)
+            var all = new List<Scene4>(Scenes);
+            // 記憶の頭の、名を呼ぶ声
+            for (var i = 0; i < 16; i++) all.Add(new Scene4 { name = "lead_" + (i + 1).ToString("00"), take = i, seconds = 9f, every = i < 2 ? 2 : 1000 });
+            foreach (var s in all)
                 if (Wanted(s.name))
                 {
                     try { Remember(s); }
@@ -464,7 +477,15 @@ namespace HalfAware.EditorTools
             type.GetMethod("Shut", Any).Invoke(d, null);
             type.GetMethod("Play", Any).Invoke(d, new object[] { s.take, true });
             var motions = take.GetComponentsInChildren<PersonMotion>(true);
-            foreach (var m in motions) { m.Restart(); m.Late(); }
+            foreach (var m in motions)
+            {
+                // 記憶の頭の声はもう頼まれているので、流し直した後に渡し直す
+                var said = Of(m, "talkAsked");
+                Enliven(m);
+                m.Restart();
+                m.Late();
+                Put(m, "talkAsked", said);
+            }
             var sky = skies[Array.IndexOf(DiveIds.Places, entry.place)];
             sky.Apply(null);
             var foot = player.transform;
@@ -474,7 +495,11 @@ namespace HalfAware.EditorTools
             var steer = typeof(PlayerController).GetMethod("Steer", Any);
             var aim = typeof(PlayerController).GetMethod("Aim", Any);
             var step = type.GetMethod("Step", Any);
-            var who = take.Find(s.who).GetComponent<PersonMotion>();
+            var asked = s.who != null ? take.Find(s.who) : (Transform)Of(d, "caller");
+            if (asked == null) { log.AppendLine(s.name + "\t声の主がいない"); return; }
+            var who = asked.GetComponent<PersonMotion>();
+            var attend = type.GetMethod("Attend", Any);
+            var eyes = new StringBuilder("t\t行\tyaw\tpitch\t話す\t口\n");
             Action<Camera> tune = c =>
             {
                 c.clearFlags = sky.skybox != null ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
@@ -502,10 +527,15 @@ namespace HalfAware.EditorTools
                 if (stop < 0f && line >= s.line && since >= s.after)
                 {
                     stop = clock + s.seconds;
-                    if (s.near > 0f) log.AppendLine(s.name + "\t" + Close(d, player, take, who.transform, s.near));
+                    if (s.near > 0f)
+                    {
+                        log.AppendLine(s.name + "\t" + Close(d, player, take, who.transform, s.near));
+                        // 立つ所を変えたので、ここから追い直す。この後の目はゲームの追い方に任せる
+                        Put(d, "attending", null);
+                        attend.Invoke(d, new object[] { who.transform, 0f });
+                    }
                 }
                 steer.Invoke(player, new object[] { Dt });
-                var on = stop >= 0f || line >= s.line ? who : null;
                 Transform next = null;
                 if (d.Talking || d.Leading) held = -1f;
                 else if (stop < 0f && line > 0 && d.Done < talks.Length)
@@ -516,11 +546,11 @@ namespace HalfAware.EditorTools
                     else if (held >= 0f) held += Dt;
                 }
                 if (next != null) Face(player, foot, at, next);
-                else if (on != null) Toward(player, foot, at, on);
                 else aim.Invoke(player, null);
                 Physics.SyncTransforms();
                 foreach (var m in motions) { m.Step(Dt); m.Late(); }
                 clock += Dt;
+                if (stop >= 0f) eyes.AppendFormat(CultureInfo.InvariantCulture, "{0:0.000}\t{1}\t{2:0.000}\t{3:0.000}\t{4}\t{5:0.0}\n", clock, line, player.Yaw, player.Pitch, who.Speaking ? 1 : 0, Of(who, "talkOpen"));
                 if (stop >= 0f && clock > stop) break;
                 if (who.Ticks == seen) continue;
                 seen = who.Ticks;
@@ -535,6 +565,7 @@ namespace HalfAware.EditorTools
                 made++;
             }
             File.WriteAllText(Path.Combine(folder, "bones.tsv"), rows.ToString());
+            File.WriteAllText(Path.Combine(folder, "eyes.tsv"), eyes.ToString());
             log.AppendFormat("{0}\t{1} こま\t行 {2}/{3}\t記憶の時計 {4:0.0} 秒\t{5} まで {6:0.00} m\n", s.name, made, line, entry.said.Length, clock, s.who, Vector3.Distance(at.position, who.Body.position + Vector3.up * 1.5f));
             foreach (var m in motions) m.Close();
         }
@@ -632,17 +663,6 @@ namespace HalfAware.EditorTools
             var to = DiveDirector.Within(face - at.position, player.PitchDown);
             at.rotation = Quaternion.LookRotation(to);
             player.Pitch = -Mathf.Asin(to.normalized.y) * Mathf.Rad2Deg;
-        }
-
-        static void Toward(PlayerController player, Transform foot, Transform at, PersonMotion who)
-        {
-            var head = who.Body.GetComponentInChildren<Animator>(true).GetBoneTransform(HumanBodyBones.Head).position - Vector3.up * 0.12f;
-            var flat = head - foot.position;
-            flat.y = 0f;
-            foot.rotation = Quaternion.LookRotation(flat);
-            Physics.SyncTransforms();
-            at.rotation = Quaternion.LookRotation(head - at.position);
-            player.Pitch = -Mathf.Asin((head - at.position).normalized.y) * Mathf.Rad2Deg;
         }
 
         // ---- まだ移していない動き ---------------------------------------------------
