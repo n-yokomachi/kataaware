@@ -950,7 +950,6 @@ namespace HalfAware
             // 半歩寄って手を差し出す。重ねる所は、主人公が自分の手を上から見下ろせる近さ（遠いと、伸ばした袖が手を隠す）
             var palm = new Vector3(-0.14f, 0.93f, 0.43f);
             var give = new Vector3(0.45f, -0.35f, -0.85f);
-            var take = new Vector3(0.35f, -0.1f, 0.9f);
             Run(Steps(ChairFrame(new Vector3(-0.42f, 0f, 0.74f)), 0.9f));
             Reach(twinRight, Palm(palm, give, 0.1f), 0.9f);
             Run(Over(0.9f, k => bend = 10f * k));
@@ -959,18 +958,18 @@ namespace HalfAware
             yield return Asked(Reunion.HandLabel);
             // 手が重なる所を見る
             Look(() => Vector3.Lerp(ChairFrame(palm), stage.Face(), 0.12f), 0.7f);
-            Reach(heroineLeft, Clasp(palm + new Vector3(0f, 0.03f, -0.01f), take, Vector3.up), 0.8f);
+            Reach(heroineLeft, Clasp(palm, give), 0.8f);
             yield return Wait(0.75f);
             Reach(twinRight, Held(palm, give), 0.3f);
             yield return Wait(claspHold);
             // 片割れが下がりながらつないだ手を引き上げ、手と片割れの顔が一緒に見える所まで目を上げる
             Want(GardenMemoryDirector.SmileMood, 1f);
             wants[ReunionDirector.NameMood] = 0.3f;
-            // 主人公の手を横から渡す向きに替え、肘を脇へ開く。指どうしを向かい合わせたまま引き上げると、片割れの手が主人公の手と袖の陰に隠れる
             var raised = new Vector3(-0.2f, 1.06f, 0.48f);
             Run(Steps(ChairFrame(new Vector3(-0.43f, 0f, 0.80f)), 1.2f));
-            Reach(twinRight, Held(raised, new Vector3(0.3f, -0.55f, -0.78f)), 1.2f);
-            Reach(heroineLeft, Across(raised + new Vector3(0f, 0.025f, 0f), new Vector3(0.75f, 0.05f, 0.65f), new Vector3(0f, 1f, -0.25f)), 1.2f);
+            var lead = new Vector3(0.3f, -0.55f, -0.78f);
+            Reach(twinRight, Held(raised, lead), 1.2f);
+            Reach(heroineLeft, Clasp(raised, lead), 1.2f);
             Run(Over(1.0f, k => bend = 10f * (1f - k)));
             Look(() => Vector3.Lerp(stage.Face(), ChairFrame(raised), 0.55f), 1.2f);
             yield return Wait(handHold);
@@ -987,10 +986,13 @@ namespace HalfAware
             twin.KeepFacing = false;
         }
 
+        /// <summary>片割れが差し出す手の甲の向き。手のひらを上へ向ける</summary>
+        static readonly Vector3 PalmBack = new Vector3(0f, -1f, 0.1f);
+
         /// <summary>片割れが差し出す手。手のひらを上へ向けて開く。curl で握る</summary>
         Hold Palm(Vector3 at, Vector3 fingers, float curl)
         {
-            return Grip(Chair, at, fingers, new Vector3(0f, -1f, 0.1f), new Vector3(0.25f, -0.4f, -0.1f), curl, curl * 0.8f, 1f);
+            return Grip(Chair, at, fingers, PalmBack, new Vector3(0.25f, -0.4f, -0.1f), curl, curl * 0.8f, 1f);
         }
 
         /// <summary>重ねられた手を握り返す片割れの手。親指を主人公の手の甲へ回して掛ける</summary>
@@ -998,29 +1000,27 @@ namespace HalfAware
         {
             var hold = Palm(at, fingers, 0.65f);
             hold.wrap = 1f;
-            hold.thumb = new Vector3(0.2f, 0.85f, 0.45f);
-            hold.tip = new Vector3(-0.75f, 0.35f, 0.55f);
+            hold.thumb = new Vector3(0.35f, 0.9f, 0.3f);
+            hold.tip = new Vector3(-0.6f, 0.6f, 0.5f);
             return hold;
         }
 
         /// <summary>
-        /// 差し出された手のひらに、上から重ねて握る主人公の左手。肘を真下に近く落とし、袖で手を隠さない。
-        /// 親指は片割れの手の縁へ沿わせて下へ回す
+        /// 片割れが差し出した手（手のひらの真ん中 palm、指の向き give）を取る、主人公の左手。手のひらどうしを合わせ、指を片割れの手の幅の向きへ渡す。
+        /// 指どうしを向かい合わせて重ねると、片割れの手が主人公の手と袖の陰に隠れる。
+        /// 二人の指がそれぞれ相手の手の縁を外から回るように、指の付け根の分だけずらす。ずらさないと、曲げた指が相手の手の甲を突き抜ける
         /// </summary>
-        Hold Clasp(Vector3 at, Vector3 fingers, Vector3 back)
+        Hold Clasp(Vector3 palm, Vector3 give)
         {
-            var hold = Grip(Chair, at, fingers, back, new Vector3(-0.4f, -0.9f, 0f), 0.55f, 0.3f);
+            const float Turn = 25f * Mathf.Deg2Rad;
+            give = give.normalized;
+            var up = -Vector3.ProjectOnPlane(PalmBack, give).normalized;
+            var across = Vector3.Cross(up, give);
+            if (across.x < 0f) across = -across;
+            var fingers = across * Mathf.Cos(Turn) - give * Mathf.Sin(Turn);
+            var hold = Grip(Chair, palm + up * 0.006f - give * 0.03f + fingers * 0.02f, fingers, up, new Vector3(-0.9f, -0.65f, 0f), 0.5f, 0.2f);
             hold.wrap = 1f;
-            hold.thumb = new Vector3(0.25f, 0.7f, 0.65f);
-            hold.tip = new Vector3(-0.35f, 0.7f, 0.6f);
-            return hold;
-        }
-
-        /// <summary>片割れの手のひらに横から渡して握られた、主人公の左手。肘を脇へ開き、親指は人差し指へ添える。片割れの四本の指が、目に近い縁へ手前から回る</summary>
-        Hold Across(Vector3 at, Vector3 fingers, Vector3 back)
-        {
-            var hold = Grip(Chair, at, fingers, back, new Vector3(-1f, -0.55f, 0f), 0.35f, 0.2f);
-            hold.wrap = 1f;
+            // 親指は人差し指へ添える
             hold.thumb = new Vector3(0.35f, 0.35f, 0.85f);
             hold.tip = new Vector3(0.1f, 0.35f, 0.93f);
             return hold;
