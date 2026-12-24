@@ -480,6 +480,26 @@ namespace HalfAware.Tests
             }
         }
 
+        // 口元へ画角を狭めると顔が大きく映る。顔だけをさらに沈めて、目と鼻筋の形が読めないようにする。
+        // 狭めていない時は体と同じ沈め方なので、場面10の二度目の記憶の見え方は変わらない
+        [Test]
+        public void TheFaceSinksDeeperOnlyWhileTheViewIsNarrowed()
+        {
+            Assert.AreEqual(0.4f, GardenMemoryDirector.FaceShade(0.4f, 0.5f, 0f), 1e-5f, "狭めていない時は体と同じ");
+            Assert.AreEqual(0.2f, GardenMemoryDirector.FaceShade(0.4f, 0.5f, 1f), 1e-5f, "狭めきると deep 倍");
+            Assert.AreEqual(0.3f, GardenMemoryDirector.FaceShade(0.4f, 0.5f, 0.5f), 1e-5f);
+            Assert.AreEqual(0.95f, GardenMemoryDirector.FaceShade(0.95f, 0.5f, 0f), 1e-5f, "二度目の記憶で影が外れた顔はそのまま");
+            Assert.AreEqual(0.4f, GardenMemoryDirector.FaceShade(0.4f, 1f, 1f), 1e-5f, "deep が 1 なら変えない");
+            Assert.AreEqual(0.4f, GardenMemoryDirector.FaceShade(0.4f, 2f, 1f), 1e-5f, "明るくはしない");
+
+            Assert.IsTrue(GardenMemoryDirector.FaceMaterial("Head_self"));
+            Assert.IsTrue(GardenMemoryDirector.FaceMaterial("Head_twin"));
+            Assert.IsFalse(GardenMemoryDirector.FaceMaterial("Hair"));
+            Assert.IsFalse(GardenMemoryDirector.FaceMaterial("Body"));
+            Assert.IsFalse(GardenMemoryDirector.FaceMaterial("Shell"));
+            Assert.IsFalse(GardenMemoryDirector.FaceMaterial(null));
+        }
+
         // ピンは薄い杏色で、外との境と頭の穴は暗い色。形の外は透明
         [Test]
         public void ThePinIsPaleWithADarkRimAndHole()
