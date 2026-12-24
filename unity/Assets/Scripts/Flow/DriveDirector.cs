@@ -250,6 +250,14 @@ namespace HalfAware
         [SerializeField] float bendSlip = 0.7f;
         [Tooltip("最後の曲がりの終わりの何m手前から停められるか。m。農家はここで停める案内が出る距離へ入るようにもっと手前から道の先に出し始める")]
         [SerializeField] float townSight = 40f;
+        [Tooltip("車体が轍のある道からはみ出しきった時に、はみ出した側へ車体が傾く角。度。前の景色が傾いて見える")]
+        [SerializeField] float vergeRoll = 2.2f;
+        [Tooltip("車体の傾きが変わる速さ。度/秒")]
+        [SerializeField] float vergeRollRate = 5f;
+        [Tooltip("車体が轍のある道からはみ出しきった時にハンドルが震える幅。度")]
+        [SerializeField] float vergeJudder = 5f;
+        [Tooltip("ハンドルの震えの細かさ。走った距離に掛ける。7で1往復がおよそ0.9 m")]
+        [SerializeField] float vergeJudderRate = 7f;
 
         [Header("計器とハンドル")]
         [Tooltip("ハンドルを切りきった時に輪が回る角。度。両手は輪を握ったまま付いて回る")]
@@ -472,7 +480,7 @@ namespace HalfAware
         /// snap を立てると針を遅れなしで今の値の所へ置く。
         ///
         /// 速度計は道の速さを指す。回転計はエンジンが掛かるとアイドリングの所へ上がる。そこから速さとアクセルに連れて上がる。
-        /// ハンドルは手動で運転する帯では切った量の分だけ回る。自動で走る帯では道に合わせて自分で小さく動く
+        /// ハンドルは手動で運転する帯では切った量の分だけ回り、道の外では震える。自動で走る帯では道に合わせて自分で小さく動く
         /// </summary>
         void Gauges(float dt, bool snap)
         {
@@ -497,7 +505,10 @@ namespace HalfAware
         float Steered()
         {
             if (!aboard || !world.Rolling) return 0f;
-            if (Driven(shown)) return manual.Wheel * wheelLock;
+            // 道の外では輪が震える。止まりかけると震えの幅が縮み、止まると切った量だけの角へ戻る
+            if (Driven(shown))
+                return manual.Wheel * wheelLock
+                    + Mathf.Sin(world.Travelled * vergeJudderRate) * Mathf.Abs(manual.Verge) * vergeJudder * Mathf.Clamp01(manual.Speed);
             return AutoWheel(world.Travelled, wheelDrift, wheelDriftRate);
         }
 
@@ -894,7 +905,7 @@ namespace HalfAware
         /// <summary>
         /// 速さと粗さを道へ渡す。秒数と同じ扱いで毎フレーム渡すので、再生しながら Inspector で速さを触ればその場で効く。
         ///
-        /// 手動で運転する帯では、ペダルとハンドルの入力で車を動かし、速さ・道の上の位置と向き・揺れ・目の傾き・走行音へ渡す。
+        /// 手動で運転する帯では、ペダルとハンドルの入力で車を動かし、速さ・道の上の位置と向きと傾き・揺れ・目の傾き・走行音へ渡す。
         /// 字幕が出ている間も読む
         /// </summary>
         void Drive(float dt)
@@ -920,6 +931,8 @@ namespace HalfAware
             world.Rough = At(shown).rough * manual.Rumble;
             world.Lateral = manual.Lateral;
             world.Heading = manual.Heading;
+            // 道の外へ出た側へ車体が傾く。前の景色が傾くので、計器を見ていなくても道から外れた事が分かる
+            world.Roll = Mathf.MoveTowards(world.Roll, manual.Verge * vergeRoll, vergeRollRate * dt);
             // 速さが落ちるとエンジンの震えが出てくる。止まっても車内が固まらない
             world.Idling = idleRough * DriveSound.IdleShare(k);
             // 体は切った向きの外へ傾き、目は切った向きへ向く。アクセルで目が上がり、ブレーキで下がる
@@ -1457,6 +1470,7 @@ namespace HalfAware
             else start.Reset();
             world.Lateral = manual.Lateral;
             world.Heading = 0f;
+            world.Roll = 0f;
             world.Lean = Vector3.zero;
             world.Idling = 0f;
             player.EyeTilt = Vector2.zero;

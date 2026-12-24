@@ -22,6 +22,8 @@ namespace HalfAware
     /// 端は横へ動くだけなので隣の区切りと隙間も重なりも無く繋がる。車の所の道の向きはいつも前を向く。
     /// 歪めている間は区切りに回転と拡大が入り、区切りの直下の子に逆の回転が入る。区切り自身のメッシュは代わりの子が描く。
     ///
+    /// 車体の傾き（<see cref="Roll"/>）を受け取った帯では、道と沿道と対向車の入れ物を車の前後の軸で回して見せる。
+    ///
     /// 車体の揺れもここが出す。走った距離を持っているのがここだけで、
     /// 揺れの位相はその距離から取るため。場面 8 では EyeSway を付けないので、
     /// PlayerController.EyeOffset を書くのはここひとつだけになる。
@@ -88,6 +90,12 @@ namespace HalfAware
 
         /// <summary>車が道に対して右へ向いた角。度。道と沿道と対向車を車の位置を軸にこの分だけ左へ回す</summary>
         public float Heading { get; set; }
+
+        /// <summary>
+        /// 車体が右へ傾いた角。度。道と沿道と対向車を車の前後の軸でこの分だけ回す。右へ傾くと景色は右が上がって見える。
+        /// 空と遠景は回さない
+        /// </summary>
+        public float Roll { get; set; }
 
         /// <summary>目の位置に追加するずれ。m。加速やハンドルで体が傾く分。揺れに重ねて渡す</summary>
         public Vector3 Lean { get; set; }
@@ -229,13 +237,14 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// 車が左右へ動いた量と向きの分だけ、道と沿道と対向車の入れ物を逆へ動かす。
+        /// 車が左右へ動いた量と向きと傾きの分だけ、道と沿道と対向車の入れ物を逆へ動かす。
         /// 入れ物は帯ごとに分かれているので、伏せてある帯の物も同じ形にしておく。出した時に前の帯の形が残らない
         /// </summary>
         void Veer()
         {
             if (rests == null) rests = Rests();
-            var turn = Quaternion.Euler(0f, -Heading, 0f);
+            // 向きを変えた後に、車の前後の軸で傾ける
+            var turn = Quaternion.Euler(0f, 0f, Roll) * Quaternion.Euler(0f, -Heading, 0f);
             var shift = Vector3.left * Lateral;
             for (var i = 0; i < rests.Length; i++)
             {
