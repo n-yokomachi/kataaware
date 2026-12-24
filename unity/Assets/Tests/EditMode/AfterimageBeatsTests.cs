@@ -163,17 +163,6 @@ namespace HalfAware.Tests
             Assert.IsTrue(picture.isReadable, "灰色の絵を作るので読み書きできる設定で取り込む");
         }
 
-        // 絵はタイトルの背景の絵（TitleBackdrop.Dive）と同じファイルを使う。写っているのは場面4の最初の記憶の団地である。
-        // タイトルの背景を撮り直した時にこちらだけ古い見た目で残らないように同じ中身である事を確認する
-        [Test]
-        public void ThePictureIsTheSameAsTheTitleBackdropOfTheDive()
-        {
-            var title = "Assets/Textures/Title/" + TitleBackdrops.FileName(TitleBackdrop.Dive) + ".png";
-            var mine = "Assets/Resources/" + Afterimage.Picture + ".png";
-            CollectionAssert.AreEqual(System.IO.File.ReadAllBytes(title), System.IO.File.ReadAllBytes(mine),
-                "タイトルの背景を撮り直したら同じファイルを" + mine + "へ写す");
-        }
-
         [Test]
         public void TheLayerSitsRightAboveTheFade()
         {

@@ -102,7 +102,8 @@ namespace HalfAware
             DiveHandoff.Clear();
             GardenHandoff.Clear();
             ReunionHandoff.Clear();
-            SceneManager.LoadScene(StageMap.SceneOf(StageMap.First));
+            // 冒頭の回想を通ってから場面 1 へ。「思い出す」は通らない
+            SceneManager.LoadScene(CanLoad(PrologueBeats.Scene) ? PrologueBeats.Scene : StageMap.SceneOf(StageMap.First));
         }
 
         /// <summary>そのセーブを読んで始められるか。無い、壊れている、シーンが組み立ての一覧に無いなら false</summary>
