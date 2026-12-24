@@ -7,6 +7,8 @@ using System.Text;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Animations;
+using UnityEngine.Playables;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using HalfAware.EditorTools.Rocketbox;
@@ -694,6 +696,7 @@ namespace HalfAware.EditorTools
                     Gone(w[0], who, runs ? who.RunStride : who.Strides[who.Strides.Length - 1], pace, runs);
                     continue;
                 }
+                if (w[1] == "Clip") { Play(w, who); continue; }
                 var kind = (BvhMotion.Kind)Enum.Parse(typeof(BvhMotion.Kind), w[1]);
                 BvhMotion.Result made;
                 try
@@ -746,6 +749,46 @@ namespace HalfAware.EditorTools
                 }
                 File.WriteAllText(Path.Combine(folder, "bones.tsv"), rows.ToString());
             }
+        }
+
+        /// <summary>
+        /// 保存してある動き（<see cref="MocapTable"/> の名前）を、<see cref="PersonMotion"/> を通さずに流して撮る。輪は二周分、体を進めながら撮る。
+        /// 一行に、名前・Clip・動きの名前・体・足の IK（ik か空）
+        /// </summary>
+        static void Play(string[] w, PersonMotion who)
+        {
+            var row = AssetDatabase.LoadAssetAtPath<MocapTable>("Assets/Animation/Humanoid/Mocap/MocapTable.asset").Of(w[2]);
+            var folder = Path.Combine(dir, w[0]);
+            Directory.CreateDirectory(folder);
+            var rows = new StringBuilder(Header());
+            who.Close();
+            who.transform.SetPositionAndRotation(Stage, Quaternion.identity);
+            var animator = who.Body.GetComponentInChildren<Animator>(true);
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            var graph = PlayableGraph.Create("Clip");
+            graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+            var clip = AnimationClipPlayable.Create(graph, row.clip);
+            clip.SetApplyFootIK(w.Length > 4 && w[4] == "ik");
+            AnimationPlayableOutput.Create(graph, "Clip", animator).SetSourcePlayable(clip);
+            var scale = row.Scale(animator);
+            var length = row.Length * (row.loop ? 2f : 1f);
+            var frames = Mathf.RoundToInt(length * PersonMotion.Fps) + 1;
+            for (var f = 0; f < frames; f++)
+            {
+                var t = Mathf.Min(length, f / PersonMotion.Fps);
+                var gone = row.loop ? row.stride * scale * t / row.Length : 0f;
+                who.Body.SetPositionAndRotation(who.transform.TransformPoint(who.Seat) + Vector3.forward * gone, Quaternion.identity);
+                clip.SetTime(row.loop ? Mathf.Repeat(t, row.Length) : t);
+                graph.Evaluate();
+                rows.Append(Row(f, t, who, Stage, ""));
+                var hips = animator.GetBoneTransform(HumanBodyBones.Hips).position - Stage;
+                var side = Side(hips.z, 1.2f);
+                side.at.x += hips.x;
+                Shoot(side, Path.Combine(folder, string.Format("side_{0:000}.png", f)));
+            }
+            graph.Destroy();
+            File.WriteAllText(Path.Combine(folder, "bones.tsv"), rows.ToString());
         }
 
         /// <summary>
