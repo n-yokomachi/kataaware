@@ -85,9 +85,14 @@ namespace HalfAware
         [Tooltip("農家が現れてよい、いちばん手前の z。m。" +
             "これより遠い区切りが回ってきたときだけ出す。道の先は 110 m")]
         [SerializeField] float croftFrom = 88f;
+        [Tooltip("村の入口（教会の塔と白い屋根の家と村の名の札）の入れ物。小麦畑の区切りの1つの下にある。停める目当てになる。" +
+            "独白を送り切るまで伏せておく。送り切った所で区切りから外して霧の奥へ置く。無ければ農家の前で停める")]
+        [SerializeField] GameObject landmark;
 
         /// <summary>農家を出してよいか。独白を送り切ったところで立つ</summary>
         bool croftsDue;
+        /// <summary>村の入口を置いた所と、停める案内と自分で停まる所の順。入口を置けた道でだけ使う</summary>
+        readonly TownApproach approach = new TownApproach();
         [Tooltip("ガレージの床を歩く足音。乗り込んだら止める")]
         [SerializeField] Footsteps feet;
 
@@ -164,6 +169,18 @@ namespace HalfAware
         [SerializeField] float parkedHold = 3.4f;
         [Tooltip("家が見えると読む区切りの位置。m。x が手前で y が奥。農家の乗った区切りの頭の z がこの間にあれば、停めると村へ着く")]
         [SerializeField] Vector2 villageSpan = new Vector2(-30f, 55f);
+        [Tooltip("村の入口の前で停める案内を出す距離。m。x が手前で y が奥。入口の区切りの頭がこの間にあれば、停めると村へ着く。" +
+            "頭が25 mから75 mにある時に停めると塔と家と村の名の札が前の窓に収まる")]
+        [SerializeField] Vector2 landmarkSpan = new Vector2(10f, 75f);
+        [Tooltip("独白を送り切った所から村の入口までの距離の下限。m。霧は1 mごとに0.0058の濃さで掛かるので、320 m先の物は16%しか見えない。" +
+            "これより近くに置くと、置いた時に入口が急に現れたように見える")]
+        [SerializeField] float landmarkAhead = 320f;
+        [Tooltip("最後の曲がりの終わりから村の入口までの真っ直ぐな道の長さの下限。m。停める案内の距離（landmarkSpan の奥の端）より長くすると、案内は曲がりを抜けてから出る")]
+        [SerializeField] float landmarkStraight = 80f;
+        [Tooltip("村の入口の前まで来ても走っていた時に車が自分で停まる所。入口の区切りの頭までの距離。m")]
+        [SerializeField] float landmarkStop = 30f;
+        [Tooltip("車が自分で停まる時のブレーキの強さ。踏みきった時を1とする")]
+        [SerializeField, Range(0.2f, 1f)] float landmarkBrake = 0.8f;
 
         [Header("仮眠の瞼（手動で運転する帯へ替わる所）")]
         [Tooltip("瞼が落ちかけるのにかける秒")]
@@ -248,7 +265,7 @@ namespace HalfAware
         [SerializeField] float bendDegrees = 30f;
         [Tooltip("曲がりの間にハンドルを離していると車が曲がりの外へ向く量。道の向きが変わる速さ（度/秒）に掛ける秒")]
         [SerializeField] float bendSlip = 0.7f;
-        [Tooltip("最後の曲がりの終わりの何m手前から停められるか。m。農家はここで停める案内が出る距離へ入るようにもっと手前から道の先に出し始める")]
+        [Tooltip("村の入口の無い道で、最後の曲がりの終わりの何m手前から停められるか。m。農家はここで停める案内が出る距離へ入るようにもっと手前から道の先に出し始める")]
         [SerializeField] float townSight = 40f;
         [Tooltip("車体が轍のある道からはみ出しきった時に、はみ出した側へ車体が傾く角。度。前の景色が傾いて見える")]
         [SerializeField] float vergeRoll = 2.2f;
@@ -600,8 +617,7 @@ namespace HalfAware
                 // 目の前に湧くのは見ていて分かるので、環が一周して
                 // 道の先から入ってくる区切りにだけ載せる
                 croftsDue = true;
-                // 朝の道はここで曲がりの繰り返しを終える。家は最後の曲がりの先に見えてくる
-                if (world.Bend != null) world.Bend.Close(world.Travelled, TownLead);
+                EndRoad();
                 // 次が手動で運転する帯なら余韻の秒を待たずに仮眠の一連へ入る。車が路肩へ動いて停まる間が余韻になる
                 if (Driven(band + 1))
                 {
@@ -906,7 +922,7 @@ namespace HalfAware
         /// 速さと粗さを道へ渡す。秒数と同じ扱いで毎フレーム渡すので、再生しながら Inspector で速さを触ればその場で効く。
         ///
         /// 手動で運転する帯では、ペダルとハンドルの入力で車を動かし、速さ・道の上の位置と向きと傾き・揺れ・目の傾き・走行音へ渡す。
-        /// 字幕が出ている間も読む
+        /// 字幕が出ている間も読む。村の入口の前まで来ると入力に関わらずブレーキを掛ける（<see cref="TownApproach.Halt"/>）
         /// </summary>
         void Drive(float dt)
         {
@@ -924,7 +940,11 @@ namespace HalfAware
                 Rouse(dt, input.y);
                 return;
             }
-            manual.Tick(dt, input.y, input.x, Tune(cruise));
+            var pedal = input.y;
+            // 村の入口の前まで来ても走っていたら車が自分でブレーキを掛ける。踏んでいるアクセルは読まない
+            if (approach.Halt(world.Travelled, manual.Speed, landmarkStop, brakeDecel * landmarkBrake))
+                pedal = Mathf.Min(pedal, -landmarkBrake);
+            manual.Tick(dt, pedal, input.x, Tune(cruise));
             var k = cruise > 0f ? manual.Speed / cruise : 0f;
             var grip = Mathf.Clamp01(k);
             world.Speed = manual.Speed;
@@ -967,7 +987,7 @@ namespace HalfAware
 
         /// <summary>
         /// 手動で運転する帯の操作の案内。調べる対象を見ている間は SceneFlow がその対象の案内を出すので、これは見ていない間だけ出る。
-        /// 字幕の間は出さない。家が見えたら停める案内へ替える。操作の案内はアクセルを少し踏めば消え、速さが落ちきるとまた出る。
+        /// 字幕の間は出さない。家が見えたら停める案内へ替える。車が自分で停まり始めたら案内を消す。操作の案内はアクセルを少し踏めば消え、速さが落ちきるとまた出る。
         /// 仮眠から覚めた後はエンジンを掛ける案内だけを出す。掛け直している間は出さない
         /// </summary>
         void Hint()
@@ -975,34 +995,51 @@ namespace HalfAware
             if (!Driven(shown)) return;
             if (flow.Talking) flow.ActionPrompt = null;
             else if (start.Stalled) flow.ActionPrompt = start.Beat == ColdStartBeat.Parked ? StartHint : null;
+            else if (approach.Halting) flow.ActionPrompt = null;
             else if (VillageNear()) flow.ActionPrompt = StopHint;
             else flow.ActionPrompt = manual.Gassed < hintGas || manual.Speed <= creepSpeed ? DriveHint : null;
         }
 
-        /// <summary>家が見える所で、ブレーキを踏んだまま止まり続けたか。村へ着く一連へ移る合図</summary>
+        /// <summary>
+        /// 家が見える所で、ブレーキを踏んだまま止まり続けたか。村へ着く一連へ移る合図。
+        /// 車が自分で停まった時もブレーキを掛けたまま止まっているのでここで拾う。字幕が出ている間は移らない。読み終える前に黒へ落とさない
+        /// </summary>
         bool Parked()
         {
-            return manual.Halted >= haltHold && VillageNear();
+            return manual.Halted >= haltHold && !flow.Talking && (approach.Halting || VillageNear());
         }
 
         /// <summary>
-        /// 家が見えているか。独白を送り切って農家を出し始めた後で、農家の乗った区切りが <see cref="villageSpan"/> の間に来ている時。
-        /// 区切りの位置は帯の入れ物の中の z で読む。入れ物はハンドルで左右へ動く
+        /// 家が見えているか。独白を送り切った後で、村の入口の区切りの頭が <see cref="landmarkSpan"/> の間に来ている時。
+        /// 入口を置けなかった道では農家の前にいる時
         /// </summary>
         bool VillageNear()
         {
             if (!croftsDue) return false;
+            return approach.Placed ? approach.Near(world.Travelled, landmarkSpan) : CroftNear();
+        }
+
+        /// <summary>出ている農家の乗った区切りが <see cref="villageSpan"/> の間に来ているか</summary>
+        bool CroftNear()
+        {
             for (var i = 0; i < crofts.Length; i++)
             {
                 var held = crofts[i];
                 // 農家の乗らない区切りにも空の入れ物がある
                 if (held == null || !held.activeSelf || held.transform.childCount == 0) continue;
-                var slice = held.transform.parent;
-                if (slice == null) continue;
-                var z = slice.localPosition.z;
-                if (z >= villageSpan.x && z <= villageSpan.y) return true;
+                if (TownApproach.Within(SliceZ(held), villageSpan)) return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// 入れ物 held の乗った区切りの頭の z。帯の入れ物の中の値で読む。入れ物はハンドルで左右へ動く。
+        /// 区切りに乗っていなければどの距離にも入らない値を返す
+        /// </summary>
+        static float SliceZ(GameObject held)
+        {
+            var slice = held.transform.parent;
+            return slice != null ? slice.localPosition.z : float.NegativeInfinity;
         }
 
         /// <summary>窓を開けた後の大きく吸う息を、予定の時刻に一度だけ鳴らす</summary>
@@ -1506,7 +1543,7 @@ namespace HalfAware
             Drift(false);
             // 家は独白を送り切ってから出す。景色に入った時点では小麦だけ
             croftsDue = false;
-            ShowCrofts(false);
+            HideTown();
             // 景色は黒の間か絵の切り替わりで入れ替わる。針はその景色の速さとエンジンの掛かり具合を指している所から始める
             Gauges(0f, true);
         }
@@ -1534,17 +1571,52 @@ namespace HalfAware
         const float SmokeStill = 0.018f;
 
         /// <summary>
-        /// 最後の曲がりの終わりの何m手前から農家を出し始めるか。m。
+        /// 村の入口の無い道で、曲がりの繰り返しを終える時に最後の曲がりの終わりまでに残す距離。m。この距離だけ手前から農家を出し始める。
         /// 道の先（<see cref="croftFrom"/>）に出た農家が停める案内の出る距離（<see cref="villageSpan"/> の奥の端）へ入るまでに走る分を、
         /// <see cref="townSight"/> に加える
         /// </summary>
         float TownLead { get { return townSight + Mathf.Max(0f, croftFrom - villageSpan.y); } }
 
-        /// <summary>小麦畑の農家を出す／伏せる。区切りごとに 1 つあるのでまとめて切る</summary>
-        void ShowCrofts(bool on)
+        /// <summary>
+        /// 独白を送り切った所で朝の道の終わりを決める。
+        ///
+        /// **村の入口は霧の奥に置く。** 入口は沿道の区切りの1つに載っている。載せたままだと区切りが道の奥（110 m先）へ回ってきた所でいきなり出る。
+        /// 霧はその距離では半分しか掛からないので、21 mある塔は出た瞬間にはっきり見える。
+        /// 区切りから外して <see cref="landmarkAhead"/> m以上先へ置くと、置いた時にはほとんど見えず、走るにつれて靄の中から少しずつ現れる
+        /// （<see cref="DriveWorld.Stand"/>）。
+        ///
+        /// 曲がりの繰り返しもここで終える。入口の手前に <see cref="landmarkStraight"/> m以上の真っ直ぐな道が残るように最後の曲がりを選ぶ。
+        /// 入口は残りの曲がりの向こうに見えてきて、曲がりを抜けた先の真っ直ぐな道の脇に来る。
+        ///
+        /// 入口の入れ物が無ければ、農家の前で停める形にする。曲がりは <see cref="TownLead"/> で終える。
+        /// 入れ物があっても今の帯の沿道に載っていなければ置けない。その時も農家の前で停める形になる。自動で走る帯の独白の終わりがこれに当たる
+        /// </summary>
+        void EndRoad()
+        {
+            if (landmark == null)
+            {
+                if (world.Bend != null) world.Bend.Close(world.Travelled, TownLead);
+                return;
+            }
+            var bendEnd = float.NegativeInfinity;
+            if (world.Bend != null)
+            {
+                world.Bend.Close(world.Travelled, TownApproach.BendLead(landmarkAhead, landmarkStraight, bendLength + bendGap));
+                bendEnd = world.Bend.End;
+            }
+            var at = world.Stand(landmark.transform, TownApproach.Site(world.Travelled, landmarkAhead, bendEnd, landmarkStraight));
+            if (at < 0f) return;
+            approach.Place(at);
+            landmark.SetActive(true);
+        }
+
+        /// <summary>小麦畑の農家と村の入口を伏せる。農家は区切りごとに 1 つあるのでまとめて切る</summary>
+        void HideTown()
         {
             for (var i = 0; i < crofts.Length; i++)
-                if (crofts[i] != null && crofts[i].activeSelf != on) crofts[i].SetActive(on);
+                if (crofts[i] != null) crofts[i].SetActive(false);
+            if (landmark != null) landmark.SetActive(false);
+            approach.Reset();
         }
 
         /// <summary>
@@ -1555,20 +1627,21 @@ namespace HalfAware
         /// 入ってくるので、そこまで下がった区切りにだけ載せれば、
         /// 家はいつも遠景から現れて近づいてくる。
         ///
-        /// 道が曲がる帯では最後の曲がりの終わりの <see cref="TownLead"/> m手前まで待つ。
+        /// **村の入口を置いた道では農家を出さない。** 農家は環の区切りに載っているので道の奥でいきなり出る。目当ては入口だけにする
+        /// （<see cref="EndRoad"/>）。
+        ///
+        /// 入口を置けなかった道が曲がる帯では最後の曲がりの終わりの <see cref="TownLead"/> m手前まで待つ。
         /// そこから出し始めると家は曲がりの先に現れる。停める案内は曲がりを抜ける手前で出る
         /// </summary>
         void AdmitCrofts()
         {
-            if (!croftsDue) return;
+            if (!croftsDue || approach.Placed) return;
             if (world.Bend != null && world.Travelled < world.Bend.End - TownLead) return;
             for (var i = 0; i < crofts.Length; i++)
             {
                 var held = crofts[i];
                 if (held == null || held.activeSelf) continue;
-                var slice = held.transform.parent;
-                // 帯の入れ物の中の z で読む。入れ物はハンドルで左右へ動く
-                if (slice == null || slice.localPosition.z < croftFrom) continue;
+                if (SliceZ(held) < croftFrom) continue;
                 held.SetActive(true);
             }
         }

@@ -22,6 +22,9 @@ namespace HalfAware
     /// 端は横へ動くだけなので隣の区切りと隙間も重なりも無く繋がる。車の所の道の向きはいつも前を向く。
     /// 歪めている間は区切りに回転と拡大が入り、区切りの直下の子に逆の回転が入る。区切り自身のメッシュは代わりの子が描く。
     ///
+    /// 沿道の区切りに載っている物を1つだけ環から外して置ける（<see cref="Stand"/>）。
+    /// 環の区切りは道の奥へ回ってきた所で初めて出るが、外した物は霧の奥から走った分だけ近づいてくる。場面8の村の入口が使う。
+    ///
     /// 車体の傾き（<see cref="Roll"/>）を受け取った帯では、道と沿道と対向車の入れ物を車の前後の軸で回して見せる。
     ///
     /// 車体の揺れもここが出す。走った距離を持っているのがここだけで、
@@ -123,8 +126,24 @@ namespace HalfAware
         /// <summary>今出している沿道。道と同じ環に乗せるので Place が面倒を見る</summary>
         Transform dressed;
 
+        /// <summary>今出している沿道の区切り。帯を出した時の子の並び。環から外した物を載せる区切り（<see cref="apart"/>）は入らない</summary>
+        Transform[] ring = new Transform[0];
+
         /// <summary>今出している対向車。道より速い環に乗せる</summary>
         Transform rushing;
+
+        /// <summary>
+        /// 環から外した物を載せる区切り。今出している沿道の子にするが環には数えない。外していなければ null。
+        /// シーンには保存しない
+        /// </summary>
+        Transform apart;
+
+        /// <summary><see cref="apart"/> に載せた物と、それが元いた区切り</summary>
+        Transform apartHeld;
+        Transform apartHome;
+
+        /// <summary><see cref="apart"/> の頭の距離。m。<see cref="Travelled"/> と同じく今の帯に入った所から測る</summary>
+        float apartAt;
 
         /// <summary>走った距離を水の面（HalfAware/Sea）へ渡す名前。きらめきの升目を道と一緒に流すため</summary>
         static readonly int Road = Shader.PropertyToID("_HaRoad");
@@ -211,12 +230,10 @@ namespace HalfAware
         {
             Shader.SetGlobalFloat(Road, Travelled);
             for (var i = 0; i < tiles.Length; i++) Slide(tiles[i], i, tiles.Length, Travelled);
-            // 沿道は出ている帯のぶんだけ。道と同じ環に乗せるので、道との継ぎ目がずれない
-            if (dressed != null)
-            {
-                var n = dressed.childCount;
-                for (var i = 0; i < n; i++) Slide(dressed.GetChild(i), i, n, Travelled);
-            }
+            // 沿道は出ている帯のぶんだけ。道と同じ環に乗せるので、道との継ぎ目がずれない。
+            // 環から外した物は道なりの決まった距離に置く
+            for (var i = 0; i < ring.Length; i++) Slide(ring[i], i, ring.Length, Travelled);
+            if (apart != null) Lay(apart, apartAt - Travelled);
             // 対向車だけは別の環。速く流さないと、並んで走っているように見える
             if (rushing != null)
             {
@@ -280,7 +297,15 @@ namespace HalfAware
         void Slide(Transform what, int i, int n, float travelled)
         {
             if (what == null) return;
-            var z = RoadRing.Slot(i, n, tileLength, travelled, behind);
+            Lay(what, RoadRing.Slot(i, n, tileLength, travelled, behind));
+        }
+
+        /// <summary>
+        /// 区切り what を、頭が車から道なりに z m先へ来る所に置く。道が曲がっていれば曲がった線に沿って歪める。
+        /// 環の外の距離でも同じ線から端を取るので、環の区切りと同じ所に置けば同じ形になる
+        /// </summary>
+        void Lay(Transform what, float z)
+        {
             if (bend == null)
             {
                 var at = what.localPosition;
@@ -386,12 +411,59 @@ namespace HalfAware
             laid.Clear();
         }
 
-        /// <summary>which 番目の帯の沿道と対向車だけ出す。-1 でどれも出さない</summary>
+        /// <summary>
+        /// 今出している沿道の区切りに載っている held を環から外して、今の帯に入ってから at m走った所へ置く。そこから先は走った分だけ近づく。
+        /// 環の区切りに載せたままの物は道の奥へ回ってきた所でいきなり出る。外した物は霧の奥に置けるので少しずつ見えてくる。
+        ///
+        /// 置く距離は区切りの長さの倍数へ切り上げる。沿道の地面は区切りごとに同じ形を繰り返すので、倍数の所なら元の区切りと同じ地面の上に立つ。
+        /// 道が曲がっていれば環の区切りと同じ線に沿って歪める。
+        ///
+        /// 置いた距離を返す。外せるのは1つだけで、もう外してある時と held が今出している沿道の区切りの直下に無い時は何もせず負の値を返す。
+        /// 帯を替えると元の区切りへ戻る（<see cref="Dress"/>）
+        /// </summary>
+        public float Stand(Transform held, float at)
+        {
+            if (dressed == null || held == null || apart != null) return -1f;
+            var home = held.parent;
+            if (home == null || home.parent != dressed) return -1f;
+            // 歪めた形を組み立てた時の形へ戻してから載せ替える。下の Place が新しい親子で歪みを覚え直す
+            Straighten();
+            var go = new GameObject(home.name + "Apart") { hideFlags = HideFlags.DontSave, layer = home.gameObject.layer };
+            apart = go.transform;
+            apart.SetParent(dressed, false);
+            apart.localPosition = home.localPosition;
+            apart.localRotation = home.localRotation;
+            apart.localScale = home.localScale;
+            apartHeld = held;
+            apartHome = home;
+            held.SetParent(apart, false);
+            apartAt = Mathf.Ceil(at / tileLength) * tileLength;
+            Place();
+            return apartAt;
+        }
+
+        /// <summary>環から外した物を元の区切りへ戻す。外していなければ何もしない</summary>
+        void Gather()
+        {
+            if (apart == null) return;
+            Straighten();
+            if (apartHeld != null && apartHome != null) apartHeld.SetParent(apartHome, false);
+            if (Application.isPlaying) Destroy(apart.gameObject);
+            else DestroyImmediate(apart.gameObject);
+            apart = null;
+            apartHeld = null;
+            apartHome = null;
+        }
+
+        /// <summary>which 番目の帯の沿道と対向車だけ出す。-1 でどれも出さない。環から外した物は元の区切りへ戻す</summary>
         public void Dress(int which)
         {
+            Gather();
             Band = which;
             dressed = Only(roadsides, which);
             rushing = Only(oncoming, which);
+            ring = new Transform[dressed != null ? dressed.childCount : 0];
+            for (var i = 0; i < ring.Length; i++) ring[i] = dressed.GetChild(i);
         }
 
         /// <summary>which 番目だけ出して、それを返す。-1 でどれも出さない</summary>
