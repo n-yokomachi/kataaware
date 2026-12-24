@@ -127,7 +127,7 @@ namespace HalfAware
         [SerializeField] Vector3 teaBlack = new Vector3(0.8f, 1.2f, 1.0f);
         [Tooltip("取った手を見ている秒と、目を片割れの顔へ上げてから黒へ落とし始めるまで")]
         [SerializeField] float claspHold = 1.1f;
-        [SerializeField] float handHold = 1.8f;
+        [SerializeField] float handHold = 2.2f;
 
         [Header("片割れの口と表情")]
         [SerializeField] float mouthOpen = 5f;
@@ -615,8 +615,10 @@ namespace HalfAware
             Watch(tray);
             yield return Wait(0.6f);
             var turn = Quaternion.Euler(0f, Bearing(traySpot - trayStand), 0f);
-            Carry(tray, World, traySpot, turn, 1.1f, 0.05f);
+            // 先に背を屈め始めてから下ろす。同時に始めると、盆に手が置いていかれる
             Run(Over(1.1f, k => bend = 34f * k));
+            yield return Wait(0.4f);
+            Carry(tray, World, traySpot, turn, 1.1f, 0.05f);
             yield return Wait(1.3f);
             Drop(twinRight, 0.5f);
             Drop(twinLeft, 0.5f);
@@ -883,8 +885,8 @@ namespace HalfAware
             Face(Bearing(traySpot - trayStand));
             Watch(cup);
             Run(Over(0.8f, k => bend = 32f * k));
-            Reach(twinRight, CupGrip(Twin), 0.8f);
-            yield return Wait(0.9f);
+            Reach(twinRight, CupGrip(Twin), 0.9f);
+            yield return Wait(1.25f);
             Carry(cup, Twin, new Vector3(0.16f, 1.0f, 0.34f), Quaternion.identity, 0.7f, 0.04f);
             yield return Over(0.7f, k => bend = 32f * (1f - k));
             yield return Go(walkSpeed * 0.8f, faceStand);
@@ -892,7 +894,7 @@ namespace HalfAware
             Watch(null);
             Carry(cup, Chair, new Vector3(-0.17f, 0.95f, 0.55f), Quaternion.identity, 0.9f);
             yield return Over(0.9f, k => bend = 8f * k);
-            Want(GardenMemoryDirector.SmileMood, 0.6f);
+            Want(GardenMemoryDirector.SmileMood, 0.85f);
             yield return Asked(Reunion.DrinkLabel);
 
             Reach(heroineRight, CupGrip(Chair), 0.7f);
@@ -918,39 +920,55 @@ namespace HalfAware
             Want(GardenMemoryDirector.SmileMood, 0.8f);
             LookFace(0.8f);
             yield return Wait(0.5f);
-            var palm = new Vector3(-0.2f, 0.90f, 0.50f);
-            Reach(twinRight, Palm(palm, 0.1f), 0.9f);
+            // 半歩寄って手を差し出す。重ねる所は、主人公が自分の手を上から見下ろせる近さ（遠いと、伸ばした袖が手を隠す）
+            var palm = new Vector3(-0.14f, 0.93f, 0.43f);
+            var give = new Vector3(0.45f, -0.35f, -0.85f);
+            var take = new Vector3(0.35f, -0.1f, 0.9f);
+            Run(Steps(ChairFrame(new Vector3(-0.42f, 0f, 0.74f)), 0.9f));
+            Reach(twinRight, Palm(palm, give, 0.1f), 0.9f);
             Run(Over(0.9f, k => bend = 10f * k));
-            Look(() => Vector3.Lerp(ChairFrame(palm), stage.Face(), 0.45f), 0.9f);
+            Look(() => Vector3.Lerp(ChairFrame(palm), stage.Face(), 0.4f), 0.9f);
             yield return Wait(1.0f);
             yield return Asked(Reunion.HandLabel);
             // 手が重なる所を見る
-            Look(() => Vector3.Lerp(ChairFrame(palm), stage.Face(), 0.18f), 0.7f);
-            Reach(heroineLeft, Clasp(palm), 0.8f);
+            Look(() => Vector3.Lerp(ChairFrame(palm), stage.Face(), 0.12f), 0.7f);
+            Reach(heroineLeft, Clasp(palm + new Vector3(0f, 0.03f, -0.01f), take, Vector3.up), 0.8f);
             yield return Wait(0.75f);
-            Reach(twinRight, Palm(palm, 0.65f), 0.3f);
+            Reach(twinRight, Palm(palm, give, 0.65f), 0.3f);
             yield return Wait(claspHold);
-            // つないだ手を片割れが引き上げ、手と片割れの顔が一緒に見える所まで目を上げる
+            // 片割れが下がりながらつないだ手を引き上げ、手と片割れの顔が一緒に見える所まで目を上げる
             Want(GardenMemoryDirector.SmileMood, 1f);
             wants[ReunionDirector.NameMood] = 0.3f;
-            var raised = new Vector3(-0.22f, 1.07f, 0.56f);
-            Reach(twinRight, Palm(raised, 0.65f), 1.2f);
-            Reach(heroineLeft, Clasp(raised), 1.2f);
+            var raised = new Vector3(-0.2f, 1.10f, 0.55f);
+            Run(Steps(faceStand, 1.2f));
+            Reach(twinRight, Palm(raised, new Vector3(0.3f, -0.55f, -0.78f), 0.65f), 1.2f);
+            Reach(heroineLeft, Clasp(raised + new Vector3(0f, 0.025f, -0.015f), new Vector3(-0.25f, 0.45f, 0.86f), new Vector3(0f, 1f, -0.2f)), 1.2f);
             Run(Over(1.0f, k => bend = 10f * (1f - k)));
             Look(() => Vector3.Lerp(stage.Face(), ChairFrame(raised), 0.65f), 1.2f);
             yield return Wait(handHold);
         }
 
-        /// <summary>片割れが差し出す手。手のひらを、座った主人公の目の方へ起こして開く。curl で握る</summary>
-        Hold Palm(Vector3 at, float curl)
+        /// <summary>体の向きを変えずに、to まで半歩寄る・下がる</summary>
+        IEnumerator Steps(Vector3 to, float seconds)
         {
-            return Grip(Chair, at, new Vector3(0.45f, -0.35f, -0.85f), new Vector3(0f, -1f, 0.1f), new Vector3(0.25f, -0.4f, -0.1f), curl, curl * 0.8f, 1f);
+            var from = twin.transform.position;
+            to.y = from.y;
+            twin.KeepFacing = true;
+            yield return Over(seconds, k => twin.transform.position = Vector3.Lerp(from, to, k));
+            yield return Wait(2f * PersonMotion.Tick);
+            twin.KeepFacing = false;
         }
 
-        /// <summary>差し出された手のひら at に、上から重ねて握る主人公の左手</summary>
-        Hold Clasp(Vector3 at)
+        /// <summary>片割れが差し出す手。手のひらを上へ向けて開く。curl で握る</summary>
+        Hold Palm(Vector3 at, Vector3 fingers, float curl)
         {
-            return Grip(Chair, at + new Vector3(0.01f, 0.03f, -0.02f), new Vector3(-0.5f, -0.05f, 0.85f), Vector3.up, new Vector3(-0.35f, -0.4f, -0.1f), 0.55f, 0.5f);
+            return Grip(Chair, at, fingers, new Vector3(0f, -1f, 0.1f), new Vector3(0.25f, -0.4f, -0.1f), curl, curl * 0.8f, 1f);
+        }
+
+        /// <summary>差し出された手のひらに、上から重ねて握る主人公の左手。肘を真下に近く落とし、袖で手を隠さない</summary>
+        Hold Clasp(Vector3 at, Vector3 fingers, Vector3 back)
+        {
+            return Grip(Chair, at, fingers, back, new Vector3(-0.4f, -0.9f, 0f), 0.55f, 0.5f);
         }
 
         /// <summary>
@@ -1407,7 +1425,7 @@ namespace HalfAware
         float stretch;
         /// <summary>前かがみの角のうち、空いた腕を真下へ戻す割合</summary>
         const float HangShare = 0.9f;
-        const float StretchMost = 34f, StretchRate = 70f, StretchBack = 40f;
+        const float StretchMost = 34f, StretchRate = 90f, StretchBack = 40f;
 
         /// <summary>
         /// 片割れの手が置き所へ届くだけの前かがみを決める。背を傾けた後の今の形で測り、足りない分を次のこまで足す。
