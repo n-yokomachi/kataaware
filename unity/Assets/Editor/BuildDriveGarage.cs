@@ -500,7 +500,13 @@ namespace HalfAware.EditorTools
             const float caseH = 0.54f;
             const float caseD = 0.13f;
             const float caseY = 1.24f;
-            shell.Box(new Vector3(boxX, caseY, wall - caseD * 0.5f), new Vector3(caseW, caseH, caseD));
+            // 壁から部屋の側を向く面。箱も灯りの筐体も、縁を丸めた鋳物にする
+            var facing = Quaternion.LookRotation(Vector3.up, Vector3.back);
+            new Cushion
+            {
+                At = new Vector3(boxX, caseY, wall - caseD * 0.5f), Size = new Vector3(caseW, caseD, caseH), Turn = facing,
+                Round = 0.022f, Corner = 0.030f, Crown = 0f, Plain = shell.Texel, Back = false
+            }.Into(shell);
             // 庇。天井の灯りを受けて上の縁が光るので、箱の輪郭が壁から切り離される
             shell.Box(new Vector3(boxX, caseY + caseH * 0.5f + 0.022f, wall - 0.095f),
                 new Vector3(caseW + 0.07f, 0.040f, 0.190f));
@@ -510,8 +516,24 @@ namespace HalfAware.EditorTools
             // 上げる・止める・下げるの三つ。押しボタンなので座から大きく出る。
             // 掌で押す大きさにすると、三つ並んでいること自体が遠目にも読める
             for (var i = 0; i < 3; i++)
-                knob.Box(new Vector3(boxX, 1.33f - i * 0.125f, seat - 0.031f),
-                    new Vector3(0.105f, 0.085f, 0.050f));
+            {
+                var at = new Vector3(boxX, 1.33f - i * 0.125f, seat);
+                // 座金の輪と、中の押しボタン。ボタンの頭は少し膨らむ
+                Sweep(shell, at, Vector3.back, Run(shell, new Vector2(0f, 0.058f), new Vector2(0.014f, 0.056f), new Vector2(0.018f, 0.050f), new Vector2(0.012f, 0.045f)), 14, 0f, 360f);
+                Sweep(knob, at, Vector3.back, Run(knob, new Vector2(0f, 0.043f), new Vector2(0.044f, 0.043f), new Vector2(0.052f, 0.036f), new Vector2(0.056f, 0f)), 14, 0f, 360f);
+                // 頭の印。上げる・止める・下げる
+                var face = at + Vector3.back * 0.0575f;
+                const float mark = 0.017f;
+                var right = Vector3.right * mark;
+                var up = Vector3.up * mark;
+                if (i == 1) dark.Quad(face - right * 0.8f - up * 0.8f, face + right * 0.8f - up * 0.8f, face + right * 0.8f + up * 0.8f, face - right * 0.8f + up * 0.8f);
+                else
+                {
+                    var tip = i == 0 ? up : -up;
+                    var from = i == 0 ? right : -right;
+                    dark.Quad(face - from - tip * 0.8f, face + from - tip * 0.8f, face + tip, face + tip);
+                }
+            }
             // 通電を示す灯り。**ガレージで唯一、自分で光っている物。**
             // 歩いてくる先で一点だけ緑が点いていて、そこに何か付いていると分かる。
             // 30 mm 角から 70 mm 角へ。遠くからでも点として消えない大きさが要る
@@ -529,7 +551,11 @@ namespace HalfAware.EditorTools
             // 車庫の出入口の脇に灯りが一つ点いているのは、実際にそうなっている造作でもある
             var lampY = 2.20f;
             shell.Box(new Vector3(boxX, lampY + 0.135f, wall - 0.125f), new Vector3(0.320f, 0.045f, 0.250f));
-            shell.Box(new Vector3(boxX, lampY, wall - 0.045f), new Vector3(0.280f, 0.230f, 0.090f));
+            new Cushion
+            {
+                At = new Vector3(boxX, lampY, wall - 0.045f), Size = new Vector3(0.280f, 0.090f, 0.230f), Turn = facing,
+                Round = 0.018f, Corner = 0.035f, Crown = 0f, Plain = shell.Texel, Back = false
+            }.Into(shell);
             Piece(Child(parent, "ShutterLamp"), "Pane",
                 Shape("DoorLamp", 1f, b => b.Box(Vector3.zero, new Vector3(0.230f, 0.155f, 0.030f))),
                 Glow(GarageLamp, 1.6f)).position = new Vector3(boxX, lampY, wall - 0.105f);
@@ -581,7 +607,12 @@ namespace HalfAware.EditorTools
                 // 台座・柱・筐体。下から順に細く、上でまた太くする
                 shell.Box(new Vector3(x, GarageFloorY + 0.018f, near), new Vector3(0.240f, 0.036f, 0.210f));
                 shell.Box(new Vector3(x, 0.20f, near), new Vector3(0.110f, 0.330f, 0.110f));
-                shell.Box(new Vector3(x, 0.42f, near), new Vector3(0.190f, 0.260f, 0.170f));
+                new Cushion
+                {
+                    At = new Vector3(x, 0.42f, near), Size = new Vector3(0.170f, 0.190f, 0.260f),
+                    Turn = Quaternion.LookRotation(Vector3.up, Vector3.right * -side),
+                    Round = 0.020f, Corner = 0.030f, Crown = 0f, Plain = shell.Texel, Back = true
+                }.Into(shell);
                 // 目。向かい合う側を向く。窪みを彫って、そこへ赤いレンズを嵌める
                 dark.Box(new Vector3(x - side * 0.090f, 0.42f, near),
                     new Vector3(0.020f, 0.150f, 0.115f));
@@ -731,17 +762,11 @@ namespace HalfAware.EditorTools
             foreach (var y in new[] { 0.42f, 1.06f, 1.70f })
                 metal.Box(new Vector3((from + to) * 0.5f, y, wall + 0.51f),
                     new Vector3(to - from + 0.10f, 0.035f, 0.500f));
-            // 油の缶。二つ並べて立てる
+            // 油の缶。二つ並べて立てる。胴の二本の帯と、縁から沈んだ蓋と、口金がひと続きの缶に見せる
             for (var i = 0; i < 2; i++)
             {
-                var at = new Vector3(2.9f + i * 0.72f, 0.0f, wall + 0.44f + i * 0.10f);
-                Hoop(metal, at + new Vector3(0f, GarageFloorY + 0.44f, 0f), Vector3.up,
-                    0.285f, 0.880f, 0.040f, 10, 0f, 360f);
-                Disc(metal, at + new Vector3(0f, GarageFloorY + 0.880f, 0f), Vector3.up, 0.300f, 10);
-                // 蓋の縁。二本の輪が缶らしさを作る
-                foreach (var y in new[] { 0.26f, 0.62f })
-                    Hoop(metal, at + new Vector3(0f, GarageFloorY + y, 0f), Vector3.up,
-                        0.300f, 0.050f, 0.030f, 10, 0f, 360f);
+                var at = new Vector3(2.9f + i * 0.72f, GarageFloorY, wall + 0.44f + i * 0.10f);
+                Drum(metal, dark, at, 140f + i * 95f);
             }
 
             // 積んだ古い車輪。四つ重ねる
@@ -755,6 +780,36 @@ namespace HalfAware.EditorTools
             metal.Emit(parent, "Racks", Mat("Metal"), true, Generated);
             dark.Emit(parent, "RackBoxes", Mat("CarGap"), true, Generated);
             tyre.Emit(parent, "SpareTyres", Mat("CarTyre"), true, Generated);
+        }
+
+        /// <summary>200 リットルの油の缶。foot は底の真ん中、turn は口金の向き（度）</summary>
+        static void Drum(Bank metal, Bank dark, Vector3 foot, float turn)
+        {
+            const float r = 0.285f;
+            const float high = 0.880f;
+            var body = new List<Vector2> { new Vector2(0f, r + 0.010f), new Vector2(0.018f, r + 0.010f), new Vector2(0.024f, r) };
+            foreach (var y in new[] { 0.30f, 0.59f })
+            {
+                body.Add(new Vector2(y - 0.024f, r));
+                body.Add(new Vector2(y - 0.008f, r + 0.014f));
+                body.Add(new Vector2(y + 0.008f, r + 0.014f));
+                body.Add(new Vector2(y + 0.024f, r));
+            }
+            body.Add(new Vector2(high - 0.024f, r));
+            body.Add(new Vector2(high - 0.018f, r + 0.010f));
+            body.Add(new Vector2(high, r + 0.010f));
+            body.Add(new Vector2(high, r + 0.010f));
+            body.Add(new Vector2(high, r - 0.006f));
+            body.Add(new Vector2(high - 0.022f, r - 0.012f));
+            body.Add(new Vector2(high - 0.022f, r - 0.012f));
+            body.Add(new Vector2(high - 0.022f, 0f));
+            Sweep(metal, foot, Vector3.up, Run(metal, body.ToArray()), 18, 0f, 360f);
+            // 口金。大きいのと小さいのが蓋の縁の向かい合わせに付く
+            var way = Quaternion.Euler(0f, turn, 0f) * Vector3.forward;
+            Sweep(dark, foot + Vector3.up * (high - 0.022f) + way * 0.195f, Vector3.up,
+                Run(dark, new Vector2(0f, 0.034f), new Vector2(0.014f, 0.034f), new Vector2(0.014f, 0.034f), new Vector2(0.014f, 0f)), 8, 0f, 360f);
+            Sweep(dark, foot + Vector3.up * (high - 0.022f) - way * 0.205f, Vector3.up,
+                Run(dark, new Vector2(0f, 0.020f), new Vector2(0.012f, 0.020f), new Vector2(0.012f, 0.020f), new Vector2(0.012f, 0f)), 6, 0f, 360f);
         }
 
         /// <summary>
