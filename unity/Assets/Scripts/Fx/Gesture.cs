@@ -35,6 +35,16 @@ namespace HalfAware
         [SerializeField] int strikes = 1;
         [SerializeField] float gap = 0.35f;
         [SerializeField] float volume = 0.5f;
+        [Tooltip("形へ移りきった後に、手を引いて打ち直す回数（戸を叩く）。0 なら打たない")]
+        [SerializeField] int raps;
+        [Tooltip("最初に打つ秒（合図から）と、打つ間の秒。音の中の打つ時刻に合わせる")]
+        [SerializeField] float rapAt;
+        [SerializeField] float rapGap = 0.37f;
+        [Tooltip("打つ前に手を引く深さ。形の効きから引く割合")]
+        [SerializeField] float rapDepth = 0.2f;
+
+        /// <summary>打つ前に手を引き始める秒。人のこま（<see cref="PersonMotion.Tick"/>）二つより少し長くして、引いたこまが必ず一つ入るようにする</summary>
+        public const float RapBack = 0.2f;
 
         PersonMotion motion;
         AudioSource source;
@@ -77,6 +87,21 @@ namespace HalfAware
             return Mathf.SmoothStep(0f, 1f, 1f - Mathf.Clamp01(rise > 0f ? down / rise : 1f));
         }
 
+        /// <summary>
+        /// 戸を叩く手の引き。0〜1。count 回、first 秒から gap 秒おきに打つ。打つ時刻の <see cref="RapBack"/> 秒前から引き始め、
+        /// 打つ時刻に 0 へ戻る。引くのはゆっくり、打つのは速い
+        /// </summary>
+        public static float Rap(float t, float first, float gap, int count)
+        {
+            for (var k = 0; k < count; k++)
+            {
+                var u = (t - (first + k * gap) + RapBack) / RapBack;
+                if (u <= 0f || u >= 1f) continue;
+                return u < 0.6f ? Mathf.SmoothStep(0f, 1f, u / 0.6f) : 1f - Mathf.SmoothStep(0f, 1f, (u - 0.6f) / 0.4f);
+            }
+            return 0f;
+        }
+
         /// <summary>音を鳴らす k 打目の秒（合図から）</summary>
         public float Strike(int k)
         {
@@ -96,7 +121,7 @@ namespace HalfAware
             }
             var t = clock - started;
             if (t < 0f) { Apply(0f); return; }
-            Apply(Weight(t, at, rise, hold));
+            Apply(Weight(t, at, rise, hold) * (1f - rapDepth * Rap(t, rapAt, rapGap, raps)));
             if (silent) quiet = true;
             Ring(t, quiet);
             quiet = false;

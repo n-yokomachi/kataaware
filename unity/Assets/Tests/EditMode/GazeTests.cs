@@ -172,6 +172,64 @@ namespace HalfAware.Tests
         }
 
         [Test]
+        public void ASmallMoveInsideTheSlackLeavesTheEyeStill()
+        {
+            var now = new Vector2(350f, 2f);
+            Assert.AreEqual(now, Gaze.Slack(now, new Vector2(350.5f, 2.3f), 0.9f), "内なら動かさない");
+            // 360度の境をまたいで右へ10度。0.9度だけ手前まで
+            var to = Gaze.Slack(now, new Vector2(0f, 2f), 0.9f);
+            Assert.AreEqual(0f, Mathf.DeltaAngle(359.1f, to.x), 1e-3f);
+            Assert.AreEqual(2f, to.y, 1e-4f);
+            // 左右と上下は合わせた角度で測る
+            var slant = Gaze.Slack(Vector2.zero, new Vector2(3f, 4f), 1f);
+            Assert.AreEqual(1f, Gaze.Apart(slant, new Vector2(3f, 4f)), 1e-4f);
+            Assert.AreEqual(new Vector2(3f, 4f), Gaze.Slack(Vector2.zero, new Vector2(3f, 4f), 0f), "余りが 0 なら行き先そのもの");
+        }
+
+        // 立っている相手の頭の揺れに目が付いて行くと、背景のほうが揺れて見える
+        [Test]
+        public void TheEyeDoesNotFollowASwayingHead()
+        {
+            var body = new GameObject("GazeTests.Player");
+            var target = new GameObject("GazeTests.Target");
+            try
+            {
+                var player = body.AddComponent<PlayerController>();
+                // 正面 1.5 m の、目の高さにいる相手
+                var home = new Vector3(0.4f, PlayerController.StandingEyeHeight, 1.5f);
+                target.transform.position = home;
+                var seconds = player.Follow(target.transform, Vector3.zero, 0.3f);
+                var steer = typeof(PlayerController).GetMethod("Steer", BindingFlags.Instance | BindingFlags.NonPublic);
+                for (var t = 0f; t < seconds + 0.2f; t += 1f / 60f) steer.Invoke(player, new object[] { 1f / 60f });
+                var settled = new Vector2(player.Yaw, player.Pitch);
+
+                // 頭が左右に 1.5 cm、上下に 0.5 cm 揺れる（1.5 m 先で 0.6 度）
+                for (var i = 0; i < 300; i++)
+                {
+                    target.transform.position = home + new Vector3(0.015f * Mathf.Sin(i * 0.05f), 0.005f * Mathf.Cos(i * 0.031f), 0f);
+                    steer.Invoke(player, new object[] { 1f / 60f });
+                    Assert.AreEqual(0f, Gaze.Apart(settled, new Vector2(player.Yaw, player.Pitch)), 1e-4f, i + "フレーム目");
+                }
+
+                // 相手が横へ 1 m 歩けば付いて行く。遅れは余りの度まで
+                for (var i = 0; i < 240; i++)
+                {
+                    target.transform.position = home + new Vector3(Mathf.Min(1f, i / 120f), 0f, 0f);
+                    steer.Invoke(player, new object[] { 1f / 60f });
+                }
+                Assert.IsTrue(player.Facing, "追い続けている");
+                var want = Gaze.Angles(body.transform.position + Vector3.up * PlayerController.StandingEyeHeight, target.transform.position);
+                Assert.Greater(Gaze.Apart(settled, new Vector2(player.Yaw, player.Pitch)), 20f, "歩いた相手へ目が回る");
+                Assert.LessOrEqual(Mathf.Abs(Mathf.DeltaAngle(player.Yaw, want.x)), PlayerController.FollowSlack + 0.1f, "相手は真ん中の近くに居る");
+            }
+            finally
+            {
+                Object.DestroyImmediate(body);
+                Object.DestroyImmediate(target);
+            }
+        }
+
+        [Test]
         public void FollowingNeverTurnsTheEyeFasterThanItsRate()
         {
             var body = new GameObject("GazeTests.Player");
