@@ -267,3 +267,33 @@ FBX は手を加えずに写し、頭・透け（と眼鏡）は 512、体は 25
 | 『陽光の中で踊る塵』（Støvkornenes dans i solstrålerne） | ヴィルヘルム・ハマスホイ、1900 | オードロップゴー美術館 | Wikimedia Commons の原寸（https://commons.wikimedia.org/wiki/File:Hammersh%C3%B8i_Dust_motes_dancing.jpg 。1609×1890、CC-PD-Mark） | `HammershoiDustMotes.png`（109×128） |
 
 作者の没年は、ミレー 1875 年、ターナー 1851 年、グリス 1927 年、ハマスホイ 1916 年。絵の写真（平面の絵を正面から写した物）に新しい著作権は生じない扱い（PD-Art）で、Commons でもそう表示されている。
+
+## CMU Graphics Lab Motion Capture Database（人の動き）
+
+- 出典: mocap.cs.cmu.edu（Carnegie Mellon University Graphics Lab）
+- 使った形: B. HahneによるBVH変換（cgspeed、2010年）。GitHubのShriinivas/cmubvhから取り、エディタの道具（`Assets/Editor/Rocketbox/BvhMotion.cs`）でRocketboxの人のHumanoidの.animに変換した。BVHはリポジトリに入れていない
+- 入れた所: `Assets/Animation/Humanoid/Mocap/`
+- 利用の条件（トップページ）: "This data is free for use in research projects. You may include this data in commercially-sold products, but you may not resell this data directly, even in converted form."
+- FAQ: "The motion capture data may be copied, modified, or redistributed without permission."
+- 謝辞（トップページが求める文）: "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."
+- BVH変換の配布者の文（READMEFIRST.txt）: "CMU places no restrictions on the use of the original dataset, and I (Bruce) place no additional restrictions on the use of this particular BVH conversion."
+
+使った動きの番号と範囲。`+`は前後をつないだ所、`×`は速さの倍率を表す。
+
+| .anim | 内容 | CMUの番号と範囲 |
+|---|---|---|
+| `run` | 走り | 09_01の一周期 |
+| `jog` | 軽い走り | 35_17（32〜121こま） |
+| `runC` | 走り | 16_35（24〜121こま） |
+| `runD` | 走り | 35_20（62〜151こま） |
+| `dash` | 速い走り | 16_45（30〜114こま） |
+| `nape_woman`・`nape_man` | 歩いて止まり、うなじを押さえて前へ折れる | 16_33（0〜1.55秒）+ 79_72（0.1〜2.5秒、×1.4） |
+| `back_woman`・`back_man` | 歩いて止まり、うなじを押さえて後ろへ倒れる | 16_33（0〜1.55秒）+ 90_18（0.5〜1.9秒） |
+| `shove` | 歩いていて突かれてよろけ、また歩く | 07_01（0.3〜1.6秒）+ 104_13（0.45〜1.4秒）+ 82_08（9.2〜10.5秒、×1.2） |
+| `shove_man` | 歩いていて突かれてよろけ、また歩く（男の体へ移したもの） | 07_01（0.3〜1.6秒）+ 104_13（0.45〜1.4秒）+ 82_08（9.2〜10.5秒、×1.2） |
+| `shoveRun` | 走っていて突かれてよろけ、また走る | 09_01（0〜1.4秒）+ 104_13（0.5〜1.4秒）+ 35_17（0.1〜1.2秒） |
+| `kneel` | 倒れた人のそばに膝をついて手を伸ばし、立ち上がる | 23_03（0〜5.4秒、×1.2） |
+| `pullup_a`・`pullup_b` | 腰を下ろした人の手を取って立たせる（二人） | 22_01と23_01（1.2〜5.4秒、×1.2） |
+| `arm_a`・`arm_b` | 腕を取って連れて行く（二人） | 18_07と19_07 |
+| `runpull_a`・`runpull_b` | 前の人が後ろの人の腕を引いて走る（二人、一周期） | 35_17（32〜121こま。bは左右を入れ替え） |
+| `runhand_a`・`runhand_b` | 手をつないで走る（二人、一周期） | 09_01の一周期 |

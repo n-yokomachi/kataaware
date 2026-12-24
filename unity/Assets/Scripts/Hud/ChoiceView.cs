@@ -39,7 +39,8 @@ namespace HalfAware
         const float HookSize = 8f * ChoiceLayout.Dot;
         /// <summary>札の括弧の腕の長さ。CSS の 6 px</summary>
         const float Arm = 5f * ChoiceLayout.Dot;
-        const float Line = 1f * ChoiceLayout.Dot;
+        /// <summary>枠の線の太さ。粗い画面の1画素。記憶の中の台詞の窓（<see cref="MemoryPane"/>）も同じ太さで引く</summary>
+        internal const float Line = 1f * ChoiceLayout.Dot;
 
         readonly RectTransform root;
         readonly List<CardView> cards = new List<CardView>();
@@ -299,7 +300,7 @@ namespace HalfAware
             r.sizeDelta = box.size;
         }
 
-        static void Stretch(RectTransform r)
+        internal static void Stretch(RectTransform r)
         {
             r.anchorMin = Vector2.zero;
             r.anchorMax = Vector2.one;
@@ -309,7 +310,7 @@ namespace HalfAware
         }
 
         /// <summary>UI のレイヤーに置く。HUD の Canvas を粗い画面へ渡した後に作るので、自分で置く</summary>
-        static RectTransform Rect(Transform parent, string name)
+        internal static RectTransform Rect(Transform parent, string name)
         {
             var go = new GameObject(name, typeof(RectTransform));
             go.layer = UiLens.UiLayer;
@@ -317,7 +318,7 @@ namespace HalfAware
             return (RectTransform)go.transform;
         }
 
-        static Image Solid(Transform parent, string name, Color color)
+        internal static Image Solid(Transform parent, string name, Color color)
         {
             var r = Rect(parent, name);
             var img = r.gameObject.AddComponent<Image>();

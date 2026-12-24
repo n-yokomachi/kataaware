@@ -96,6 +96,8 @@ namespace HalfAware.Tests
             Assert.AreEqual("調べる", LogEntry.Tag(LogKind.Examine));
             Assert.AreEqual("会話", LogEntry.Tag(LogKind.Talk));
             Assert.AreEqual("独白", LogEntry.Tag(LogKind.Monologue));
+            Assert.AreEqual("選ぶ", LogEntry.Tag(LogKind.Choice));
+            Assert.AreEqual("端末", LogEntry.Tag(LogKind.Device));
         }
 
         // ---- さかのぼり --------------------------------------------------------

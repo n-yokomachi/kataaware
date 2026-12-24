@@ -420,7 +420,7 @@ namespace HalfAware
             Gauges(Time.deltaTime, false);
         }
 
-        /// <summary>車の下にある速度計と回転計の針の名。組み立て（BuildDrive.SpeedNeedleName と RevNeedleName）と同じ名</summary>
+        /// <summary>車の下にある速度計と回転計の針の名。組み立て（BuildDrive と BuildEnding）もこの定数を使う</summary>
         public const string SpeedNeedleName = "SpeedNeedle";
         public const string RevNeedleName = "RevNeedle";
 

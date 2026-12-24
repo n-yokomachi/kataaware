@@ -230,6 +230,8 @@ namespace HalfAware
                 hour = hour ?? string.Empty,
                 diveHops = DiveHandoff.Hops,
                 fromDive = DiveHandoff.FromDive,
+                diveMatches = DiveHandoff.Matches,
+                diveMatchNames = DiveHandoff.MatchNames,
             };
         }
 
@@ -238,6 +240,7 @@ namespace HalfAware
         {
             DiveHandoff.Hops = data.diveHops;
             DiveHandoff.FromDive = data.fromDive;
+            DiveHandoff.KeepMatches(data.diveMatches, data.diveMatchNames);
             // 右上の行はセーブに入らない。切断の途中で思い出した時に前の行が残っていると自室で出てしまう
             DiveHandoff.KeepRow(null, 0f);
         }

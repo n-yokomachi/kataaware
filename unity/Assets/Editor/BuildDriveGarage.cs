@@ -374,6 +374,7 @@ namespace HalfAware.EditorTools
             public float tyre;              // 車輪の外径の半分
             public bool box;                // 尻が箱（ワゴン・バン）。false なら段（セダン）
             public bool near;               // すぐ隣に停まっている。CloseUp が細部を足す
+            public bool far;                // 通りの向こうなど、遠くからだけ見る。灯りと緩衝器を箱で済ませ、ポリゴン数を 3 分の 1 にする
         }
 
         /// <summary>
@@ -392,8 +393,8 @@ namespace HalfAware.EditorTools
         /// 形は 5 種。背の高い商用車、長いエステート、古い箱型のセダン、小さな二箱の車、
         /// 荷台のある四輪駆動。どれも <see cref="Park"/> が同じ作りで組み、
         /// 寸法の違いだけで別の車に見せる。
-        /// 遠くの一台は自分の車ほど作り込まない。近くに停まっている 2 番だけ
-        /// <see cref="Motor.near"/> を立てて、継ぎ目・取っ手・格子の桟までを足す
+        /// 形は <see cref="Park"/>（BuildDriveNeighbours.cs）が張る。近くに停まっている 2 番だけ
+        /// <see cref="Motor.near"/> を立てて、継ぎ目・取っ手・車内の座席までを加える
         /// </summary>
         static readonly Motor[] Stalls =
         {
@@ -457,209 +458,6 @@ namespace HalfAware.EditorTools
             tail.Emit(group, "NeighbourTail", Mat("CarTail"), false, Generated);
         }
 
-        /// <summary>
-        /// 車 1 台。自分の車と同じ語彙で組む。平らな板と角の立った箱だけで、曲面は使わない。
-        ///
-        /// **当たりは mesh ではなく箱で持たせる。** 塗りの入れ物は何台ぶんも一つの mesh に
-        /// まとまっているので、MeshCollider を貼ると台ごとに切れない。車体を包む箱を
-        /// 1 台に 1 つ置けば足りるし、非凸の MeshCollider より軽い。
-        /// 箱は Garage の下にあるので、乗り込んだ瞬間に当たりごと消える
-        /// </summary>
-        static void Park(Transform group, Bank[] paints, Bank steel, Bank dark, Bank glass,
-            Bank tyre, Bank lens, Bank tail, Motor m, int which)
-        {
-            var body = paints[m.paint];
-            const float skin = 0.045f;
-            // 鼻先を止め線の 0.2 手前に置く。区画の奥行きは車より長いので、尻に余りが出る
-            var cz = m.rowZ + m.face * (BayDeep * 0.5f - 0.20f) - m.face * m.nose;
-            var hubY = GarageFloorY + m.tyre;
-            var arch = m.tyre + 0.10f;
-            var outer = m.half - skin * 0.5f;
-
-            // 局所の座標を世界へ。z は鼻の向きで裏返る
-            System.Action<Bank, float, float, float, float, float, float> slot =
-                (bank, ax, bx, y0, y1, z0, z1) =>
-                {
-                    if (y1 <= y0) return;
-                    bank.Box(new Vector3(m.bayX + (ax + bx) * 0.5f, (y0 + y1) * 0.5f,
-                            cz + m.face * (z0 + z1) * 0.5f),
-                        new Vector3(Mathf.Abs(bx - ax), y1 - y0, Mathf.Abs(z1 - z0)));
-                };
-
-            for (var s = 0; s < 2; s++)
-            {
-                var side = s == 0 ? -1f : 1f;
-                var a = side * (outer - skin * 0.5f);
-                var b = side * (outer + skin * 0.5f);
-                // 側面。泥除けの抜きを避けて三つに割り、抜きの上だけ低く始める
-                slot(body, a, b, m.sill, m.belt, m.tail, m.axleR - arch);
-                slot(body, a, b, m.sill, m.belt, m.axleR + arch, m.axleF - arch);
-                slot(body, a, b, m.sill, m.belt, m.axleF + arch, m.nose);
-                slot(body, a, b, hubY + arch, m.belt, m.axleR - arch, m.axleR + arch);
-                slot(body, a, b, hubY + arch, m.belt, m.axleF - arch, m.axleF + arch);
-                // 窓の枠。下枠と屋根の縁、前後の柱。あいだを抜いてガラスを張る
-                var backTo = m.box ? m.tail : m.cabBack;
-                slot(body, a, b, m.belt, m.belt + 0.055f, backTo, m.cabNose);
-                slot(body, a, b, m.roof - 0.065f, m.roof, backTo, m.cabNose);
-                slot(body, a, b, m.belt, m.roof, m.cabNose - 0.085f, m.cabNose);
-                slot(body, a, b, m.belt, m.roof, backTo, backTo + 0.085f);
-                if (m.box) slot(body, a, b, m.belt, m.roof, m.cabBack, m.cabBack + 0.070f);
-                // ガラス。外を向いた面 1 枚ずつ。車内は誰も見ない
-                glass.FaceX(m.bayX + side * (m.half - 0.014f),
-                    Mathf.Min(cz + m.face * (backTo + 0.085f), cz + m.face * (m.cabNose - 0.085f)),
-                    Mathf.Max(cz + m.face * (backTo + 0.085f), cz + m.face * (m.cabNose - 0.085f)),
-                    m.belt + 0.055f, m.roof - 0.065f, s == 0 ? -1 : 1);
-                // 鏡
-                body.Box(new Vector3(m.bayX + side * (m.half + 0.055f), m.belt + 0.10f,
-                        cz + m.face * (m.cabNose - 0.10f)),
-                    new Vector3(0.090f, 0.110f, 0.040f));
-
-                // 車輪。止めねじは省く。遠目にしか見ないので、皿と窪みだけで足りる
-                foreach (var z in new[] { m.axleF, m.axleR })
-                {
-                    var at = new Vector3(m.bayX + side * (m.half - 0.10f), hubY, cz + m.face * z);
-                    Hoop(tyre, at, Vector3.right, m.tyre - 0.050f, 0.215f, 0.100f, 10, 0f, 360f);
-                    var out4 = at + new Vector3(side * 0.070f, 0f, 0f);
-                    Disc(steel, out4, Vector3.right * side, m.tyre * 0.62f, 8);
-                    Disc(dark, out4 + new Vector3(side * 0.004f, 0f, 0f), Vector3.right * side, m.tyre * 0.22f, 6);
-                    // 抜きの奥の暗がり
-                    Hoop(dark, at - new Vector3(side * 0.030f, 0f, 0f), Vector3.right,
-                        arch - 0.02f, 0.130f, 0.040f, 6, -82f, 164f);
-                }
-            }
-
-            // 屋根と、ボンネットと、尻
-            var roofBack = m.box ? m.tail : m.cabBack;
-            slot(body, -outer, outer, m.roof - 0.055f, m.roof, roofBack, m.cabNose);
-            slot(body, -outer, outer, m.hood - 0.055f, m.hood, m.cabNose, m.nose);
-            if (m.box)
-            {
-                // 尻は立てた一枚。荷室の窓と扉
-                slot(body, -outer, outer, m.sill, m.belt, m.tail, m.tail + 0.055f);
-                slot(body, -outer, outer, m.roof - 0.065f, m.roof, m.tail, m.tail + 0.055f);
-                glass.FaceZ(cz + m.face * (m.tail - 0.008f), m.bayX - outer + 0.09f, m.bayX + outer - 0.09f,
-                    m.belt + 0.055f, m.roof - 0.065f, m.face > 0f ? -1 : 1);
-            }
-            else
-            {
-                // 段。荷室の蓋と、立てた尻の板
-                slot(body, -outer, outer, m.hood - 0.055f, m.hood, m.tail, m.cabBack);
-                slot(body, -outer, outer, m.sill, m.hood, m.tail, m.tail + 0.055f);
-                // 後ろのガラス。客室の後ろを寝かせて塞ぐ
-                glass.FaceZ(cz + m.face * (m.cabBack + 0.012f), m.bayX - outer + 0.10f, m.bayX + outer - 0.10f,
-                    m.belt + 0.055f, m.roof - 0.065f, m.face > 0f ? -1 : 1);
-            }
-            // 風防
-            glass.FaceZ(cz + m.face * (m.cabNose - 0.012f), m.bayX - outer + 0.09f, m.bayX + outer - 0.09f,
-                m.belt + 0.055f, m.roof - 0.065f, m.face > 0f ? 1 : -1);
-            // 前の顔。格子と灯り
-            slot(dark, -outer + 0.14f, outer - 0.14f, m.hood - 0.30f, m.hood - 0.09f, m.nose, m.nose + 0.030f);
-            slot(body, -outer, outer, m.sill, m.hood - 0.30f, m.nose, m.nose + 0.040f);
-            for (var s = 0; s < 2; s++)
-            {
-                var side = s == 0 ? -1f : 1f;
-                var lx = side * (outer - 0.16f);
-                slot(lens, lx - 0.13f, lx + 0.13f, m.hood - 0.28f, m.hood - 0.11f, m.nose + 0.020f, m.nose + 0.050f);
-                slot(tail, lx - 0.12f, lx + 0.12f, m.sill + 0.24f, m.sill + 0.44f, m.tail - 0.030f, m.tail);
-            }
-            // 番号板。前後に一枚ずつ
-            slot(lens, -0.20f, 0.20f, m.sill + 0.10f, m.sill + 0.21f, m.nose + 0.030f, m.nose + 0.050f);
-            slot(lens, -0.20f, 0.20f, m.sill + 0.08f, m.sill + 0.19f, m.tail - 0.050f, m.tail - 0.030f);
-            // 緩衝器。前後
-            slot(steel, -m.half, m.half, m.sill - 0.10f, m.sill + 0.04f, m.nose + 0.020f, m.nose + 0.130f);
-            slot(steel, -m.half, m.half, m.sill - 0.10f, m.sill + 0.04f, m.tail - 0.130f, m.tail - 0.020f);
-            // 車台の暗がり。無いと脇から車の下が見通せて、車体が浮く
-            slot(dark, -outer + 0.20f, outer - 0.20f, m.sill - 0.22f, m.sill + 0.01f, m.tail + 0.30f, m.nose - 0.30f);
-
-            // すぐ隣の一台だけ、近くで見るぶんの細部を足す
-            if (m.near) CloseUp(slot, steel, dark, m, cz, hubY, outer);
-
-            // 当たり。車体を包む箱ひとつ
-            var stop = new GameObject("Block" + (which + 1));
-            stop.transform.SetParent(group, false);
-            var box2 = stop.AddComponent<BoxCollider>();
-            box2.center = new Vector3(m.bayX, (GarageFloorY + m.roof) * 0.5f, cz + m.face * (m.tail + m.nose) * 0.5f);
-            box2.size = new Vector3(m.half * 2f + 0.14f, m.roof - GarageFloorY, m.nose - m.tail + 0.26f);
-        }
-
-        /// <summary>
-        /// すぐ隣に停まっている一台の仕上げ。窓の向こうの暗がり・扉の継ぎ目・取っ手・
-        /// 窓の桟・車輪の止めねじ・格子・前照灯の縁・ワイパー・給油口・排気の先。
-        ///
-        /// **窓の暗がりがいちばん効く。** ガラスは外を向いた面 1 枚しか張っていないので、
-        /// 遠くの一台では気づかないが、近くに寄ると窓が向こう側まで素通しの穴に見える。
-        /// 客室の中へ暗い塊を一つ置けば、そこで初めてガラスとして読める。
-        ///
-        /// 置く場所はどれも <see cref="Motor"/> の寸法から出す。数を直に書かないのは、
-        /// 近くに停める車が別の寸法へ変わってもそのまま付いてくるようにするため
-        /// </summary>
-        static void CloseUp(System.Action<Bank, float, float, float, float, float, float> slot,
-            Bank steel, Bank dark, Motor m, float cz, float hubY, float outer)
-        {
-            var backTo = m.box ? m.tail : m.cabBack;
-
-            // 窓の向こうの暗がり。ガラス（|x| = half - 0.014）より内に収める
-            slot(dark, -outer + 0.07f, outer - 0.07f, m.belt - 0.04f, m.roof - 0.075f,
-                backTo + 0.10f, m.cabNose - 0.09f);
-
-            for (var s = 0; s < 2; s++)
-            {
-                var side = s == 0 ? -1f : 1f;
-                var inn = side * (m.half - 0.018f);
-                var lip = side * (m.half + 0.006f);
-
-                // 扉の継ぎ目。前の扉の前縁・扉と扉のあいだ・後ろの扉の後縁
-                foreach (var z in new[] { m.cabNose - 0.03f, 0.02f, m.tail + 0.62f })
-                    slot(dark, inn, lip, m.sill + 0.02f, m.belt + 0.05f, z - 0.014f, z + 0.014f);
-                // 取っ手。扉ごとに一つ
-                foreach (var z in new[] { 0.30f, -0.40f })
-                    slot(steel, inn, side * (m.half + 0.028f), m.belt - 0.16f, m.belt - 0.10f,
-                        z - 0.085f, z + 0.085f);
-                // 鍵穴。前の扉の取っ手の下
-                slot(steel, inn, side * (m.half + 0.014f), m.belt - 0.235f, m.belt - 0.195f, 0.335f, 0.375f);
-                // 窓の桟。腰の線と屋根の縁に明るい一本ずつ。古い英国の車の顔付きはこれで決まる
-                slot(steel, inn, lip, m.belt + 0.050f, m.belt + 0.068f, backTo + 0.04f, m.cabNose - 0.02f);
-                slot(steel, side * (m.half - 0.030f), lip, m.roof - 0.020f, m.roof + 0.008f,
-                    backTo, m.cabNose - 0.06f);
-
-                // 車輪の止めねじ。五本。輪が回る物だと読めるのはこれがあるから
-                foreach (var z in new[] { m.axleF, m.axleR })
-                {
-                    var at = new Vector3(m.bayX + side * (m.half - 0.022f), hubY, cz + m.face * z);
-                    for (var i = 0; i < 5; i++)
-                    {
-                        var a = (i / 5f) * Mathf.PI * 2f;
-                        steel.Box(at + new Vector3(0f, Mathf.Cos(a) * m.tyre * 0.34f,
-                            Mathf.Sin(a) * m.tyre * 0.34f), new Vector3(0.030f, 0.032f, 0.032f));
-                    }
-                }
-            }
-
-            // ワイパー。風防（z は cabNose）の前、ボンネットの天板の上に二本寝かせる
-            for (var s = 0; s < 2; s++)
-            {
-                var wx = (s == 0 ? -1f : 1f) * (outer - 0.30f);
-                slot(steel, wx - 0.24f, wx + 0.24f, m.hood + 0.005f, m.hood + 0.022f,
-                    m.cabNose + 0.020f, m.cabNose + 0.075f);
-            }
-            // 格子の桟。三本。前照灯のあいだにだけ渡す
-            for (var k = 0; k < 3; k++)
-                slot(steel, -0.44f, 0.44f, m.hood - 0.270f + k * 0.055f,
-                    m.hood - 0.245f + k * 0.055f, m.nose + 0.032f, m.nose + 0.048f);
-            // 前照灯の縁。淡い面の周りを金物で囲う。奥の暗がりより前、灯りの面より後ろ
-            for (var s = 0; s < 2; s++)
-            {
-                var lx = (s == 0 ? -1f : 1f) * (outer - 0.16f);
-                slot(steel, lx - 0.155f, lx + 0.155f, m.hood - 0.300f, m.hood - 0.090f,
-                    m.nose + 0.030f, m.nose + 0.044f);
-            }
-            // 給油口。左の後ろの翼板に一つだけ
-            slot(steel, -(m.half - 0.018f), -(m.half + 0.010f), m.sill + 0.40f, m.sill + 0.56f,
-                m.axleR - 0.58f, m.axleR - 0.40f);
-            // 排気の先。緩衝器（sill-0.10 から）の下をくぐらせる
-            slot(steel, -0.62f, -0.48f, m.sill - 0.22f, m.sill - 0.12f, m.tail - 0.16f, m.tail + 0.24f);
-        }
-
         // ---- シャッターの操作盤と感知器 ----------------------------------------
 
         /// <summary>
@@ -702,7 +500,13 @@ namespace HalfAware.EditorTools
             const float caseH = 0.54f;
             const float caseD = 0.13f;
             const float caseY = 1.24f;
-            shell.Box(new Vector3(boxX, caseY, wall - caseD * 0.5f), new Vector3(caseW, caseH, caseD));
+            // 壁から部屋の側を向く面。箱も灯りの筐体も、縁を丸めた鋳物にする
+            var facing = Quaternion.LookRotation(Vector3.up, Vector3.back);
+            new Cushion
+            {
+                At = new Vector3(boxX, caseY, wall - caseD * 0.5f), Size = new Vector3(caseW, caseD, caseH), Turn = facing,
+                Round = 0.022f, Corner = 0.030f, Crown = 0f, Plain = shell.Texel, Back = false
+            }.Into(shell);
             // 庇。天井の灯りを受けて上の縁が光るので、箱の輪郭が壁から切り離される
             shell.Box(new Vector3(boxX, caseY + caseH * 0.5f + 0.022f, wall - 0.095f),
                 new Vector3(caseW + 0.07f, 0.040f, 0.190f));
@@ -712,8 +516,24 @@ namespace HalfAware.EditorTools
             // 上げる・止める・下げるの三つ。押しボタンなので座から大きく出る。
             // 掌で押す大きさにすると、三つ並んでいること自体が遠目にも読める
             for (var i = 0; i < 3; i++)
-                knob.Box(new Vector3(boxX, 1.33f - i * 0.125f, seat - 0.031f),
-                    new Vector3(0.105f, 0.085f, 0.050f));
+            {
+                var at = new Vector3(boxX, 1.33f - i * 0.125f, seat);
+                // 座金の輪と、中の押しボタン。ボタンの頭は少し膨らむ
+                Sweep(shell, at, Vector3.back, Run(shell, new Vector2(0f, 0.058f), new Vector2(0.014f, 0.056f), new Vector2(0.018f, 0.050f), new Vector2(0.012f, 0.045f)), 14, 0f, 360f);
+                Sweep(knob, at, Vector3.back, Run(knob, new Vector2(0f, 0.043f), new Vector2(0.044f, 0.043f), new Vector2(0.052f, 0.036f), new Vector2(0.056f, 0f)), 14, 0f, 360f);
+                // 頭の印。上げる・止める・下げる
+                var face = at + Vector3.back * 0.0575f;
+                const float mark = 0.017f;
+                var right = Vector3.right * mark;
+                var up = Vector3.up * mark;
+                if (i == 1) dark.Quad(face - right * 0.8f - up * 0.8f, face + right * 0.8f - up * 0.8f, face + right * 0.8f + up * 0.8f, face - right * 0.8f + up * 0.8f);
+                else
+                {
+                    var tip = i == 0 ? up : -up;
+                    var from = i == 0 ? right : -right;
+                    dark.Quad(face - from - tip * 0.8f, face + from - tip * 0.8f, face + tip, face + tip);
+                }
+            }
             // 通電を示す灯り。**ガレージで唯一、自分で光っている物。**
             // 歩いてくる先で一点だけ緑が点いていて、そこに何か付いていると分かる。
             // 30 mm 角から 70 mm 角へ。遠くからでも点として消えない大きさが要る
@@ -731,7 +551,11 @@ namespace HalfAware.EditorTools
             // 車庫の出入口の脇に灯りが一つ点いているのは、実際にそうなっている造作でもある
             var lampY = 2.20f;
             shell.Box(new Vector3(boxX, lampY + 0.135f, wall - 0.125f), new Vector3(0.320f, 0.045f, 0.250f));
-            shell.Box(new Vector3(boxX, lampY, wall - 0.045f), new Vector3(0.280f, 0.230f, 0.090f));
+            new Cushion
+            {
+                At = new Vector3(boxX, lampY, wall - 0.045f), Size = new Vector3(0.280f, 0.090f, 0.230f), Turn = facing,
+                Round = 0.018f, Corner = 0.035f, Crown = 0f, Plain = shell.Texel, Back = false
+            }.Into(shell);
             Piece(Child(parent, "ShutterLamp"), "Pane",
                 Shape("DoorLamp", 1f, b => b.Box(Vector3.zero, new Vector3(0.230f, 0.155f, 0.030f))),
                 Glow(GarageLamp, 1.6f)).position = new Vector3(boxX, lampY, wall - 0.105f);
@@ -783,7 +607,12 @@ namespace HalfAware.EditorTools
                 // 台座・柱・筐体。下から順に細く、上でまた太くする
                 shell.Box(new Vector3(x, GarageFloorY + 0.018f, near), new Vector3(0.240f, 0.036f, 0.210f));
                 shell.Box(new Vector3(x, 0.20f, near), new Vector3(0.110f, 0.330f, 0.110f));
-                shell.Box(new Vector3(x, 0.42f, near), new Vector3(0.190f, 0.260f, 0.170f));
+                new Cushion
+                {
+                    At = new Vector3(x, 0.42f, near), Size = new Vector3(0.170f, 0.190f, 0.260f),
+                    Turn = Quaternion.LookRotation(Vector3.up, Vector3.right * -side),
+                    Round = 0.020f, Corner = 0.030f, Crown = 0f, Plain = shell.Texel, Back = true
+                }.Into(shell);
                 // 目。向かい合う側を向く。窪みを彫って、そこへ赤いレンズを嵌める
                 dark.Box(new Vector3(x - side * 0.090f, 0.42f, near),
                     new Vector3(0.020f, 0.150f, 0.115f));
@@ -933,30 +762,54 @@ namespace HalfAware.EditorTools
             foreach (var y in new[] { 0.42f, 1.06f, 1.70f })
                 metal.Box(new Vector3((from + to) * 0.5f, y, wall + 0.51f),
                     new Vector3(to - from + 0.10f, 0.035f, 0.500f));
-            // 油の缶。二つ並べて立てる
+            // 油の缶。二つ並べて立てる。胴の二本の帯と、縁から沈んだ蓋と、口金がひと続きの缶に見せる
             for (var i = 0; i < 2; i++)
             {
-                var at = new Vector3(2.9f + i * 0.72f, 0.0f, wall + 0.44f + i * 0.10f);
-                Hoop(metal, at + new Vector3(0f, GarageFloorY + 0.44f, 0f), Vector3.up,
-                    0.285f, 0.880f, 0.040f, 10, 0f, 360f);
-                Disc(metal, at + new Vector3(0f, GarageFloorY + 0.880f, 0f), Vector3.up, 0.300f, 10);
-                // 蓋の縁。二本の輪が缶らしさを作る
-                foreach (var y in new[] { 0.26f, 0.62f })
-                    Hoop(metal, at + new Vector3(0f, GarageFloorY + y, 0f), Vector3.up,
-                        0.300f, 0.050f, 0.030f, 10, 0f, 360f);
+                var at = new Vector3(2.9f + i * 0.72f, GarageFloorY, wall + 0.44f + i * 0.10f);
+                Drum(metal, dark, at, 140f + i * 95f);
             }
 
             // 積んだ古い車輪。四つ重ねる
             for (var i = 0; i < 4; i++)
             {
                 var at = new Vector3(5.3f, GarageFloorY + 0.10f + i * 0.20f, wall + 0.62f);
-                Hoop(tyre, at, Vector3.up, 0.305f, 0.195f, 0.115f, 10, i * 9f, 360f);
+                Tyre(tyre, at, Quaternion.Euler(0f, i * 23f, 0f) * Vector3.up, 0.362f, 0.195f, 16);
                 if (i == 3) Disc(dark, at + new Vector3(0f, 0.098f, 0f), Vector3.up, 0.245f, 8);
             }
 
             metal.Emit(parent, "Racks", Mat("Metal"), true, Generated);
             dark.Emit(parent, "RackBoxes", Mat("CarGap"), true, Generated);
             tyre.Emit(parent, "SpareTyres", Mat("CarTyre"), true, Generated);
+        }
+
+        /// <summary>200 リットルの油の缶。foot は底の真ん中、turn は口金の向き（度）</summary>
+        static void Drum(Bank metal, Bank dark, Vector3 foot, float turn)
+        {
+            const float r = 0.285f;
+            const float high = 0.880f;
+            var body = new List<Vector2> { new Vector2(0f, r + 0.010f), new Vector2(0.018f, r + 0.010f), new Vector2(0.024f, r) };
+            foreach (var y in new[] { 0.30f, 0.59f })
+            {
+                body.Add(new Vector2(y - 0.024f, r));
+                body.Add(new Vector2(y - 0.008f, r + 0.014f));
+                body.Add(new Vector2(y + 0.008f, r + 0.014f));
+                body.Add(new Vector2(y + 0.024f, r));
+            }
+            body.Add(new Vector2(high - 0.024f, r));
+            body.Add(new Vector2(high - 0.018f, r + 0.010f));
+            body.Add(new Vector2(high, r + 0.010f));
+            body.Add(new Vector2(high, r + 0.010f));
+            body.Add(new Vector2(high, r - 0.006f));
+            body.Add(new Vector2(high - 0.022f, r - 0.012f));
+            body.Add(new Vector2(high - 0.022f, r - 0.012f));
+            body.Add(new Vector2(high - 0.022f, 0f));
+            Sweep(metal, foot, Vector3.up, Run(metal, body.ToArray()), 18, 0f, 360f);
+            // 口金。大きいのと小さいのが蓋の縁の向かい合わせに付く
+            var way = Quaternion.Euler(0f, turn, 0f) * Vector3.forward;
+            Sweep(dark, foot + Vector3.up * (high - 0.022f) + way * 0.195f, Vector3.up,
+                Run(dark, new Vector2(0f, 0.034f), new Vector2(0.014f, 0.034f), new Vector2(0.014f, 0.034f), new Vector2(0.014f, 0f)), 8, 0f, 360f);
+            Sweep(dark, foot + Vector3.up * (high - 0.022f) - way * 0.205f, Vector3.up,
+                Run(dark, new Vector2(0f, 0.020f), new Vector2(0.012f, 0.020f), new Vector2(0.012f, 0.020f), new Vector2(0.012f, 0f)), 6, 0f, 360f);
         }
 
         /// <summary>

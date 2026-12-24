@@ -60,6 +60,7 @@ namespace HalfAware.EditorTools
             WaterMat("WetStone", "AlleyCobble");
             var casters = Casters(root);
             var dimmed = Expose(root, shaded);
+            var signs = NeonSigns(root.Find("Neon"));
 
             var moon = GameObject.Find("Directional Light");
             var sky = moon != null ? moon.GetComponent<Light>() : null;
@@ -83,7 +84,32 @@ namespace HalfAware.EditorTools
                 foreach (Transform t in clutter)
                     if (t.name.StartsWith(LeakName)) leaking.Add(t.GetComponent<Light>());
             Nearby(root, leaking, 20f, 28f, LeakMost);
-            return "路地裏の光: 下へ向けた灯り " + shaded.Count + "、店と自動販売機からこぼれる光 " + leaking.Count + "、影を落とす物 " + casters + "、色を抑えた人 " + dimmed;
+            return "路地裏の光: 下へ向けた灯り " + shaded.Count + "、店と自動販売機からこぼれる光 " + leaking.Count + "、影を落とす物 " + casters + "、色を抑えた人 " + dimmed + "、まとめたネオンの面 " + signs;
+        }
+
+        /// <summary>
+        /// ネオンの面を、同じ絵ごとに一つの mesh へまとめる。看板 36 枚と裏の面 18 枚を一枚ずつ描いていたが、絵は十数種類しか無い。
+        /// 元の面は切るだけで残す（見直しが一枚ずつ読む）。管と腕のまとめ（BuildAlley.Merge）は元の形に戻せないので、解かずに残す
+        /// </summary>
+        static int NeonSigns(Transform neon)
+        {
+            if (neon == null) return 0;
+            for (var i = neon.childCount - 1; i >= 0; i--)
+            {
+                var c = neon.GetChild(i);
+                if (c.name.StartsWith(MeshMerge.Prefix + ".Neon_")) Object.DestroyImmediate(c.gameObject);
+                else if (IsSign(c.name))
+                {
+                    var r = c.GetComponent<MeshRenderer>();
+                    if (r != null) r.enabled = true;
+                }
+            }
+            return MeshMerge.Merge(neon, Generated, "Signs", r => !IsSign(r.name), false, null, true, true);
+        }
+
+        static bool IsSign(string name)
+        {
+            return name.StartsWith("Sign") && !name.EndsWith(".Arm");
         }
 
         /// <summary>同時に点ける店の光の数。街灯・看板・電球・平行光で 57 あり、合わせて 64 に収める</summary>

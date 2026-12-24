@@ -982,73 +982,12 @@ namespace HalfAware.EditorTools.Rocketbox
                     handler.Dispose();
                 }
 
-                var human = new AnimationClip { name = clip.name, frameRate = fps };
-                var bindings = new List<EditorCurveBinding>();
-                var curves = new List<AnimationCurve>();
-                Action<string, Func<int, float>> put = (attr, val) =>
-                {
-                    var all = new Keyframe[frames];
-                    for (var f = 0; f < frames; f++) all[f] = new Keyframe(f / fps, val(f));
-                    // 前後のこまを結ぶ直線から外れない中のこまは落とす（筋肉の値で 0.0005 未満。ファイルを軽くするため）
-                    var keys = Reduce(all, attr.StartsWith("Root", StringComparison.Ordinal) ? 0.0002f : 0.0005f);
-                    var c = new AnimationCurve(keys);
-                    for (var f = 0; f < keys.Length; f++) AnimationUtility.SetKeyLeftTangentMode(c, f, AnimationUtility.TangentMode.ClampedAuto);
-                    for (var f = 0; f < keys.Length; f++) AnimationUtility.SetKeyRightTangentMode(c, f, AnimationUtility.TangentMode.ClampedAuto);
-                    bindings.Add(EditorCurveBinding.FloatCurve("", typeof(Animator), attr));
-                    curves.Add(c);
-                };
-                put("RootT.x", f => bodyP[f].x);
-                put("RootT.y", f => bodyP[f].y);
-                put("RootT.z", f => bodyP[f].z);
-                put("RootQ.x", f => bodyQ[f].x);
-                put("RootQ.y", f => bodyQ[f].y);
-                put("RootQ.z", f => bodyQ[f].z);
-                put("RootQ.w", f => bodyQ[f].w);
-                for (var m = 0; m < HumanTrait.MuscleCount; m++)
-                {
-                    var mm = m;
-                    put(ClipAttribute(HumanTrait.MuscleName[m]), f => muscles[f][mm]);
-                }
-                AnimationUtility.SetEditorCurves(human, bindings.ToArray(), curves.ToArray());
-
-                var st = AnimationUtility.GetAnimationClipSettings(human);
-                st.loopTime = true;
-                // 体は運ばせない。向き・高さ・前後左右の動きはどれも姿勢に焼き込み、元の位置を基にする
-                st.loopBlendOrientation = true;
-                st.loopBlendPositionY = true;
-                st.loopBlendPositionXZ = true;
-                st.keepOriginalOrientation = true;
-                st.keepOriginalPositionY = true;
-                st.keepOriginalPositionXZ = true;
-                AnimationUtility.SetAnimationClipSettings(human, st);
+                var human = Bake(clip.name, fps, bodyP, bodyQ, muscles, true);
 
                 var drift = bodyP[frames - 1] - bodyP[0];
                 note = string.Format("{0} こま、humanMotion={1}、体の中心の高さ {2:0.000}〜{3:0.000}、始めと終わりのずれ {4}、つま先の一番低い所 {5:0.000} m",
                     frames, human.humanMotion, Min(bodyP, 1), Max(bodyP, 1), drift.ToString("F3"), lowFoot);
                 return human;
-            }
-
-            /// <summary>最初と最後のこまは残し、残したこまと次のこまを結ぶ直線から tol 以上外れるこまだけを残す</summary>
-            static Keyframe[] Reduce(Keyframe[] k, float tol)
-            {
-                if (k.Length <= 2) return k;
-                var keep = new List<Keyframe> { k[0] };
-                var last = 0;
-                for (var i = 1; i < k.Length - 1; i++)
-                {
-                    var next = k[i + 1];
-                    var ok = true;
-                    for (var j = last + 1; j <= i; j++)
-                    {
-                        var t = (k[j].time - k[last].time) / (next.time - k[last].time);
-                        if (Mathf.Abs(Mathf.Lerp(k[last].value, next.value, t) - k[j].value) > tol) { ok = false; break; }
-                    }
-                    if (ok) continue;
-                    keep.Add(k[i]);
-                    last = i;
-                }
-                keep.Add(k[k.Length - 1]);
-                return keep.ToArray();
             }
 
             /// <summary>Generic の動きは曲線の無い骨を動かさないので、こまごとに元の姿勢へ戻してから読む</summary>
@@ -1077,6 +1016,75 @@ namespace HalfAware.EditorTools.Rocketbox
                 if (src != null) Object.DestroyImmediate(src);
                 if (dst != null) Object.DestroyImmediate(dst);
             }
+        }
+
+        /// <summary>こまごとの体の中心と筋肉の値を、Humanoid の動きに書く。どのアセットにも属さない</summary>
+        public static AnimationClip Bake(string name, float fps, List<Vector3> bodyP, List<Quaternion> bodyQ, List<float[]> muscles, bool loop, Func<string, float> tolerance = null)
+        {
+            var frames = muscles.Count;
+            var human = new AnimationClip { name = name, frameRate = fps };
+            var bindings = new List<EditorCurveBinding>();
+            var curves = new List<AnimationCurve>();
+            Action<string, Func<int, float>> put = (attr, val) =>
+            {
+                var all = new Keyframe[frames];
+                for (var f = 0; f < frames; f++) all[f] = new Keyframe(f / fps, val(f));
+                // 前後のこまを結ぶ直線から外れない中のこまは落とす（筋肉の値で tolerance 未満。ファイルを軽くするため）
+                var keys = Reduce(all, attr.StartsWith("Root", StringComparison.Ordinal) ? 0.0002f : tolerance != null ? tolerance(attr) : 0.0005f);
+                var c = new AnimationCurve(keys);
+                for (var f = 0; f < keys.Length; f++) AnimationUtility.SetKeyLeftTangentMode(c, f, AnimationUtility.TangentMode.ClampedAuto);
+                for (var f = 0; f < keys.Length; f++) AnimationUtility.SetKeyRightTangentMode(c, f, AnimationUtility.TangentMode.ClampedAuto);
+                bindings.Add(EditorCurveBinding.FloatCurve("", typeof(Animator), attr));
+                curves.Add(c);
+            };
+            put("RootT.x", f => bodyP[f].x);
+            put("RootT.y", f => bodyP[f].y);
+            put("RootT.z", f => bodyP[f].z);
+            put("RootQ.x", f => bodyQ[f].x);
+            put("RootQ.y", f => bodyQ[f].y);
+            put("RootQ.z", f => bodyQ[f].z);
+            put("RootQ.w", f => bodyQ[f].w);
+            for (var m = 0; m < HumanTrait.MuscleCount; m++)
+            {
+                var mm = m;
+                put(ClipAttribute(HumanTrait.MuscleName[m]), f => muscles[f][mm]);
+            }
+            AnimationUtility.SetEditorCurves(human, bindings.ToArray(), curves.ToArray());
+
+            var st = AnimationUtility.GetAnimationClipSettings(human);
+            st.loopTime = loop;
+            // 体は運ばせない。向き・高さ・前後左右の動きはどれも姿勢に焼き込み、元の位置を基にする
+            st.loopBlendOrientation = true;
+            st.loopBlendPositionY = true;
+            st.loopBlendPositionXZ = true;
+            st.keepOriginalOrientation = true;
+            st.keepOriginalPositionY = true;
+            st.keepOriginalPositionXZ = true;
+            AnimationUtility.SetAnimationClipSettings(human, st);
+            return human;
+        }
+
+        /// <summary>最初と最後のこまは残し、残したこまと次のこまを結ぶ直線から tol 以上外れるこまだけを残す</summary>
+        static Keyframe[] Reduce(Keyframe[] k, float tol)
+        {
+            if (k.Length <= 2) return k;
+            var keep = new List<Keyframe> { k[0] };
+            var last = 0;
+            for (var i = 1; i < k.Length - 1; i++)
+            {
+                var next = k[i + 1];
+                var ok = true;
+                for (var j = last + 1; j <= i; j++)
+                {
+                    var t = (k[j].time - k[last].time) / (next.time - k[last].time);
+                    if (Mathf.Abs(Mathf.Lerp(k[last].value, next.value, t) - k[j].value) > tol) { ok = false; break; }
+                }
+                if (ok) continue;
+                keep.Add(k[i]);
+                last = i;
+            }
+            keep.Add(k[k.Length - 1]);
+            return keep.ToArray();
         }
 
         /// <summary>

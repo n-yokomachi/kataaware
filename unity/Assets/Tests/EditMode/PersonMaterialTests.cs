@@ -20,6 +20,24 @@ namespace HalfAware.Tests
             return m;
         }
 
+        /// <summary>人物のシェーダーは _BaseMap を読むので、空だと白く写る</summary>
+        [Test]
+        public void EveryPersonMaterialHasItsPicture()
+        {
+            var seen = 0;
+            var bare = new System.Collections.Generic.List<string>();
+            foreach (var guid in AssetDatabase.FindAssets("t:Material", new[] { "Assets/Models/rocketbox" }))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+                if (m == null || m.shader.name != "HalfAware/Person") continue;
+                seen++;
+                if (m.GetTexture("_BaseMap") == null) bare.Add(path);
+            }
+            Assert.Greater(seen, 0);
+            Assert.IsEmpty(bare);
+        }
+
         [Test]
         public void TheShaderCompiles()
         {

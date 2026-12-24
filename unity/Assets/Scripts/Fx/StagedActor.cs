@@ -1,0 +1,518 @@
+using System;
+using UnityEngine;
+using UnityEngine.Animations;
+using UnityEngine.Playables;
+
+namespace HalfAware
+{
+    /// <summary>
+    /// 決まった段取りで動く人（冒頭の回想）。カットの秒を渡すと、その秒の置き場と姿勢になる（<see cref="Pose"/>）。
+    ///
+    /// **姿勢は秒だけで決まる。** 前のこまの状態を持たないので、エディタで撮った一枚と再生の同じ秒が同じ形になり、途中の秒から始めても崩れない。
+    ///
+    /// 組み立ては四段。
+    /// 1. 道筋（<see cref="points"/>）を速さの段取り（<see cref="pace"/>）で進む
+    /// 2. 動きのクリップ（<see cref="steps"/>）を混ぜて全身を置く。歩きと走りは進んだ距離で進めるので足が滑らない
+    /// 3. しぐさ（<see cref="acts"/>）を上に重ねる。うなじを押さえる・膝をつく・倒れる・手をつなぐ
+    /// 4. 膝や手をつく人は、いちばん低い所を床へ合わせる
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class StagedActor : MonoBehaviour
+    {
+        [Serializable]
+        public struct Pace
+        {
+            [Tooltip("この秒に")] public float at;
+            [Tooltip("この速さになる。m/s。前の段とのあいだは一様に替わる")] public float speed;
+        }
+
+        public enum Play
+        {
+            /// <summary>進んだ距離で進める（歩き・走り）</summary>
+            Travel,
+            /// <summary>秒で進めて輪にする（立ち）</summary>
+            Loop,
+            /// <summary>一度だけ進めて終わりの形で止める（モーションキャプチャーの転ぶ・立つ）</summary>
+            Once,
+        }
+
+        [Serializable]
+        public struct Step
+        {
+            [Tooltip("この秒から")] public float at;
+            [Tooltip("clips の番号")] public int clip;
+            public Play play;
+            [Tooltip("前のクリップから移る秒")] public float fade;
+            [Tooltip("速さの倍率")] public float rate;
+            [Tooltip("始める所。0〜1 周期")] public float from;
+        }
+
+        public enum Kind
+        {
+            /// <summary>背を傾ける。a = 右・前・ひねり（度）</summary>
+            Lean,
+            /// <summary>首と頭を曲げる。a = 下・右・右へ傾げる（度）</summary>
+            Head,
+            /// <summary>首と頭を a の点へ向ける</summary>
+            Watch,
+            /// <summary>手をうなじへ当てる</summary>
+            Nape,
+            /// <summary>両手で頭を抱える</summary>
+            Shield,
+            /// <summary>手を a の点へ伸ばす。b = 指の向き、c = 甲の向き、d = 肘の向き</summary>
+            Reach,
+            /// <summary>膝をつく</summary>
+            Kneel,
+            /// <summary>体ごと倒れる。a.x = 前へ倒れる角（負で後ろ）、a.z = 横へ倒れる角（度）</summary>
+            Fall,
+            /// <summary>痛みで震える。a.x = 度</summary>
+            Tremble,
+        }
+
+        [Serializable]
+        public struct Act
+        {
+            public Kind kind;
+            [Tooltip("始まる秒と、なりきるまでの秒")] public float at, rise;
+            [Tooltip("なりきってから保つ秒（0 で最後まで）と、戻る秒")] public float hold, fall;
+            [Range(0f, 1f)] public float amount;
+            [Tooltip("左の手")] public bool left;
+            public Vector3 a, b, c, d;
+            [Tooltip("指の曲げと親指の曲げ。ラジアン")] public float curl, grip;
+            [Tooltip("a から d を測る座標。空なら舞台の座標")] public Transform space;
+        }
+
+        /// <summary>動かす体。同じ体を、カットごとの役（StagedActor）で使い回す</summary>
+        [Serializable]
+        public sealed class Rig
+        {
+            public Animator animator;
+            [Tooltip("模型の根")]
+            public Transform body;
+            [Tooltip("模型の根の置き場。靴の裏が床に来る高さ")]
+            public Vector3 seat;
+            [Tooltip("模型の x を裏返してある（片割れ）")]
+            public bool mirrored;
+            public AnimationClip[] clips = new AnimationClip[0];
+            [Tooltip("クリップの一周期で進む m。進まないクリップは 0")]
+            public float[] strides = new float[0];
+            [Tooltip("うなじの光。初めが暈、後が芯")]
+            public Renderer[] napes = new Renderer[0];
+        }
+
+        /// <summary>一カットぶんの段取り</summary>
+        [Serializable]
+        public sealed class Part
+        {
+            [Tooltip("こまの頭のずらし。0〜1 こま")]
+            public float lag;
+            [Tooltip("置き場はこまに落とさず滑らかに運ぶ。目と一緒に動く本人と、手をつないでいる人")]
+            public bool smooth;
+            public Vector3[] points = new Vector3[0];
+            public Pace[] pace = new Pace[0];
+            [Tooltip("体の向き。度。道筋が一点だけの人と、向きを決めたい人（turnFixed）")]
+            public float yaw;
+            public bool turnFixed;
+            public Step[] steps = new Step[0];
+            public Act[] acts = new Act[0];
+            [Tooltip("いちばん低い所を床へ合わせる（膝をつく・倒れる人）")]
+            public bool grounded;
+            public Color napeCalm = new Color(0.25f, 0.78f, 1f);
+            public Color napeBurnt = new Color(1f, 0.42f, 0.11f);
+            [Tooltip("うなじの光が橙へ替わる秒。負なら頭から橙")]
+            public float burntAt = 1e6f;
+            [Tooltip("替わってから消えるまでの秒。0 で消えない")]
+            public float burntFor;
+        }
+
+        [SerializeField] Rig rig = new Rig();
+        [SerializeField] Part part = new Part();
+
+        PlayableGraph graph;
+        AnimationMixerPlayable mixer;
+        AnimationClipPlayable[] inputs = new AnimationClipPlayable[0];
+        HandAim leftHand, rightHand;
+        bool found;
+        Transform[] low = new Transform[0];
+        float[] thick = new float[0];
+        static MaterialPropertyBlock paint;
+        static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+
+        public Rig Model { get { return rig; } set { rig = value; } }
+        public Part Script { get { return part; } set { part = value; } }
+
+        /// <summary>うなじ。首のボーンから見た高さと奥行き。m（人の向きで測る）</summary>
+        public static readonly Vector3 NapeOffset = new Vector3(0f, 0.045f, -0.085f);
+
+        // ---- 道筋 ----------------------------------------------------------
+
+        /// <summary>秒 t までに進んだ m。t が負なら後ろへ数える（カットの頭より前から動いている人）</summary>
+        public static float Travelled(Pace[] pace, float t)
+        {
+            if (pace == null || pace.Length == 0) return 0f;
+            return Sum(pace, t) - Sum(pace, 0f);
+        }
+
+        static float Sum(Pace[] pace, float t)
+        {
+            if (t <= pace[0].at) return (t - pace[0].at) * pace[0].speed;
+            var sum = 0f;
+            for (var i = 0; i + 1 < pace.Length; i++)
+            {
+                var span = pace[i + 1].at - pace[i].at;
+                if (span <= 0f) continue;
+                var u = Mathf.Min(t - pace[i].at, span);
+                var end = Mathf.Lerp(pace[i].speed, pace[i + 1].speed, u / span);
+                sum += (pace[i].speed + end) * 0.5f * u;
+                if (t < pace[i + 1].at) return sum;
+            }
+            var last = pace[pace.Length - 1];
+            return sum + (t - last.at) * last.speed;
+        }
+
+        /// <summary>折れ線 points の頭から far m の点と、その向き。端を越えたら最後の向きのまま先へ伸ばす</summary>
+        public static Vector3 Along(Vector3[] points, float far, out Vector3 ahead)
+        {
+            ahead = Vector3.forward;
+            if (points.Length == 0) return Vector3.zero;
+            if (points.Length == 1) return points[0];
+            for (var i = 0; ; i++)
+            {
+                var leg = points[i + 1] - points[i];
+                var length = leg.magnitude;
+                ahead = length > 1e-5f ? leg / length : ahead;
+                if (far <= length || i + 2 >= points.Length) return points[i] + ahead * far;
+                far -= length;
+            }
+        }
+
+        /// <summary>しぐさの効き。0〜1</summary>
+        public static float Weight(Act act, float t)
+        {
+            var up = act.rise > 0f ? Mathf.Clamp01((t - act.at) / act.rise) : t >= act.at ? 1f : 0f;
+            var w = Mathf.SmoothStep(0f, 1f, up);
+            if (act.hold > 0f)
+            {
+                var since = t - act.at - act.rise - act.hold;
+                var down = act.fall > 0f ? Mathf.Clamp01(since / act.fall) : since >= 0f ? 1f : 0f;
+                w *= 1f - Mathf.SmoothStep(0f, 1f, down);
+            }
+            return w * act.amount;
+        }
+
+        // ---- 一こま --------------------------------------------------------
+
+        /// <summary>カットの秒 time の形にする。held が 0 以上なら、置き場と動きのクリップをその秒で止め、しぐさだけを進める</summary>
+        public void Pose(float time, float held = -1f)
+        {
+            if (rig.animator == null || rig.body == null) return;
+            var acting = PrologueBeats.Tick(time, part.lag);
+            var going = held >= 0f ? held : time;
+            var t = PrologueBeats.Tick(going, part.lag);
+            var at = part.smooth ? going : t;
+            var far = Travelled(part.pace, t);
+            Vector3 ahead;
+            var place = Along(part.points, Travelled(part.pace, at), out ahead);
+            var turn = part.yaw;
+            if (!part.turnFixed && part.points.Length > 1)
+            {
+                // 折れ目で急に向かないよう、少し後ろと少し先の向きを混ぜる
+                Vector3 back, next;
+                Along(part.points, Mathf.Max(0f, far - 0.35f), out back);
+                Along(part.points, far + 0.35f, out next);
+                ahead = (back + next).normalized;
+                if (ahead.sqrMagnitude > 1e-6f) turn = Mathf.Atan2(ahead.x, ahead.z) * Mathf.Rad2Deg;
+            }
+            transform.localPosition = place;
+            transform.localRotation = Quaternion.Euler(0f, turn, 0f);
+            Stand();
+            Clips(t, far);
+            Find();
+            for (var i = 0; i < part.acts.Length; i++) Do(part.acts[i], acting);
+            if (part.grounded) Ground();
+            Glow(acting);
+        }
+
+        /// <summary>体を役の置き場に立たせる。体は役の子ではない（同じ体をほかのカットの役も使う）</summary>
+        void Stand()
+        {
+            rig.body.SetPositionAndRotation(transform.TransformPoint(rig.seat), transform.rotation);
+        }
+
+        void Clips(float t, float far)
+        {
+            if (rig.clips.Length == 0 || part.steps.Length == 0) return;
+            if (!graph.IsValid()) Open();
+            if (!graph.IsValid()) return;
+            for (var i = 0; i < inputs.Length; i++) mixer.SetInputWeight(i, 0f);
+            // 後の段ほど上に重ねる
+            var rest = 1f;
+            for (var i = part.steps.Length - 1; i >= 0 && rest > 1e-4f; i--)
+            {
+                var s = part.steps[i];
+                if (i > 0 && t < s.at) continue;
+                var w = i == 0 || s.fade <= 0f ? 1f : Mathf.SmoothStep(0f, 1f, (t - s.at) / s.fade);
+                w *= rest;
+                rest -= w;
+                var clip = rig.clips[s.clip];
+                if (clip == null) continue;
+                var rate = s.rate > 0f ? s.rate : 1f;
+                float when;
+                if (s.play == Play.Travel)
+                    when = Mathf.Repeat(s.from + far / Mathf.Max(0.05f, rig.strides[s.clip]), 1f) * clip.length;
+                else if (s.play == Play.Loop)
+                    when = Mathf.Repeat(s.from * clip.length + (t - s.at) * rate, clip.length);
+                else
+                    when = Mathf.Clamp(s.from * clip.length + (t - s.at) * rate, 0f, clip.length - 1e-3f);
+                // 同じ段のクリップを二度使えるよう、入力は段ごとに持つ
+                mixer.SetInputWeight(i, w);
+                inputs[i].SetTime(when);
+            }
+            graph.Evaluate(0f);
+            Stand();
+        }
+
+        void Open()
+        {
+            rig.animator.applyRootMotion = false;
+            graph = PlayableGraph.Create(name + ".Staged");
+            graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+            var output = AnimationPlayableOutput.Create(graph, "Motion", rig.animator);
+            mixer = AnimationMixerPlayable.Create(graph, part.steps.Length);
+            inputs = new AnimationClipPlayable[part.steps.Length];
+            for (var i = 0; i < part.steps.Length; i++)
+            {
+                inputs[i] = AnimationClipPlayable.Create(graph, rig.clips[part.steps[i].clip]);
+                inputs[i].SetApplyFootIK(false);
+                graph.Connect(inputs[i], 0, mixer, i);
+            }
+            output.SetSourcePlayable(mixer);
+            graph.Play();
+        }
+
+        void Find()
+        {
+            if (found) return;
+            found = true;
+            leftHand = HandAim.Of(rig.animator, rig.mirrored, false);
+            rightHand = HandAim.Of(rig.animator, !rig.mirrored, true);
+            low = new[]
+            {
+                Bone(HumanBodyBones.LeftFoot), Bone(HumanBodyBones.RightFoot),
+                Bone(HumanBodyBones.LeftToes), Bone(HumanBodyBones.RightToes),
+                Bone(HumanBodyBones.LeftLowerLeg), Bone(HumanBodyBones.RightLowerLeg),
+                Bone(HumanBodyBones.Hips), Bone(HumanBodyBones.Chest), Bone(HumanBodyBones.Head),
+                Bone(HumanBodyBones.LeftUpperArm), Bone(HumanBodyBones.RightUpperArm),
+            };
+            // ボーンから皮までの厚み。足首・つま先・膝・腰・胸・頭・肩
+            thick = new[] { 0.09f, 0.09f, 0.03f, 0.03f, 0.065f, 0.065f, 0.12f, 0.12f, 0.09f, 0.07f, 0.07f };
+        }
+
+        Transform Bone(HumanBodyBones bone) { return rig.animator.GetBoneTransform(bone); }
+
+        /// <summary>見た目の左右から腕のボーンを引く。裏返した模型は左右の名が逆</summary>
+        Transform Arm(HumanBodyBones leftBone, bool left)
+        {
+            var useLeft = left != rig.mirrored;
+            return Bone(useLeft ? leftBone : leftBone + 1);
+        }
+
+        void Do(Act act, float t)
+        {
+            var w = Weight(act, t);
+            if (w <= 1e-4f) return;
+            switch (act.kind)
+            {
+                case Kind.Lean:
+                    ArmReach.Lean(rig.animator, transform, act.a.x, act.a.y, act.a.z, w);
+                    break;
+                case Kind.Head:
+                    Nod(act.a.x * w, act.a.y * w, act.a.z * w);
+                    break;
+                case Kind.Watch:
+                    Watch(Point(act, act.a), w);
+                    break;
+                case Kind.Nape:
+                    Nape(act.left, w);
+                    break;
+                case Kind.Shield:
+                    Shield(w);
+                    break;
+                case Kind.Reach:
+                    Reach(act.left, Point(act, act.a), Way(act, act.b), Way(act, act.c), Way(act, act.d), act.curl, act.grip, w);
+                    break;
+                case Kind.Kneel:
+                    Kneel(w);
+                    break;
+                case Kind.Fall:
+                    rig.body.rotation = transform.rotation * Quaternion.Euler(act.a.x * w, act.a.y * w, act.a.z * w);
+                    // うつ伏せでは足の甲を寝かせる。立った足首のままだと、つま先が突っ張って腕立て伏せに見える
+                    if (act.a.x > 0f)
+                        foreach (var foot in new[] { Bone(HumanBodyBones.LeftFoot), Bone(HumanBodyBones.RightFoot) })
+                            if (foot != null && foot.childCount > 0) Point(foot, foot.GetChild(0), -rig.body.up + rig.body.forward * 0.15f, w * Mathf.Clamp01(act.a.x / 80f));
+                    break;
+                case Kind.Tremble:
+                    Tremble(act.a.x * w, t);
+                    break;
+            }
+        }
+
+        Vector3 Point(Act act, Vector3 p)
+        {
+            var from = act.space != null ? act.space : transform.parent;
+            return from != null ? from.TransformPoint(p) : p;
+        }
+
+        Vector3 Way(Act act, Vector3 v)
+        {
+            var from = act.space != null ? act.space : transform.parent;
+            return from != null ? from.TransformDirection(v) : v;
+        }
+
+        void Nod(float down, float right, float tilt)
+        {
+            var neck = Bone(HumanBodyBones.Neck);
+            var head = Bone(HumanBodyBones.Head);
+            Spin(neck, down * 0.45f, right * 0.45f, tilt * 0.45f);
+            Spin(head, down * 0.55f, right * 0.55f, tilt * 0.55f);
+        }
+
+        void Spin(Transform t, float down, float right, float tilt)
+        {
+            if (t == null) return;
+            t.rotation = Quaternion.AngleAxis(right, rig.body.up) * Quaternion.AngleAxis(down, rig.body.right)
+                * Quaternion.AngleAxis(-tilt, rig.body.forward) * t.rotation;
+        }
+
+        void Watch(Vector3 at, float w)
+        {
+            var head = Bone(HumanBodyBones.Head);
+            if (head == null) return;
+            var to = transform.InverseTransformDirection(at - head.position);
+            var right = Mathf.Clamp(Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, -82f, 82f);
+            var down = Mathf.Clamp(-Mathf.Atan2(to.y, new Vector2(to.x, to.z).magnitude) * Mathf.Rad2Deg, -40f, 45f);
+            Nod(down * w, right * w, 0f);
+        }
+
+        void Nape(bool left, float w)
+        {
+            var neck = Bone(HumanBodyBones.Neck);
+            if (neck == null) return;
+            var side = left ? -1f : 1f;
+            // 首の付け根の後ろへ手のひらを当て、肘は横の上へ開く
+            var at = neck.position + rig.body.rotation * new Vector3(side * 0.075f, 0.02f, -0.075f);
+            var pole = rig.body.rotation * new Vector3(side * 0.75f, 0.25f, 0.85f);
+            Reach(left, at, rig.body.rotation * new Vector3(-side, 0.35f, -0.15f), rig.body.rotation * new Vector3(0.1f * side, 0.15f, -1f), pole, 0.45f, 0.3f, w);
+        }
+
+        void Shield(float w)
+        {
+            var head = Bone(HumanBodyBones.Head);
+            if (head == null) return;
+            foreach (var left in new[] { true, false })
+            {
+                var side = left ? -1f : 1f;
+                var at = head.position + rig.body.rotation * new Vector3(side * 0.11f, 0.11f, -0.03f);
+                Reach(left, at, rig.body.rotation * new Vector3(-side * 0.6f, 0.8f, -0.4f), rig.body.rotation * new Vector3(side, 0.4f, 0f),
+                    rig.body.rotation * new Vector3(side, -0.2f, 0.7f), 0.5f, 0.3f, w);
+            }
+        }
+
+        void Reach(bool left, Vector3 at, Vector3 fingers, Vector3 back, Vector3 pole, float curl, float grip, float w)
+        {
+            var upper = Arm(HumanBodyBones.LeftUpperArm, left);
+            var lower = Arm(HumanBodyBones.LeftLowerArm, left);
+            var end = Arm(HumanBodyBones.LeftHand, left);
+            if (upper == null || lower == null || end == null) return;
+            ArmReach.Solve(upper, lower, end, at, upper.position + pole, w);
+            var hand = left ? leftHand : rightHand;
+            var rest = Quaternion.Inverse(lower.rotation) * end.rotation;
+            hand.Turn(fingers, back, w);
+            Share(lower, end, rest);
+            hand.Curl(curl, grip, w);
+        }
+
+        /// <summary>
+        /// 手首のひねりを前腕へ分ける。手だけを回すと手首の皮が絞られ、前腕の差込口が手と別の向きに残る。
+        /// ひねりは、手を回す前の（クリップの）手首の形から数える
+        /// </summary>
+        static void Share(Transform lower, Transform end, Quaternion rest)
+        {
+            var axis = lower.InverseTransformPoint(end.position).normalized;
+            var turn = Quaternion.Inverse(lower.rotation) * end.rotation * Quaternion.Inverse(rest);
+            var along = Vector3.Dot(new Vector3(turn.x, turn.y, turn.z), axis);
+            var angle = Mathf.DeltaAngle(0f, 2f * Mathf.Atan2(along, turn.w) * Mathf.Rad2Deg);
+            var hold = end.rotation;
+            lower.rotation = lower.rotation * Quaternion.AngleAxis(angle * 0.65f, axis);
+            end.rotation = hold;
+        }
+
+        void Kneel(float w)
+        {
+            Leg(HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot, new Vector3(-0.1f, -0.75f, 0.62f), w);
+            Leg(HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot, new Vector3(0.1f, -0.85f, 0.5f), w);
+        }
+
+        void Leg(HumanBodyBones upper, HumanBodyBones lower, HumanBodyBones foot, Vector3 thigh, float w)
+        {
+            var a = Bone(upper);
+            var b = Bone(lower);
+            var c = Bone(foot);
+            if (a == null || b == null || c == null) return;
+            if (rig.mirrored) thigh.x = -thigh.x;
+            Point(a, b, rig.body.rotation * thigh, w);
+            Point(b, c, rig.body.rotation * new Vector3(0f, -0.02f, -1f), w);
+            var toe = c.childCount > 0 ? c.GetChild(0) : null;
+            if (toe != null) Point(c, toe, rig.body.rotation * new Vector3(0f, -0.35f, -0.95f), w);
+        }
+
+        static void Point(Transform bone, Transform child, Vector3 way, float w)
+        {
+            var goal = Quaternion.FromToRotation(child.position - bone.position, way) * bone.rotation;
+            bone.rotation = Quaternion.Slerp(bone.rotation, goal, w);
+        }
+
+        void Tremble(float degrees, float t)
+        {
+            // こまごとに決まった揺れ。乱数は使わない
+            var k = Mathf.RoundToInt(t * PrologueBeats.Fps);
+            var x = Mathf.Sin(k * 2.4f + part.lag * 9f);
+            var y = Mathf.Sin(k * 3.7f + part.lag * 5f);
+            ArmReach.Lean(rig.animator, transform, x * degrees, y * degrees * 0.7f, x * y * degrees, 1f);
+            Nod(y * degrees, x * degrees * 0.6f, 0f);
+        }
+
+        void Ground()
+        {
+            var floor = transform.position.y;
+            var gap = float.MaxValue;
+            for (var i = 0; i < low.Length; i++)
+                if (low[i] != null) gap = Mathf.Min(gap, low[i].position.y - thick[i] - floor);
+            if (gap < 1e5f) rig.body.position -= Vector3.up * gap;
+        }
+
+        void Glow(float t)
+        {
+            if (rig.napes.Length == 0) return;
+            if (paint == null) paint = new MaterialPropertyBlock();
+            var burnt = t >= part.burntAt - 1e-3f;
+            var c = burnt ? part.napeBurnt : part.napeCalm;
+            if (burnt && part.burntFor > 0f) c *= Mathf.Clamp01(1f - (t - part.burntAt) / part.burntFor);
+            for (var i = 0; i < rig.napes.Length; i++)
+            {
+                if (rig.napes[i] == null) continue;
+                paint.SetColor(BaseColorId, c * (i == 0 ? 1f : 2f));
+                rig.napes[i].SetPropertyBlock(paint);
+            }
+        }
+
+        void OnDisable() { Close(); }
+        void OnDestroy() { Close(); }
+
+        /// <summary>動きの入れ物を捨てる。エディタで撮った後にも呼ぶ</summary>
+        public void Close()
+        {
+            if (graph.IsValid()) graph.Destroy();
+        }
+    }
+}

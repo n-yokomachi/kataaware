@@ -503,6 +503,19 @@ namespace HalfAware.Tests
             Assert.AreEqual(0, old.known.Length);
         }
 
+        [Test]
+        public void TheDiveKeepsTheMemoriesMatched()
+        {
+            var memo = new DiveDirector.Memo { path = new[] { 0, 1, 9 }, matched = new[] { 0, 9 } };
+            var scene = new SceneMemo { parts = new[] { new MemoPart(DiveDirector.MemoryKey, JsonUtility.ToJson(memo)) } };
+            var back = JsonUtility.FromJson<DiveDirector.Memo>(ThroughTheStore(scene, 4, "Dive").Part(DiveDirector.MemoryKey));
+            CollectionAssert.AreEqual(new[] { 0, 9 }, back.matched, "照合を終えた順のまま戻る");
+
+            // 照合を持たない頃のセーブは空で戻る
+            var old = JsonUtility.FromJson<DiveDirector.Memo>("{\"path\":[0,9],\"clock\":3.0,\"spoken\":1,\"talked\":0}");
+            Assert.AreEqual(0, old.matched.Length);
+        }
+
         // ---- 場面 5（小休止） --------------------------------------------------
 
         [Test]

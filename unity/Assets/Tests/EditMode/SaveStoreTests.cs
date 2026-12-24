@@ -174,6 +174,28 @@ namespace HalfAware.Tests
         }
 
         [Test]
+        public void TheMatchesFromTheDiveAreCapturedAndRestored()
+        {
+            DiveHandoff.KeepMatches(2, new[] { "ハンナ", "メイ", "カルラ" });
+            var head = SaveStore.Capture(5, "Rest", null);
+            Assert.AreEqual(2, head.diveMatches);
+            CollectionAssert.AreEqual(new[] { "ハンナ", "メイ", "カルラ" }, head.diveMatchNames);
+            SaveStore.Write(SaveSlot.First, head, At(1));
+            DiveHandoff.Clear();
+            Assert.AreEqual(0, DiveHandoff.Matches);
+            Assert.AreEqual(0, DiveHandoff.MatchNames.Length);
+            SaveStore.Restore(SaveStore.Read(SaveSlot.First));
+            Assert.AreEqual(2, DiveHandoff.Matches);
+            CollectionAssert.AreEqual(new[] { "ハンナ", "メイ", "カルラ" }, DiveHandoff.MatchNames);
+
+            // 照合を持たない頃のセーブは0件で戻る
+            SaveStore.Restore(UnityEngine.JsonUtility.FromJson<SaveData>("{\"stage\":5,\"scene\":\"Rest\",\"diveHops\":3,\"fromDive\":true}"));
+            Assert.AreEqual(0, DiveHandoff.Matches);
+            Assert.AreEqual(0, DiveHandoff.MatchNames.Length);
+            Assert.AreEqual(3, DiveHandoff.Hops);
+        }
+
+        [Test]
         public void TheLogIsNotSaved()
         {
             var json = UnityEngine.JsonUtility.ToJson(new SaveData());

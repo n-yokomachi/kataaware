@@ -193,9 +193,9 @@ namespace HalfAware.EditorTools
             y.Kerb.FaceY(0.012f, -14f, 16f, ParkLaneEnd + 3.4f, ParkLaneEnd + 4.6f, 1);
             y.Kerb.Box(new Vector3(1f, 0.06f, ParkLaneEnd + 3.5f), new Vector3(30f, 0.12f, 0.2f));
             // 停めた車
-            ParkCar(y, y.Line, new Vector3(ParkLaneEast - 1.0f, 0f, z0 + 16f), 0f);
-            ParkCar(y, y.Red, new Vector3(ParkLaneEast - 1.0f, 0f, z0 + 21.5f), 180f);
-            ParkCar(y, y.Iron, new Vector3(ParkLaneEast - 1.0f, 0f, z0 + 30f), 0f);
+            YardCar(y, y.Line, new Vector3(ParkLaneEast - 1.0f, 0f, z0 + 16f), 0f, 0, true);
+            YardCar(y, y.Red, new Vector3(ParkLaneEast - 1.0f, 0f, z0 + 21.5f), 180f, 1, true);
+            YardCar(y, y.Iron, new Vector3(ParkLaneEast - 1.0f, 0f, z0 + 30f), 0f, 2, true);
         }
 
         /// <summary>
@@ -256,38 +256,25 @@ namespace HalfAware.EditorTools
             YardPlane(y, east.At(4f, StreetRoad1 + 1.3f), 11f, 73);
             YardPlane(y, west.At(-7f, StreetRoad1 + 1.3f), 12f, 79);
 
-            // 停めた車。向こうの縁石沿い。色を分けるのは、同じ色が並ぶと一つの塊に見えるため
+            // 停めた車。向こうの縁石沿い。色と種を分けるのは、同じ車が並ぶと一つの塊に見えるため
             var park = StreetRoad1 - 1.0f;
             var paints = new[] { y.Red, y.Pole, y.Line, y.Iron, y.Leaf };
             var k = 0;
+            // 塗りは 5 色、種は 4 つを逆に巡るので、同じ組み合わせは 20 台先まで出ない
+            System.Action<Vector3, float, float> parked = (at, even, odd) =>
+            {
+                var paint = paints[k % paints.Length];
+                k++;
+                YardCar(y, paint, at, k % 2 == 0 ? even : odd, k * 3, true);
+            };
             foreach (var u in new[] { -30f, -24.5f, -19f, 7.5f, 13f, 24f })
-                ParkCar(y, paints[k++ % paints.Length], north.At(u, park), k % 2 == 0 ? 90f : 270f);
+                parked(north.At(u, park), 90f, 270f);
             foreach (var u in new[] { -20f, -9f, 8f, 19.5f })
-                ParkCar(y, paints[k++ % paints.Length], south.At(u, park), k % 2 == 0 ? 90f : 270f);
+                parked(south.At(u, park), 90f, 270f);
             foreach (var u in new[] { 6f, -1f, -9f })
-                ParkCar(y, paints[k++ % paints.Length], east.At(u, park), k % 2 == 0 ? 0f : 180f);
+                parked(east.At(u, park), 0f, 180f);
             foreach (var u in new[] { 4f, -8f })
-                ParkCar(y, paints[k++ % paints.Length], west.At(u, park), k % 2 == 0 ? 0f : 180f);
-        }
-
-        /// <summary>
-        /// 車一台。<see cref="YardCar"/> と同じ形を、向き <paramref name="yaw"/>（+z が 0、東回り）に回して置く。
-        /// 通りに沿って縦列に停めるので、向きを持たせる
-        /// </summary>
-        static void ParkCar(YardBanks y, Bank paint, Vector3 at, float yaw)
-        {
-            var rot = Quaternion.Euler(0f, yaw, 0f);
-            System.Func<float, float, float, Vector3> p = (a, b, c) => at + rot * new Vector3(a, b, c);
-            paint.Box(p(0f, 0.55f, 0f), new Vector3(1.72f, 0.62f, 4.05f), rot);
-            paint.Box(p(0f, 1.10f, -0.25f), new Vector3(1.56f, 0.56f, 2.50f), rot);
-            y.Glass.Box(p(0f, 1.14f, -0.25f), new Vector3(1.60f, 0.36f, 2.54f), rot);
-            // 前の窓は斜めに寝かせる。立てると箱に見える
-            y.Glass.Box(p(0f, 1.06f, 1.10f), new Vector3(1.50f, 0.05f, 0.62f), rot * Quaternion.Euler(-32f, 0f, 0f));
-            for (var i = 0; i < 2; i++)
-                for (var j = 0; j < 2; j++)
-                    y.Iron.Box(p((i * 2 - 1) * 0.78f, 0.30f, (j * 2 - 1) * 1.30f), new Vector3(0.22f, 0.60f, 0.60f), rot);
-            y.Line.Box(p(0f, 0.72f, 2.03f), new Vector3(1.40f, 0.12f, 0.02f), rot);
-            y.Red.Box(p(0f, 0.78f, -2.03f), new Vector3(1.40f, 0.12f, 0.02f), rot);
+                parked(west.At(u, park), 0f, 180f);
         }
 
         /// <summary>
