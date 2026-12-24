@@ -91,3 +91,6 @@ Village v_folk -74.9 1.6 0.1 92 1
 Village v_farmer -66.0 1.6 -1.0 178 3
 Village v_stall -21.6 1.6 1.4 40 14
 Village v_window -32.6 1.6 0.4 5 0
+Village v_car -57.2 1.6 -0.6 68 6
+Village v_car_n -46.0 1.6 -0.9 300 6
+Village v_drivecar -81.5 1.6 0.4 72 6

@@ -226,7 +226,7 @@ namespace HalfAware.EditorTools
             PostBox(b, PostBoxAt);
             Bench(b, BenchAt, bounds);
             Fingerpost(b, FingerpostAt);
-            ParkedCar(b, ParkedCarAt, 90f, SwCarPaint, bounds);
+            ParkedCar(b, ParkedCarAt, 90f, SwBlueGrey, bounds);
             DriveCar(parent, bounds);
         }
 
@@ -934,44 +934,29 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>
-        /// 路肩に停めた小さなハッチバック。塗装・暗いガラス・黒いタイヤ・灯り。yaw は向き（+z が 0）。
-        /// 車の左の車輪を路肩の芝に載せる停め方
+        /// 路肩に停めた長いエステート。形は場面 8 の通りの車（<see cref="BuildDrive.StreetCar"/>）と同じで、色は升から引き、
+        /// ほかの小物と同じ一枚へまとめる。yaw は向き（+z が 0）。車の左の車輪を路肩の芝に載せる停め方
         /// </summary>
         static void ParkedCar(Banks b, Vector3 at, float yaw, int paint, Transform bounds)
         {
-            var rot = Quaternion.Euler(0f, yaw, 0f);
-            System.Func<float, float, float, Vector3> p = (x, y, z) => at + rot * new Vector3(x, y, z);
-            Tint(b.Swatch, p(0f, 0.55f, 0f), new Vector3(1.70f, 0.58f, 3.95f), rot, paint);
-            // 客室。前と後ろを傾けたガラス
-            Tint(b.Swatch, p(0f, 1.1f, -0.35f), new Vector3(1.52f, 0.52f, 2.0f), rot, SwCarGlass);
-            Tint(b.Swatch, p(0f, 1.38f, -0.40f), new Vector3(1.5f, 0.05f, 1.9f), rot, paint);
-            Tint(b.Swatch, p(0f, 1.06f, 0.72f), new Vector3(1.46f, 0.05f, 0.78f), rot * Quaternion.Euler(-36f, 0f, 0f), SwCarGlass);
-            Tint(b.Swatch, p(0f, 1.1f, -1.42f), new Vector3(1.46f, 0.05f, 0.5f), rot * Quaternion.Euler(58f, 0f, 0f), SwCarGlass);
-            // 窓の間の柱
-            foreach (var sx in new[] { -0.77f, 0.77f })
-            {
-                Tint(b.Swatch, p(sx, 1.1f, 0.3f), new Vector3(0.05f, 0.55f, 0.08f), rot * Quaternion.Euler(-30f, 0f, 0f), paint);
-                Tint(b.Swatch, p(sx, 1.1f, -0.4f), new Vector3(0.05f, 0.55f, 0.1f), rot, paint);
-                Tint(b.Swatch, p(sx, 1.1f, -1.3f), new Vector3(0.05f, 0.55f, 0.22f), rot, paint);
-            }
-            for (var i = 0; i < 2; i++)
-                for (var j = 0; j < 2; j++)
-                {
-                    var w = p((i * 2 - 1) * 0.74f, 0.31f, (j * 2 - 1) * 1.28f);
-                    Tint(b.Swatch, w, new Vector3(0.2f, 0.6f, 0.6f), rot, SwTyre);
-                    Tint(b.Swatch, w + rot * new Vector3((i * 2 - 1) * 0.11f, 0f, 0f), new Vector3(0.02f, 0.3f, 0.3f), rot, SwChrome);
-                }
-            Tint(b.Swatch, p(0f, 0.62f, 1.98f), new Vector3(1.4f, 0.14f, 0.02f), rot, SwChrome);
-            Tint(b.Swatch, p(-0.58f, 0.74f, 1.975f), new Vector3(0.3f, 0.12f, 0.02f), rot, SwWhite);
-            Tint(b.Swatch, p(0.58f, 0.74f, 1.975f), new Vector3(0.3f, 0.12f, 0.02f), rot, SwWhite);
-            Tint(b.Swatch, p(-0.62f, 0.82f, -1.975f), new Vector3(0.22f, 0.16f, 0.02f), rot, SwRed);
-            Tint(b.Swatch, p(0.62f, 0.82f, -1.975f), new Vector3(0.22f, 0.16f, 0.02f), rot, SwRed);
-            Tint(b.Swatch, p(0f, 0.5f, -1.99f), new Vector3(0.5f, 0.11f, 0.02f), rot, SwWhite);
+            var body = new Bank();
+            var steel = new Bank();
+            var dark = new Bank();
+            var glass = new Bank();
+            var lens = new Bank();
+            var red = new Bank();
+            BuildDrive.StreetCar(body, steel, dark, glass, lens, red, at, yaw, 3, false);
+            b.Swatch.Absorb(body, SwatchUv(paint));
+            b.Swatch.Absorb(steel, SwatchUv(SwChrome));
+            b.Swatch.Absorb(dark, SwatchUv(SwTyre));
+            b.Swatch.Absorb(glass, SwatchUv(SwCarGlass));
+            b.Swatch.Absorb(lens, SwatchUv(SwWhite));
+            b.Swatch.Absorb(red, SwatchUv(SwRed));
             var box = new GameObject("ParkedCar");
             box.transform.SetParent(bounds, false);
-            box.transform.localPosition = p(0f, 0.8f, 0f);
-            box.transform.localRotation = rot;
-            box.AddComponent<BoxCollider>().size = new Vector3(1.9f, 1.6f, 4.1f);
+            box.transform.localPosition = at + Vector3.up * 0.8f;
+            box.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            box.AddComponent<BoxCollider>().size = new Vector3(1.9f, 1.6f, 4.5f);
         }
 
         // ---- 車の着く所 ---------------------------------------------------------------------
@@ -985,7 +970,8 @@ namespace HalfAware.EditorTools
         {
             var root = Child(parent, "DriveCar");
             Clear(root);
-            root.localPosition = DriveCarAt;
+            // 車の mesh はタイヤの底が原点より 4 cm 上にある。路面（1.5 cm）へ着くまで下げる
+            root.localPosition = DriveCarAt + Vector3.down * 0.03f;
             root.localRotation = Quaternion.Euler(0f, 90f, 0f);
             var parts = new[]
             {
@@ -993,6 +979,8 @@ namespace HalfAware.EditorTools
                 new[] { "CarGap", "CarGap", "DoorGap" }, new[] { "CarGlass", "CarGlass", "DoorGlass" },
                 new[] { "CarTyre", "CarTyre" },
                 new[] { "CarLamp", "CarLamp" }, new[] { "CarSeat", "CarSeat" },
+                // 荷室の木箱と、布を掛けた荷。後ろの窓から見える
+                new[] { "CarCrate", "CarCrate" }, new[] { "CarCanvas", "CarCanvas" },
             };
             var made = 0;
             foreach (var part in parts)
