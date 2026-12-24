@@ -1,4 +1,7 @@
-﻿using NUnit.Framework;
+﻿using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using NUnit.Framework;
 using UnityEngine;
 
 namespace HalfAware.Tests
@@ -109,11 +112,46 @@ namespace HalfAware.Tests
             Assert.AreEqual(GardenMemory.Call.Length, voice.Length);
         }
 
-        [Test]
-        public void TheTwinSpeaksUnderHerName()
+        /// <summary>場面 10 に出る字の全部。原稿と見比べる</summary>
+        static IEnumerable<string> Pages()
         {
-            Assert.AreEqual(GardenMemory.TwinName, Speech.Who(Reunion.TwinSays));
-            StringAssert.Contains(Reunion.HeroineName, Reunion.TwinSays);
+            foreach (var lines in new[]
+            {
+                Reunion.DoorLines, Reunion.SameFaceLines, new[] { Reunion.CallLine }, Reunion.NameLines, Reunion.DoubtLines, Reunion.TeaLines, Reunion.SeatLines,
+                Reunion.CableLines, Reunion.PlugLines, Reunion.RecallLines, new[] { Reunion.Voice }, Reunion.VoiceLines, Reunion.FaceLines, Reunion.FoundLines,
+                Reunion.InviteLines, Reunion.LeaveLines,
+            })
+                foreach (var l in lines) yield return l;
+        }
+
+        [Test]
+        public void EveryPageAndPromptIsInTheManuscriptInOrder()
+        {
+            var file = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "docs/scenario/10-reunion.md"));
+            Assert.That(File.Exists(file), Is.True, file + " が無い");
+            var written = new List<string>();
+            foreach (var line in File.ReadAllText(file, Encoding.UTF8).Replace("\r", string.Empty).Split('\n'))
+            {
+                if (!line.StartsWith("- ")) continue;
+                var page = line.Substring(2);
+                if (!page.EndsWith("」")) continue;
+                // 独白と聞こえた言葉は外側の「」を外す。会話は話し手の名から
+                written.Add((page.StartsWith("「") ? page.Substring(1, page.Length - 2) : page).Replace("<br/>", "\n"));
+            }
+            CollectionAssert.AreEqual(new List<string>(Pages()), written);
+            var prompts = new List<string>();
+            foreach (var line in File.ReadAllLines(file, Encoding.UTF8))
+                if (line.StartsWith("**対象の名前**: ")) prompts.Add(line.Substring("**対象の名前**: ".Length));
+            CollectionAssert.AreEqual(new[] { Reunion.SitLabel, Reunion.PlugLabel, Reunion.DrinkLabel, Reunion.HandLabel }, prompts);
+        }
+
+        [Test]
+        public void TheSistersSpeakUnderTheirNames()
+        {
+            Assert.AreEqual(GardenMemory.TwinName, Speech.Who(Reunion.CallLine));
+            StringAssert.Contains(Reunion.HeroineName, Reunion.CallLine);
+            foreach (var page in Pages())
+                Assert.IsTrue(Speech.Who(page) == string.Empty || Speech.Who(page) == GardenMemory.TwinName || Speech.Who(page) == Reunion.HeroineName, page);
         }
 
         [Test]
@@ -126,14 +164,32 @@ namespace HalfAware.Tests
         }
 
         [Test]
-        public void TheMonologuesAreWhatTheManuscriptSays()
+        public void TheNameEntersTheSubtitleAndTheRowTogether()
         {
-            CollectionAssert.AreEqual(new[] { "目の前の女性は私と同じ顔をしていた。" }, Reunion.SameFaceLines);
-            Assert.AreEqual(1, Reunion.LastLines.Length);
-            // 原稿の <br/> は改行にして写す
-            StringAssert.Contains("\n", Reunion.LastLines[0]);
-            StringAssert.StartsWith("私はようやく気付いた。", Reunion.LastLines[0]);
-            StringAssert.EndsWith("私自身だった。", Reunion.LastLines[0]);
+            var empty = Reunion.CallUpTo(0);
+            StringAssert.DoesNotContain(Reunion.HeroineName.Substring(0, 1), empty);
+            Assert.AreEqual(GardenMemory.TwinName, Speech.Who(empty));
+            Assert.IsFalse(ListFormat.IsList(empty));
+            for (var n = 0; n <= Reunion.HeroineName.Length; n++)
+            {
+                StringAssert.Contains("「" + Reunion.HeroineName.Substring(0, n), Reunion.CallUpTo(n));
+                Assert.AreEqual(empty.Length, Reunion.CallUpTo(n).Length, "名が入っても字の幅が動かない");
+            }
+            StringAssert.StartsWith(Reunion.CallUpTo(Reunion.HeroineName.Length).TrimEnd('」'), Reunion.CallLine, "続きの一言は、呼んだ名から始まる");
+            Assert.AreEqual(Reunion.HeroineName.Length, RowType.NameLength(Reunion.Row));
+        }
+
+        [Test]
+        public void TheGarbledBoardTurnsIntoTheHeroinesName()
+        {
+            var garbled = GardenMemory.WomanRow;
+            var name = Reunion.HeroineName;
+            Assert.AreNotEqual(Reunion.RoseRow, garbled);
+            Assert.AreEqual(garbled, FamilyDirector.Resolve(garbled, name, 0));
+            for (var n = 1; n < name.Length; n++)
+                StringAssert.Contains("『" + name.Substring(0, n), FamilyDirector.Resolve(garbled, name, n));
+            Assert.AreEqual(Reunion.RoseRow, FamilyDirector.Resolve(garbled, name, name.Length));
+            Assert.AreEqual("名が無い", FamilyDirector.Resolve("名が無い", name, 2));
         }
 
         // ---- 段の進み --------------------------------------------------------------
@@ -228,7 +284,7 @@ namespace HalfAware.Tests
                 Assert.AreEqual(2f, bed.Mix.Front.Left, 0.05f, "2 秒で絞る");
                 // 頬に触れた所で場面 10 の曲が入る
                 d.Step(d.ReleaseAt, false);
-                d.Step(0.1f, false);
+                ReadTheDoor(d);
                 d.Step(0.1f, false);
                 Assert.AreEqual(ReunionDirector.Beat.Touch, d.Current);
                 Assert.AreNotEqual(MusicCue.Reunion, MusicBed.Current, "手が届くまでは入らない");
@@ -300,8 +356,10 @@ namespace HalfAware.Tests
                 d.Step(d.StepAt, false);
                 Assert.AreEqual(ReunionDirector.Beat.Door, d.Current, "口元を覆って一歩踏み出すまでは封じたまま");
                 d.Step(d.ReleaseAt, false);
+                Assert.AreEqual(ReunionDirector.Beat.Door, d.Current, "出てきた所の独白を送るまでは封じたまま");
+                ReadTheDoor(d);
+                Assert.AreEqual(ReunionDirector.Beat.Approach, d.Current);
                 // 片割れが繋がっていなければ、そのまま頬の段へ
-                d.Step(0.1f, false);
                 d.Step(0.1f, false);
                 Assert.AreEqual(ReunionDirector.Beat.Touch, d.Current);
                 d.Step(5f, false);
@@ -319,41 +377,8 @@ namespace HalfAware.Tests
                 d.Step(10f, false);
                 Assert.AreEqual(1, d.MontageFrame);
                 for (var i = 0; i < Reunion.SameFaceLines.Length; i++) d.Step(0.1f, true);
-                // 三枚目（庭の女性）で聞き取れなかった言葉
-                Assert.AreEqual(2, d.MontageFrame);
-                d.Step(1.1f, false);
-                Assert.AreEqual(0, d.Page);
-                d.Step(0.1f, true);
-                // 今の場面へ戻って最後の独白
-                Assert.AreEqual(ReunionDirector.Beat.Last, d.Current);
+                // 後半の進行（FamilyDirector）が繋がっていなければ、そのまま暗転へ
                 Assert.AreEqual(-1, d.MontageFrame);
-                d.Step(10f, false);
-                Assert.AreEqual(ReunionDirector.Beat.Last, d.Current);
-                for (var i = 0; i < Reunion.LastLines.Length; i++) d.Step(0.1f, true);
-                // 片割れが名を呼ぶ。口が動き出して少し後に一行が出る
-                Assert.AreEqual(ReunionDirector.Beat.Words, d.Current);
-                d.Step(0.1f, true);
-                Assert.AreEqual(ReunionDirector.Beat.Words, d.Current, "一行が出る前の E は送らない");
-                d.Step(0.4f, false);
-                Assert.AreEqual(0, d.Page);
-                d.Step(0.1f, true);
-                Assert.AreEqual(ReunionDirector.Beat.Words, d.Current, "口が動いている間のEは送らない");
-                Assert.IsFalse(d.CanAsk);
-                // 口が止まると聞き返せる。Eを押しても暗転しない。片割れがもう一度呼ぶ
-                d.Step(0.5f, false);
-                Assert.IsTrue(d.CanAsk);
-                d.Step(0.1f, true);
-                Assert.IsFalse(d.CanAsk);
-                Assert.IsFalse(d.CanClose);
-                d.Step(d.AskSeconds * 0.5f, true);
-                Assert.AreEqual(ReunionDirector.Beat.Words, d.Current, "2度目の呼びかけの間のEは無視する");
-                d.Step(d.AskSeconds * 0.5f, true);
-                Assert.IsFalse(d.CanClose, "名が入りきってすぐは暗転へ進めない");
-                Assert.AreEqual(ReunionDirector.Beat.Words, d.Current);
-                Assert.Greater(d.CloseSeconds, d.AskSeconds + 1f);
-                d.Step(d.CloseSeconds - d.AskSeconds, false);
-                Assert.IsTrue(d.CanClose);
-                d.Step(0.1f, true);
                 Assert.AreEqual(ReunionDirector.Beat.Closing, d.Current);
                 // 黒へ落として、クリアの印を付ける。タイトルと終わりのクレジットはエンディングの場面が受け持つ
                 Assert.Greater(d.EndAt, 0f);
@@ -371,83 +396,10 @@ namespace HalfAware.Tests
             }
         }
 
-        [Test]
-        public void TheHeroineRowComesOutWithTheSecondCall()
+        /// <summary>片割れが出てきて立ち止まった所の独白を送る</summary>
+        static void ReadTheDoor(ReunionDirector d)
         {
-            var go = new GameObject("ReunionDirector");
-            var text = new GameObject("Caption");
-            try
-            {
-                var d = AtTheCall(go, text, true, out var caption);
-                d.Step(0.3f, false);
-                Assert.AreEqual(0, d.Page);
-                d.Step(0.6f, false);
-                Assert.IsTrue(d.CanAsk);
-                Assert.AreEqual(RowType.Named(Reunion.Row, 0), caption.text, "1度目の呼びかけでは名の所だけが空いている");
-                d.Step(0.1f, true);
-                d.Step(0.75f, false);
-                Assert.AreEqual(Reunion.Row, caption.text.Replace(RowDrain.Hide, string.Empty).Replace(RowDrain.Show, string.Empty));
-                d.Step(d.AskSeconds, false);
-                Assert.AreEqual(Reunion.Row, caption.text);
-            }
-            finally
-            {
-                Object.DestroyImmediate(go);
-                Object.DestroyImmediate(text);
-            }
-        }
-
-        [Test]
-        public void WithoutAskingAgainTheFirstCallShowsTheRowAndGoesToTheBlackout()
-        {
-            var go = new GameObject("ReunionDirector");
-            var text = new GameObject("Caption");
-            try
-            {
-                var d = AtTheCall(go, text, false, out var caption);
-                d.Step(0.3f, false);
-                Assert.AreEqual(Reunion.Row, caption.text);
-                Assert.IsFalse(d.CanClose);
-                d.Step(1f, true);
-                Assert.AreEqual(ReunionDirector.Beat.Words, d.Current, "口が止まってからも少しの間は暗転へ進めない");
-                d.Step(3f, false);
-                Assert.IsTrue(d.CanClose);
-                d.Step(0.1f, true);
-                Assert.AreEqual(ReunionDirector.Beat.Closing, d.Current);
-            }
-            finally
-            {
-                Object.DestroyImmediate(go);
-                Object.DestroyImmediate(text);
-            }
-        }
-
-        [Test]
-        public void TheNameEntersTheSubtitleAndTheRowTogether()
-        {
-            var empty = Reunion.TwinSaysUpTo(0);
-            StringAssert.DoesNotContain(Reunion.HeroineName.Substring(0, 1), empty);
-            Assert.AreEqual(Reunion.TwinSays.Length, empty.Length, "名が入っても字の幅が動かない");
-            Assert.AreEqual(GardenMemory.TwinName, Speech.Who(empty));
-            Assert.IsFalse(ListFormat.IsList(empty));
-            for (var n = 0; n <= Reunion.HeroineName.Length; n++)
-                StringAssert.Contains("「" + Reunion.HeroineName.Substring(0, n), Reunion.TwinSaysUpTo(n));
-            Assert.AreEqual(Reunion.TwinSays, Reunion.TwinSaysUpTo(Reunion.HeroineName.Length));
-            Assert.AreEqual(Reunion.HeroineName.Length, RowType.NameLength(Reunion.Row));
-        }
-
-        /// <summary>右上の行だけを繋いで片割れが名を呼び始めた所まで進めた演出</summary>
-        static ReunionDirector AtTheCall(GameObject go, GameObject text, bool askAgain, out TMPro.TMP_Text caption)
-        {
-            const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
-            var d = go.AddComponent<ReunionDirector>();
-            caption = text.AddComponent<TMPro.TextMeshPro>();
-            typeof(ReunionDirector).GetField("caption", Hidden).SetValue(d, caption);
-            typeof(ReunionDirector).GetField("askAgain", Hidden).SetValue(d, askAgain);
-            d.Begin();
-            typeof(ReunionDirector).GetMethod("Call", Hidden).Invoke(d, null);
-            Assert.AreEqual(ReunionDirector.Beat.Words, d.Current);
-            return d;
+            for (var i = 0; i < Reunion.DoorLines.Length; i++) d.Step(0.1f, true);
         }
 
         // ---- 人の形 ---------------------------------------------------------------

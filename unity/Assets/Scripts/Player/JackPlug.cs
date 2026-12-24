@@ -113,6 +113,9 @@ namespace HalfAware
         /// <summary>もう手首に挿さっているか。モニターを灯す合図に使う</summary>
         public bool Plugged { get { return elapsed >= 0f && PlugTimeline.In(elapsed); } }
 
+        /// <summary>挿さったジャックの行き先。場面 10 の演出が目を向けるために読む</summary>
+        public Transform Socket { get { return socket; } }
+
         /// <summary>しぐさが終わったか</summary>
         public bool Done { get; private set; }
 

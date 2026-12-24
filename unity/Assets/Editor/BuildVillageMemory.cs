@@ -1381,6 +1381,8 @@ namespace HalfAware.EditorTools
             foreach (var r in her.GetComponentsInChildren<Renderer>(true)) r.renderingLayerMask |= RimLayer;
             her.transform.localPosition = new Vector3(0f, drop, 0f);
             motion.Still();
+            // 場面 10 でもう一度見る時に、ほほえませる
+            FaceRig(motion, an, note);
 
             // 歩く線。水を撒く所から芝を横切ってテラスの段の北へ、段を上がって卓の方へ。向きは人の動きが歩く向きへ回す
             var mover = root.gameObject.AddComponent<Mover>();
