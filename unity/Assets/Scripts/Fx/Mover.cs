@@ -29,9 +29,9 @@ namespace HalfAware
         [SerializeField] float at;
         [Tooltip("動いているあいだの秒")]
         [SerializeField] float span = 1f;
-        [Tooltip("端を滑らかに繋ぐ。鳩の飛び立ちのように弾けるものは切る")]
+        [Tooltip("端の 0.6 秒だけで速さを上げ下げし、途中は同じ速さで進む。歩く人のため。鳩の飛び立ちのように弾けるものは切る")]
         [SerializeField] bool ease = true;
-        [Tooltip("端の短いあいだだけで速さを上げ下げし、途中は同じ速さで進む。駆ける人のため。入れると ease は見ない")]
+        [Tooltip("ease より短い端（0.3 秒）で速さを上げ下げし、途中は同じ速さで進む。駆ける人のため。入れると ease は見ない")]
         [SerializeField] bool brisk;
         [Tooltip("一本目の途中で通る所。並びの順。Take からのローカル。角は丸めて通る。空なら真っすぐ")]
         [SerializeField] Vector3[] through = new Vector3[0];
@@ -267,9 +267,20 @@ namespace HalfAware
         {
             if (length <= 0f) return t < start ? a : b;
             var k = Mathf.Clamp01((t - start) / length);
-            k = brisk ? Brisk(k, BriskSeconds / length) : ease ? Mathf.SmoothStep(0f, 1f, k) : k;
+            k = brisk ? Brisk(k, BriskSeconds / length) : ease ? Brisk(k, Mathf.Min(EaseSeconds / length, EaseEdgeMost)) : k;
             return by == null || by.Length == 0 ? Vector3.Lerp(a, b, k) : Along(a, by, b, k);
         }
+
+        /// <summary>
+        /// 歩き出してから同じ速さになるまでと、止まるまでの秒（ease）。
+        ///
+        /// **線の全体では加減速しない。** 全体を滑らかに繋ぐと速さの頂点が平均の 1.5 倍になり、
+        /// 歩くはずの人が線の途中で走りに切り替わる（<see cref="PersonMotion.RunEnter"/>）
+        /// </summary>
+        public const float EaseSeconds = 0.6f;
+
+        /// <summary>歩く人の端が線の長さに占める割合の上限。短い線でも速さの頂点が平均の 1.5 倍を超えない</summary>
+        public const float EaseEdgeMost = 1f / 3f;
 
         /// <summary>駆け出してから同じ速さになるまでと、止まるまでの秒</summary>
         public const float BriskSeconds = 0.3f;

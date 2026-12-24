@@ -69,6 +69,20 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>
+        /// 街並みの mesh だけを焼き直す。景色を置いた 4 つの場面は同じ mesh を指しているので、
+        /// 家や車の形だけを変えた時は、場面を開いて保存しなくても全部に入る
+        /// </summary>
+        [MenuItem("HalfAware/Bake the town outside the room", false, 212)]
+        public static void BakeTown()
+        {
+            var town = MakeTown();
+            Save(town.Solid.Bake(TownName), MeshDir + TownName + ".asset");
+            Save(town.Glow.Bake(GlowName), MeshDir + GlowName + ".asset");
+            AssetDatabase.SaveAssets();
+            Debug.LogFormat("窓の外の街並みを焼き直した。家 {0} 軒・車 {1} 台・ポリゴン数 {2}（暈 {3}）", town.Houses, town.Cars, town.Solid.Tris, town.Glow.Tris);
+        }
+
+        /// <summary>
         /// 開いている場面へ景色を組む（夕暮れ）。絵・mesh・マテリアルを焼き直し、景色の根を置き直し、ガラスを替え、カーテンを開ける。
         /// **保存はしない。** 保存するのは <see cref="Build"/>。確かめの撮影（<see cref="CheckRoomView.Preview"/>）は組んで撮ってから捨てる
         /// </summary>

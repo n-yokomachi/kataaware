@@ -2637,7 +2637,7 @@ namespace HalfAware.EditorTools
         /// 自分で光る看板のマテリアル。足し算で重ねるので、滲みが背景へそのまま乗る。
         /// 表の側だけを描く。両面を描くと、突き出した看板の裏の絵が透けて鏡文字に重なる
         /// </summary>
-        static Material NeonMat(string texture, Texture2D tex)
+        internal static Material NeonMat(string texture, Texture2D tex)
         {
             var path = Materials + "Neon_" + texture + ".mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);

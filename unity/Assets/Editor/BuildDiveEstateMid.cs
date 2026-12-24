@@ -149,8 +149,8 @@ namespace HalfAware.EditorTools
             y.Line.FaceY(0.022f, SideEast - 2.2f, SideEast - 2.1f, RoadFar + 13f, SideNorth - 2f, 1);
             for (var z = RoadFar + 13f; z < SideNorth - 2f; z += 5.5f)
                 y.Line.FaceY(0.022f, SideEast - 2.2f, SideEast, z, z + 0.1f, 1);
-            YardCar(y, y.Line, SideEast - 1.1f, RoadFar + 16f);
-            YardCar(y, y.Red, SideEast - 1.1f, RoadFar + 27f);
+            YardCar(y, y.Line, new Vector3(SideEast - 1.1f, 0f, RoadFar + 16f), 0f, 1, true);
+            YardCar(y, y.Red, new Vector3(SideEast - 1.1f, 0f, RoadFar + 27f), 180f, 2, true);
             // 横丁の街灯。東の歩道に二本、腕は車道へ
             MidLamp(y, new Vector3(SideEast + 0.5f, 0f, 20f), Vector3.left);
             MidLamp(y, new Vector3(SideEast + 0.5f, 0f, 34f), Vector3.left);

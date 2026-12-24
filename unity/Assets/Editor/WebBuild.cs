@@ -15,12 +15,14 @@ namespace HalfAware.EditorTools
     /// <see cref="Bench"/> は計測の道具（<c>WebBench</c>）を加えた書き出しで、公開には使わない。
     /// PlayerSettings は書き換えない（計測の HALFAWARE_BENCH は、この書き出しの間だけ渡す）。
     /// <c>-haNames</c> を付けると関数の名前を残す。Chrome のプロファイラで、時間のかかる関数を名前で読むため（run.mjs の --profile）。
-    /// build.wasm が大きくなるので、容量の比較には使わない
+    /// build.wasm が大きくなるので、容量の比較には使わない。
+    /// <c>-haMesh low</c>（medium、high、off）で、書き出しの間だけメッシュを圧縮する（<see cref="Meshes"/>）
     /// </summary>
     public static class WebBuild
     {
         const string DefaultRelease = "Builds/web";
         const string DefaultBench = "Builds/web-bench";
+        const ModelImporterMeshCompression DefaultMesh = ModelImporterMeshCompression.Off;
 
         [MenuItem("HalfAware/Web: build")]
         public static void Release()
@@ -48,13 +50,16 @@ namespace HalfAware.EditorTools
             var symbols = PlayerSettings.WebGL.debugSymbolMode;
             if (Environment.GetCommandLineArgs().Contains("-haNames")) PlayerSettings.WebGL.debugSymbolMode = WebGLDebugSymbolMode.Embedded;
             BuildReport report;
+            string[] squeezed = null;
             try
             {
+                squeezed = Meshes(MeshOption());
                 report = BuildPipeline.BuildPlayer(options);
             }
             finally
             {
                 PlayerSettings.WebGL.debugSymbolMode = symbols;
+                if (squeezed != null) Squeeze(squeezed, ModelImporterMeshCompression.Off);
             }
             var text = Summary(report, output);
             Debug.Log(text);
@@ -62,6 +67,57 @@ namespace HalfAware.EditorTools
             if (report.summary.result == BuildResult.Succeeded) return;
             if (Application.isBatchMode) EditorApplication.Exit(1);
             else Debug.LogError("書き出しに失敗した: " + report.summary.result);
+        }
+
+        static ModelImporterMeshCompression MeshOption()
+        {
+            var name = Argument("-haMesh");
+            if (name == null) return DefaultMesh;
+            return (ModelImporterMeshCompression)Enum.Parse(typeof(ModelImporterMeshCompression), name, true);
+        }
+
+        /// <summary>
+        /// 組み立てたメッシュ（Models の下の .asset）に、書き出しで使う圧縮の段を入れる。変えた物のパスを返す。
+        /// 組み立ての側で入れると、組み直した場所だけ圧縮が抜ける。書き出しの前にまとめて入れ、終わったら元へ戻す。
+        /// 書き出しが途中で落ちた時は m_MeshCompression の1行だけが変わって残るので、git で戻す
+        /// </summary>
+        static string[] Meshes(ModelImporterMeshCompression level)
+        {
+            if (level == ModelImporterMeshCompression.Off) return new string[0];
+            var paths = AssetDatabase.FindAssets("t:Mesh", new[] { "Assets/Models" })
+                .Select(AssetDatabase.GUIDToAssetPath)
+                .Where(p => p.EndsWith(".asset", StringComparison.Ordinal))
+                .Distinct()
+                .Where(p => Held(p).Any(m => MeshUtility.GetMeshCompression(m) == ModelImporterMeshCompression.Off))
+                .ToArray();
+            Squeeze(paths, level);
+            Debug.Log("メッシュの圧縮: " + level + "、" + paths.Length + " 個");
+            return paths;
+        }
+
+        static void Squeeze(string[] paths, ModelImporterMeshCompression level)
+        {
+            if (paths.Length == 0) return;
+            AssetDatabase.StartAssetEditing();
+            try
+            {
+                foreach (var path in paths)
+                    foreach (var mesh in Held(path))
+                    {
+                        MeshUtility.SetMeshCompression(mesh, level);
+                        EditorUtility.SetDirty(mesh);
+                        AssetDatabase.SaveAssetIfDirty(mesh);
+                    }
+            }
+            finally
+            {
+                AssetDatabase.StopAssetEditing();
+            }
+        }
+
+        static Mesh[] Held(string path)
+        {
+            return AssetDatabase.LoadAllAssetsAtPath(path).OfType<Mesh>().ToArray();
         }
 
         /// <summary>出来上がりの容量と、容量の大きいアセットの一覧</summary>

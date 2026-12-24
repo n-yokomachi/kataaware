@@ -38,6 +38,9 @@ namespace HalfAware.EditorTools
         const string ScreenName = "ScreenSpill";
         /// <summary>北の窓と壁から体へ返る弱い光</summary>
         const string FillName = "DeskFill";
+        /// <summary>天板に映る画面の照り返しの板</summary>
+        const string SheenName = "DeskSheen";
+        const string SheenPath = "Assets/Materials/Room/DeskSheen.mat";
 
         /// <summary>沈みかけの日の高さ（度）。低いほど光が部屋の奥まで届く</summary>
         const float SunHigh = 9f;
@@ -235,6 +238,9 @@ namespace HalfAware.EditorTools
                 notes.Add("通りの車の前照灯");
             }
 
+            // ---- 描く回数 ----
+            notes.Add(BuildRoomCasters.Apply(room));
+
             // ---- 映り込み ----
             // 夕暮れは場面 1、夜は場面 3 で撮る。場面 5・7 は同じ部屋なので夜の絵を使い回す
             var name0 = dusk ? "RoomDusk" : "RoomNight";
@@ -300,11 +306,65 @@ namespace HalfAware.EditorTools
             var lit = so.FindProperty("startLit").boolValue;
             so.FindProperty("spill").objectReferenceValue = spill;
             so.FindProperty("spillPower").floatValue = ScreenPower;
+            var sheen = Sheen(view, room, monitors);
+            so.FindProperty("sheen").objectReferenceValue = sheen;
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(screen);
             spill.intensity = ScreenPower;
             spill.enabled = lit;
-            return "モニターの裏の灯りと画面の光";
+            return "モニターの裏の灯りと画面の光" + (sheen != null ? "と天板の照り返し" : "（机が無いので天板の照り返しは無い）");
+        }
+
+        /// <summary>
+        /// 天板のすぐ上に、画面の照り返しだけを加算する板を敷く。天板は机の mesh の一部で、マテリアルは家具で一つなので、分けて重ねる。
+        /// 板は伏せて保存し、画面が点いた時に <see cref="TerminalScreen"/> が出す
+        /// </summary>
+        static DeskSheen Sheen(Transform view, Transform room, Transform monitors)
+        {
+            var old = view.Find(SheenName);
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+            var desk = room.Find("Desk");
+            var ink = SheenInk();
+            if (desk == null || ink == null) return null;
+            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            go.name = SheenName;
+            Object.DestroyImmediate(go.GetComponent<Collider>());
+            go.transform.SetParent(view, false);
+            // Quad の表（−z）を上へ向ける。マウスパッド（厚み 3 mm）より下に敷く
+            go.transform.SetPositionAndRotation(desk.position + Vector3.up * (BuildFurniture.DeskTop + 0.001f), Quaternion.Euler(90f, desk.eulerAngles.y, 0f));
+            go.transform.localScale = new Vector3(BuildFurniture.DeskLong, BuildFurniture.DeskDeep, 1f);
+            var r = go.GetComponent<MeshRenderer>();
+            r.sharedMaterial = ink;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            r.lightProbeUsage = LightProbeUsage.Off;
+            r.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            r.enabled = false;
+            var faces = new List<Transform>();
+            foreach (Transform m in monitors)
+            {
+                var face = m.Find("Face");
+                if (face != null && faces.Count < DeskSheen.Most) faces.Add(face);
+            }
+            var sheen = go.AddComponent<DeskSheen>();
+            var so = new SerializedObject(sheen);
+            so.FindProperty("top").objectReferenceValue = r;
+            var row = so.FindProperty("screens");
+            row.arraySize = faces.Count;
+            for (var i = 0; i < faces.Count; i++) row.GetArrayElementAtIndex(i).objectReferenceValue = faces[i];
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return sheen;
+        }
+
+        static Material SheenInk()
+        {
+            var m = AssetDatabase.LoadAssetAtPath<Material>(SheenPath);
+            if (m != null) return m;
+            var shader = Shader.Find("HalfAware/DeskSheen");
+            if (shader == null) { Debug.LogError("天板の照り返しのシェーダーが無い"); return null; }
+            m = new Material(shader) { name = SheenName };
+            AssetDatabase.CreateAsset(m, SheenPath);
+            return m;
         }
 
         /// <summary>

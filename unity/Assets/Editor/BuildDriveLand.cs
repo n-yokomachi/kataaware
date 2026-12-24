@@ -146,17 +146,17 @@ namespace HalfAware.EditorTools
         static void Traffic(Transform parent)
         {
             Clear(parent);
-            var shell = Shape("OncomingShell", 0.4f, Hull);
-            var pane = Shape("OncomingPane", 0.5f, Glazing);
+            var shell = Shape("OncomingShell", 0.4f, b => OncomingBody(b, new Bank { Texel = 0.5f }));
+            var pane = Shape("OncomingPane", 0.5f, b => OncomingBody(new Bank { Texel = 0.4f }, b));
             var beam = Shape("OncomingBeam", 0.5f, b =>
             {
-                b.Box(new Vector3(-OncomingLampX, OncomingLampY, -OncomingNose - 0.05f), new Vector3(0.30f, 0.18f, 0.12f));
-                b.Box(new Vector3(OncomingLampX, OncomingLampY, -OncomingNose - 0.05f), new Vector3(0.30f, 0.18f, 0.12f));
+                b.Box(new Vector3(-OncomingLampX, OncomingLampY, -OncomingNose - 0.020f), new Vector3(0.226f, 0.140f, 0.050f));
+                b.Box(new Vector3(OncomingLampX, OncomingLampY, -OncomingNose - 0.020f), new Vector3(0.226f, 0.140f, 0.050f));
             });
             var tail = Shape("OncomingTail", 0.5f, b =>
             {
-                b.Box(new Vector3(-OncomingTailX, OncomingTailY, OncomingBack + 0.04f), new Vector3(0.22f, 0.15f, 0.10f));
-                b.Box(new Vector3(OncomingTailX, OncomingTailY, OncomingBack + 0.04f), new Vector3(0.22f, 0.15f, 0.10f));
+                b.Box(new Vector3(-OncomingTailX, OncomingTailY, OncomingBack + 0.020f), new Vector3(0.226f, 0.120f, 0.050f));
+                b.Box(new Vector3(OncomingTailX, OncomingTailY, OncomingBack + 0.020f), new Vector3(0.226f, 0.120f, 0.050f));
             });
             // 前照灯の暈。**この帯は雨が降っている**（Route の rain）ので、灯りは滲む。
             // 札は十字に立てる。1 枚だと真横を過ぎる瞬間に面が消えて、暈が瞬く
@@ -216,18 +216,12 @@ namespace HalfAware.EditorTools
         const float OncomingBack = 2.05f;
         /// <summary>車体の幅</summary>
         const float OncomingWide = 1.80f;
-        /// <summary>前照灯の、車体の中心からの張り出しと高さ</summary>
-        const float OncomingLampX = 0.68f;
-        const float OncomingLampY = 0.74f;
-        /// <summary>尾灯の、車体の中心からの張り出しと高さ。前照灯より外へ、少し上へ</summary>
-        const float OncomingTailX = 0.74f;
-        const float OncomingTailY = 0.92f;
-        /// <summary>客室の前端と後端の z。局所</summary>
-        const float OncomingCabFrom = -0.78f;
-        const float OncomingCabTo = 1.22f;
-        /// <summary>客室の床と天。窓の抜きはこの内側に取る</summary>
-        const float OncomingCabLow = 1.16f;
-        const float OncomingCabHigh = 1.62f;
+        /// <summary>前照灯の、車体の中心からの張り出しと高さ。顔の枠（Muzzle）に合わせる</summary>
+        const float OncomingLampX = 0.640f;
+        const float OncomingLampY = 0.755f;
+        /// <summary>尾灯の、車体の中心からの張り出しと高さ。尻の枠（Rump）に合わせる</summary>
+        const float OncomingTailX = 0.672f;
+        const float OncomingTailY = 0.724f;
         /// <summary>
         /// 前照灯の暈の差し渡し。m。
         ///
@@ -251,38 +245,28 @@ namespace HalfAware.EditorTools
         };
 
         /// <summary>
-        /// 対向車の外板。**手前（-z）が鼻先。** すれ違う車はこちらを向いて近づいてくる。
+        /// 対向車。**手前（-z）が鼻先。** すれ違う車はこちらを向いて近づいてくる。
         ///
-        /// 腰から下・胴・客室の三段に分ける。一つの箱では、街灯の溜まりを跨いだ一瞬に
-        /// 屋根と肩の折れが出ず、光る面がただの四角に見える。
-        /// 車輪のところは別に暗い塊を置く。床下が抜けていると、遠くで車体が宙に浮く
+        /// 形はガレージの隣の車（<see cref="Park"/>）と同じ皮で張る。箱を三段に積んでいた時は、
+        /// 街灯の溜まりを跨いだ一瞬に光る面が四角い板のままで、車体の丸みに沿って光が流れなかった。
+        ///
+        /// shell は塗りと金物、pane は窓とゴムと奥の暗がり。灯りは <see cref="Traffic"/> が別の物で重ねる
         /// </summary>
-        static void Hull(Bank b)
+        static void OncomingBody(Bank shell, Bank pane)
         {
-            var len = OncomingNose + OncomingBack;
-            var mid = (OncomingBack - OncomingNose) * 0.5f;
-            b.Box(new Vector3(0f, 0.62f, mid), new Vector3(OncomingWide, 0.60f, len));
-            b.Box(new Vector3(0f, 1.00f, mid + 0.06f), new Vector3(OncomingWide - 0.07f, 0.36f, len - 0.34f));
-            b.Box(new Vector3(0f, (OncomingCabLow + OncomingCabHigh) * 0.5f, (OncomingCabFrom + OncomingCabTo) * 0.5f),
-                new Vector3(OncomingWide - 0.26f, OncomingCabHigh - OncomingCabLow, OncomingCabTo - OncomingCabFrom));
-            // 車輪まわり。形は要らない。床下を塞いで、遠くで車体を地面に着けるためのもの
-            b.Box(new Vector3(0f, 0.26f, -OncomingNose * 0.62f), new Vector3(OncomingWide + 0.04f, 0.52f, 0.66f));
-            b.Box(new Vector3(0f, 0.26f, OncomingBack * 0.62f), new Vector3(OncomingWide + 0.04f, 0.52f, 0.66f));
-        }
-
-        /// <summary>
-        /// 風防と窓。客室の面から 2 cm だけ浮かせる。同じ面に置くと深度で削り合う。
-        /// 側面まで抜くのは、真横を過ぎる一瞬に屋根が板に見えないようにするため
-        /// </summary>
-        static void Glazing(Bank b)
-        {
-            var half = (OncomingWide - 0.26f) * 0.5f + 0.02f;
-            var low = OncomingCabLow + 0.06f;
-            var high = OncomingCabHigh - 0.05f;
-            b.FaceZ(OncomingCabFrom - 0.02f, -half + 0.10f, half - 0.10f, low, high, -1);
-            b.FaceZ(OncomingCabTo + 0.02f, -half + 0.10f, half - 0.10f, low, high, 1);
-            b.FaceX(-half, OncomingCabFrom + 0.14f, OncomingCabTo - 0.14f, low, high, -1);
-            b.FaceX(half, OncomingCabFrom + 0.14f, OncomingCabTo - 0.14f, low, high, 1);
+            var lamps = new Bank();
+            var m = new Motor
+            {
+                face = -1f, half = OncomingWide * 0.5f, nose = OncomingNose, tail = -OncomingBack, sill = 0.34f, belt = 1.02f, roof = 1.50f,
+                hood = 0.96f, cabBack = -0.96f, cabNose = 0.74f, axleF = 1.28f, axleR = -1.24f, tyre = 0.31f, box = false
+            };
+            var h = new MotorSkin(m, Vector3.zero);
+            Skin(shell, h);
+            Glazing(shell, pane, pane, shell, h);
+            Muzzle(shell, pane, lamps, h, -1);
+            Rump(shell, pane, lamps, lamps, h, -1);
+            Wheels(pane, shell, pane, h);
+            h.Box(pane, new Vector3(0f, 0.26f, 0f), new Vector3(OncomingWide - 0.40f, 0.23f, OncomingNose + OncomingBack - 0.40f));
         }
 
         // ---- 空に浮かべる雲 ---------------------------------------------------

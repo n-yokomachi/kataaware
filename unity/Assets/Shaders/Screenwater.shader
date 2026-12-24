@@ -124,6 +124,9 @@ Shader "HalfAware/Screenwater"
         /// Wipers が 0 から数え直して 10 分で畳んだものを渡す。
         /// **筋が動いて見えるのはこの値が進んでいるからで、位相だけでは水は流れない**
         float _WipeWash;
+        /// (走行風に引かれる水の時計, 走行風の強さ, 羽根が伏せて止まってからの秒, 空き)。
+        /// 風が弱まると時計の進みも遅くなる。速さの側へ掛けると、変わるたびに筋の位置が飛ぶ
+        float4 _WipeWind;
 
         // ---- 流れる灯り。LampSweep が置く。数は LampSweep.Lanes と同じ --------
 
@@ -189,7 +192,8 @@ Shader "HalfAware/Screenwater"
             float second = 3.14159265 - first;
             float now = _WipeAim.w;
             float back = min(frac((now - first) / Tau), frac((now - second) / Tau)) * Tau;
-            float wet = saturate((back / rate) / max(_WipeSpan.z, 0.01));
+            // 羽根が止まると位相も止まる。止まってからの秒を加えないと、拭った跡が乾かずに残る
+            float wet = saturate((back / rate + _WipeWind.z) / max(_WipeSpan.z, 0.01));
             return lerp(1.0, wet, reach);
         }
 
@@ -332,6 +336,8 @@ Shader "HalfAware/Screenwater"
         void Water(float2 uv, out float cover, out float lit)
         {
             float t = _WipeWash;
+            float blown = _WipeWind.x;
+            float gust = smoothstep(0.05, 0.55, _WipeWind.y);
             // **拭われる面かどうかは素材が決める。** 羽根の角も軸も Shader.SetGlobal で
             // 場面ぜんたいに置かれるので、風防と脇の窓が同じ値を読む。脇の窓には
             // 羽根が無いのに、そのまま読ませると風防の扇がそっくり脇の窓にも出る。
@@ -347,16 +353,19 @@ Shader "HalfAware/Screenwater"
             // 水そのものは走行風に歪められた側の座標で起こす
             float2 p = Blown(uv);
 
-            float blot = Haze(uv, t);
+            float blot = Haze(uv, blown);
             float m = _Veil * blot * wet;
-            m += _Sand * blot * Sand(p, _Grit, t, wet);
+            m += _Sand * blot * Sand(p, _Grit, blown, wet);
 
-            float2 up = Rill(p, t, _Up, 1.0, wet, 0.0);
+            float2 up = Rill(p, blown, _Up, 1.0, wet, 0.0) * gust;
             // 落ちる筋は uv の縦を下へ流れる。脇の窓は縦を後ろへ寝かせて張ってあるので、
             // そのまま出すと水が前上がりに走る。面の側で減らせるようにしておく
-            float2 down = Rill(p, t, _Down, -1.0, wet, 23.7) * _Fall;
+            float2 down = Rill(p, t, _Down, -1.0, wet, 23.7);
+            // 風が止むと、後ろへ引かれていた分の水も重さで落ちる
+            if (gust < 1.0) down = max(down, Rill(p, t, _Down, -1.0, wet, 51.3) * (1.0 - gust));
+            down *= _Fall;
             m += _Rill * max(up.x, down.x);
-            m += _Spray * Dart(p, t, _Dart, wet);
+            m += _Spray * Dart(p, blown, _Dart, wet) * gust;
 
             cover = saturate(m);
             lit = saturate(_Rill * max(up.y, down.y));

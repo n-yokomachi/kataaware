@@ -74,6 +74,72 @@ namespace HalfAware.Tests
                 Assert.That(Mover.Brisk(k + 0.05f, 0.1f) - Mover.Brisk(k, 0.1f), Is.EqualTo(step).Within(1e-4f));
         }
 
+        /// <summary>1 秒から歩き出し、span 秒で 2 m 進む人。端は ease で加減速する</summary>
+        static Mover Stroller(out GameObject go, float span)
+        {
+            var mover = Make(out go, 0f);
+            var so = new SerializedObject(mover);
+            so.FindProperty("ease").boolValue = true;
+            so.FindProperty("span").floatValue = span;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return mover;
+        }
+
+        // 歩く人の進み。端の 0.6 秒を除いた途中は同じ速さ。線の全体で加減速すると、途中で走りに切り替わる
+        [Test]
+        public void AnEasedLegKeepsOneSpeedBetweenItsEnds()
+        {
+            GameObject go;
+            var mover = Stroller(out go, 4f);
+            try
+            {
+                var speed = 2f / 4f / (1f - Mover.EaseSeconds / 4f);
+                const float dt = 0.1f;
+                for (var t = 1f + Mover.EaseSeconds; t + dt <= 5f - Mover.EaseSeconds + 1e-3f; t += dt)
+                    Assert.That((mover.Where(t + dt).z - mover.Where(t).z) / dt, Is.EqualTo(speed).Within(1e-3f), t + " 秒");
+                // 端では途中より遅い
+                Assert.That((mover.Where(1f + dt).z - mover.Where(1f).z) / dt, Is.LessThan(speed * 0.5f));
+                Assert.That((mover.Where(5f).z - mover.Where(5f - dt).z) / dt, Is.LessThan(speed * 0.5f));
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
+        // 端の秒が線の大半を占める短い線でも、速さの頂点は平均の 1.5 倍まで
+        [Test]
+        public void AShortEasedLegNeverPassesOneAndAHalfTimesItsPace()
+        {
+            GameObject go;
+            var mover = Stroller(out go, 1.2f);
+            try
+            {
+                var most = 0f;
+                const int steps = 120;
+                const float dt = 1.2f / steps;
+                for (var i = 0; i < steps; i++)
+                    most = Mathf.Max(most, (mover.Where(1f + (i + 1) * dt).z - mover.Where(1f + i * dt).z) / dt);
+                // 1e-3 は細かく刻んで割る時の丸めの分
+                Assert.That(most, Is.LessThanOrEqualTo(2f / 1.2f * 1.5f + 1e-3f));
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
+        // 加減速しても、始まりと終わりは置いた所のまま。真ん中の秒には真ん中に居る
+        [Test]
+        public void AnEasedLegKeepsItsEndsAndItsMiddle([Values(1.2f, 4f)] float span)
+        {
+            GameObject go;
+            var mover = Stroller(out go, span);
+            try
+            {
+                Assert.That(Vector3.Distance(mover.Where(0f), mover.From), Is.LessThan(1e-4f), "動き出す前");
+                Assert.That(Vector3.Distance(mover.Where(1f), mover.From), Is.LessThan(1e-4f));
+                Assert.That(Vector3.Distance(mover.Where(1f + span * 0.5f), (mover.From + mover.To) * 0.5f), Is.LessThan(1e-4f));
+                Assert.That(Vector3.Distance(mover.Where(1f + span), mover.To), Is.LessThan(1e-4f));
+                Assert.That(Vector3.Distance(mover.Where(9f), mover.To), Is.LessThan(1e-4f), "動き終えた後");
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
         // 途中の点を通る線。端は点の上に来て、角は内側へ丸まる
         [Test]
         public void ALineThroughPointsRoundsItsCorners()
