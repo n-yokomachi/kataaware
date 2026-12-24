@@ -163,7 +163,9 @@ namespace HalfAware
         [Tooltip("身を乗り出しきった時に、画角をさらに狭める割合")]
         [SerializeField, Range(0f, 0.5f)] float leanPush = 0.14f;
         [Tooltip("口元へ寄っている間の口元の灯りの強さ。寄ってきた時の強さ（mouthIntensity）に対する割合。口が動いた事だけが分かる明るさにする")]
-        [SerializeField, Range(0f, 1f)] float closeLight = 0.25f;
+        [SerializeField, Range(0f, 2f)] float closeLight = 1f;
+        [Tooltip("口元へ寄りきった時に、顔の色をさらに沈める割合。1 で変えない。目と鼻筋の形が読めない濃さにする。口元は灯り（closeLight）が照らす")]
+        [SerializeField, Range(0f, 1f)] float closeShade = 0.5f;
 
         [Header("音が抜ける")]
         [Tooltip("口が動くあいだの、曲と環境音と水の音の倍率")]
@@ -291,10 +293,14 @@ namespace HalfAware
         Renderer[] skins = new Renderer[0];
         MaterialPropertyBlock block;
         Color[][] baseColors = new Color[0][];
+        /// <summary>顔のマテリアルか。<see cref="baseColors"/> と同じ並び</summary>
+        bool[][] faces = new bool[0][];
         CharacterController hull;
         Camera lens;
         readonly RaycastHit[] hits = new RaycastHit[16];
         float shade = -1f;
+        /// <summary>いま顔に掛けている沈め方。<see cref="shade"/> に、画角を狭めている間の分（<see cref="closeShade"/>）を掛けた値</summary>
+        float faceShade = -1f;
         int baseColorId;
         /// <summary>画角を狭め始める記憶の時計の秒。まだ決まっていなければ負</summary>
         float closeFrom = -1f;
@@ -439,12 +445,17 @@ namespace HalfAware
             baseColorId = Shader.PropertyToID("_BaseColor");
             block = new MaterialPropertyBlock();
             baseColors = new Color[skins.Length][];
+            faces = new bool[skins.Length][];
             for (var i = 0; i < skins.Length; i++)
             {
                 var mats = skins[i].sharedMaterials;
                 baseColors[i] = new Color[mats.Length];
+                faces[i] = new bool[mats.Length];
                 for (var m = 0; m < mats.Length; m++)
+                {
                     baseColors[i][m] = mats[m] != null && mats[m].HasProperty(baseColorId) ? mats[m].GetColor(baseColorId) : Color.white;
+                    faces[i][m] = mats[m] != null && FaceMaterial(mats[m].name);
+                }
             }
         }
 
@@ -914,9 +925,11 @@ namespace HalfAware
             if (skins.Length > 0 && block != null)
             {
                 var s = Mathf.Lerp(Mathf.Lerp(shadeDark, shadeNear, near), shadeLit, lit);
-                if (Mathf.Abs(s - shade) >= 1e-3f)
+                var f = FaceShade(s, closeShade, close);
+                if (Mathf.Abs(s - shade) >= 1e-3f || Mathf.Abs(f - faceShade) >= 1e-3f)
                 {
                     shade = s;
+                    faceShade = f;
                     for (var i = 0; i < skins.Length; i++)
                     {
                         var r = skins[i];
@@ -926,7 +939,8 @@ namespace HalfAware
                         {
                             r.GetPropertyBlock(block, m);
                             var c = cols[m];
-                            block.SetColor(baseColorId, new Color(c.r * s, c.g * s, c.b * s, c.a));
+                            var k = faces[i][m] ? f : s;
+                            block.SetColor(baseColorId, new Color(c.r * k, c.g * k, c.b * k, c.a));
                             r.SetPropertyBlock(block, m);
                         }
                     }
@@ -960,6 +974,22 @@ namespace HalfAware
                 mouthLight.enabled = glow > 0f;
                 if (lit > 0f) FaceLit(eye, top);
             }
+        }
+
+        /// <summary>
+        /// 顔に掛ける沈め方。口元へ画角を狭めている間（close が 0 から 1）は、体と同じ沈め方 shade をさらに deep 倍まで沈める。
+        /// 画角を狭めると顔が大きく映り、逆光の影のままでも目と鼻筋の形が読めるため。口元は灯りが照らすので口の開け閉めは残る。
+        /// 狭めていない時（場面 10 の二度目の記憶も）は体と同じ
+        /// </summary>
+        public static float FaceShade(float shade, float deep, float close)
+        {
+            return shade * Mathf.Lerp(1f, Mathf.Clamp01(deep), Mathf.Clamp01(close));
+        }
+
+        /// <summary>顔のマテリアルの名か。人物のモデルは顔（目と口を含む）のマテリアルの名が Head_ で始まる</summary>
+        public static bool FaceMaterial(string name)
+        {
+            return !string.IsNullOrEmpty(name) && name.StartsWith("Head_", System.StringComparison.Ordinal);
         }
 
         /// <summary>女性の口元。頭の骨から少し下の、顔の前</summary>
