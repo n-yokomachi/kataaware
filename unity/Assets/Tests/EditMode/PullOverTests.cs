@@ -5,7 +5,7 @@ namespace HalfAware.Tests
     /// <summary>場面8の仮眠の前に車が路肩へ動いて停まる所の時刻表</summary>
     public class PullOverTests
     {
-        /// <summary>停まるまで8秒、エンジンが止まりきるまで3秒、瞼が落ち始めるまで1.6秒</summary>
+        /// <summary>テストで使う値。停まるまで8秒、エンジンが止まりきるまで3秒、瞼が落ち始めるまで1.6秒。DriveDirector の既定とは別に持つ</summary>
         static PullOver Pull()
         {
             return new PullOver(8f, 3f, 1.6f);

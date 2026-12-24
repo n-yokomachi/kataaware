@@ -183,13 +183,13 @@ namespace HalfAware
 
         [Header("仮眠の前に停める（前の帯の独白を送り切った所から）")]
         [Tooltip("車が速さを落とし始めてから路肩に停まるまで。秒")]
-        [SerializeField] float napSlow = 8f;
+        [SerializeField] float napSlow = 6f;
         [Tooltip("路肩へ動く量。m。左へ動く。車体の左が街灯の柱（舗装の縁から1.1m外）に届かない量にする")]
         [SerializeField] float napShoulder = 1.4f;
         [Tooltip("停まってからエンジンが止まりきるまで。秒")]
         [SerializeField] float napKill = 3f;
         [Tooltip("停まってから瞼が落ち始めるまで。秒")]
-        [SerializeField] float napDoze = 1.6f;
+        [SerializeField] float napDoze = 1.2f;
         [Tooltip("瞼が落ち始めてから寝息が上がりきるまで。秒")]
         [SerializeField] float breathRise = 1.5f;
 
