@@ -18,7 +18,7 @@ namespace HalfAware.EditorTools
         };
         static readonly RocketboxMemoryPaint.HairTone Silver = new RocketboxMemoryPaint.HairTone
         {
-            shadow = new Color(0.24f, 0.23f, 0.22f), shine = new Color(0.78f, 0.76f, 0.73f), gamma = 1f,
+            shadow = new Color(0.17f, 0.155f, 0.145f), shine = new Color(0.60f, 0.57f, 0.53f), gamma = 1f,
         };
 
         /// <summary>
@@ -99,7 +99,7 @@ namespace HalfAware.EditorTools
             var front = RocketboxPaint.Smooth(a.head.z - 0.01f, a.head.z + 0.06f, p.z);
             var temple = front * RocketboxPaint.Smooth(0.075f, 0.02f, Mathf.Abs(p.y - eyeY - 0.045f)) * 0.45f;
             var crown = RocketboxPaint.Smooth(eyeY + 0.07f, eyeY + 0.12f, p.y) * 0.18f;
-            return Mathf.Clamp01(streak + (temple + crown) * (0.45f + strand));
+            return Mathf.Clamp01(streak * 0.55f + (temple + crown) * (0.35f + strand));
         }
 
         static Color[] AgedStrands(Color[] px, RocketboxPaint.Surface s, RocketboxPaint.Anchors a)
@@ -156,6 +156,9 @@ namespace HalfAware.EditorTools
             return list;
         }
 
+        /// <summary>皺の濃さの全体の倍率。1 では 60 代に見えた</summary>
+        const float Depth = 0.5f;
+
         static Color[] AgedHead(Color[] px, RocketboxPaint.Surface s, RocketboxPaint.Anchors a)
         {
             float[] hair;
@@ -181,10 +184,10 @@ namespace HalfAware.EditorTools
                     var u = Mathf.Clamp01(Vector2.Dot(here - c.a, along) / along.sqrMagnitude);
                     var d = (here - c.a - along * u).magnitude / c.wide;
                     // 線の端は細く消える
-                    shade = Mathf.Max(shade, c.deep * (0.45f + 0.55f * Mathf.Sin(Mathf.PI * Mathf.Clamp(u, 0.1f, 0.9f))) * Mathf.Exp(-d * d));
+                    shade = Mathf.Max(shade, c.deep * Depth * (0.45f + 0.55f * Mathf.Sin(Mathf.PI * Mathf.Clamp(u, 0.1f, 0.9f))) * Mathf.Exp(-d * d));
                 }
                 // 影は赤みを残して沈む。肌の色つやも少し落とす
-                var made = new Color(o[i].r * 0.965f * (1f - shade * 0.80f), o[i].g * 0.945f * (1f - shade), o[i].b * 0.93f * (1f - shade));
+                var made = new Color(o[i].r * 0.985f * (1f - shade * 0.80f), o[i].g * 0.975f * (1f - shade), o[i].b * 0.97f * (1f - shade));
                 o[i] = Color.Lerp(o[i], made, skin);
                 o[i].a = 1f;
             }
@@ -231,7 +234,7 @@ namespace HalfAware.EditorTools
                     Color.RGBToHSV(px[i], out h, out sat, out v);
                     var knit = y > HemAt;
                     // 中に着ている薄い青は、胸元に残す
-                    if (y > BeltAt + 0.03f && sat < 0.13f) continue;
+                    if (y > BeltAt + 0.03f && h > 0.45f && h < 0.75f) continue;
                     var g = px[i].grayscale;
                     if (pass == 0)
                     {
