@@ -183,13 +183,13 @@ namespace HalfAware
 
         [Header("仮眠の前に停める（前の帯の独白を送り切った所から）")]
         [Tooltip("車が速さを落とし始めてから路肩に停まるまで。秒")]
-        [SerializeField] float napSlow = 8f;
+        [SerializeField] float napSlow = 6f;
         [Tooltip("路肩へ動く量。m。左へ動く。車体の左が街灯の柱（舗装の縁から1.1m外）に届かない量にする")]
         [SerializeField] float napShoulder = 1.4f;
         [Tooltip("停まってからエンジンが止まりきるまで。秒")]
         [SerializeField] float napKill = 3f;
         [Tooltip("停まってから瞼が落ち始めるまで。秒")]
-        [SerializeField] float napDoze = 1.6f;
+        [SerializeField] float napDoze = 1.2f;
         [Tooltip("瞼が落ち始めてから寝息が上がりきるまで。秒")]
         [SerializeField] float breathRise = 1.5f;
 
@@ -224,6 +224,8 @@ namespace HalfAware
         [SerializeField] float trackCentre = 1.75f;
         [Tooltip("車体が轍のある道からはみ出した後に揺れながら走れる幅。m。この先は麦の列")]
         [SerializeField] float trackVerge = 0.5f;
+        [Tooltip("車体が轍のある道からはみ出しきった時に速さの上限から引く割合。0.5ならアクセルを踏み続けても上限の半分までしか出ない")]
+        [SerializeField, Range(0f, 1f)] float vergeDrag = 0.5f;
         [Tooltip("加速と減速で目が上下に傾く量。1m/s²あたりの度。ブレーキで前へ傾く")]
         [SerializeField] float surgeTilt = 0.15f;
         [Tooltip("ハンドルを切りきった時に目が切った向きへ向く量。度")]
@@ -234,6 +236,20 @@ namespace HalfAware
         [SerializeField] float hintGas = 1.5f;
         [Tooltip("窓を下ろし始めてから大きく息を吸うまで。秒")]
         [SerializeField] float inhaleAfter = 2.4f;
+
+        [Header("朝の道の曲がり")]
+        [Tooltip("手動で運転する帯で走り出してから最初の曲がりが始まるまで。m")]
+        [SerializeField] float bendFirst = 50f;
+        [Tooltip("曲がり1つの長さ。m")]
+        [SerializeField] float bendLength = 150f;
+        [Tooltip("曲がりと曲がりの間の真っ直ぐな道の長さ。m")]
+        [SerializeField] float bendGap = 30f;
+        [Tooltip("曲がり1つで道の向きが変わる角。度。右・左・左・右の順に繰り返す。0で曲がらない")]
+        [SerializeField] float bendDegrees = 30f;
+        [Tooltip("曲がりの間にハンドルを離していると車が曲がりの外へ向く量。道の向きが変わる速さ（度/秒）に掛ける秒")]
+        [SerializeField] float bendSlip = 0.7f;
+        [Tooltip("最後の曲がりの終わりの何m手前から停められるか。m。農家はここで停める案内が出る距離へ入るようにもっと手前から道の先に出し始める")]
+        [SerializeField] float townSight = 40f;
 
         [Header("計器とハンドル")]
         [Tooltip("ハンドルを切りきった時に輪が回る角。度。両手は輪を握ったまま付いて回る")]
@@ -316,6 +332,9 @@ namespace HalfAware
         GaugeNeedle speedNeedle, revNeedle;
         /// <summary>ハンドルとハンドルを握る両手を動かす部品。車にハンドルが無いか体が無ければnull</summary>
         WheelHands hands;
+
+        /// <summary>風防のワイパー。車の下から探す。無ければ触らない</summary>
+        Wipers wipers;
         /// <summary>エンジンの掛かり具合。0で止まっていて1で掛かっている。回転計と走行音が読む</summary>
         float engine;
         /// <summary>仮眠の一連が始まってからの秒。車が速さを落とし始めた時から数える。一連の外では負の値</summary>
@@ -349,6 +368,9 @@ namespace HalfAware
 
         /// <summary>家が見えていて、停めれば村へ着くか。自動で通す道具が読む</summary>
         public bool VillageInSight { get { return Driving && VillageNear(); } }
+
+        /// <summary>車が道の真ん中から右へずれている量。m。左は負。自動で通す道具がハンドルを切る向きを決めるために読む</summary>
+        public float OffTrack { get { return world.Lateral - trackCentre; } }
 
         /// <summary>今の仮眠の瞼の形</summary>
         public NapBlink Blink { get { return new NapBlink(napDroop, napHeavy, napLift, napLight, napShut, napDark, napOpen); } }
@@ -435,6 +457,7 @@ namespace HalfAware
             speedNeedle = Needle(car, SpeedNeedleName);
             revNeedle = Needle(car, RevNeedleName);
             hands = WheelHands.On(body, car.Find(WheelHands.WheelName));
+            wipers = car.GetComponentInChildren<Wipers>(true);
             Gauges(0f, true);
         }
 
@@ -445,7 +468,7 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// 速度計と回転計の針とハンドルを1フレーム進める。帯の分岐や村へ着く一連の途中でも毎フレーム呼ぶ。
+        /// 速度計と回転計の針とハンドルとワイパーを1フレーム進める。帯の分岐や村へ着く一連の途中でも毎フレーム呼ぶ。
         /// snap を立てると針を遅れなしで今の値の所へ置く。
         ///
         /// 速度計は道の速さを指す。回転計はエンジンが掛かるとアイドリングの所へ上がる。そこから速さとアクセルに連れて上がる。
@@ -462,6 +485,12 @@ namespace HalfAware
             if (speedNeedle != null) speedNeedle.Show(dials.Speed);
             if (revNeedle != null) revNeedle.Show(dials.Rev);
             if (hands != null) hands.Angle = Steered();
+            // ワイパーはエンジンが止まると伏せた所まで払って止まる。ガラスの水を後ろへ引く走行風は今の速さに合わせる
+            if (wipers != null)
+            {
+                wipers.Powered = engine > 0.5f;
+                wipers.Wind = pace;
+            }
         }
 
         /// <summary>ハンドルを回す角。度。正が右</summary>
@@ -560,6 +589,8 @@ namespace HalfAware
                 // 目の前に湧くのは見ていて分かるので、環が一周して
                 // 道の先から入ってくる区切りにだけ載せる
                 croftsDue = true;
+                // 朝の道はここで曲がりの繰り返しを終える。家は最後の曲がりの先に見えてくる
+                if (world.Bend != null) world.Bend.Close(world.Travelled, TownLead);
                 // 次が手動で運転する帯なら余韻の秒を待たずに仮眠の一連へ入る。車が路肩へ動いて停まる間が余韻になる
                 if (Driven(band + 1))
                 {
@@ -915,6 +946,9 @@ namespace HalfAware
                 centre = trackCentre,
                 half = TrackHalf,
                 verge = trackVerge,
+                drag = vergeDrag,
+                bend = world.Bend != null ? world.Bend.Curve(world.Travelled) : 0f,
+                slip = bendSlip,
             };
         }
 
@@ -1429,6 +1463,11 @@ namespace HalfAware
             flow.ActionPrompt = null;
             if (sound != null) sound.Pace(pace, pace);
             inhaleAt = -1f;
+            // 手動で運転する帯だけ道が曲がる。並べ直す前に渡す。
+            // 再生していない間は曲げない。再生せずに撮る道具がシーンの区切りに歪めた形を残さないため
+            world.Bend = Driven(which) && bendDegrees != 0f && Application.isPlaying
+                ? new RoadBend(bendFirst, bendLength, bendGap, bendDegrees)
+                : null;
             world.Dress(which);
             world.Rewind();
             ShowTrigger(parked ? -1 : which);
@@ -1480,6 +1519,13 @@ namespace HalfAware
         /// <summary>閉め切った車内での漂い。m/s。BuildProps.BuildSmoke の既定と同じ</summary>
         const float SmokeStill = 0.018f;
 
+        /// <summary>
+        /// 最後の曲がりの終わりの何m手前から農家を出し始めるか。m。
+        /// 道の先（<see cref="croftFrom"/>）に出た農家が停める案内の出る距離（<see cref="villageSpan"/> の奥の端）へ入るまでに走る分を、
+        /// <see cref="townSight"/> に加える
+        /// </summary>
+        float TownLead { get { return townSight + Mathf.Max(0f, croftFrom - villageSpan.y); } }
+
         /// <summary>小麦畑の農家を出す／伏せる。区切りごとに 1 つあるのでまとめて切る</summary>
         void ShowCrofts(bool on)
         {
@@ -1493,11 +1539,15 @@ namespace HalfAware
         /// **一度に全部出さない。** 独白を送り切った瞬間に出すと、すぐ横にも
         /// 目の前にも家が湧いて見える。区切りは環を回って道の先（110 m）から
         /// 入ってくるので、そこまで下がった区切りにだけ載せれば、
-        /// 家はいつも遠景から現れて近づいてくる
+        /// 家はいつも遠景から現れて近づいてくる。
+        ///
+        /// 道が曲がる帯では最後の曲がりの終わりの <see cref="TownLead"/> m手前まで待つ。
+        /// そこから出し始めると家は曲がりの先に現れる。停める案内は曲がりを抜ける手前で出る
         /// </summary>
         void AdmitCrofts()
         {
             if (!croftsDue) return;
+            if (world.Bend != null && world.Travelled < world.Bend.End - TownLead) return;
             for (var i = 0; i < crofts.Length; i++)
             {
                 var held = crofts[i];
