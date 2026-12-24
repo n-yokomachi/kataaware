@@ -970,7 +970,8 @@ namespace HalfAware.EditorTools
         {
             var root = Child(parent, "DriveCar");
             Clear(root);
-            root.localPosition = DriveCarAt;
+            // 車の mesh はタイヤの底が原点より 4 cm 上にある。路面（1.5 cm）へ着くまで下げる
+            root.localPosition = DriveCarAt + Vector3.down * 0.03f;
             root.localRotation = Quaternion.Euler(0f, 90f, 0f);
             var parts = new[]
             {
