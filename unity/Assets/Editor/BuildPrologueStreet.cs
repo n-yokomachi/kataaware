@@ -297,6 +297,7 @@ namespace HalfAware.EditorTools
         {
             var root = Child(parent, name);
             var b = new Bank();
+            var steel = new Bank();
             var glass = new Bank();
             var dark = new Bank();
             var lamps = new Bank();
@@ -324,27 +325,15 @@ namespace HalfAware.EditorTools
             }
             else
             {
-                Extrude(b, new[] { new Vector2(-2.2f, 0.32f), new Vector2(2.2f, 0.32f), new Vector2(2.24f, 0.78f), new Vector2(2.02f, 0.98f), new Vector2(0.95f, 1.06f), new Vector2(-2.0f, 1.06f), new Vector2(-2.24f, 0.9f) }, 0.88f);
-                Extrude(glass, new[] { new Vector2(-1.9f, 1.05f), new Vector2(0.9f, 1.05f), new Vector2(0.42f, 1.62f), new Vector2(-1.62f, 1.62f) }, 0.78f);
-                Extrude(b, new[] { new Vector2(-1.68f, 1.6f), new Vector2(0.46f, 1.6f), new Vector2(0.3f, 1.7f), new Vector2(-1.5f, 1.7f) }, 0.8f);
-                foreach (var z in new[] { -0.55f, -1.75f }) b.Box(new Vector3(0f, 1.33f, z), new Vector3(1.6f, 0.58f, 0.1f));
-                b.Box(new Vector3(0.74f, 1.33f, 0.66f), new Vector3(0.08f, 0.66f, 0.1f), Quaternion.Euler(-40f, 0f, 0f));
-                b.Box(new Vector3(-0.74f, 1.33f, 0.66f), new Vector3(0.08f, 0.66f, 0.1f), Quaternion.Euler(-40f, 0f, 0f));
-                foreach (var x in new[] { -0.8f, 0.8f })
-                    foreach (var z in new[] { -1.4f, 1.4f }) Wheel(dark, x, z, 0.34f);
-                dark.Box(new Vector3(0f, 0.62f, 2.22f), new Vector3(0.7f, 0.28f, 0.06f));
-                dark.Box(new Vector3(0f, 0.36f, 0f), new Vector3(1.8f, 0.12f, 4.6f));
-                foreach (var x in new[] { -0.62f, 0.62f })
-                {
-                    lamps.Box(new Vector3(x, 0.72f, 2.24f), new Vector3(0.26f, 0.2f, 0.06f));
-                    tail.Box(new Vector3(x, 0.78f, -2.24f), new Vector3(0.18f, 0.22f, 0.06f));
-                }
-                if (shape == "Cab") lamps.Box(new Vector3(0f, 1.78f, 0.1f), new Vector3(0.5f, 0.14f, 0.2f));
+                // 場面 4 と 8 の街の車と同じ形。タクシーは箱型のセダンの屋根に灯りを載せる
+                BuildDrive.StreetCar(b, steel, dark, glass, lamps, tail, Vector3.zero, 0f, shape == "Cab" ? 2 : shape == "Estate" ? 3 : 1, false);
+                if (shape == "Cab") lamps.Box(new Vector3(0f, 1.49f, -0.05f), new Vector3(0.5f, 0.14f, 0.2f));
             }
             b.Emit(root, shape + "Paint", paint, false, Generated);
             glass.Emit(root, shape + "Glass", on && shape == "Bus" ? Bright("BusLit", Hex(0xffdca0)) : Lit("CarGlass", Hex(0x2a333c), 0.75f), false, Generated);
             dark.Emit(root, shape + "Dark", Lit("Tyre", Hex(0x101011), 0.2f), false, Generated);
             lamps.Emit(root, shape + "Lamps", on ? Bright("LampOn", Hex(0xfff0c4) * 1.3f) : Lit("LampOff", Hex(0x8a8c8c), 0.6f), false, Generated);
+            if (shape != "Bus") steel.Emit(root, shape + "Steel", Lit("CarSteel", Hex(0x7c8084), 0.55f), false, Generated);
             tail.Emit(root, shape + "Tail", on ? Bright("TailOn", Hex(0xff2a20)) : Lit("TailOff", Hex(0x5a1414), 0.5f), false, Generated);
             if (shape == "Bus")
             {
@@ -487,7 +476,7 @@ namespace HalfAware.EditorTools
             var rng = new System.Random(27);
             const float wall = AlleyHalf - 0.45f;
             // x は左右、y は置く z
-            foreach (var p in new[] { new Vector2(-1f, 2.6f), new Vector2(-1f, 3.45f), new Vector2(1f, 6.4f), new Vector2(-1f, 8.6f), new Vector2(1f, 9.6f), new Vector2(1f, -3f), new Vector2(-1f, -7.5f), new Vector2(-1f, -8.4f) })
+            foreach (var p in new[] { new Vector2(-1f, 2.6f), new Vector2(-1f, 3.45f), new Vector2(1f, 6.4f), new Vector2(-1f, 8.6f), new Vector2(1f, -3f), new Vector2(-1f, -7.5f), new Vector2(-1f, -8.4f) })
                 BuildAlley.Wheelie(new Vector3(p.x * wall, 0f, p.y), 90f * p.x, rng);
             BuildAlley.CrateStack(new Vector3(wall, 0f, 3.4f), 90f, rng, 2);
             BuildAlley.CrateStack(new Vector3(-wall, 0f, 5.4f), -90f, rng, 3);
