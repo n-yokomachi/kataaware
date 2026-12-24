@@ -356,7 +356,7 @@ namespace HalfAware.EditorTools
         /// <summary>
         /// 主人公と片割れの顔（同じ作り）の表情のボーンを人の動きに繋ぐ（<see cref="PersonMotion.Mood"/>）。表情の並びは <see cref="ReunionDirector.NoticeMood"/> から
         /// <see cref="ReunionDirector.NameMood"/> までの四つと、口を開ける間の <see cref="ReunionDirector.SpeakMood"/>、
-        /// 庭の女性がほほえむ <see cref="SmileMood"/>（<see cref="Faces"/>）。
+        /// 庭の女性がほほえむ <see cref="SmileMood"/>、片割れの満面の笑み <see cref="FamilyDirector.JoyMood"/>（<see cref="Faces"/>）。
         /// ずらしは立った形の体の向き（上・外）で決め、ボーンの親から見た向きに直して持たせる。顎は Bip01 MJaw、目の玉は Bip01 LEye・REye
         /// </summary>
         internal static void FaceRig(PersonMotion motion, Animator an, StringBuilder note)
@@ -417,30 +417,31 @@ namespace HalfAware.EditorTools
         static readonly string[] FaceParts = { "EyeBlinkTop", "EyeBlinkBottom", "InnerEyebrow", "MiddleEyebrow", "OuterEyebrow", "Cheek", "MouthCorner", "Upperlip", "MouthBottom", "UpperLip" };
         static readonly bool[] FacePaired = { true, true, true, false, true, true, true, true, true, false };
 
-        /// <summary>庭の女性がほほえむ顔の番号。<see cref="Faces"/> の最後の列</summary>
+        /// <summary>庭の女性がほほえむ顔の番号。<see cref="Faces"/> の列</summary>
         internal const int SmileMood = GardenMemoryDirector.SmileMood;
 
         /// <summary>
-        /// 表情のずらし。mm。x が上、y が顔の真ん中から外へ。行は <see cref="FaceParts"/>、列は気づく・こみ上げる・触れる・名を呼ぶ・口を開ける・ほほえむ。
+        /// 表情のずらし。mm。x が上、y が顔の真ん中から外へ。行は <see cref="FaceParts"/>、列は気づく・こみ上げる・触れる・名を呼ぶ・口を開ける・ほほえむ・満面の笑み。
         /// 頬に触れる隔たりでは画面の 1 画素が約 3.9 mm なので、それより小さいずらしは画面で見えない。
         /// 眉の内のボーンは内の端より少し外を動かす。これを高く上げると眉が山の形に尖るので、真ん中のボーンを大きく上げて内の端を一番高くする。
         /// 口角だけを上げると口の端が跳ねて描いた笑いに見えるので、上唇と下唇の左右も上げる。
         /// 名を呼ぶ所の眉は触れる所の 0.7 倍にする。同じ高さのままだと、笑いより悲しみが勝って見えた。
         /// 口を開ける間は上唇の真ん中を下げる。下げないと、上の歯が真ん中に一本だけ出て見えた。
-        /// ほほえむ所は口を閉じたまま。眉の内を外へ離して眉間を開き、下瞼と頬を上げる
+        /// ほほえむ所は口を閉じたまま。眉の内を外へ離して眉間を開き、下瞼と頬を上げる。
+        /// 満面の笑みは手を取る隔たり（0.8 m ほど）で見るので、名を呼ぶ所より大きく動かす。下瞼と頬で目を細め、口は演出が少し開ける
         /// </summary>
         static readonly Vector2[,] Faces =
         {
-            { new Vector2(2.5f, 0f), Vector2.zero, Vector2.zero, new Vector2(-1f, 0f), Vector2.zero, new Vector2(-0.8f, 0f) },
-            { Vector2.zero, new Vector2(1f, 0f), new Vector2(1.6f, 0f), new Vector2(3f, 0f), Vector2.zero, new Vector2(3f, 0f) },
-            { new Vector2(5f, 0f), new Vector2(4f, -4f), new Vector2(4f, -4f), new Vector2(2.8f, -2.8f), Vector2.zero, new Vector2(0.5f, 1.8f) },
-            { new Vector2(5f, 0f), new Vector2(13f, 0f), new Vector2(13f, 0f), new Vector2(9.1f, 0f), Vector2.zero, new Vector2(1.5f, 0f) },
-            { new Vector2(4f, 0f), new Vector2(-4f, 0f), new Vector2(-4f, 0f), new Vector2(-2.8f, 0f), Vector2.zero, Vector2.zero },
-            { Vector2.zero, Vector2.zero, new Vector2(2.5f, 0f), new Vector2(4f, 1f), Vector2.zero, new Vector2(4f, 1f) },
-            { Vector2.zero, Vector2.zero, new Vector2(4f, 1.5f), new Vector2(7.5f, 6f), Vector2.zero, new Vector2(7.5f, 4.5f) },
-            { Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(3f, 2f), Vector2.zero, new Vector2(3f, 1.5f) },
-            { Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(4f, 3f), Vector2.zero, new Vector2(3.5f, 2f) },
-            { Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(-2.5f, 0f), Vector2.zero },
+            { new Vector2(2.5f, 0f), Vector2.zero, Vector2.zero, new Vector2(-1f, 0f), Vector2.zero, new Vector2(-0.8f, 0f), new Vector2(-1.8f, 0f) },
+            { Vector2.zero, new Vector2(1f, 0f), new Vector2(1.6f, 0f), new Vector2(3f, 0f), Vector2.zero, new Vector2(3f, 0f), new Vector2(4f, 0f) },
+            { new Vector2(5f, 0f), new Vector2(4f, -4f), new Vector2(4f, -4f), new Vector2(2.8f, -2.8f), Vector2.zero, new Vector2(0.5f, 1.8f), new Vector2(2.2f, 0.6f) },
+            { new Vector2(5f, 0f), new Vector2(13f, 0f), new Vector2(13f, 0f), new Vector2(9.1f, 0f), Vector2.zero, new Vector2(1.5f, 0f), new Vector2(5.5f, 0f) },
+            { new Vector2(4f, 0f), new Vector2(-4f, 0f), new Vector2(-4f, 0f), new Vector2(-2.8f, 0f), Vector2.zero, Vector2.zero, new Vector2(1f, 0f) },
+            { Vector2.zero, Vector2.zero, new Vector2(2.5f, 0f), new Vector2(4f, 1f), Vector2.zero, new Vector2(4f, 1f), new Vector2(6.5f, 1.5f) },
+            { Vector2.zero, Vector2.zero, new Vector2(4f, 1.5f), new Vector2(7.5f, 6f), Vector2.zero, new Vector2(7.5f, 4.5f), new Vector2(10f, 8f) },
+            { Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(3f, 2f), Vector2.zero, new Vector2(3f, 1.5f), new Vector2(4.5f, 3f) },
+            { Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(4f, 3f), Vector2.zero, new Vector2(3.5f, 2f), new Vector2(4.5f, 4f) },
+            { Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(-2.5f, 0f), Vector2.zero, Vector2.zero },
         };
 
         /// <summary>

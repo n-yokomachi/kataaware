@@ -37847,8 +37847,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HalfAware::HalfAware.EndingDirector
   beats:
-    ignitionAt: 0.8
-    openAfter: 6.4
+    ignitionAt: 0.2
+    ignitionFrom: 3.1
+    openAfter: 3.3
     ignitionFade: 1.5
     openFade: 2
     glanceAt: 5

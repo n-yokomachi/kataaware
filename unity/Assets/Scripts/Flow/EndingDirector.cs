@@ -179,6 +179,7 @@ namespace HalfAware
                 if (ignition != null && ignition.clip != null)
                 {
                     ignition.volume = ignitionVolume;
+                    ignition.time = Mathf.Clamp(beats.ignitionFrom, 0f, ignition.clip.length - 0.1f);
                     ignition.Play();
                 }
             }
