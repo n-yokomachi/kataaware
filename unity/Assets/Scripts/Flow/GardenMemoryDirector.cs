@@ -162,8 +162,8 @@ namespace HalfAware
         [SerializeField] float closeLead = 0.6f;
         [Tooltip("身を乗り出しきった時に、画角をさらに狭める割合")]
         [SerializeField, Range(0f, 0.5f)] float leanPush = 0.14f;
-        [Tooltip("口元へ寄っている間の口元の灯りの強さ。寄ってきた時の強さ（mouthIntensity）に対する割合。口が動いた事だけが分かる明るさにする")]
-        [SerializeField, Range(0f, 4f)] float closeLight = 2f;
+        [Tooltip("口元へ寄っている間の口元の灯りの強さ。寄ってきた時の強さ（mouthIntensity）に対する割合。口が動いた事だけが分かる明るさにする。顔を沈める割合（closeShade）が 0.35 の時、3 で口元と顎が沈める前と同じ明るさになる")]
+        [SerializeField, Range(0f, 4f)] float closeLight = 3f;
         [Tooltip("画角を狭めきった時に、顔の色をさらに沈める割合。1 で変えない。0.35 で顔の肌が髪と同じ暗さになり、目と鼻筋の形が読めなくなる。口元は灯り（closeLight）が照らす")]
         [SerializeField, Range(0f, 1f)] float closeShade = 0.35f;
 
