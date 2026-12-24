@@ -993,7 +993,7 @@ namespace HalfAware.EditorTools
             for (var i = 0; i < 12; i++)
             {
                 a.Pose(time);
-                var face = head.position + a.Model.body.up * 0.06f + a.Model.body.forward * 0.08f;
+                var face = head.position + a.Model.body.up * 0.135f + a.Model.body.forward * 0.08f;
                 var palm = middle != null ? middle.position : hand.position;
                 var line = (face - from).normalized;
                 var gap = from + line * Vector3.Dot(palm - from, line) - palm;
@@ -1031,10 +1031,16 @@ namespace HalfAware.EditorTools
             Do(her, Hand(false, her.transform, V(0.45f, 1.15f, -0.35f), V(0.6f, 0.1f, -1f), V(0f, 1f, 0f), V(0.4f, -1f, 0f), 0.08f, 0.05f, split, 0.15f));
             Do(her, A(StagedActor.Kind.Lean, split, 0.25f, V(-14f, 10f, 8f), 1f, 0.3f, 0.5f));
             // 伸ばした手のひらは、こちらの目と顔の間に来る（顔は終盤まで見せない）
-            Do(her, Hand(false, her.Model.body, V(0.0f, 1.50f, 0.42f), V(0.05f, 1f, 0.35f), V(0f, 0.3f, -1f), V(0.9f, -0.6f, 0f), -0.30f, -0.25f, split, 0.25f));
-            var palm = her.Script.acts.Length - 1;
             Do(her, A(StagedActor.Kind.Lean, split + 0.7f, 0.4f, V(0f, 14f, 0f)));
-            Cover(her, palm, c.root, V(0.05f, 1.58f, 0.12f), 2.1f);
+            // 回っている途中は顔の右脇から、回りきったら正面から、こちらの目を遮る
+            var seen = V(0.04f, 1.58f, 0.13f);
+            Do(her, Hand(false, her.Model.body, V(0.30f, 1.50f, 0.22f), V(0.05f, 1f, 0.2f), V(-1f, 0.3f, -0.4f), V(0.8f, -0.7f, -0.2f), -0.30f, -0.25f, split, 0.16f));
+            Cover(her, her.Script.acts.Length - 1, c.root, seen, split + 0.26f);
+            Do(her, Hand(false, her.Model.body, V(0.05f, 1.52f, 0.42f), V(0.05f, 1f, 0.35f), V(0f, 0.3f, -1f), V(0.9f, -0.6f, 0f), -0.30f, -0.25f, split + 0.26f, 0.2f));
+            Cover(her, her.Script.acts.Length - 1, c.root, seen, 1.7f);
+            // 押し流されて離れる間も遮り続ける
+            Do(her, Hand(false, her.Model.body, her.Script.acts[her.Script.acts.Length - 1].a, V(0.05f, 1f, 0.35f), V(0f, 0.3f, -1f), V(0.9f, -0.6f, 0f), -0.30f, -0.25f, 1.7f, 0.7f));
+            Cover(her, her.Script.acts.Length - 1, c.root, seen, 2.6f);
             // x, z = 0.9 に着く秒, 速さ, 前のめり。三人目が握った手の所を抜け、手が離れた時には目の後ろへ回っている。姉妹の流される道には重ねない
             var who = new[] { "Male_Adult_16", "Female_Adult_09", "Male_Adult_01", "Business_Male_02", "Female_Adult_04", "Male_Adult_09", "Business_Male_06", "Female_Adult_11", "Male_Adult_10" };
             var way = new[]
