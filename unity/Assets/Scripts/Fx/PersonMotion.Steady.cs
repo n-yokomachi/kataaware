@@ -28,6 +28,18 @@ namespace HalfAware
         }
 
         /// <summary>歩いている間だけ、肩の線の回りを胸で戻す。腕と頭は胸に付いて動く</summary>
+        /// <summary>体の向きを変えずに、上体を左右へひねる角。度。右が正。手を引きながら振り返る人のため（<see cref="HandInHand"/>）</summary>
+        public float LookBack { get; set; }
+        /// <summary>1こまでひねる上限。度</summary>
+        const float TwistPerTick = 7f;
+        float twisted;
+
+        void Twisting()
+        {
+            twisted = Mathf.MoveTowards(twisted, LookBack, turnTicks * TwistPerTick);
+            if (Mathf.Abs(twisted) > 1e-3f) Tilt(talkSpine, twisted, Vector3.up);
+        }
+
         void Steadying()
         {
             var goal = gait == Gait.Walk && act == null ? Mathf.Clamp01(Steady) : 0f;

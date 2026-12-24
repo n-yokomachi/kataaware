@@ -41,7 +41,8 @@ namespace HalfAware.EditorTools
             var hand = Palm(take, 2, girl, stone, 10, 13, 12);
             Reaches(stone.GetComponent<Handed>(), hand.GetComponent<Gesture>());
             // ベンチの前の会話（六行目まで）が終わったら主の脇へ来て手をつなぎ、池の縁の会話が始まったら離して向き合う
-            var joined = Join(take, 2, girl, null, false, 6, 7, new Vector3(0.23f, 0.86f, 0.24f), new Vector2(0.35f, -0.08f), new Vector3(-1.1f, 0f, 4.3f), null);
+            var joined = Join(take, 2, girl, null, false, 6, 7, new Vector3(0.23f, 0.86f, 0.24f), new Vector2(0.35f, 0.28f), new Vector3(-1.1f, 0f, 4.3f), null);
+            Leads(joined, new Vector3(-1.1f, 0f, 4.3f));
             // 並ぶ所を先に決め、下がる・寄る仕草がその上から動かす
             joined.SetAsFirstSibling();
             Near(AddGesture(girl, 7, 0f, 0.01f, 0f, -1, false, 0f), 0.95f);
@@ -79,6 +80,18 @@ namespace HalfAware.EditorTools
             var g = Posture(who, pose, 5, new Vector3(0f, 0f, -back), 0, -rise, rise);
             var so = new SerializedObject(g);
             so.FindProperty("until").intValue = until;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>着いたとみなす長さ。DiveDirector の reach（1.6 m）より少し長くして、先に手を離して前へ出る</summary>
+        const float LeadsWithin = 1.7f;
+
+        /// <summary>手をつないだ相手が知っている行き先。次の会話の行き先（<see cref="Take.Stop"/>）と揃える</summary>
+        static void Leads(Transform joined, Vector3 goal)
+        {
+            var so = new SerializedObject(joined.GetComponent<HandInHand>());
+            so.FindProperty("goal").vector3Value = goal;
+            so.FindProperty("arrive").floatValue = LeadsWithin;
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
