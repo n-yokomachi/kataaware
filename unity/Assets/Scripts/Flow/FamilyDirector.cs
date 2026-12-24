@@ -144,7 +144,7 @@ namespace HalfAware
         [Header("片割れの口と表情")]
         [SerializeField] float mouthOpen = 5f;
         [Tooltip("満面の笑み（JoyMood）で開ける口。度")]
-        [SerializeField] float joyOpen = 2.5f;
+        [SerializeField] float joyOpen = 2f;
         [Tooltip("一字あたりの口の秒と、一ページの上限")]
         [SerializeField] float perLetter = 0.1f;
         [SerializeField] float talkMost = 4.5f;
@@ -1571,7 +1571,7 @@ namespace HalfAware
 
         // ---- 口と表情 ---------------------------------------------------------------
 
-        /// <summary>片割れの満面の笑み。目を細めて口を開ける。行きたいと聞いた所と、手を取る所で使う</summary>
+        /// <summary>片割れの満面の笑み。目を細めて口角を大きく上げる。行きたいと聞いた所と、手を取る所で使う</summary>
         public const int JoyMood = GardenMemoryDirector.SmileMood + 1;
 
         const int Moods = JoyMood + 1;
