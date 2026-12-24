@@ -463,10 +463,16 @@ namespace HalfAware.EditorTools
 
             // 夜のネオン。6 年のあいだに付いた物なので、逃げ込んだ時には無い
             var night = s.alleyNight.transform;
-            // NERVE は奥に大きく掛ける。初めは看板そのものが見え、目が両手へ下がると、手の間の水たまりに逆さの字が映る
-            Neon(night, "NeonNerve", new Vector3(1.2f, 3.6f, 9f), 2.4f, 1.2f, new Color(1.00f, 0.18f, 0.66f));
-            Neon(night, "NeonBar", new Vector3(-1.85f, 2.7f, 5.6f), 0.8f, 1.6f, new Color(0.45f, 0.6f, 1.00f));
-            Neon(night, "NeonHotel", new Vector3(1.9f, 2.7f, 4.8f), 0.85f, 1.7f, new Color(1.00f, 0.24f, 0.24f), 2.5f);
+            // NERVE TERMINAL は路地をまたいで大きく掛ける。初めは看板そのものが見え、目が両手へ下がると、手の間の水たまりに逆さの字が映る
+            var nerve = new Vector3(-0.45f, 3.55f, 9f);
+            Neon(night, "NeonNerve", nerve, 3f, 1.5f, new Color(1.00f, 0.18f, 0.66f));
+            var hanger = new Bank();
+            hanger.Box(new Vector3(0f, nerve.y + 0.95f, nerve.z + 0.06f), new Vector3(AlleyHalf * 2f, 0.07f, 0.07f));
+            foreach (var x in new[] { -1.2f, 1.2f })
+                hanger.Box(nerve + new Vector3(x, 0.83f, 0.06f), new Vector3(0.05f, 0.20f, 0.05f));
+            hanger.Emit(night, "NightHanger", Lit("AlleyIron", Hex(0x3a4044), 0.35f), false, Generated);
+            Neon(night, "NeonBar", new Vector3(-1.85f, 2.5f, 5.6f), 0.8f, 1.6f, new Color(0.45f, 0.6f, 1.00f));
+            Neon(night, "NeonHotel", new Vector3(1.9f, 2.5f, 5.6f), 0.85f, 1.7f, new Color(1.00f, 0.24f, 0.24f), 4f);
             Lamp(night, "Street", new Vector3(0f, 5f, 16f), Hex(0x9fb4ff), 26f, 20f);
             Wet(night);
             Lamp(s.alleyDusk.transform, "Mouth", new Vector3(0f, 5f, 16.5f), Hex(0xffb48a), 20f, 14f);
@@ -496,7 +502,8 @@ namespace HalfAware.EditorTools
         static void Neon(Transform parent, string tex, Vector3 at, float wide, float high, Color c, float power = 7f)
         {
             var side = at.x < 0f ? -1f : 1f;
-            var face = new Vector3(-side * 0.4f, 0f, -1f).normalized;
+            // 壁から出た看板は通りの真ん中へ少し向け、路地をまたぐ看板は正面を向ける
+            var face = new Vector3(Mathf.Abs(at.x) > 1f ? -side * 0.4f : 0f, 0f, -1f).normalized;
             Plate(parent, tex, BuildAlley.NeonMat(tex, Tex("Assets/Textures/" + tex + ".png")), at, face, wide, high);
             Plate(parent, tex + "Halo", Glow("Prologue" + tex + "Halo", c * 0.3f), at + Vector3.back * 0.1f, face, wide * 2.4f, high * 2.4f);
             Lamp(parent, tex + "Lamp", new Vector3(at.x * 0.6f, at.y, at.z - 0.8f), c, power, 8f);

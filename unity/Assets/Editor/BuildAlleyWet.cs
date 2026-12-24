@@ -64,6 +64,18 @@ namespace HalfAware.EditorTools
                 new Vector4(0.02f, 0.02f, 1000f, 0f), BuildAlley.Generated, BuildAlley.Materials);
         }
 
+        /// <summary>
+        /// 映す窓。material はマテリアルの名、tint は映る色（リニア）。
+        /// picture に絵の名を書くと、窓ごとの絵の柄まで映す（アトラスの升を使うので、柄は 12 種類から看板のぶんを引いた数まで）。
+        /// 書かなければ一色の板で映す。遠い窓はこれで足りるが、足元の水たまりに映る大きい窓は、貼った紙に見える
+        /// </summary>
+        public struct Pane
+        {
+            public string material;
+            public Color tint;
+            public string picture;
+        }
+
         /// <summary>ほかの場面へ貸す水たまりの置き方</summary>
         public struct Loan
         {
@@ -81,8 +93,9 @@ namespace HalfAware.EditorTools
             /// <summary>濡れた縁と水面のマテリアル。下の路面と同じ絵を貼る</summary>
             public Material damp;
             public Material water;
-            /// <summary>窓のマテリアルの名と、映る色（リニア）</summary>
-            public Dictionary<string, Color> panes;
+            public Pane[] panes;
+            /// <summary>水たまりに広がる雨粒の輪の強さ。0〜1。看板の字を読ませたい所は弱くする</summary>
+            public float rain;
             /// <summary>メッシュとマテリアルを書く先。/ で終わる</summary>
             public string meshes;
             public string materials;
@@ -105,13 +118,11 @@ namespace HalfAware.EditorTools
             var cells = new List<string>();
             var glows = Gather(glowing, cells, loan.span);
             foreach (var r in glowing.GetComponentsInChildren<MeshRenderer>(false))
-            {
-                Color tint;
-                if (r.sharedMaterial == null || loan.panes == null || !loan.panes.TryGetValue(r.sharedMaterial.name, out tint)) continue;
-                Panes(glows, r.GetComponent<MeshFilter>().sharedMesh, r.transform, tint, loan.span);
-            }
+                foreach (var p in loan.panes)
+                    if (r.sharedMaterial != null && r.sharedMaterial.name == p.material)
+                        Panes(glows, r.GetComponent<MeshFilter>().sharedMesh, r.transform, p.tint, loan.span, p.picture, cells);
             if (loan.seen != null) glows.RemoveAll(g => !loan.seen(g.at));
-            Lay(parent, loan.name, glows, Atlas(cells, loan.name + "Neon"), Map(loan.name + "Puddles", loan.region, rims, new List<Rect>()), loan.region,
+            Lay(parent, loan.name, glows, Atlas(cells, loan.name + "Neon"), Map(loan.name + "Puddles", loan.region, rims, new List<Rect>(), loan.rain), loan.region,
                 new Vector4(0f, 0f, 1000f, 0f), loan.meshes, loan.materials);
         }
 
@@ -178,9 +189,10 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>窓の灯り。まとめて焼いた mesh の面（4 隅ずつ）を一つずつの板に戻す</summary>
-        static void Panes(List<Glow> found, Mesh mesh, Transform t, Color tint, Vector2 span)
+        static void Panes(List<Glow> found, Mesh mesh, Transform t, Color tint, Vector2 span, string picture = null, List<string> cells = null)
         {
             var v = mesh.vertices;
+            var uv = picture != null ? mesh.uv : null;
             for (var i = 0; i + 3 < v.Length; i += 4)
             {
                 var a = t.TransformPoint(v[i]);
@@ -196,9 +208,20 @@ namespace HalfAware.EditorTools
                 if (Mathf.Abs(up.y) < 0.12f || Mathf.Abs(across.y) > 0.05f || across.magnitude < 0.08f) continue;
                 Add(found, new Glow
                 {
-                    at = a + (across + up) * 0.5f, right = across.normalized, halfWide = across.magnitude * 0.5f, halfHigh = Mathf.Abs(up.y) * 0.5f, cell = -1, tint = tint,
+                    at = a + (across + up) * 0.5f, right = across.normalized, halfWide = across.magnitude * 0.5f, halfHigh = Mathf.Abs(up.y) * 0.5f,
+                    cell = uv != null ? Cell(cells, picture, uv[i], uv[i + 2]) : -1, tint = tint,
                 }, span);
             }
+        }
+
+        /// <summary>絵の一部を切り出した升。同じ所を使う窓は同じ升を指す</summary>
+        static int Cell(List<string> cells, string picture, Vector2 min, Vector2 max)
+        {
+            var key = string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0}|{1:0.000}|{2:0.000}|{3:0.000}|{4:0.000}", picture, min.x, min.y, max.x, max.y);
+            var at = cells.IndexOf(key);
+            if (at >= 0) return at;
+            cells.Add(key);
+            return cells.Count - 1;
         }
 
         /// <summary>管と電球と街灯。長い物は壁に沿った帯、ほかは目の方へ向く板にする</summary>
@@ -319,10 +342,20 @@ namespace HalfAware.EditorTools
             for (var c = 0; c < cells.Count && c < Columns * Rows; c++)
             {
                 var source = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-                source.LoadImage(File.ReadAllBytes(Textures + cells[c] + ".png"));
+                // 「名前|左|下|右|上」なら、絵のその所だけを升に入れる
+                var part = cells[c].Split('|');
+                source.LoadImage(File.ReadAllBytes(Textures + part[0] + ".png"));
                 var from = source.GetPixels32();
-                var stepX = source.width / CellSize;
-                var stepY = source.height / CellSize;
+                var box = new RectInt(0, 0, source.width, source.height);
+                if (part.Length == 5)
+                {
+                    var at = System.Array.ConvertAll(new[] { part[1], part[2], part[3], part[4] }, n => float.Parse(n, System.Globalization.CultureInfo.InvariantCulture));
+                    box.SetMinMax(new Vector2Int(Mathf.RoundToInt(at[0] * source.width), Mathf.RoundToInt(at[1] * source.height)),
+                        new Vector2Int(Mathf.RoundToInt(at[2] * source.width), Mathf.RoundToInt(at[3] * source.height)));
+                }
+                // 升の 1 画素が受け持つ元の画素の数。切り出した所が升より小さければ、同じ画素を続けて使う
+                var stepX = Mathf.Max(1, box.width / CellSize);
+                var stepY = Mathf.Max(1, box.height / CellSize);
                 var x0 = c % Columns * CellSize;
                 var y0 = c / Columns * CellSize;
                 for (var y = 0; y < CellSize; y++)
@@ -333,7 +366,9 @@ namespace HalfAware.EditorTools
                         for (var v = 0; v < stepY; v++)
                             for (var u = 0; u < stepX; u++)
                             {
-                                Color p = from[(y * stepY + v) * source.width + x * stepX + u];
+                                var px = Mathf.Min(box.xMax - 1, box.xMin + x * box.width / CellSize + u);
+                                var py = Mathf.Min(box.yMax - 1, box.yMin + y * box.height / CellSize + v);
+                                Color p = from[py * source.width + px];
                                 var l = p.linear;
                                 sum += new Vector3(l.r, l.g, l.b) * p.a;
                             }
@@ -349,7 +384,7 @@ namespace HalfAware.EditorTools
 
         // ---- 水たまりの地図 ----------------------------------------------------------
 
-        static Texture2D Map(string name, Rect region, List<Vector2[]> pools, List<Rect> covers)
+        static Texture2D Map(string name, Rect region, List<Vector2[]> pools, List<Rect> covers, float rain = 1f)
         {
             var w = Mathf.RoundToInt(region.width / MapTexel);
             var h = Mathf.RoundToInt(region.height / MapTexel);
@@ -382,7 +417,7 @@ namespace HalfAware.EditorTools
                     var at = Spot(region, x, y, w, h);
                     var open = true;
                     foreach (var c in covers) open &= !c.Contains(at);
-                    pixels[y * w + x] = new Color32((byte)Mathf.RoundToInt(wet[y * w + x] * 255f), (byte)(open ? 255 : 0), 0, 255);
+                    pixels[y * w + x] = new Color32((byte)Mathf.RoundToInt(wet[y * w + x] * 255f), (byte)(open ? Mathf.RoundToInt(rain * 255f) : 0), 0, 255);
                 }
             var map = new Texture2D(w, h, TextureFormat.RGB24, false, true);
             map.SetPixels32(pixels);

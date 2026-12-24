@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace HalfAware.EditorTools
@@ -13,8 +12,8 @@ namespace HalfAware.EditorTools
         static void Wet(Transform night)
         {
             // 乾いた路面（AlleyRoad）と同じ色から少しだけ沈める。暗さで見せると、床に開いた穴に見える
-            var damp = Lit("NightDamp", new Color(1.05f, 1.03f, 1.10f), 0.55f, "AlleyAsphalt");
-            var water = Lit("NightWater", new Color(1.10f, 1.08f, 1.18f), 0.82f, "AlleyAsphalt");
+            var damp = Mirror("NightDamp", new Color(1.05f, 1.03f, 1.10f), 0.55f);
+            var water = Mirror("NightWater", new Color(1.00f, 0.99f, 1.10f), 0.82f);
             // 水面には、街の灯りを受けた雲が映る
             water.EnableKeyword("_EMISSION");
             water.SetColor("_EmissionColor", new Color(0.020f, 0.017f, 0.026f));
@@ -28,8 +27,7 @@ namespace HalfAware.EditorTools
                 seen = at => Mathf.Abs(at.x) < AlleyHalf + 0.1f || at.z > AlleyMouth + 5f && Mathf.Abs(at.x) < 6f,
                 pools = new[]
                 {
-                    new Vector4(0.50f, 4.20f, 2.1f, 1.7f),
-                    new Vector4(-0.95f, 3.35f, 1.1f, 0.9f),
+                    new Vector4(0.00f, 4.15f, 2.6f, 1.8f),
                     new Vector4(-0.55f, 6.40f, 1.9f, 1.4f),
                     new Vector4(0.90f, 8.10f, 1.4f, 1.7f),
                     new Vector4(-1.00f, 9.90f, 1.2f, 1.1f),
@@ -39,15 +37,27 @@ namespace HalfAware.EditorTools
                 seed = 2166,
                 damp = damp,
                 water = water,
-                // 窓の絵の平均の明るさを掛けた色
-                panes = new Dictionary<string, Color>
+                // 店の窓は大きく足元に映るので棚の柄まで、上の階の窓は絵の平均の明るさを掛けた一色で映す
+                panes = new[]
                 {
-                    { "PaneNight", Hex(0xb89a70).linear * 0.35f },
-                    { "ShopNight", Hex(0x9a8c80).linear * 0.35f },
+                    new BuildAlleyWet.Pane { material = "ShopNight", tint = Hex(0x9a8c80).linear, picture = "AlleyShops" },
+                    new BuildAlleyWet.Pane { material = "PaneNight", tint = Hex(0xb89a70).linear * 0.35f },
                 },
+                rain = 0.4f,
                 meshes = Generated,
                 materials = Materials,
             });
+        }
+
+        /// <summary>
+        /// 濡れた面。ネオンの灯り（点光源）の照り返しは切る。看板の映り込みと同じ所へ一点に集まって、映った字を白く潰す
+        /// </summary>
+        static Material Mirror(string name, Color colour, float smooth)
+        {
+            var m = Lit(name, colour, smooth, "AlleyAsphalt");
+            m.SetFloat("_SpecularHighlights", 0f);
+            m.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
+            return m;
         }
     }
 }
