@@ -40,11 +40,11 @@ namespace HalfAware.EditorTools
         /// <summary>盆を卓へ出す時に立つ所。卓の西の北寄りで、座った主人公の左</summary>
         static readonly Vector3 TrayStand = new Vector3(-2.38f, TerraceTopY, 17.2f);
 
-        /// <summary>片割れが家へ戻る道の途中と、盆を持って戻る道の途中（卓の南と西を回る。戸口の外 <see cref="TwinOut"/> の後から）</summary>
+        /// <summary>片割れが家へ戻る道の途中と、盆を持って戻る道（お茶を淹れる間の黒が明けた時に立っている所から。卓の西を北へ）</summary>
         static readonly Vector3[] Homeward = { new Vector3(-0.6f, TerraceTopY, 16.6f) };
         static readonly Vector3[] Teaward =
         {
-            new Vector3(-1.2f, TerraceTopY, 15.6f), new Vector3(-2.85f, TerraceTopY, 15.6f), new Vector3(-2.9f, TerraceTopY, 16.4f),
+            new Vector3(-2.95f, TerraceTopY, 16.15f), new Vector3(-2.8f, TerraceTopY, 16.7f),
         };
 
         /// <summary>片割れが椅子を回す間、近すぎるプレイヤーを下がらせる所。椅子の東と西</summary>
@@ -138,6 +138,7 @@ namespace HalfAware.EditorTools
             so.FindProperty("coil").objectReferenceValue = coil;
             so.FindProperty("twinJack").objectReferenceValue = worn;
             so.FindProperty("offer").objectReferenceValue = offer;
+            so.FindProperty("offerAt").vector3Value = OfferAt;
             so.FindProperty("offeredJack").objectReferenceValue = offered != null ? offered.gameObject : null;
             so.FindProperty("cable").objectReferenceValue = cable;
             so.FindProperty("seatShot").objectReferenceValue = Picture(SeatShotPath, note);
@@ -221,7 +222,7 @@ namespace HalfAware.EditorTools
         // ---- ケーブル ---------------------------------------------------------------------
 
         /// <summary>ジャックを差し出す所と、ジャックの尻（ケーブルの出る側）の向き。椅子の足元から見た値。片割れは座った主人公の左前に立つ</summary>
-        static readonly Vector3 OfferAt = new Vector3(-0.15f, 0.95f, 0.47f);
+        static readonly Vector3 OfferAt = new Vector3(-0.2f, 0.97f, 0.55f);
         static readonly Vector3 OfferTail = new Vector3(-0.7f, 0.05f, 0.7f);
 
         /// <summary>

@@ -21,6 +21,9 @@ namespace HalfAware
         [SerializeField] float litAngle = 62f;
         [SerializeField] float litAhead = 0.7f;
         [SerializeField] float litAbove = 0.12f;
+        [Tooltip("目の前に立った女性の板を、顔からどれだけ左へ離すか（目から見た角。度）と、板の大きさ")]
+        [SerializeField] float boardAside = 25f;
+        [SerializeField] float boardSpan = 0.5f;
         [Tooltip("前の晩に途切れた隔たりを越えた所で、細りきった音を戻すまでの秒と、戻す秒")]
         [SerializeField] float recallHold = 0.35f;
         [SerializeField] float recallBack = 1.0f;
@@ -39,6 +42,12 @@ namespace HalfAware
 
         /// <summary>女性がほほえむ顔の番号（<see cref="PersonMotion.Mood"/>）。片割れの表情の並び（<see cref="ReunionDirector.SpeakMood"/> まで）の次</summary>
         public const int SmileMood = 5;
+
+        /// <summary>
+        /// 椅子に座って、目の前に立つ人の顔を見上げる時に、狙いを顔から下げる長さ。m。
+        /// 顔を画面の真ん中に据えると上の半分が空だけになるので、顔が上の三分の一に来るように下を見る。戻った朝の片割れの顔も同じ高さに来る
+        /// </summary>
+        public const float SeatedDrop = 0.2f;
 
         /// <summary>主の足元と体の向き（目がここから前へ eyeLead、上へ <see cref="SeatEyeHeight"/> に来る）。場面 10 の主人公が同じ椅子に座るために読む</summary>
         public Transform SeatSpot { get { return seat; } }
@@ -124,6 +133,7 @@ namespace HalfAware
                 SetDuck(crossClock < crossing.End ? crossing.Level(crossClock) : 1f);
             }
             if (womanMotion != null) womanMotion.Mood(SmileMood, Gaze.Ease(lit));
+            Board();
             Shadow();
         }
 
@@ -153,7 +163,11 @@ namespace HalfAware
         }
 
         /// <summary>目を女性の顔へ向けて追う</summary>
-        public void RecallLook() { Attend(); }
+        public void RecallLook()
+        {
+            Attend();
+            if (player != null && head != null) player.Follow(head, Vector3.up * (0.07f - SeatedDrop), 1.2f);
+        }
 
         /// <summary>女性の板を出す。locked なら二行目に「防壁あり」、そうでなければ二行目は空</summary>
         public void RecallBoard(string row, bool locked)
@@ -162,6 +176,15 @@ namespace HalfAware
             panel.Prefer(-1f);
             panel.Show(woman.transform, GardenMemory.Row, row);
             panel.Lock(locked ? HoloPanel.Locked : "　");
+            Board();
+        }
+
+        /// <summary>目の前に立った女性の板を、顔の左に据える。肩の脇へ任せると、近すぎて板が顔に掛かる</summary>
+        void Board()
+        {
+            if (panel == null || !panel.Showing || !Arrived || head == null || player == null) return;
+            var eye = player.Eye.position;
+            panel.Pin(eye + Quaternion.Euler(0f, -boardAside, 0f) * (head.position + Vector3.up * 0.07f - eye), boardSpan);
         }
 
         public void RecallBoardOff() { Drop(); }

@@ -25,7 +25,7 @@ namespace HalfAware.EditorTools
             GameObject heroine;
             GameObject cable;
             SkinPoint[] ports = new SkinPoint[0];
-            bool womanFresh, cableAwake;
+            bool womanFresh, cableAwake, plugBound;
 
             static readonly BindingFlags Inside = BindingFlags.NonPublic | BindingFlags.Instance;
 
@@ -64,8 +64,11 @@ namespace HalfAware.EditorTools
                     woman.Step(Dt);
                     woman.Late();
                 }
-                if (heroine != null && heroine.activeInHierarchy) heroineSeat.Apply();
-                foreach (var p in ports) if (p != null && p.isActiveAndEnabled) p.Follow();
+                if (heroine != null && heroine.activeInHierarchy)
+                {
+                    heroineSeat.Apply();
+                    if (!plugBound) { heroine.GetComponent<JackPlug>().Bind(); plugBound = true; }
+                }
                 family.Late(Dt);
                 foreach (var p in ports) if (p != null && p.isActiveAndEnabled) p.Follow();
                 if (cable == null || !cable.activeInHierarchy) return;
@@ -83,13 +86,13 @@ namespace HalfAware.EditorTools
                 string line = null;
                 var paged = 0f;
                 var part = FamilyDirector.Part.None;
+                var veil = family.Veil;
                 System.Action<string> take = what =>
                 {
                     var name = string.Format("{0}/f{1:000}_{2}_{3}", dir, n++, family.At, what);
-                    var veil = family.Veil;
                     var shot = Laid(new[] { veil.ShotOf(0), veil.ShotOf(1) }, new[] { veil.AlphaOf(0), veil.AlphaOf(1) }, name + ".png");
-                    sb.AppendLine(string.Format("{0:0.00} 秒 {1} {2}「{3}」案内 {4}・片割れ {5} 向き {6:0}・目 {7} 向き {8:0}/{9:0} → {10}", played, family.At, what, family.Line, family.Asking,
-                        twin.transform.position.ToString("F2"), twin.transform.eulerAngles.y, player.Eye.position.ToString("F2"), player.Yaw, player.Pitch, shot));
+                    sb.AppendLine(string.Format("{0:0.00} 秒 {1} {2}「{3}」案内 {4}・片割れ {5} 向き {6:0}・目 {7} 向き {8:0}/{9:0}・手の隔たり {10} → {11}", played, family.At, what, family.Line, family.Asking,
+                        twin.transform.position.ToString("F2"), twin.transform.eulerAngles.y, player.Eye.position.ToString("F2"), player.Yaw, player.Pitch, family.Misses.ToString("F3"), shot));
                     if (side && !family.Recalling && D.Current == ReunionDirector.Beat.Family) sb.AppendLine("  " + Across(name + "_side.png"));
                     since = 0f;
                 };
@@ -113,6 +116,15 @@ namespace HalfAware.EditorTools
                         if (family.Line != line) { line = family.Line; paged = 0f; }
                         paged += Dt;
                         if (paged < PageSeconds) { Step(false); continue; }
+                        // 読んでいる間に画が移る所は、移り終わるまで一定の秒ごとに撮る
+                        for (var showing = 0f; veil.AlphaOf(0) > 0f || veil.AlphaOf(1) > 0f; )
+                        {
+                            Step(false);
+                            showing += Dt;
+                            if (showing < Every) continue;
+                            showing = 0f;
+                            take("veil");
+                        }
                         take("page");
                         line = null;
                         Step(true);

@@ -77,6 +77,17 @@ namespace HalfAware
             palm = hand.position + fingers * HandHold.PalmAhead - back * HandHold.PalmDeep;
         }
 
+        /// <summary>
+        /// 置き所の手首が、腕の届く所からどれだけ外にあるか。m。負なら余っている。
+        /// 伸ばしきった腕は棒に見えるので、腕の長さの 95 % を届く所とみなす
+        /// </summary>
+        public float Short(HandHold to)
+        {
+            if (upper == null || lower == null || hand == null) return 0f;
+            var length = Vector3.Distance(upper.position, lower.position) + Vector3.Distance(lower.position, hand.position);
+            return Vector3.Distance(upper.position, to.wrist) - length * 0.95f;
+        }
+
         /// <summary>置き所へ weight（0〜1）だけ寄せる</summary>
         public void Apply(HandHold to, float weight)
         {

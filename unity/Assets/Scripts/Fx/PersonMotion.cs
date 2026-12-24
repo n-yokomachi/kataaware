@@ -660,6 +660,9 @@ namespace HalfAware
             return Quaternion.Euler(0f, 0f, -degrees);
         }
 
+        /// <summary>話す口（<see cref="Speak"/>）の今の開き。度。口の形の表情を合わせるために読む</summary>
+        public float TalkOpen { get { return talkOpen; } }
+
         /// <summary>今の頭の傾けと伏せ（度）と、顎の開き（度）</summary>
         public Vector3 Leaning { get { return new Vector3(leanRoll, leanBow, jawOpen); } }
 

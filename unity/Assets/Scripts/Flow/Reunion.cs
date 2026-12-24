@@ -19,6 +19,9 @@ namespace HalfAware
         /// <summary>名を呼ばれた時刻。右上の行に出す</summary>
         public const string Stamp = "2166/08/16 06:34";
 
+        /// <summary>片割れがお茶を淹れて戻った時刻。淹れている間は黒で飛ばし、右上の行の時刻だけが進む</summary>
+        public const string TeaStamp = "2166/08/16 06:51";
+
         // ---- 会話の書き方 ----------------------------------------------------------
 
         /// <summary>片割れの台詞</summary>
@@ -171,8 +174,13 @@ namespace HalfAware
         /// <summary>画面の右上に出す主人公の行。記憶の右上の行（<see cref="GardenMemory.Row"/>）と同じ書式</summary>
         public static string Row
         {
-            get { return "女　" + HeroineAge + "　『" + HeroineName + "』　" + Stamp; }
+            get { return RowAt(Stamp); }
         }
+
+        /// <summary>お茶が来てからの行</summary>
+        public static string TeaRow { get { return RowAt(TeaStamp); } }
+
+        static string RowAt(string stamp) { return "女　" + HeroineAge + "　『" + HeroineName + "』　" + stamp; }
 
         /// <summary>片割れの記憶の中で、顔の見えた女性の板に出す行。場面 6 では名が文字化けしていた（<see cref="GardenMemory.WomanRow"/>）</summary>
         public static string RoseRow

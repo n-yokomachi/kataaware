@@ -164,6 +164,14 @@ namespace HalfAware.Tests
         }
 
         [Test]
+        public void OnlyTheTimeMovesOnWhileTheTeaIsMade()
+        {
+            // お茶を淹れる間は黒で飛ばす。右上の行は時刻だけが進む
+            Assert.AreEqual(Reunion.Row.Replace(Reunion.Stamp, Reunion.TeaStamp), Reunion.TeaRow);
+            Assert.Greater(System.DateTime.Parse(Reunion.TeaStamp), System.DateTime.Parse(Reunion.Stamp));
+        }
+
+        [Test]
         public void TheNameEntersTheSubtitleAndTheRowTogether()
         {
             var empty = Reunion.CallUpTo(0);
