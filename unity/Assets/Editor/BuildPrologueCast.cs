@@ -439,7 +439,7 @@ namespace HalfAware.EditorTools
         static readonly Vector3 Clasp = new Vector3(0.14f, 1.33f, 0.45f);
 
         /// <summary>主人公の手首から見た母の手首。手のひらを合わせ、指を互いの手首へ向ける</summary>
-        static readonly Vector3 Palms = new Vector3(-0.028f, 0.026f, 0.15f);
+        static readonly Vector3 Palms = new Vector3(-0.046f, 0.048f, 0.145f);
 
         /// <summary>秒 time の、space から見た手首</summary>
         static Vector3 WristAt(StagedActor a, bool left, float time, Transform space)
@@ -495,8 +495,8 @@ namespace HalfAware.EditorTools
             var me = Me(c, 1.1f, 0.32f);
             Do(me, Hand(false, me.transform, MyReach, V(0.12f, 0.12f, 1f), V(-0.75f, 0.65f, 0f), V(0.7f, -1f, 0f), 0.28f, 0.2f, 1.5f, 0.8f));
             // 母の手が上から被さって握り、一度引いてからそのまま連れて歩く
-            Do(me, Hand(false, me.transform, Clasp, V(-0.12f, 0.05f, 1f), V(0.8f, -0.55f, 0f), V(0.7f, -1f, 0f), 0.85f, 0.6f, 2.3f, 0.35f));
-            Do(me, Hand(false, me.transform, Clasp + V(0.02f, 0.01f, 0.05f), V(-0.10f, 0.05f, 1f), V(0.8f, -0.55f, 0f), V(0.7f, -1f, 0f), 0.95f, 0.65f, 2.95f, 0.35f));
+            Do(me, Hand(false, me.transform, Clasp, V(-0.12f, 0.05f, 1f), V(0.8f, -0.55f, 0f), V(0.7f, -1f, 0f), 0.45f, 0.35f, 2.3f, 0.35f));
+            Do(me, Hand(false, me.transform, Clasp + V(0.02f, 0.01f, 0.05f), V(-0.10f, 0.05f, 1f), V(0.8f, -0.55f, 0f), V(0.7f, -1f, 0f), 0.55f, 0.40f, 2.95f, 0.35f));
             // 消えていくカットで、何も無い所を握りしめる。このカットには届かない秒に置く
             Do(me, Hand(false, me.transform, Clasp + V(0.02f, -0.04f, 0.01f), V(-0.10f, -0.10f, 1f), V(0.8f, -0.4f, 0f), V(0.7f, -1f, 0f), 1.25f, 0.95f, length + 0.7f, 0.5f));
             var mother = Mover(c, Mother, 0.60f, 1.40f, 0f, Walk, 1.1f, 0.12f);
@@ -513,8 +513,8 @@ namespace HalfAware.EditorTools
             var held = WristAt(me, false, 2.8f, me.transform) + Palms;
             var tugged = WristAt(me, false, Nearest, me.transform) + Palms;
             Near(mother, tugged, Nearest, me.transform);
-            Do(mother, Hand(true, me.transform, held, V(0.05f, -0.10f, -1f), V(-0.65f, 0.75f, 0f), V(-0.4f, -1f, 0.3f), 0.85f, 0.6f, 2.3f, 0.35f));
-            Do(mother, Hand(true, me.transform, tugged, V(0.05f, -0.10f, -1f), V(-0.65f, 0.75f, 0f), V(-0.4f, -1f, 0.3f), 0.95f, 0.65f, 2.95f, 0.35f));
+            Do(mother, Hand(true, me.transform, held, V(0.05f, -0.10f, -1f), V(-0.65f, 0.75f, 0f), V(-0.4f, -1f, 0.3f), 0.45f, 0.35f, 2.3f, 0.35f));
+            Do(mother, Hand(true, me.transform, tugged, V(0.05f, -0.10f, -1f), V(-0.65f, 0.75f, 0f), V(-0.4f, -1f, 0.3f), 0.55f, 0.40f, 2.95f, 0.35f));
             var gap = Vector3.Distance(WristAt(mother, true, Nearest, me.transform), tugged);
             me.Close();
             mother.Close();
@@ -747,7 +747,7 @@ namespace HalfAware.EditorTools
             var burn = Lamp(c.root, "Burn", nape + V(0f, -0.06f, -0.12f), Hex(0xff6a1c), 0.05f, 0.9f);
             var sparks = Swarm(c, "Sparks", Spark(), Bank(36, 0.006f, 0.02f, nape + V(0f, -0.02f, -0.05f), V(0.12f, 0.10f, 0.05f), V(0.05f, 0.16f, -0.12f), 0.05f, 5));
             sparks.Plan.whole = true;
-            Swarm(c, "Fume", PaleSmoke(), Bank(40, 0.012f, 0.04f, nape + V(-0.02f, 0.10f, -0.02f), V(0.03f, 0.30f, 0.03f), V(-0.04f, 0.26f, 0f), 0.02f, 9));
+            Swarm(c, "Fume", PaleSmoke(), Bank(150, 0.005f, 0.018f, nape + V(-0.02f, 0.10f, -0.02f), V(0.03f, 0.30f, 0.03f), V(-0.04f, 0.26f, 0f), 0.02f, 9));
             c.shot.swapAt = 0.6f;
             c.shot.swapOff = new[] { burn.gameObject, sparks.gameObject };
             c.Look(nape + V(-0.25f, 0.10f, -0.85f), nape + V(0f, 0.02f, 0f), 38f, V(0f, 0f, 0.06f));
@@ -992,7 +992,7 @@ namespace HalfAware.EditorTools
                 new[] { P(0f, 0f), P(split, 0f), P(split + 0.15f, 1.5f), P(1.6f, 1.1f), P(3f, 0.8f) }, S(Walk, 0.4f, 0f, 0.25f, -1f));
             her.Script.smooth = true;
             her.Script.turnFixed = true;
-            Do(her, A(StagedActor.Kind.Turn, split, 0.65f, V(0f, 152f, 0f)));
+            Do(her, A(StagedActor.Kind.Turn, split, 0.42f, V(0f, 152f, 0f)));
             var hold = V(-0.30f, 1.08f, 0.50f);
             Do(me, Hand(true, me.transform, hold + V(0.02f, 0f, -0.03f), V(-0.45f, 0.05f, 1f), V(0.5f, 0.8f, 0f), V(-0.5f, -1f, 0f), 0.75f, 0.5f));
             // 指の曲げはクリップの形に重なる。歩きの軽く握った形から開くには負にする
@@ -1006,7 +1006,7 @@ namespace HalfAware.EditorTools
             Do(her, Hand(false, her.transform, V(0.45f, 1.15f, -0.35f), V(0.6f, 0.1f, -1f), V(0f, 1f, 0f), V(0.4f, -1f, 0f), 0.08f, 0.05f, split, 0.15f));
             Do(her, A(StagedActor.Kind.Lean, split, 0.25f, V(-14f, 10f, 8f), 1f, 0.3f, 0.5f));
             // 伸ばした手のひらは、こちらの目と顔の間に来る（顔は終盤まで見せない）
-            Do(her, Hand(false, her.Model.body, V(0.0f, 1.49f, 0.52f), V(0.05f, 1f, 0.35f), V(0f, 0.3f, -1f), V(0.9f, -0.6f, 0f), 0.02f, 0f, split + 0.18f, 0.35f));
+            Do(her, Hand(false, her.Model.body, V(-0.06f, 1.53f, 0.50f), V(0.05f, 1f, 0.35f), V(0f, 0.3f, -1f), V(0.9f, -0.6f, 0f), -0.30f, -0.25f, split + 0.08f, 0.28f));
             Do(her, A(StagedActor.Kind.Lean, split + 0.7f, 0.4f, V(0f, 14f, 0f)));
             // x, z = 0.9 に着く秒, 速さ, 前のめり。三人目が握った手の所を抜け、手が離れた時には目の後ろへ回っている。姉妹の流される道には重ねない
             var who = new[] { "Male_Adult_16", "Female_Adult_09", "Male_Adult_01", "Business_Male_02", "Female_Adult_04", "Male_Adult_09", "Business_Male_06", "Female_Adult_11", "Male_Adult_10" };
@@ -1136,7 +1136,7 @@ namespace HalfAware.EditorTools
             Do(me, Hand(true, me.transform, V(-0.24f, 1.30f, 0.66f), V(0.25f, 0.6f, 1f), V(-0.2f, 0.6f, 1f), V(-1f, -1f, 0f), 0.25f, 0.2f, 3.05f, 0.3f));
             // 大通りを流れ続ける人。前を三人が横切り、二人は先へ走る
             Runner(c, "Male_Adult_01", 0.2f, 3.6f, new[] { V(-2.0f, 0f, 12.7f), V(10f, 0f, 12.5f) });
-            Runner(c, "Female_Adult_09", 0.6f, 3.5f, new[] { V(-1.9f, 0f, 13.0f), V(10f, 0f, 13.1f) }, 16f);
+            Runner(c, "Female_Adult_09", 0.6f, 3.5f, new[] { V(-1.2f, 0f, 12.7f), V(10f, 0f, 12.8f) }, 16f);
             Runner(c, "Male_Adult_09", 0.9f, 3.8f, new[] { V(-3.9f, 0f, 11.9f), V(10f, 0f, 12.0f) }, 14f);
             Runner(c, "Business_Male_07", 0.4f, 3.3f, new[] { V(1.6f, 0f, 12.5f), V(12f, 0f, 12.8f) });
             Runner(c, "Female_Adult_04", 0.75f, 3.5f, new[] { V(3.2f, 0f, 13.5f), V(14f, 0f, 13.5f) }, 16f);
