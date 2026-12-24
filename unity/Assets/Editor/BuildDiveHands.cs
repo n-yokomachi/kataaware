@@ -295,15 +295,60 @@ namespace HalfAware.EditorTools
             motion.Still();
         }
 
-        /// <summary>角の取れた平たい石。5.2 × 4.2 × 2.6 cm</summary>
+        /// <summary>石を一回りする頂点の数と、上から下までの段の数。196 ポリゴン</summary>
+        const int PebbleRound = 14, PebbleRows = 8;
+
+        /// <summary>
+        /// 丸い小石。5.2 × 4.2 × 2.6 cm。頂点を隣の面と共有して、法線をなめらかにつなぐ。
+        /// 箱を重ねた形では面ごとに影が切れて、折れた紙に見えた。大きさのゆがみは、球に見えないだけの弱さにする
+        /// </summary>
         static Mesh Pebble(string name, Vector3 at, Quaternion turn)
         {
-            return Shape(name, 0.5f, b =>
+            Mesh mesh;
+            if (shapes.TryGetValue(name, out mesh) && mesh != null) return mesh;
+            var verts = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            var tris = new List<int>();
+            for (var r = 0; r <= PebbleRows; r++)
             {
-                b.Box(at, new Vector3(0.036f, 0.026f, 0.052f), turn);
-                b.Box(at, new Vector3(0.042f, 0.018f, 0.040f), turn * Quaternion.Euler(0f, 25f, 0f));
-                b.Box(at, new Vector3(0.032f, 0.022f, 0.046f), turn * Quaternion.Euler(0f, -35f, 0f));
-            });
+                var down = Mathf.PI * r / PebbleRows;
+                var count = r == 0 || r == PebbleRows ? 1 : PebbleRound;
+                for (var k = 0; k < count; k++)
+                {
+                    var round = 2f * Mathf.PI * k / PebbleRound;
+                    var way = new Vector3(Mathf.Sin(down) * Mathf.Cos(round), Mathf.Cos(down), Mathf.Sin(down) * Mathf.Sin(round));
+                    var bulge = 1f + 0.05f * Mathf.Sin(way.x * 2.1f + way.z * 1.3f + 0.6f) + 0.03f * Mathf.Cos(way.z * 3.1f - way.y * 1.7f);
+                    var p = Vector3.Scale(way, new Vector3(0.0200f, 0.0125f, 0.0250f)) * bulge;
+                    verts.Add(at + turn * p);
+                    uvs.Add(new Vector2(p.x, p.z));
+                }
+            }
+            for (var r = 0; r < PebbleRows; r++)
+                for (var k = 0; k < PebbleRound; k++)
+                {
+                    int a = PebbleAt(r, k), b = PebbleAt(r, k + 1), c = PebbleAt(r + 1, k), d = PebbleAt(r + 1, k + 1);
+                    if (a != b) tris.AddRange(new[] { a, b, c });
+                    if (c != d) tris.AddRange(new[] { b, d, c });
+                }
+            mesh = new Mesh { name = name };
+            mesh.SetVertices(verts);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            var path = Generated + name.Replace('.', '_') + ".asset";
+            ProcMesh.Save(mesh, path);
+            mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            shapes[name] = mesh;
+            return mesh;
+        }
+
+        /// <summary>石の段 row、一回りの round 番目の頂点。いちばん上と下は一点</summary>
+        static int PebbleAt(int row, int round)
+        {
+            if (row == 0) return 0;
+            if (row == PebbleRows) return 1 + (PebbleRows - 1) * PebbleRound;
+            return 1 + (row - 1) * PebbleRound + round % PebbleRound;
         }
 
         /// <summary>
