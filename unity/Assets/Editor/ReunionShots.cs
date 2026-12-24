@@ -347,7 +347,11 @@ namespace HalfAware.EditorTools
             d.BeginRecall();
             var host = GameObject.Find("/Village/" + BuildVillage.MemoryName + "/Host");
             var an = host != null ? host.GetComponent<Animator>() : null;
-            if (an == null) return "(d) 場面 6 の主の体が無い";
+            var body = an != null ? BuildVillage.SeatedBody(host) : null;
+            if (body == null) return "(d) 場面 6 の主の体が無い";
+            // 場面 6 の主は座った形の一枚のメッシュで置いてあり、腕が動かない。伏せてあるボーンで動く体に替えて撮る
+            foreach (var r in host.GetComponentsInChildren<MeshRenderer>(true)) if (r.name == BuildVillage.SeatedName) r.enabled = false;
+            body.enabled = true;
             foreach (var smr in host.GetComponentsInChildren<SkinnedMeshRenderer>(true)) smr.forceMatrixRecalculationPerRender = true;
             var chair = new Pose(d.HostSeat.position, Quaternion.Euler(0f, d.HostSeat.eulerAngles.y, 0f));
             foreach (var right in new[] { true, false }) new HandGuide(an, right).Apply(FamilyDirector.OwnHand(chair, right), 1f);

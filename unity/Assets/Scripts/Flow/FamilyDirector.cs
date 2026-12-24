@@ -242,6 +242,8 @@ namespace HalfAware
             {
                 focus = new GameObject("FamilyFocus").transform;
                 focus.SetParent(transform, false);
+                glance = new GameObject("FamilyGlance").transform;
+                glance.SetParent(transform, false);
             }
             if (veil == null) veil = new PictureVeil("FamilyVeil", gameObject.scene);
             twinRight = new Arm(new HandGuide(twin.GetComponentInChildren<Animator>(true), true), true);
@@ -281,6 +283,8 @@ namespace HalfAware
                 if (!side[i].Advance()) side.RemoveAt(i);
             if (!main.Advance()) { Finished = true; At = Part.Done; }
             if (lookAt != null) focus.position = lookAt();
+            var stood = Twin();
+            glance.position = stood.position + stood.rotation * GlanceAt;
             Turn(dt);
             Speak(dt);
         }
@@ -383,16 +387,15 @@ namespace HalfAware
         {
             Lean(0f, 0f);
             Want(ReunionDirector.NoticeMood, 1f);
-            Run(Over(0.3f, k => gasp = 0.45f * k));
-            yield return Wait(0.9f);
-            Reach(twinRight, Grip(Twin, new Vector3(0.08f, 1.24f, 0.40f), new Vector3(-0.15f, 0.4f, 0.9f), new Vector3(0.85f, 0.3f, -0.2f), RightElbow, 0.3f, 0.2f, 1f), 0.8f);
-            yield return Wait(1.1f);
+            Run(Over(0.3f, k => gasp = k));
+            yield return Wait(0.8f);
+            Reach(twinRight, Grip(Twin, new Vector3(0.06f, 1.33f, 0.44f), new Vector3(-0.15f, 0.45f, 0.9f), new Vector3(0.85f, 0.3f, -0.2f), RightElbow, 0.3f, 0.2f, 1f), 0.8f);
+            yield return Wait(1.3f);
             Want(ReunionDirector.WellMood, 0.9f);
-            Run(Over(0.5f, k => gasp = 0.45f * (1f - k)));
+            Run(Over(0.5f, k => gasp = 1f - k));
             HandToChest(0.8f);
-            Watch(twinRight.guide.Hand);
-            Lean(0f, 7f);
-            yield return Wait(1.5f);
+            CastDown();
+            yield return Wait(1.4f);
             Watch(null);
             Lean(0f, 0f);
             yield return Wait(0.5f);
@@ -460,7 +463,7 @@ namespace HalfAware
             var to = from.x >= ChairAt.x ? asideEast : asideWest;
             to.y = from.y;
             Run(Over(1.5f, k => player.Slide(Vector3.Lerp(from, to, k))));
-            yield return Wait(0.8f);
+            yield return Wait(1.1f);
         }
 
         /// <summary>すれ違う二人の間に要る隔たり。m</summary>
@@ -1031,8 +1034,19 @@ namespace HalfAware
         /// <summary>右手を自分の胸に当てる</summary>
         void HandToChest(float seconds)
         {
-            Reach(twinRight, Grip(Twin, new Vector3(0.0f, 1.21f, 0.17f), new Vector3(-0.85f, 0.45f, 0.15f), new Vector3(0.1f, 0.15f, 1f), RightElbow, 0.35f, 0.25f, 1f), seconds);
+            Reach(twinRight, Grip(Twin, new Vector3(0.0f, 1.29f, 0.17f), new Vector3(-0.85f, 0.45f, 0.15f), new Vector3(0.1f, 0.15f, 1f), RightElbow, 0.35f, 0.25f, 1f), seconds);
         }
+
+        /// <summary>目を伏せる。戻すのは <see cref="Watch"/> に null。手元を見せると、頭まで落ちて顔が髪に隠れる</summary>
+        void CastDown()
+        {
+            Watch(glance);
+            Lean(0f, 5f);
+        }
+
+        /// <summary>伏せた目が向く所。片割れの足元から見た値</summary>
+        static readonly Vector3 GlanceAt = new Vector3(0.1f, 1.12f, 0.75f);
+        Transform glance;
 
         /// <summary>「どうだった？」。手を重ねて、顔を覗き込む</summary>
         IEnumerator Asks()
@@ -1052,8 +1066,7 @@ namespace HalfAware
             Want(ReunionDirector.WellMood, 0.6f);
             yield return Wait(1.0f);
             Want(ReunionDirector.WellMood, 0.95f);
-            Watch(twinRight.guide.Hand);
-            Lean(0f, 8f);
+            CastDown();
             Run(Bow(6f, 0.8f));
             yield return Wait(1.8f);
             Watch(null);
@@ -1178,15 +1191,17 @@ namespace HalfAware
             // 半歩寄って手を差し出す。重ねる所は、主人公が自分の手を上から見下ろせる近さ（遠いと、伸ばした袖が手を隠す）
             var palm = new Vector3(-0.14f, 0.93f, 0.43f);
             var give = new Vector3(0.45f, -0.35f, -0.85f);
+            var show = new Vector3(0.45f, -0.1f, -0.88f);
             Run(Steps(ChairFrame(new Vector3(-0.42f, 0f, 0.74f)), 0.9f));
-            Reach(twinRight, Palm(palm, give, 0.1f), 0.9f);
+            Reach(twinRight, Palm(palm, show, 0.1f), 0.9f);
             Run(Over(0.9f, k => bend = 10f * k));
-            Look(() => Vector3.Lerp(ChairFrame(palm), stage.Face(), 0.4f), 0.9f);
+            Look(() => Vector3.Lerp(ChairFrame(palm), stage.Face(), 0.5f), 0.9f);
             yield return Wait(1.0f);
             yield return Asked(Reunion.HandLabel);
             // 手が重なる所を見る
             Look(() => Vector3.Lerp(ChairFrame(palm), stage.Face(), 0.12f), 0.7f);
             Reach(heroineLeft, Clasp(palm, give), 0.8f);
+            Reach(twinRight, Palm(palm, give, 0.1f), 0.6f);
             yield return Wait(0.75f);
             Reach(twinRight, Held(palm, give), 0.3f);
             yield return Parting();
@@ -1302,10 +1317,10 @@ namespace HalfAware
         {
             var hold = Grip(() => PoseOf(cup), new Vector3(0.053f, 0.018f, 0.004f), new Vector3(-0.3f, 0.75f, 0.55f), new Vector3(1f, 0.25f, 0.2f),
                 new Vector3(0.35f, -0.5f, 0.05f), 0.7f, 0.2f);
-            // 親指は縁より下で、カップの手前の脇を横切らせる。曲げるだけだと縁を越えて茶に触れる
+            // 親指は、カップの丸みに沿って手前の脇を外から回す。まっすぐ手のひらの側へ倒すと、壁を抜けて茶の中へ出る
             hold.wrap = 1f;
-            hold.thumb = new Vector3(0.3f, 0.95f, 0.05f);
-            hold.tip = new Vector3(-0.15f, 0.98f, 0.1f);
+            hold.thumb = new Vector3(0.85f, 0.3f, 0.35f);
+            hold.tip = new Vector3(0.6f, 0.75f, 0.2f);
             return hold;
         }
 

@@ -89,6 +89,7 @@ namespace HalfAware.EditorTools
                 var since = 0f;
                 string line = null;
                 var paged = 0f;
+                var covered = false;
                 var part = FamilyDirector.Part.None;
                 var veil = family.Veil;
                 System.Action<string> take = what =>
@@ -120,8 +121,10 @@ namespace HalfAware.EditorTools
                     }
                     if (family.Reading)
                     {
-                        if (family.Line != line) { line = family.Line; paged = 0f; }
+                        if (family.Line != line) { line = family.Line; paged = 0f; covered = false; }
                         paged += Dt;
+                        // 重ねた絵が全部を覆った所も一枚撮る
+                        if (!covered && veil.AlphaOf(0) >= 1f) { covered = true; take("cover"); }
                         if (paged < PageSeconds) { Step(false); continue; }
                         // 読んでいる間に画が移る所は、移り終わるまで一定の秒ごとに撮る
                         for (var showing = 0f; veil.AlphaOf(0) > 0f || veil.AlphaOf(1) > 0f; )
