@@ -3,7 +3,7 @@
 - Signs.png    通りの店の看板の字。縦に 8 段
 - AdOn/AdOff/AdBlank.png  ナーヴ・ターミナルの街頭広告。点いた物、壊れた物、字の消えた物
 - BusFront.png バスの行き先
-- Swarm.png    ナノマシンの群れと煙の点描。2×2 の四通り。α で切り抜く
+- Swarm.png    ナノマシンの群れと煙の点描。2×2 で、上の二つが塊、下の二つが流れの筋。α で切り抜く
 - Glow.png     丸い灯り。黒地（加算で重ねる）
 
     python tools/make-prologue.py
@@ -82,24 +82,27 @@ def bus():
 
 
 def swarm():
-    """点の集まり。縁ほどまばらにして、板の四角い縁を見せない"""
+    """点の集まり。大きな塊を作ると木の葉に見えるので、細かい粒だけで描く。
+    塊は芯を隙間なく詰め（まばらだと重ねても空が透けて、点の散らばりに見える）、縁へ行くほど粒が離れて、板の四角い縁を見せない"""
     n = 128
     out = np.zeros((n * 2, n * 2, 4), np.uint8)
     yy, xx = np.mgrid[0:n, 0:n] / (n - 1) * 2 - 1
     for k in range(4):
-        r = np.hypot(xx, yy)
-        lobes = np.zeros((n, n))
-        for _ in range(9):
-            cx, cy = rng.normal(0, 0.33, 2)
-            s = rng.uniform(0.16, 0.34)
-            lobes += np.exp(-((xx - cx) ** 2 + (yy - cy) ** 2) / (2 * s * s))
-        dens = np.clip(lobes / lobes.max() * 1.5 - 0.1, 0, 1) * np.clip((1 - r) * 3, 0, 1)
-        # 4 画素の升ごとに抜く。粗い画面で点が読める大きさ
-        cell = 4
-        noise = rng.random((n // cell, n // cell)).repeat(cell, 0).repeat(cell, 1)
-        fine = rng.random((n // 2, n // 2)).repeat(2, 0).repeat(2, 1)
-        a = (dens > noise * 0.75 + fine * 0.25)
-        tone = (150 + 90 * np.clip(-yy * 0.5 + 0.3 + fine * 0.5, 0, 1)).astype(np.uint8)
+        if k < 2:
+            # 塊。縦横の比と傾きを変えた、なだらかな山
+            turn = rng.uniform(0, np.pi)
+            u, v = xx * np.cos(turn) + yy * np.sin(turn), yy * np.cos(turn) - xx * np.sin(turn)
+            r = np.hypot(u, v * rng.uniform(1.1, 1.5))
+            dens = np.clip(1.55 - r * 1.75, 0, 1) ** 1.2 * np.clip((1 - np.hypot(xx, yy)) * 4, 0, 1)
+        else:
+            # 流れの筋。横へ長く引いた粒の列。まとまると葉に見えるので、まばらなままにする
+            mid = 0.22 * np.sin(xx * rng.uniform(1.5, 3) + rng.uniform(0, 6))
+            dens = 0.42 * np.exp(-((yy - mid) / 0.24) ** 2) * np.clip((1 - np.abs(xx)) * 2.2, 0, 1)
+        # 粒は 2 画素と 4 画素。粗い画面でも一粒ずつ読める大きさ
+        small = rng.random((n // 2, n // 2)).repeat(2, 0).repeat(2, 1)
+        large = rng.random((n // 4, n // 4)).repeat(4, 0).repeat(4, 1)
+        a = (dens > small) | (dens * (0.45 if k < 2 else 0.2) > large)
+        tone = (150 + 90 * np.clip(-yy * 0.5 + 0.3 + small * 0.5, 0, 1)).astype(np.uint8)
         y, x = (k // 2) * n, (k % 2) * n
         out[y:y + n, x:x + n, :3] = tone[..., None]
         out[y:y + n, x:x + n, 3] = a * 255

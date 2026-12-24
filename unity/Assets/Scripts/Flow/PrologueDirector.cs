@@ -52,6 +52,9 @@ namespace HalfAware
         [Tooltip("飛ばす案内を出しておく秒")]
         [SerializeField] float skipShow = 4f;
 
+        /// <summary>場面の境を越えて鳴らす音の名</summary>
+        public const string LastBreath = "Night";
+
         static readonly int LostId = Shader.PropertyToID(LostColor.GlobalName);
 
         float clock;
@@ -59,6 +62,8 @@ namespace HalfAware
         bool swapped;
         bool paused;
         bool leaving;
+        /// <summary>先に読み始めた場面 1</summary>
+        AsyncOperation ahead;
         bool skippable;
         float pressing;
         string said;
@@ -122,6 +127,12 @@ namespace HalfAware
                 Leave();
                 return;
             }
+            // 人と名が消えるカットから場面 1 を読み始める。終わってから読むと、黒い画面が何秒も固まって見える
+            if (ahead == null && clock >= PrologueBeats.From(PrologueCut.Fading))
+            {
+                ahead = SceneManager.LoadSceneAsync(StageMap.SceneOf(StageMap.First));
+                if (ahead != null) ahead.allowSceneActivation = false;
+            }
             Apply(clock);
             Sound(clock);
         }
@@ -136,7 +147,22 @@ namespace HalfAware
                 hud.SetPrompt(null);
                 hud.SetFade(1f);
             }
-            SceneManager.LoadScene(StageMap.SceneOf(StageMap.First));
+            Carry();
+            if (ahead != null) ahead.allowSceneActivation = true;
+            else SceneManager.LoadScene(StageMap.SceneOf(StageMap.First));
+        }
+
+        /// <summary>最後の息だけは場面の境を越えて鳴らし、場面 1 の息へ重ねる。読み込みの間が無音の黒にならない</summary>
+        void Carry()
+        {
+            foreach (var c in cues)
+            {
+                if (c.voice == null || c.name != LastBreath) continue;
+                c.voice.volume = c.volume;
+                if (!c.voice.isPlaying) c.voice.Play();
+                c.voice.gameObject.AddComponent<CarriedVoice>().Go();
+                c.voice = null;
+            }
         }
 
         /// <summary>E か左クリックを押し続けたら飛ばす。押した時だけ案内を出す</summary>

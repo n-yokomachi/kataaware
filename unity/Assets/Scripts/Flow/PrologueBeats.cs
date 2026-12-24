@@ -47,7 +47,7 @@ namespace HalfAware
         /// <summary>一秒のこま数。人と粒はこの刻みで動く（<see cref="PersonMotion.Fps"/> と同じ）</summary>
         public const float Fps = PersonMotion.Fps;
 
-        static readonly float[] Lengths = { 4.5f, 2.5f, 3.5f, 1.5f, 1.5f, 3.5f, 4f, 3f, 3.5f, 4.5f, 3f, 5f, 3f, 4f };
+        static readonly float[] Lengths = { 5f, 2.5f, 3.5f, 2f, 1.5f, 3.5f, 3f, 3f, 3.5f, 3.5f, 3f, 6f, 3f, 4f };
 
         /// <summary>母が呼ぶ名の所。本人が思い出せないので空けてある</summary>
         public const string Blank = "　　　";

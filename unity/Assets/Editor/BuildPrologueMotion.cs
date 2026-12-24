@@ -24,7 +24,7 @@ namespace HalfAware.EditorTools
             var clips = new List<AnimationClip>(rig.clips);
             var strides = new List<float>(rig.strides);
             var sex = female ? "_woman" : "_man";
-            foreach (var name in new[] { Gaits[0], Gaits[1], Gaits[2], Gaits[3], Gaits[4], "nape" + sex, "back" + sex, "shoveRun" })
+            foreach (var name in new[] { Gaits[0], Gaits[1], Gaits[2], Gaits[3], Gaits[4], "nape" + sex, "back" + sex, "shoveRun", "trip", "lookrun", "crouchrun" })
             {
                 var row = table.Of(name);
                 if (row == null) throw new InvalidOperationException("モーションキャプチャーの動きが無い: " + name);
