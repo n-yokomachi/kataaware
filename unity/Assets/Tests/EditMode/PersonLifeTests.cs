@@ -180,6 +180,41 @@ namespace HalfAware.Tests
             }
         }
 
+        // 重心が片側へ移ると、その側の腰が上がり、肩の線は逆へ傾く。模型の腿は背骨の、鎖骨は首の子なので、戻す所を誤ると傾きが消える
+        [Test]
+        public void TheHipsAndTheShouldersTiltOppositeWays()
+        {
+            var go = new GameObject(Who);
+            var rig = Stander(go);
+            try
+            {
+                System.Func<HumanBodyBones, Vector3> at = b => rig.animator.GetBoneTransform(b).position;
+                Vector3 left = Vector3.positiveInfinity, right = Vector3.negativeInfinity;
+                rig.motion.Life = 1f;
+                rig.motion.Restart();
+                rig.motion.Late();
+                for (var i = 0; i < Long; i++)
+                {
+                    rig.motion.Step(PersonMotion.Tick);
+                    rig.motion.Late();
+                    // 腰の横の場所と、右の腰と右の肩が左より高い分
+                    var now = new Vector3(at(HumanBodyBones.Hips).x,
+                        at(HumanBodyBones.RightUpperLeg).y - at(HumanBodyBones.LeftUpperLeg).y,
+                        at(HumanBodyBones.RightUpperArm).y - at(HumanBodyBones.LeftUpperArm).y);
+                    if (now.x < left.x) left = now;
+                    if (now.x > right.x) right = now;
+                }
+                Assert.That(right.x - left.x, Is.GreaterThan(0.01f), "重心が移らない");
+                Assert.That(right.y - left.y, Is.GreaterThan(0.002f), "右へ移っても右の腰が上がらない");
+                Assert.That(right.z - left.z, Is.LessThan(-0.002f), "肩の線が逆へ傾かない");
+            }
+            finally
+            {
+                rig.Dispose();
+                Object.DestroyImmediate(go);
+            }
+        }
+
         // 同じこまなら、何度置き直しても同じ形。入り直しても同じ揺れになる
         [Test]
         public void TheSwayDoesNotPileUp()

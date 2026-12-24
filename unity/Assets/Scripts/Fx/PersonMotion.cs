@@ -149,8 +149,8 @@ namespace HalfAware
         public const float BreathIn = 0.4f;
         /// <summary>一息で胸が起きて戻る角。度</summary>
         public const float BreathChest = 1.1f;
-        /// <summary>息で胸が起きた分のうち、首で戻す割合。顔が息のたびにうなずかない</summary>
-        public const float BreathNeck = 0.6f;
+        /// <summary>息で胸が起きた分のうち、頭で戻す割合。顔が息のたびにうなずかない</summary>
+        public const float BreathHead = 0.6f;
         /// <summary>頭の小さな動き。左右と上下の度</summary>
         public const float HeadDriftYaw = 2.5f, HeadDriftPitch = 1.2f;
         /// <summary>体の連続した揺れ。横と前後の m</summary>
@@ -379,7 +379,7 @@ namespace HalfAware
         /// <summary>最後に立っていたこまで、体を揺らしてよい姿勢だったか</summary>
         bool swaying;
         /// <summary>揺らすボーン。Humanoid でない人は <see cref="lifeHips"/> が null のまま</summary>
-        Transform lifeHips, lifeSpine, lifeChest, lifeNeck, lifeHead;
+        Transform lifeHips, lifeChest, lifeHead;
         /// <summary>左右の腿・脛・足首。揃わなければ空で、体は揺らさない</summary>
         Transform[] lifeLegs = new Transform[0];
 
@@ -1554,17 +1554,14 @@ namespace HalfAware
             weightStart = 0;
             weightNext = Mathf.RoundToInt(Mathf.Lerp(ShiftFirstLeast, ShiftFirstMost, Roll(ref lifeState)) * Fps);
 
-            lifeHips = lifeSpine = lifeChest = lifeNeck = lifeHead = null;
+            lifeHips = lifeChest = lifeHead = null;
             lifeLegs = new Transform[0];
             if (animator == null || !animator.isHuman) return;
             lifeHead = animator.GetBoneTransform(HumanBodyBones.Head);
             if (lifeHead == null) return;
             lifeHips = animator.GetBoneTransform(HumanBodyBones.Hips);
-            lifeSpine = animator.GetBoneTransform(HumanBodyBones.Spine);
             lifeChest = animator.GetBoneTransform(HumanBodyBones.Chest);
-            if (lifeChest == null) lifeChest = lifeSpine;
-            lifeNeck = animator.GetBoneTransform(HumanBodyBones.Neck);
-            if (lifeNeck == null) lifeNeck = lifeHead;
+            if (lifeChest == null) lifeChest = animator.GetBoneTransform(HumanBodyBones.Spine);
             var legs = new[]
             {
                 animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg), animator.GetBoneTransform(HumanBodyBones.LeftLowerLeg),
@@ -1616,7 +1613,8 @@ namespace HalfAware
             // 曲げは正が前なので、吸うと胸が後ろへ起きる
             var breath = -BreathChest * (Breath(Mathf.Repeat(lifeClock * Tick / breathSpan + breathStart, 1f)) - 0.5f) * w;
             Tilt(lifeChest, breath, right);
-            Tilt(lifeNeck, -breath * BreathNeck, right);
+            // 模型の鎖骨は首の子なので、首で戻すと肩まで戻って息が消える。頭だけで戻す
+            Tilt(lifeHead, -breath * BreathHead, right);
             var yaw = HeadDriftYaw * (Wave(0) + Wave(1) * 0.5f) / 1.5f;
             var pitch = HeadDriftPitch * Wave(2);
             lifeHead.rotation = Quaternion.AngleAxis(yaw * w, up) * Quaternion.AngleAxis(pitch * w, right) * lifeHead.rotation;
@@ -1654,9 +1652,9 @@ namespace HalfAware
             // 右へ移ると右の腰が上がる。肩の線は逆へ傾け、頭は水平へ戻す
             var roll = ShiftRoll * lean / ShiftSideMost * w;
             Tilt(lifeHips, roll, forward);
-            Tilt(lifeSpine, -roll, forward);
-            Tilt(lifeChest, -roll * ShiftShoulder, forward);
-            Tilt(lifeNeck, roll * ShiftShoulder, forward);
+            // 模型の腿は Spine の子で、鎖骨は Neck の子。Spine で戻すと骨盤の傾きが、Neck で戻すと肩の傾きが消えるので、胸と頭で戻す
+            Tilt(lifeChest, -roll * (1f + ShiftShoulder), forward);
+            Tilt(lifeHead, roll * ShiftShoulder, forward);
 
             if (!Upright) return;
             // 伸びた脚では、腰が横へ行った分と上がった分だけ足首へ届かなくなる。届く所まで腰を下げる
