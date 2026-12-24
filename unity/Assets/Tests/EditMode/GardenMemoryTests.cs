@@ -426,6 +426,72 @@ namespace HalfAware.Tests
             }
         }
 
+        // 口元へ寄る画角は、狭まり 0 で元の画角、1 でいちばん狭い画角。狭まるほど小さく、範囲の外の値は端に留まる
+        [Test]
+        public void TheViewNarrowsTowardTheMouth()
+        {
+            Assert.AreEqual(70f, GardenMemoryDirector.View(70f, 26f, 0f), 1e-4f);
+            Assert.AreEqual(26f, GardenMemoryDirector.View(70f, 26f, 1f), 1e-4f);
+            Assert.AreEqual(48f, GardenMemoryDirector.View(70f, 26f, 0.5f), 1e-3f);
+            var last = 70f;
+            for (var i = 1; i <= 10; i++)
+            {
+                var view = GardenMemoryDirector.View(70f, 26f, i / 10f);
+                Assert.Less(view, last);
+                last = view;
+            }
+            Assert.AreEqual(70f, GardenMemoryDirector.View(70f, 26f, -1f), 1e-4f);
+            Assert.AreEqual(26f, GardenMemoryDirector.View(70f, 26f, 2f), 1e-4f);
+        }
+
+        // 主の目を回さない時（主が居ない時）は口元へ寄らず、口は遅れずに動き出す
+        [Test]
+        public void WithoutTheTurnTheCallIsNotDelayed()
+        {
+            var go = new GameObject("GardenMemoryDirector");
+            try
+            {
+                var d = go.AddComponent<GardenMemoryDirector>();
+                var hid = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+                var voiceAt = (float)typeof(GardenMemoryDirector).GetField("voiceAt", hid).GetValue(d);
+                d.Begin();
+                d.Step(voiceAt * 0.9f, false);
+                d.Step(voiceAt * 0.2f, false);
+                Assert.AreEqual(voiceAt, d.CallAt, 1e-5f);
+                Assert.AreEqual(0f, d.CloseUp, 1e-6f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        // 右上は場面 4 と同じ三行。女性の名は板を出すまで空で、出した後は文字化けの形。利用者の行は空の名だけで、結果は付かない
+        [Test]
+        public void TheRowsShowTheWomanOnlyAfterHerBoardAndNeverAVerdict()
+        {
+            foreach (var named in new[] { false, true })
+            {
+                var rows = GardenMemoryDirector.RowText(named).Split('\n');
+                Assert.AreEqual(3, rows.Length);
+                Assert.AreEqual(GardenMemory.Row, rows[0]);
+                Assert.AreEqual(named, rows[1].Contains(GardenMemory.Garbled));
+                Assert.AreEqual(DivePeople.UserLine(false), rows[2]);
+            }
+        }
+
+        // ピンは薄い杏色で、外との境と頭の穴は暗い色。形の外は透明
+        [Test]
+        public void ThePinIsPaleWithADarkRimAndHole()
+        {
+            Assert.AreEqual(0f, SightPins.Paint(0, 0).a, 1e-6f);
+            Assert.AreEqual(SightPins.Dark, SightPins.Paint(8, 25), "頭のいちばん上は縁");
+            Assert.AreEqual(SightPins.Dark, SightPins.Paint(8, 18), "頭の真ん中は穴");
+            Assert.AreEqual(SightPins.Ink, SightPins.Paint(8, 23), "穴と縁の間");
+            Assert.AreEqual(SightPins.Ink, SightPins.Paint(8, 8), "尖った所の内");
+            Assert.Greater(SightPins.Ink.grayscale - SightPins.Dark.grayscale, 0.5f);
+        }
+
         [Test]
         public void TheGardenComesRightAfterTheRest()
         {

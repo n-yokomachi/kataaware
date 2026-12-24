@@ -5,6 +5,8 @@ namespace HalfAware
 {
     /// <summary>
     /// 人の脇に浮く板。一行目にその人の行、二行目に `潜る　　　切断`。
+    /// 呼び手が小さい行（<see cref="Note"/>）を渡すと、その二つの間に出して板を縦に伸ばす（場面4の「未照合　N人」）。
+    /// 板と相手を細い線でつなぐ事もできる（<see cref="Tether"/>）。人を避けて置いた板が別の人の頭の横に出ても、誰の板かが分かる。
     ///
     /// **`E` は板に書かない。** 鍵の案内は画面の下の `E ○○` が持っている
     /// （場面 1・2・3・8 と同じ場所・同じ書式で <see cref="DiveDirector"/> が出す）。
@@ -66,7 +68,34 @@ namespace HalfAware
         // それより遠い人の板は、同じ向きのまま目の側へ引いて、この大きさで置く（Beside）
         [SerializeField] float most = 2.60f;
 
+        /// <summary>小さい行の字の箱の高さ。m。この分だけ板が縦に伸びて、一行目は上へ、二行目は下へ半分ずつ動く</summary>
+        const float NoteHigh = 0.10f;
+        /// <summary>小さい行の字の大きさの上限と下限。一行目（0.74）より小さくして、その人の行と見分ける</summary>
+        const float NoteMost = 0.52f, NoteLeast = 0.40f;
+        /// <summary>つなぐ線の太さ。画面の高さの割合。粗い画面（縦240）で1画素より少し太い</summary>
+        const float TetherThick = 0.0055f;
+        /// <summary>
+        /// 板と相手の体の空きが画面の高さのこの割合以上なら、線を出す。大きく写る相手のすぐ脇にある板には要らない。
+        /// 脇に置いた板の空き（<see cref="BodyGap"/>。横で約0.021、縦で0.012）より広く取る
+        /// </summary>
+        public const float TetherLeast = 0.05f;
+        /// <summary>つなぐ線の色。端末の緑を少し透かす</summary>
+        static readonly Color TetherInk = new Color(0.55f, 1f, 0.62f, 0.8f);
+
         Transform host;
+        /// <summary>小さい行。シーンに「Note」という子があればそれを使い、無ければ初めて要る時に二行目を写して作る</summary>
+        TMP_Text noteText;
+        string note = "";
+        /// <summary>組み立てた時の、地の板の丈と、一行目と二行目の高さ</summary>
+        float paneHigh = 0.30f, rowY, actionY;
+        Transform pane;
+        bool tether;
+        /// <summary>相手の体の画面の上の四角。人を避けて置いた時（<see cref="ScreenFit"/>）に測った物。<see cref="bodySeen"/> が立っている間だけ使える</summary>
+        Rect body;
+        bool bodySeen;
+        MeshFilter cord;
+        Mesh cordMesh;
+        readonly Vector3[] cordAt = new Vector3[4];
         /// <summary>相手の体の高さと半幅。Show のときに一度だけ測る</summary>
         float tall = 1.7f;
         float half = 0.25f;
@@ -97,11 +126,22 @@ namespace HalfAware
 
         void Awake()
         {
-            var pane = transform.Find("Pane");
-            if (pane != null) { wide = pane.localScale.x; high = pane.localScale.y; }
+            Learn();
             if (eye != null) mine = eye.GetComponentInParent<Collider>();
             Underlay();
             Paint();
+        }
+
+        /// <summary>組み立てた板の寸法を覚える。エディタで撮る時は Awake を通らないので、初めて出す時にも呼ぶ</summary>
+        void Learn()
+        {
+            if (pane != null) return;
+            pane = transform.Find("Pane");
+            if (pane == null) return;
+            wide = pane.localScale.x;
+            paneHigh = high = pane.localScale.y;
+            if (rowText != null) rowY = rowText.transform.localPosition.y;
+            if (actionText != null) actionY = actionText.transform.localPosition.y;
         }
 
         /// <summary>
@@ -114,7 +154,7 @@ namespace HalfAware
         /// </summary>
         void Underlay()
         {
-            var pane = transform.Find("Pane");
+            Learn();
             var r = pane != null ? pane.GetComponent<Renderer>() : null;
             if (r != null && r.sortingOrder != PaneOrder) r.sortingOrder = PaneOrder;
         }
@@ -127,9 +167,10 @@ namespace HalfAware
         /// 板は「この人へ潜るか」を訊くものだから。飛び先が無いときだけ、
         /// いま借りている体の行で代える
         /// </summary>
-        public void Show(Transform beside, string row, string targetRow)
+        public void Show(Transform beside, string row, string targetRow, string note = null)
         {
             host = beside;
+            this.note = note ?? "";
             pinned = false;
             if (IsLocked) Backing(avoid != null ? DenseBacking : -1f);
             locked = null;
@@ -139,6 +180,8 @@ namespace HalfAware
             Measure(beside);
             line = Brief(string.IsNullOrEmpty(targetRow) ? row : targetRow);
             if (!gameObject.activeSelf) gameObject.SetActive(true);
+            // 置き場を決める前に行を積む。小さい行の有る無しで板の丈が変わる
+            Stack();
             Place();
             Paint();
         }
@@ -149,7 +192,33 @@ namespace HalfAware
             pinned = false;
             index = 0;
             locked = null;
+            // 小さい行で伸ばした丈を組み立てた形へ戻す。伸びたままシーンに残ると、次に寸法を覚える時（Learn）に伸びた丈を元の丈と取り違える
+            note = "";
+            Stack();
+            Unjoin();
             if (gameObject.activeSelf) gameObject.SetActive(false);
+        }
+
+        /// <summary>
+        /// 一行目と二行目の間の小さい行を text にする。空なら行ごと消して板を元の丈へ戻す。
+        /// <see cref="Show"/> にも渡せる。出ている間に数が変わった時はこちらで書き替える
+        /// </summary>
+        public void Note(string text)
+        {
+            text = text ?? "";
+            if (note == text) return;
+            note = text;
+            Stack();
+            Paint();
+        }
+
+        /// <summary>
+        /// 板と相手を細い線でつなぐ。板の縁のうち相手にいちばん近い所から、相手の肩の高さの体の真ん中へ引く。
+        /// 板が大きく写る相手の体のすぐ脇にある時は出さない（<see cref="Tethered"/>）。場面4は人を避けて板を置くので、奥の人の板が手前の人の頭の横に出る事がある
+        /// </summary>
+        public void Tether()
+        {
+            tether = true;
         }
 
         /// <summary>二行目の `切断` の大きさ。0.4 で灰色、1 で緑</summary>
@@ -180,6 +249,7 @@ namespace HalfAware
             index = 0;
             // 庭の木と塀に重なっても字が読めるよう、地を濃くする
             Backing(DenseBacking);
+            Stack();
             Paint();
         }
 
@@ -225,12 +295,138 @@ namespace HalfAware
         void LateUpdate()
         {
             Place();
+            Join();
         }
 
         /// <summary>いま置き直す。再生せずに撮るときに呼ぶ（LateUpdate が回らないので）</summary>
         public void PlaceNow()
         {
             Place();
+            Join();
+        }
+
+        /// <summary>
+        /// 画面の上の四角 board の縁か内で、点 to にいちばん近い所。画面の割合。to が四角の内ならその点
+        /// </summary>
+        public static Vector2 Nearest(Rect board, Vector2 to)
+        {
+            return new Vector2(Mathf.Clamp(to.x, board.xMin, board.xMax), Mathf.Clamp(to.y, board.yMin, board.yMax));
+        }
+
+        /// <summary>
+        /// 画面の上の二つの四角の間の空き。画面の高さを1とした長さ。重なっているか接していれば0
+        /// </summary>
+        public static float Apart(Rect a, Rect b, float aspect)
+        {
+            var x = Mathf.Max(0f, Mathf.Max(a.xMin - b.xMax, b.xMin - a.xMax)) * aspect;
+            var y = Mathf.Max(0f, Mathf.Max(a.yMin - b.yMax, b.yMin - a.yMax));
+            return Mathf.Sqrt(x * x + y * y);
+        }
+
+        /// <summary>
+        /// 人を避けて置いた板と相手を線でつなぐか。板と体の空きが <see cref="TetherLeast"/> 以上の時と、相手の体が板より低く写っている時につなぐ。
+        /// 遠くて小さく写る相手は、板がすぐ脇にあっても体に掛かっていても、手前に大きく写る人の板に見える
+        /// </summary>
+        public static bool Tethered(Rect board, Rect body, float aspect)
+        {
+            return Apart(board, body, aspect) >= TetherLeast || body.height < board.height;
+        }
+
+        /// <summary>
+        /// 板と相手をつなぐ線を置き直す。線は画面の上で同じ太さに見えるよう、板の側と相手の側で深さに合わせた幅にする。
+        /// 相手が目の後ろにいる時は出さない。人を避けて置いた板は <see cref="Tethered"/> で決める。
+        /// 体の四角を測っていない板（人を避けない板）は、線の長さが <see cref="TetherLeast"/> 以上の時に出す
+        /// </summary>
+        void Join()
+        {
+            Rect board;
+            if (!tether || host == null || eye == null || !Board(out board)) { Unjoin(); return; }
+            var cam = lens.transform;
+            var to = host.position + Vector3.up * (tall * shoulder);
+            var at = lens.WorldToViewportPoint(to);
+            var from = Nearest(board, at);
+            // 画面の高さを1とした長さで測る
+            var run = new Vector2((at.x - from.x) * lens.aspect, at.y - from.y);
+            var shown = bodySeen ? Tethered(board, body, lens.aspect) : run.magnitude >= TetherLeast;
+            if (at.z <= lens.nearClipPlane || !shown || run.sqrMagnitude < 1e-8f) { Unjoin(); return; }
+            if (cord == null) Cord();
+            if (cord == null) return;
+            if (!cord.gameObject.activeSelf) cord.gameObject.SetActive(true);
+            var depth = Vector3.Dot(transform.position - cam.position, cam.forward);
+            var start = lens.ViewportToWorldPoint(new Vector3(from.x, from.y, depth));
+            var across = (cam.right * -run.y + cam.up * run.x).normalized;
+            var tan = Mathf.Tan(lens.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            var nearWide = across * (TetherThick * depth * tan);
+            var farWide = across * (TetherThick * at.z * tan);
+            var into = cord.transform;
+            cordAt[0] = into.InverseTransformPoint(start - nearWide);
+            cordAt[1] = into.InverseTransformPoint(start + nearWide);
+            cordAt[2] = into.InverseTransformPoint(to + farWide);
+            cordAt[3] = into.InverseTransformPoint(to - farWide);
+            cordMesh.vertices = cordAt;
+            cordMesh.RecalculateBounds();
+        }
+
+        /// <summary>つなぐ線を消す</summary>
+        void Unjoin()
+        {
+            if (cord != null && cord.gameObject.activeSelf) cord.gameObject.SetActive(false);
+        }
+
+        /// <summary>
+        /// 置いた板の画面の上の四角。画面の割合。板の角が一つでも目の後ろにあるか、カメラが無ければ false
+        /// </summary>
+        bool Board(out Rect board)
+        {
+            board = new Rect();
+            if (lens == null && eye != null) lens = eye.GetComponent<Camera>();
+            if (lens == null) return false;
+            var span = transform.localScale.x;
+            var half = new Vector2(wide * span * 0.5f, high * span * 0.5f);
+            var min = new Vector2(float.MaxValue, float.MaxValue);
+            var max = new Vector2(float.MinValue, float.MinValue);
+            for (var i = 0; i < 4; i++)
+            {
+                var corner = transform.position + transform.right * (i % 2 == 0 ? -half.x : half.x) + transform.up * (i < 2 ? -half.y : half.y);
+                var v = lens.WorldToViewportPoint(corner);
+                if (v.z <= 0f) return false;
+                min = Vector2.Min(min, v);
+                max = Vector2.Max(max, v);
+            }
+            board = Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+            return true;
+        }
+
+        /// <summary>
+        /// つなぐ線の面を作る。地の板と同じマテリアルを色だけ替えて使い、同じ層で字より先に描く。
+        /// 面は両側から見えるよう表と裏の両方を張る。シーンのファイルには残さない
+        /// </summary>
+        void Cord()
+        {
+            var r = pane != null ? pane.GetComponent<Renderer>() : null;
+            if (r == null || r.sharedMaterial == null) return;
+            var go = new GameObject("Tether") { hideFlags = HideFlags.DontSave, layer = gameObject.layer };
+            go.transform.SetParent(transform, false);
+            cord = go.AddComponent<MeshFilter>();
+            cordMesh = new Mesh { name = "Tether", hideFlags = HideFlags.DontSave };
+            cordMesh.MarkDynamic();
+            cordMesh.vertices = cordAt;
+            cordMesh.triangles = new[] { 0, 1, 2, 0, 2, 3, 2, 1, 0, 3, 2, 0 };
+            cord.sharedMesh = cordMesh;
+            var draw = go.AddComponent<MeshRenderer>();
+            draw.sharedMaterial = r.sharedMaterial;
+            draw.sortingOrder = PaneOrder;
+            draw.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            draw.receiveShadows = false;
+            var ink = new MaterialPropertyBlock();
+            ink.SetColor("_BaseColor", TetherInk);
+            draw.SetPropertyBlock(ink);
+        }
+
+        void OnDestroy()
+        {
+            if (cordMesh == null) return;
+            if (Application.isPlaying) Destroy(cordMesh); else DestroyImmediate(cordMesh);
         }
 
         /// <summary>
@@ -259,6 +455,7 @@ namespace HalfAware
         /// </summary>
         void Place()
         {
+            bodySeen = false;
             if (host == null || eye == null) return;
             if (pinned) { Put(pinAt, pinSpan); return; }
             var at = host.position + Vector3.up * (tall * shoulder);
@@ -426,21 +623,9 @@ namespace HalfAware
         /// <summary>置いた板が案内の帯に掛かっていれば、目から見た上へ持ち上げる</summary>
         void AvoidPrompt()
         {
-            if (lens == null && eye != null) lens = eye.GetComponent<Camera>();
-            if (lens == null) return;
-            var span = transform.localScale.x;
-            var half = new Vector2(wide * span * 0.5f, high * span * 0.5f);
-            var min = new Vector2(float.MaxValue, float.MaxValue);
-            var max = new Vector2(float.MinValue, float.MinValue);
-            for (var i = 0; i < 4; i++)
-            {
-                var corner = transform.position + transform.right * (i % 2 == 0 ? -half.x : half.x) + transform.up * (i < 2 ? -half.y : half.y);
-                var v = lens.WorldToViewportPoint(corner);
-                if (v.z <= 0f) return;
-                min = Vector2.Min(min, v);
-                max = Vector2.Max(max, v);
-            }
-            var lift = Lift(Rect.MinMaxRect(min.x, min.y, max.x, max.y), PromptBand, PromptMargin);
+            Rect board;
+            if (!Board(out board)) return;
+            var lift = Lift(board, PromptBand, PromptMargin);
             if (lift <= 0f) return;
             // 画面の高さの割合を、板の所の深さでの長さへ
             var depth = Vector3.Dot(transform.position - lens.transform.position, lens.transform.forward);
@@ -482,21 +667,9 @@ namespace HalfAware
         /// <summary>置いた板が画面の外へはみ出していれば、目から見た横と縦へ寄せて内へ収める</summary>
         void KeepInView()
         {
-            if (lens == null && eye != null) lens = eye.GetComponent<Camera>();
-            if (lens == null) return;
-            var span = transform.localScale.x;
-            var half = new Vector2(wide * span * 0.5f, high * span * 0.5f);
-            var min = new Vector2(float.MaxValue, float.MaxValue);
-            var max = new Vector2(float.MinValue, float.MinValue);
-            for (var i = 0; i < 4; i++)
-            {
-                var corner = transform.position + transform.right * (i % 2 == 0 ? -half.x : half.x) + transform.up * (i < 2 ? -half.y : half.y);
-                var v = lens.WorldToViewportPoint(corner);
-                if (v.z <= 0f) return;
-                min = Vector2.Min(min, v);
-                max = Vector2.Max(max, v);
-            }
-            var shift = Inside(Rect.MinMaxRect(min.x, min.y, max.x, max.y), EdgeMargin);
+            Rect board;
+            if (!Board(out board)) return;
+            var shift = Inside(board, EdgeMargin);
             if (shift == Vector2.zero) return;
             var depth = Vector3.Dot(transform.position - lens.transform.position, lens.transform.forward);
             var tall = 2f * depth * Mathf.Tan(lens.fieldOfView * 0.5f * Mathf.Deg2Rad);
@@ -535,7 +708,7 @@ namespace HalfAware
         /// <summary>板の地の不透明度を alpha にする。負ならマテリアルのまま</summary>
         void Backing(float alpha)
         {
-            var pane = transform.Find("Pane");
+            Learn();
             var r = pane != null ? pane.GetComponent<Renderer>() : null;
             if (r == null || r.sharedMaterial == null) return;
             if (alpha < 0f) { r.SetPropertyBlock(null); return; }
@@ -671,9 +844,9 @@ namespace HalfAware
         {
             if (lens == null && eye != null) lens = eye.GetComponent<Camera>();
             if (lens == null || host == null) return false;
-            Rect body;
             float hostNear;
             if (!ScreenRect(host, out body, out hostNear)) return false;
+            bodySeen = true;
             var others = new System.Collections.Generic.List<Rect>();
             var nears = new System.Collections.Generic.List<float>();
             foreach (var who in avoid)
@@ -730,7 +903,9 @@ namespace HalfAware
             }
             transform.position = lens.ViewportToWorldPoint(new Vector3(c.x, c.y, depth));
             transform.localScale = Vector3.one * span;
-            transform.rotation = Facing(transform.position);
+            // 画面と平行に置く。目の方へ向ける（Facing）と、画面の端の板は端の側へ伸びて選んだ四角からはみ出し、
+            // 見下ろしている時は傾いて写る
+            transform.rotation = cam.rotation;
             return true;
         }
 
@@ -803,7 +978,57 @@ namespace HalfAware
             {
                 if (rowText != null) rowText.ForceMeshUpdate(true, true);
                 if (actionText != null) actionText.ForceMeshUpdate(true, true);
+                if (noteText != null && noteText.gameObject.activeSelf) noteText.ForceMeshUpdate(true, true);
             }
+        }
+
+        /// <summary>
+        /// 行を積み直す。小さい行があれば板を <see cref="NoteHigh"/> だけ縦に伸ばし、一行目を上へ、二行目を下へ半分ずつ動かして、間に小さい行を置く。
+        /// 無ければ組み立てた形へ戻す。板の真ん中は動かさないので、置き場を決める計算は丈（high）だけを見ればよい
+        /// </summary>
+        void Stack()
+        {
+            Learn();
+            if (pane == null) return;
+            var on = !string.IsNullOrEmpty(note) && !IsLocked;
+            if (on && noteText == null) noteText = Small();
+            // 小さい行を一度も出していない板は組み立てた形のまま
+            if (noteText == null) return;
+            var grow = on ? NoteHigh : 0f;
+            high = paneHigh + grow;
+            pane.localScale = new Vector3(wide, high, 1f);
+            Level(rowText, rowY + grow * 0.5f);
+            Level(actionText, actionY - grow * 0.5f);
+            noteText.gameObject.SetActive(grow > 0f);
+            if (grow <= 0f) return;
+            Level(noteText, (rowY + actionY) * 0.5f);
+            noteText.text = note;
+        }
+
+        static void Level(TMP_Text text, float y)
+        {
+            if (text == null) return;
+            var at = text.transform.localPosition;
+            if (!Mathf.Approximately(at.y, y)) text.transform.localPosition = new Vector3(at.x, y, at.z);
+        }
+
+        /// <summary>小さい行の字。シーンに「Note」という子があればそれ。無ければ二行目を写して作る。シーンのファイルには残さない</summary>
+        TMP_Text Small()
+        {
+            var had = transform.Find("Note");
+            var text = had != null ? had.GetComponent<TMP_Text>() : null;
+            if (text == null && actionText != null)
+            {
+                text = Instantiate(actionText, transform);
+                text.name = "Note";
+                text.gameObject.hideFlags = HideFlags.DontSave;
+                text.color = rowText != null ? rowText.color : actionText.color;
+                text.fontSizeMax = NoteMost;
+                text.fontSizeMin = NoteLeast;
+                var box = text.rectTransform.sizeDelta;
+                text.rectTransform.sizeDelta = new Vector2(box.x, NoteHigh);
+            }
+            return text;
         }
 
         string Compose()

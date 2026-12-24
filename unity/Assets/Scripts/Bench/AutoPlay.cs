@@ -206,7 +206,8 @@ namespace HalfAware
         /// <summary>字幕の体裁の印。読む速さとログには本文だけを使う</summary>
         static readonly System.Text.RegularExpressions.Regex Tags = new System.Text.RegularExpressions.Regex("<[^>]*>");
 
-        static bool GardenOn { get { return garden != null && garden.Running; } }
+        /// <summary>場面 6 の庭の中か。場面 10 でもう一度見る所は、場面 10 の進行が字幕を送らせるので含めない</summary>
+        static bool GardenOn { get { return garden != null && garden.Running && garden.Current != GardenMemoryDirector.Beat.Recall; } }
 
         /// <summary>一覧の枠に出ている字。場面 9 の看板のように SceneFlow を通らない一覧で使う</summary>
         static string Listed()
@@ -696,12 +697,16 @@ namespace HalfAware
         static void Meet(Transform who, Vector3 goal, float near, string word, double since)
         {
             var ready = dive.Shown == who && lastPrompt.Contains(word);
-            // 相手が歩いている間は待って見る。近すぎたら下がる
+            // 相手が歩いている間は待って見る。近すぎたら下がる。
+            // 手をつないで並んで歩く相手は、行き先が別にある間は待たずに一緒に進む。着いた後も脇に付いて来るので、離れようとしない
+            var apart = Flat(who.position - player.transform.position).magnitude;
+            var motion = who.GetComponent<PersonMotion>();
+            var along = (motion != null && motion.Led) || (goal != who.position && apart < 1.2f);
             var body = who.GetComponent<Mover>();
             var from = Flat(who.position - lastWho).magnitude;
             lastWho = who.position;
-            if (body != null && from > 0.001f && from < 1f) { LookAt(Chest(who)); stuckAt = Now; return; }
-            if (!ready && Flat(who.position - player.transform.position).magnitude < 0.75f) { LookAt(Chest(who)); Press(Key.S, 0.05); return; }
+            if (!along && body != null && from > 0.001f && from < 1f) { LookAt(Chest(who)); stuckAt = Now; return; }
+            if (!along && !ready && apart < 0.75f) { LookAt(Chest(who)); Press(Key.S, 0.05); return; }
             seek = goal == who.position ? who : null;
             var there = ready || WalkTo(goal, near);
             seek = null;

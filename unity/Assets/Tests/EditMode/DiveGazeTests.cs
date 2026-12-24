@@ -23,5 +23,39 @@ namespace HalfAware.Tests
             var above = new Vector3(0f, 1f, 0.2f);
             Assert.AreEqual(above, DiveDirector.Within(above, 40f));
         }
+
+        [Test]
+        public void AFlockAtTheFeetIsLookedAtNoSteeperThanTheLimit()
+        {
+            // 目の高さ 1.32 m。足元の群れの真ん中は目の 0.4 m 先の地面で、そのまま見ると 73 度の見下ろしになる
+            var eye = new Vector3(2f, 1.32f, -3f);
+            var point = new Vector3(2f, 0f, -2.6f);
+            var at = DiveDirector.Shallow(eye, point, Vector3.forward, 50f);
+            Assert.AreEqual(0f, at.y, 1e-4f, "高さは変えない");
+            Assert.AreEqual(2f, at.x, 1e-4f, "目から見た向きは変えない");
+            var toward = at - eye;
+            var down = Mathf.Atan2(-toward.y, new Vector2(toward.x, toward.z).magnitude) * Mathf.Rad2Deg;
+            Assert.AreEqual(50f, down, 0.01f);
+        }
+
+        [Test]
+        public void AFlockStraightBelowIsLookedAtAhead()
+        {
+            var eye = new Vector3(0f, 1.32f, 0f);
+            var at = DiveDirector.Shallow(eye, Vector3.zero, new Vector3(1f, -0.5f, 0f), 50f);
+            Assert.Greater(at.x, 1f, "見ている向きの先へ動く");
+            Assert.AreEqual(0f, at.z, 1e-4f);
+            Assert.AreEqual(0f, at.y, 1e-4f);
+        }
+
+        [Test]
+        public void AFlockInTheSkyOrFarOnTheGroundIsLeftAlone()
+        {
+            var eye = new Vector3(0f, 1.32f, 0f);
+            var sky = new Vector3(1f, 6f, 2f);
+            Assert.AreEqual(sky, DiveDirector.Shallow(eye, sky, Vector3.forward, 50f));
+            var far = new Vector3(0f, 0f, 4f);
+            Assert.AreEqual(far, DiveDirector.Shallow(eye, far, Vector3.forward, 50f));
+        }
     }
 }

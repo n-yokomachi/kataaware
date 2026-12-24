@@ -4,7 +4,9 @@ using UnityEngine.UI;
 namespace HalfAware
 {
     /// <summary>
-    /// 場面 6 の見る所（<see cref="GardenSight"/>）に立てるピン。ほかの場面の調べる物のピン（<see cref="PinMarkers"/>）と同じ形と色にする。
+    /// 場面 6 の見る所（<see cref="GardenSight"/>）に立てるピン。ほかの場面の調べる物のピン（<see cref="PinMarkers"/>）と同じ形にする。
+    /// 色は夕方の庭の光に合わせた薄い杏色。ほかの場面の赤は、夕焼けと花の庭ではピンだけが浮いて見える。
+    /// 明るい空の前でも形が読めるよう、暗い縁を付ける。
     ///
     /// 見る所は点ではなく目からの向きなので、3D の物ではなく HUD に描く。画面の外にある所は、その向きの画面の端に、先を外へ向けて出す。
     /// 座ったまま首だけで見回せることと、読める所が残っていることが、これで分かる。
@@ -19,8 +21,10 @@ namespace HalfAware
         /// <summary>画面の端に出す時の、真ん中から端までに対する割合。字幕の無い間だけ出すので下は空いている</summary>
         public static readonly Vector2 Edge = new Vector2(0.93f, 0.88f);
 
-        static readonly Color Red = new Color(0.94f, 0.15f, 0.145f);
-        static readonly Color Hole = new Color(0.06f, 0.05f, 0.05f);
+        /// <summary>ピンの色。夕方の光に合わせた薄い杏色</summary>
+        public static readonly Color Ink = new Color(0.99f, 0.86f, 0.68f, 0.94f);
+        /// <summary>縁と頭の穴の色。暗い茶</summary>
+        public static readonly Color Dark = new Color(0.36f, 0.21f, 0.13f, 0.94f);
         const int Wide = 16, High = 26;
         static Texture2D shape;
 
@@ -111,7 +115,7 @@ namespace HalfAware
             }
         }
 
-        /// <summary>丸い頭に穴が開き、下が尖った形</summary>
+        /// <summary>丸い頭に穴が開き、下が尖った形。外との境の1画素は縁の色にする</summary>
         static Texture2D Shape()
         {
             if (shape != null) return shape;
@@ -119,19 +123,31 @@ namespace HalfAware
             {
                 name = "SightPin", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Point, hideFlags = HideFlags.HideAndDontSave
             };
-            var mid = new Vector2(Wide * 0.5f, High - Wide * 0.5f);
             for (var y = 0; y < High; y++)
                 for (var x = 0; x < Wide; x++)
-                {
-                    var p = new Vector2(x + 0.5f, y + 0.5f);
-                    var far = (p - mid).magnitude;
-                    var spike = p.y < mid.y && Mathf.Abs(p.x - mid.x) <= 5.5f * Mathf.Pow(p.y / mid.y, 0.8f);
-                    var c = far <= 3f ? Hole : Red;
-                    c.a = far <= Wide * 0.5f || spike ? 1f : 0f;
-                    shape.SetPixel(x, y, c);
-                }
+                    shape.SetPixel(x, y, Paint(x, y));
             shape.Apply(false, true);
             return shape;
+        }
+
+        static readonly Vector2 Mid = new Vector2(Wide * 0.5f, High - Wide * 0.5f);
+
+        /// <summary>形の画素 (x, y) がピンの内か。形の外の画素も聞ける</summary>
+        static bool Inside(int x, int y)
+        {
+            if (x < 0 || y < 0 || x >= Wide || y >= High) return false;
+            var p = new Vector2(x + 0.5f, y + 0.5f);
+            if ((p - Mid).magnitude <= Wide * 0.5f) return true;
+            return p.y < Mid.y && Mathf.Abs(p.x - Mid.x) <= 5.5f * Mathf.Pow(p.y / Mid.y, 0.8f);
+        }
+
+        /// <summary>形の画素 (x, y) の色。ピンの外は透明、外と隣り合う画素と頭の穴は <see cref="Dark"/>、ほかは <see cref="Ink"/></summary>
+        public static Color Paint(int x, int y)
+        {
+            if (!Inside(x, y)) return Color.clear;
+            var rim = !Inside(x - 1, y) || !Inside(x + 1, y) || !Inside(x, y - 1) || !Inside(x, y + 1);
+            var hole = (new Vector2(x + 0.5f, y + 0.5f) - Mid).magnitude <= 3f;
+            return rim || hole ? Dark : Ink;
         }
     }
 }

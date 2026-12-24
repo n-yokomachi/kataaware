@@ -169,6 +169,76 @@ namespace HalfAware.Tests
             Assert.That(at.yMin, Is.GreaterThanOrEqualTo(body.yMax));
         }
 
+        // 板と相手をつなぐ線は、板の縁のうち相手にいちばん近い所から出る。相手が板の横なら横の縁、斜めなら角、板に重なっていればその点
+        [Test]
+        public void TheLineLeavesTheBoardAtTheEdgeNearestTheHost()
+        {
+            var board = Rect.MinMaxRect(0.50f, 0.40f, 0.80f, 0.52f);
+            Assert.That(HoloPanel.Nearest(board, new Vector2(0.30f, 0.45f)), Is.EqualTo(new Vector2(0.50f, 0.45f)));
+            Assert.That(HoloPanel.Nearest(board, new Vector2(0.90f, 0.70f)), Is.EqualTo(new Vector2(0.80f, 0.52f)));
+            Assert.That(HoloPanel.Nearest(board, new Vector2(0.60f, 0.10f)), Is.EqualTo(new Vector2(0.60f, 0.40f)));
+            Assert.That(HoloPanel.Nearest(board, new Vector2(0.60f, 0.45f)), Is.EqualTo(new Vector2(0.60f, 0.45f)));
+        }
+
+        // 線を出すかは、板と相手の体の四角の空きで決める。肩の脇に置いた板（横の空きは画面の幅の0.012）では出さず、
+        // ほかの人を避けて離れた板では出す。体に掛かった板の空きは0
+        [Test]
+        public void TheLineShowsOnlyWhenTheBoardSitsAwayFromTheBody()
+        {
+            const float aspect = 16f / 9f;
+            var body = Rect.MinMaxRect(0.40f, 0.20f, 0.50f, 0.70f);
+            var beside = Rect.MinMaxRect(0.50f + HoloPanel.BodyGap, 0.50f, 0.74f, 0.62f);
+            Assert.That(HoloPanel.Apart(beside, body, aspect), Is.EqualTo(HoloPanel.BodyGap * aspect).Within(1e-5f));
+            Assert.Less(HoloPanel.Apart(beside, body, aspect), HoloPanel.TetherLeast);
+            var above = Rect.MinMaxRect(0.36f, 0.70f + HoloPanel.BodyGap, 0.60f, 0.84f);
+            Assert.Less(HoloPanel.Apart(above, body, aspect), HoloPanel.TetherLeast, "頭の上へ置いた板にも出さない");
+            var away = Rect.MinMaxRect(0.60f, 0.76f, 0.84f, 0.88f);
+            Assert.That(HoloPanel.Apart(away, body, aspect), Is.EqualTo(Mathf.Sqrt(0.1f * aspect * 0.1f * aspect + 0.06f * 0.06f)).Within(1e-5f));
+            Assert.Greater(HoloPanel.Apart(away, body, aspect), HoloPanel.TetherLeast);
+            var over = Rect.MinMaxRect(0.45f, 0.60f, 0.69f, 0.72f);
+            Assert.AreEqual(0f, HoloPanel.Apart(over, body, aspect), 1e-6f);
+            Assert.That(HoloPanel.Apart(body, away, aspect), Is.EqualTo(HoloPanel.Apart(away, body, aspect)).Within(1e-6f), "どちらから測っても同じ");
+            Assert.IsFalse(HoloPanel.Tethered(beside, body, aspect));
+            Assert.IsFalse(HoloPanel.Tethered(above, body, aspect));
+            Assert.IsTrue(HoloPanel.Tethered(away, body, aspect));
+            Assert.IsFalse(HoloPanel.Tethered(over, body, aspect));
+        }
+
+        // 遠くて板より低く写る相手は、板がすぐ脇にあっても線でつなぐ。手前に大きく写る人の板に見えるから。
+        // 板より高く写る相手は、すぐ脇の板をつながない
+        [Test]
+        public void TheLineAlsoShowsForAPartnerWhoLooksSmallerThanTheBoard()
+        {
+            const float aspect = 16f / 9f;
+            var board = Rect.MinMaxRect(0.20f, 0.44f, 0.44f, 0.63f);
+            var far = Rect.MinMaxRect(0.44f + HoloPanel.BodyGap, 0.42f, 0.48f, 0.56f);
+            Assert.Less(HoloPanel.Apart(board, far, aspect), HoloPanel.TetherLeast);
+            Assert.IsTrue(HoloPanel.Tethered(board, far, aspect));
+            var taller = Rect.MinMaxRect(0.44f + HoloPanel.BodyGap, 0.40f, 0.50f, 0.62f);
+            Assert.IsFalse(HoloPanel.Tethered(board, taller, aspect));
+            var tall = Rect.MinMaxRect(0.44f + HoloPanel.BodyGap, 0.10f, 0.56f, 0.80f);
+            Assert.IsFalse(HoloPanel.Tethered(board, tall, aspect));
+        }
+
+        // 会話の間は目の疲れを上限までに抑える。会話の外では渡り歩いた分がそのまま出る。上限より軽い疲れは会話の間も変えない
+        [Test]
+        public void TalkingHoldsTheEyeStrainUnderACeiling()
+        {
+            Assert.That(DiveDirector.Strained(1f, 0f, 0.6f), Is.EqualTo(1f).Within(1e-4f));
+            Assert.That(DiveDirector.Strained(1f, 1f, 0.6f), Is.EqualTo(0.6f).Within(1e-4f));
+            Assert.That(DiveDirector.Strained(1f, 0.5f, 0.6f), Is.EqualTo(0.8f).Within(1e-4f));
+            Assert.That(DiveDirector.Strained(0.25f, 1f, 0.6f), Is.EqualTo(0.25f).Within(1e-4f));
+        }
+
+        // 眩暈を薄める円は、相手が遠いほど画面の上で小さい。縦の画角 70 度で 2 m 先の 0.46 m は画面の高さの 0.164
+        [Test]
+        public void TheClearCircleShrinksWithDistance()
+        {
+            Assert.That(DazeVolume.Apparent(0.46f, 2f, 70f), Is.EqualTo(0.1642f).Within(1e-3f));
+            Assert.That(DazeVolume.Apparent(0.46f, 4f, 70f), Is.EqualTo(0.0821f).Within(1e-3f));
+            Assert.That(DazeVolume.Apparent(0.46f, 0f, 70f), Is.GreaterThan(1f), "目のすぐ前でも割り算で止まらない");
+        }
+
         // 年寄りの耳（詰まりが正）には詰まった環境音、ほかの耳には元の音。表に無い場所は null
         [Test]
         public void AgedEarsHearTheDullLoop()

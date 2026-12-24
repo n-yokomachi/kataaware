@@ -22,6 +22,18 @@ namespace HalfAware
         /// <summary>結果が出た時に環境音を引く先の割合、引く秒、戻す秒</summary>
         public const float HushTo = 0.35f, HushIn = 0.3f, HushOut = 2.2f;
 
+        /// <summary>照合を1つ終えるごとに次の照合が速くなる分と、速さの上限。初めの速さに対する倍率</summary>
+        public const float PaceStep = 0.25f, PaceMost = 3f;
+
+        /// <summary>
+        /// 照合の時計の速さ。done はもう終えた照合の数。初めの照合は1で、終えるたびに <see cref="PaceStep"/> ずつ速くなって <see cref="PaceMost"/> で止まる。
+        /// 同じ見せ方が続くと見なくなるので、回を重ねた照合は短く済ませる。<see cref="Tick"/> へ渡す秒に掛ける
+        /// </summary>
+        public static float Pace(int done)
+        {
+            return Mathf.Min(PaceMost, 1f + PaceStep * Mathf.Max(0, done));
+        }
+
         /// <summary>結果が出た時の環境音の引き。引く深さ、引く秒、保つ秒、戻す秒</summary>
         static readonly EchoPulse Dip = new EchoPulse(1f - HushTo, HushIn, 0f, HushOut);
 

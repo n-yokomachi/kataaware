@@ -422,11 +422,15 @@ namespace HalfAware.EditorTools
             public float after, seconds;
             /// <summary>台詞を送るか</summary>
             public bool talk;
+            /// <summary>台詞を送る間の秒</summary>
+            public float pace = 1.6f;
             public int every = 1;
             /// <summary>撮り始めに、相手からこの距離（m）の、隠れずに見える所へ立つ。0 なら会話を始めた所のまま</summary>
             public float near;
             /// <summary>横からも撮る。目の場所と見る所（記憶の座）。同じなら撮らない</summary>
             public Vector3 flank, flankTo;
+            /// <summary>撮る間、会話が終わって歩けるようになったら主が順に歩く所（記憶の座）</summary>
+            public Vector3[] path;
             /// <summary>体が入ってはいけない箱（記憶の座）。中に入った皮の頂点を数える。大きさ 0 なら数えない</summary>
             public Bounds bar;
         }
@@ -450,6 +454,28 @@ namespace HalfAware.EditorTools
             new Scene4 { name = "bag_carla", take = 10, who = "Grandmother", line = 1, after = 1.5f, seconds = 0.5f, every = 6 },
             new Scene4 { name = "bag_carla_near", take = 10, who = "Grandmother", line = 1, after = 1.5f, seconds = 0.5f, every = 6, near = 1.6f },
             new Scene4 { name = "bag_lucas", take = 9, who = "Grandson", line = 7, after = 1.3f, seconds = 0.5f, every = 6, near = 1.4f },
+            // ベンチから立つ所と、白い石を渡す所
+            new Scene4 { name = "rise_albert", take = 2, who = "Granddaughter", line = 2, seconds = 13f, talk = true, pace = 2.4f,
+                flank = new Vector3(-2.6f, 1.3f, 0.3f), flankTo = new Vector3(-0.3f, 0.8f, 0.4f) },
+            new Scene4 { name = "rise_sofia", take = 3, who = "Grandfather", line = 1, seconds = 13f, talk = true, pace = 2.4f,
+                flank = new Vector3(-1.8f, 1.3f, 2.2f), flankTo = new Vector3(0.3f, 0.8f, 0.2f) },
+            new Scene4 { name = "stone_albert", take = 2, who = "Granddaughter", line = 8, after = 1.2f, seconds = 13f, talk = true, pace = 2.4f,
+                flank = new Vector3(-2.6f, 1.4f, 5.6f), flankTo = new Vector3(-0.9f, 1.0f, 4.5f) },
+            new Scene4 { name = "stone_sofia", take = 3, who = "Grandfather", line = 7, after = 1.2f, seconds = 8f, talk = true, pace = 2.4f,
+                flank = new Vector3(-2.6f, 1.4f, 5.6f), flankTo = new Vector3(-0.8f, 1.0f, 4.6f) },
+            // 手をつなぐ所
+            new Scene4 { name = "join_albert", take = 2, who = "Granddaughter", line = 6, seconds = 15f, talk = true, pace = 2.4f,
+                path = new[] { new Vector3(-0.5f, 0f, 2.0f), new Vector3(-1.1f, 0f, 4.3f) },
+                flank = new Vector3(2.6f, 1.6f, 2.4f), flankTo = new Vector3(-0.7f, 0.8f, 2.4f) },
+            new Scene4 { name = "join_sofia", take = 3, who = "Grandfather", line = 9, seconds = 16f, talk = true, pace = 2.4f,
+                path = new[] { new Vector3(0.4f, 0f, 3.6f), new Vector3(1.0f, 0f, 4.2f), new Vector3(0.4f, 0f, 4.6f) },
+                flank = new Vector3(2.4f, 1.5f, 3.2f), flankTo = new Vector3(-0.4f, 0.8f, 3.8f) },
+            new Scene4 { name = "join_sofia_still", take = 3, who = "Grandfather", line = 9, seconds = 10f, talk = true, pace = 2.4f,
+                path = new Vector3[0], flank = new Vector3(1.2f, 1.5f, 3.0f), flankTo = new Vector3(-0.9f, 0.7f, 4.3f) },
+            new Scene4 { name = "gate_carla", take = 9, who = "Husband", line = 1, seconds = 3f, every = 4,
+                flank = new Vector3(1.0f, 1.5f, 7.2f), flankTo = new Vector3(-0.35f, 1.0f, 8.8f) },
+            new Scene4 { name = "join_carla", take = 9, who = "Granddaughter", line = 9, after = 2f, seconds = 11f, every = 2,
+                flank = new Vector3(0.6f, 1.5f, 6.9f), flankTo = new Vector3(-0.1f, 0.9f, 8.7f) },
             // 歩いてきて止まった直後に、身振りや座る動きが始まる所
             new Scene4 { name = "halt_mei", take = 1, who = "Daughter", line = 5, after = 1.4f, seconds = 5f },
             new Scene4 { name = "halt_lucas", take = 9, who = "Grandson", line = 6, after = 0.9f, seconds = 4.6f },
@@ -522,6 +548,10 @@ namespace HalfAware.EditorTools
             Directory.CreateDirectory(folder);
             var rows = new StringBuilder(Header());
             var inside = new StringBuilder("こま\tt\t箱の中の頂点\n");
+            var joined = take.GetComponentInChildren<HandInHand>(true);
+            var link = new StringBuilder("こま\tt\t行\tつなぎ\t手のひらのずれ\t横\t前\t主x\t主z\t向き\n");
+            int leg = 0;
+            var free = 0f;
             float clock = 0f, since = 0f, wait = 0f;
             int seen = who.Ticks, made = 0, ticks = 0, line = 0;
             var talks = DiveEntry.Exchanges(entry.said);
@@ -535,7 +565,7 @@ namespace HalfAware.EditorTools
                 // 台詞は 1.6 秒で送る。撮り始めた後は talk の組だけ送る
                 var press = false;
                 wait += Dt;
-                if (wait >= 1.6f && (stop < 0f || s.talk)) { press = true; wait = 0f; }
+                if (wait >= s.pace && (stop < 0f || s.talk)) { press = true; wait = 0f; }
                 step.Invoke(d, new object[] { Dt, press });
                 if (d.Spoken != line) { line = d.Spoken; since = 0f; } else since += Dt;
                 if (stop < 0f && line >= s.line && since >= s.after)
@@ -550,9 +580,22 @@ namespace HalfAware.EditorTools
                     }
                 }
                 steer.Invoke(player, new object[] { Dt });
+                if (stop >= 0f && s.path != null && player.CanMove && !player.MoveHeld)
+                {
+                    free += Dt;
+                    if (free > 1.5f && leg < s.path.Length)
+                    {
+                        var goal = take.TransformPoint(s.path[leg]);
+                        goal.y = foot.position.y;
+                        foot.position = Vector3.MoveTowards(foot.position, goal, PlayerController.WalkSpeed * Dt);
+                        var way = goal - foot.position;
+                        if (way.sqrMagnitude < 1e-4f) leg++;
+                        else player.Yaw = Mathf.MoveTowardsAngle(player.Yaw, Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg, 180f * Dt);
+                    }
+                }
                 Transform next = null;
                 if (d.Talking || d.Leading) held = -1f;
-                else if (stop < 0f && line > 0 && d.Done < talks.Length)
+                else if ((stop < 0f || s.path != null && leg >= s.path.Length && free > 1.5f) && line > 0 && d.Done < talks.Length)
                 {
                     // 会話の切れ目。相手が歩き終えたら、次の会話を始められる所に立って相手の顔を見る
                     next = take.Find(talks[d.Done].partner);
@@ -563,6 +606,7 @@ namespace HalfAware.EditorTools
                 else aim.Invoke(player, null);
                 Physics.SyncTransforms();
                 foreach (var m in motions) { m.Step(Dt); m.Late(); }
+                if (joined != null) joined.LateUpdate();
                 clock += Dt;
                 if (stop >= 0f) eyes.AppendFormat(CultureInfo.InvariantCulture, "{0:0.000}\t{1}\t{2:0.000}\t{3:0.000}\t{4}\t{5:0.0}\n", clock, line, player.Yaw, player.Pitch, who.Speaking ? 1 : 0, Of(who, "talkOpen"));
                 if (stop >= 0f && clock > stop) break;
@@ -582,12 +626,14 @@ namespace HalfAware.EditorTools
                         Object.DestroyImmediate(shot);
                     }
                 }
+                if (joined != null) link.AppendFormat(CultureInfo.InvariantCulture, "{0}\t{1:0.000}\t{2}\t{3:0.00}\t{4:0.000}\t{5:0.000}\t{6:0.000}\t{7:0.00}\t{8:0.00}\t{9:0}\n", made, clock, line, joined.Link, joined.Miss, joined.Offset.x, joined.Offset.z, foot.position.x - take.position.x, foot.position.z - take.position.z, joined.Heading);
                 if (s.bar.size != Vector3.zero) inside.AppendFormat(CultureInfo.InvariantCulture, "{0}\t{1:0.000}\t{2}\n", made, clock, Within(who, take, s.bar));
                 made++;
             }
             File.WriteAllText(Path.Combine(folder, "bones.tsv"), rows.ToString());
             if (s.bar.size != Vector3.zero) File.WriteAllText(Path.Combine(folder, "inside.tsv"), inside.ToString());
             File.WriteAllText(Path.Combine(folder, "eyes.tsv"), eyes.ToString());
+            if (joined != null) File.WriteAllText(Path.Combine(folder, "joined.tsv"), link.ToString());
             log.AppendFormat("{0}\t{1} こま\t行 {2}/{3}\t記憶の時計 {4:0.0} 秒\t{5} まで {6:0.00} m\n", s.name, made, line, entry.said.Length, clock, s.who, Vector3.Distance(at.position, who.Body.position + Vector3.up * 1.5f));
             foreach (var m in motions) m.Close();
         }
