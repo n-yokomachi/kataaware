@@ -1,4 +1,3 @@
-using HalfAware.EditorTools;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -10,6 +9,9 @@ namespace HalfAware.Tests
         /// <summary>運転席の目の高さ。m</summary>
         const float Eye = 1.45f;
 
+        /// <summary>車線の真ん中は道の中心から左へ寄っている。目から見た木は、その分だけ右へ寄る。m</summary>
+        const float Lane = 1.75f;
+
         /// <summary>木の後ろの丘の背が木の足より高く見えること。低いと、道の曲がりで手前の畑が退いた時に木が宙に浮く</summary>
         [Test]
         public void TheTreeStandsOnTheHillBehindIt()
@@ -17,14 +19,14 @@ namespace HalfAware.Tests
             // 1/20 の速さで動くので、帯を 900 m 走っても 45 m
             for (var gone = 0f; gone <= 45f; gone += 5f)
             {
-                var foot = BuildDrive.TreeFoot(gone);
+                var foot = new Vector3(Lane - FarHills.TreeAcross, FarHills.TreeFoot, FarHills.TreeFrom - gone);
                 var bearing = Mathf.Atan2(foot.x, foot.z) * Mathf.Rad2Deg;
                 var away = new Vector2(foot.x, foot.z).magnitude;
                 // 樹冠は左右へ 9 m ほど張る。その端まで丘が続いていること
                 for (var side = -1; side <= 1; side++)
                 {
                     var at = bearing + side * Mathf.Atan2(7f, away) * Mathf.Rad2Deg;
-                    var hill = (BuildDrive.Hill(at, false) - Eye) / 195f;
+                    var hill = (FarHills.Height(at, false) - Eye) / FarHills.Near;
                     Assert.Greater(hill, (foot.y - Eye) / away, "木が " + gone + " m 動いた所の方位 " + at + " 度");
                 }
             }
@@ -34,7 +36,7 @@ namespace HalfAware.Tests
         public void TheHillsCloseTheCircle()
         {
             foreach (var far in new[] { false, true })
-                Assert.AreEqual(BuildDrive.Hill(0f, far), BuildDrive.Hill(360f, far), 0.01f);
+                Assert.AreEqual(FarHills.Height(0f, far), FarHills.Height(360f, far), 0.01f);
         }
 
         /// <summary>右へ曲がったら、遠い丘は左へ流れること</summary>

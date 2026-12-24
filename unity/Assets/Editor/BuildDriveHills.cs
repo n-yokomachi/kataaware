@@ -11,43 +11,15 @@ namespace HalfAware.EditorTools
     /// 後ろに立てた一本の木（<see cref="LoneTree"/>）の足元が空になって、木が宙に浮く。
     /// 目のまわりを一周する低い丘を二重に置いて、木をその上に立てる。
     ///
-    /// 丘と木は <see cref="FarLand"/> の下に入れて、曲がりに合わせて一緒に回す
+    /// 背の高さは <see cref="FarHills"/>。丘と木は <see cref="FarLand"/> の下に入れて、曲がりに合わせて一緒に回す
     /// </summary>
     public static partial class BuildDrive
     {
-        /// <summary>手前の丘の背までの距離。m。木（130〜165 m）のすぐ後ろ。靄（0.0058）で 3 分の 2 が霞む</summary>
-        const float HillNear = 195f;
-
-        /// <summary>奥の丘の背までの距離。m。8 割が霞んで、靄の中の薄い影になる</summary>
-        const float HillFar = 285f;
-
         /// <summary>裾の高さ。m。畑の切れ目（110 m 先の高さ 0）を見下ろす角より下まで下げて、間に空を覗かせない</summary>
         const float HillToe = -6f;
 
         /// <summary>手前の丘の刻み。度</summary>
         const int HillStep = 3;
-
-        /// <summary>木の立つ背の方位。度。木は 880 m 走るあいだに -26 度から -34 度へ動く</summary>
-        const float HillKnoll = -32f;
-
-        /// <summary>
-        /// 丘の背の高さ。m。bearing は走り出しの正面を 0 とした方位（度。右が正）。
-        /// 波はどれも一周で整数回なので、一回りしても継ぎ目が出ない。
-        /// 手前の丘は、木の立つ所だけ木の足（<see cref="LoneTreeFoot"/>）が隠れない範囲で持ち上げる
-        /// </summary>
-        public static float Hill(float bearing, bool far)
-        {
-            var a = bearing * Mathf.Deg2Rad;
-            if (far) return 17f + 3.8f * Mathf.Sin(3f * a + 2.6f) + 2.0f * Mathf.Sin(7f * a + 0.9f) + 0.8f * Mathf.Sin(17f * a + 1.7f);
-            return 7.0f + 2.2f * Mathf.Sin(2f * a + 1.1f) + 1.4f * Mathf.Sin(5f * a + 0.4f) + 0.7f * Mathf.Sin(11f * a + 2.0f)
-                + 6.6f * Bump(Mathf.DeltaAngle(HillKnoll, bearing) / 16f);
-        }
-
-        /// <summary>木の足が立つ所。m。gone は木が動いた距離（<see cref="LoneTreeCreep"/> を掛けた後）</summary>
-        public static Vector3 TreeFoot(float gone)
-        {
-            return new Vector3(Lane(-LoneTreeAt), LoneTreeFoot, LoneTreeFrom - gone);
-        }
 
         static void Hills(Transform holder)
         {
@@ -56,9 +28,9 @@ namespace HalfAware.EditorTools
             var edges = new List<int> { 0 };
             while (edges[edges.Count - 1] < 360)
                 edges.Add(Mathf.Min(360, edges[edges.Count - 1] + HillStep * (3 + rnd.Next(6))));
-            var near = new[] { HillNear - 28f, HillNear - 19f, HillNear - 9f, HillNear };
+            var near = new[] { FarHills.Near - 28f, FarHills.Near - 19f, FarHills.Near - 9f, FarHills.Near };
             var share = new[] { 0f, 0.42f, 0.80f, 1f };
-            var beyond = new[] { HillFar - 46f, HillFar - 22f, HillFar };
+            var beyond = new[] { FarHills.Far - 46f, FarHills.Far - 22f, FarHills.Far };
             var rise = new[] { 0f, 0.62f, 1f };
 
             System.Action<Bank, int> crop = (b, which) =>
@@ -68,7 +40,7 @@ namespace HalfAware.EditorTools
                 b.RootHigh = 1f;
                 for (var i = 0; i + 1 < edges.Count; i++)
                     if (i % 2 == which) Slope(b, edges[i], edges[i + 1], HillStep, near, share, false);
-                // 奥の丘は靄で色の差がほとんど消えるので、半周ずつに分けるだけにする
+                // 奥の丘は靄で色の差がほとんど消えるので、60度ずつの大きな区切りで交互にする
                 for (var i = 0; i < 6; i++)
                     if (i % 2 != which) Slope(b, i * 60, i * 60 + 60, HillStep * 2, beyond, rise, true);
             };
@@ -122,7 +94,7 @@ namespace HalfAware.EditorTools
         static Vector3 OnHill(float bearing, float radius, float share, bool far)
         {
             var a = bearing * Mathf.Deg2Rad;
-            return new Vector3(Mathf.Sin(a) * radius, Mathf.Lerp(HillToe, Hill(bearing, far), share), Mathf.Cos(a) * radius);
+            return new Vector3(Mathf.Sin(a) * radius, Mathf.Lerp(HillToe, FarHills.Height(bearing, far), share), Mathf.Cos(a) * radius);
         }
     }
 }
