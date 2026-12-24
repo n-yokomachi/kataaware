@@ -33,12 +33,14 @@ namespace HalfAware
         public float half;
         /// <summary>その外の、揺れながら走れる幅。m。奥へ入るほど外へ向けなくなり、いちばん奥より先へは出ない</summary>
         public float verge;
+        /// <summary>道の外のいちばん奥で速さの上限から引く割合。0.5ならアクセルを踏み続けても上限の半分までしか出ない。0なら引かない</summary>
+        public float drag;
     }
 
     /// <summary>
     /// 手動で運転する帯の車の動き。アクセルとブレーキで速さを、ハンドルで道の上の左右の位置を動かす。
     ///
-    /// 失敗は作らない。道の外へ出ると揺れが増え、奥へ入るほど外へ向けなくなるので、麦の中へは入れない。ハンドルを離すと道の上へ戻る。
+    /// 失敗は作らない。道の外へ出ると揺れが増えて速さが落ちる。奥へ入るほど外へ向けなくなるので麦の中へは入れない。ハンドルを離すと道の上へ戻る。
     /// 何も踏まないと <see cref="DriveTune.creep"/> まで速さが落ち、そこからは自分で進み続ける。止まるにはブレーキを踏み続ける。
     ///
     /// <see cref="BandClock"/> と同じく MonoBehaviour の外に出してあるのは、テストで丸ごと確認するため
@@ -56,6 +58,9 @@ namespace HalfAware
         /// 奥へ入っているほど大きく道の方へ向き、道の上へ戻ると真っ直ぐになる
         /// </summary>
         public const float HomeShare = 0.25f;
+
+        /// <summary>道の外で速さが上限を超えている時に落ちる強さ。m/s²。いちばん奥での値。浅い所では入った深さの分だけ弱い</summary>
+        public const float VergeBrake = 4f;
 
         /// <summary>加速と減速をならす速さ。1秒あたり。目の傾き（<see cref="Surge"/>）が踏んだ瞬間に跳ねないようにする</summary>
         const float SurgeRate = 6f;
@@ -111,22 +116,25 @@ namespace HalfAware
             steer = Mathf.Abs(steer) < Dead ? 0f : Mathf.Clamp(steer, -1f, 1f);
             Pedal = pedal;
 
+            var off = Lateral - tune.centre;
+            var deep = Deep(off, tune);
+            var top = Top(deep, tune);
             var was = Speed;
             if (pedal < 0f) Speed = Mathf.MoveTowards(Speed, 0f, tune.brake * -pedal * dt);
-            else if (pedal > 0f) Speed = Mathf.MoveTowards(Speed, tune.top, tune.gas * pedal * dt);
-            else Speed = Mathf.MoveTowards(Speed, tune.creep, tune.coast * dt);
+            else if (pedal == 0f) Speed = Mathf.MoveTowards(Speed, tune.creep, tune.coast * dt);
+            else if (Speed < top) Speed = Mathf.MoveTowards(Speed, top, tune.gas * pedal * dt);
+            // 道の外では上限を超えた分の速さが落ちる。アクセルを踏んでいても落ちる
+            if (Speed > top) Speed = Mathf.MoveTowards(Speed, top, VergeBrake * deep * dt);
             Surge = Mathf.Lerp(Surge, (Speed - was) / dt, 1f - Mathf.Exp(-SurgeRate * dt));
             Halted = Speed <= 0f && pedal < 0f ? Halted + dt : 0f;
             if (pedal > 0f) Gassed += dt;
 
             // 止まっている車は向きを変えられない。帯の速さの半分から上でハンドルが効ききる
             var grip = tune.cruise > 0f ? Mathf.Clamp01(Speed / (tune.cruise * 0.5f)) : 0f;
-            var off = Lateral - tune.centre;
-            var deep = Deep(off, tune);
             Rumble = 1f + RumbleGain * deep;
             Wheel = Mathf.MoveTowards(Wheel, steer, tune.turn * dt);
             Heading += Wheel * tune.yaw * grip * dt;
-            // ハンドルを離すと道の向きへ戻る。道の外にいる時は道の方へ少し向いて、道の上へ戻る
+            // ハンドルを離すと道の向きへ戻る。道の外にいる時は道の方へ少し向いて道の上へ戻る
             var home = -Mathf.Sign(off) * tune.swing * HomeShare * deep;
             if (steer == 0f) Heading = Mathf.MoveTowards(Heading, home, tune.align * grip * dt);
             Heading = Mathf.Clamp(Heading, -tune.swing, tune.swing);
@@ -141,6 +149,16 @@ namespace HalfAware
             // 外の端で止めた時は、外へ向いた分の向きを消す。残すと端に張り付いたまま向きだけが外を向く
             Lateral = tune.centre + Mathf.Sign(off) * limit;
             if (Heading * off > 0f) Heading = 0f;
+        }
+
+        /// <summary>
+        /// 道の外へ deep だけ入った所の速さの上限。m/s。道の上は <see cref="DriveTune.top"/> のまま。
+        /// いちばん奥でも <see cref="DriveTune.creep"/> より下げない。止まると向きを変えられず道の上へ戻れない
+        /// </summary>
+        public static float Top(float deep, DriveTune tune)
+        {
+            var top = tune.top * (1f - Mathf.Clamp01(tune.drag) * Mathf.Clamp01(deep));
+            return Mathf.Max(top, Mathf.Min(tune.creep, tune.top));
         }
 
         /// <summary>道の外へどれだけ入っているか。道の上は0、外の幅のいちばん奥で1</summary>

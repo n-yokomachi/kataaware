@@ -224,6 +224,8 @@ namespace HalfAware
         [SerializeField] float trackCentre = 1.75f;
         [Tooltip("車体が轍のある道からはみ出した後に揺れながら走れる幅。m。この先は麦の列")]
         [SerializeField] float trackVerge = 0.5f;
+        [Tooltip("車体が轍のある道からはみ出しきった時に速さの上限から引く割合。0.5ならアクセルを踏み続けても上限の半分までしか出ない")]
+        [SerializeField, Range(0f, 1f)] float vergeDrag = 0.5f;
         [Tooltip("加速と減速で目が上下に傾く量。1m/s²あたりの度。ブレーキで前へ傾く")]
         [SerializeField] float surgeTilt = 0.15f;
         [Tooltip("ハンドルを切りきった時に目が切った向きへ向く量。度")]
@@ -915,6 +917,7 @@ namespace HalfAware
                 centre = trackCentre,
                 half = TrackHalf,
                 verge = trackVerge,
+                drag = vergeDrag,
             };
         }
 

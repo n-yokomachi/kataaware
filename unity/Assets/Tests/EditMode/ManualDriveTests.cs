@@ -29,6 +29,7 @@ namespace HalfAware.Tests
                 centre = Centre,
                 half = DriveDirector.TrackHalf,
                 verge = 0.5f,
+                drag = 0.5f,
             };
         }
 
@@ -198,6 +199,51 @@ namespace HalfAware.Tests
             Hold(car, 20f, 1f, 1f);
             Assert.LessOrEqual(car.Lateral - tune.centre, limit + 1e-4f, "右も同じ");
             Assert.Greater(car.Rumble, 1f);
+        }
+
+        [Test]
+        public void TheVergeSlowsTheCar()
+        {
+            var tune = Tune();
+            var car = Start();
+            Hold(car, 20f, 1f, 0f);
+            Assert.AreEqual(tune.top, car.Speed, 1e-3f, "道の上はアクセルを踏み続ければ上限まで出る");
+            Hold(car, 20f, 1f, 1f);
+            Assert.AreEqual(tune.top * 0.5f, car.Speed, 0.05f, "道の外のいちばん奥ではアクセルを踏み続けても上限の半分まで落ちる");
+            Assert.Less(car.Surge, 0.05f, "落ちきった後は目の傾きが残らない");
+        }
+
+        [Test]
+        public void TheVergeSlowsTheCarMoreTheDeeperItGoes()
+        {
+            var tune = Tune();
+            Assert.AreEqual(tune.top, ManualDrive.Top(0f, tune), 1e-6f);
+            Assert.AreEqual(tune.top * 0.75f, ManualDrive.Top(0.5f, tune), 1e-4f);
+            Assert.AreEqual(tune.top * 0.5f, ManualDrive.Top(1f, tune), 1e-4f);
+            tune.drag = 0f;
+            Assert.AreEqual(tune.top, ManualDrive.Top(1f, tune), 1e-6f, "引く割合が0なら道の外でも上限は変わらない");
+        }
+
+        [Test]
+        public void TheVergeNeverStopsTheCar()
+        {
+            var tune = Tune();
+            tune.drag = 1f;
+            Assert.AreEqual(tune.creep, ManualDrive.Top(1f, tune), 1e-6f, "止まると向きを変えられず道の上へ戻れないので自分で進む速さより下げない");
+            var car = Start();
+            Hold(car, 20f, 1f, 1f, tune);
+            Assert.GreaterOrEqual(car.Speed, tune.creep - 1e-4f);
+        }
+
+        [Test]
+        public void BackOnTheTrackTheCarPicksUpSpeedAgain()
+        {
+            var tune = Tune();
+            var car = Start();
+            Hold(car, 20f, 1f, 1f);
+            Hold(car, 12f, 1f, 0f);
+            Assert.AreEqual(1f, car.Rumble, 0.1f, "ハンドルを離すと道の上へ戻る");
+            Assert.AreEqual(tune.top, car.Speed, 0.05f, "道の上へ戻ると上限まで出る");
         }
 
         [Test]
