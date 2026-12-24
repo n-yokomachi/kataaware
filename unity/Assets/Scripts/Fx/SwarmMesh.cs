@@ -19,6 +19,8 @@ namespace HalfAware
             Stream,
             /// <summary>雨。centre と extent の箱の中を drift で落ち、底を抜けたら上へ戻る。size は筋の幅と長さ</summary>
             Rain,
+            /// <summary>centre から extent まで一度に噴き出し、drift で流れる。flow.x が爆ぜる秒、travel が広がりきるまでの秒、fade が消えるまでの秒</summary>
+            Burst,
         }
 
         [System.Serializable]
@@ -38,6 +40,16 @@ namespace HalfAware
             public float churn = 0.3f;
             [Tooltip("縁の丸み。0 で箱のまま、1 で楕円の中に収まる")]
             [Range(0f, 1f)] public float round = 1f;
+            [Tooltip("渦の速さ。中心ほど速く回る。rad/s")]
+            public float swirl;
+            [Tooltip("渦の軸")]
+            public Vector3 axis = Vector3.forward;
+            [Tooltip("渦の腕へ寄せる強さ。0 で一様")]
+            [Range(0f, 1f)] public float arms;
+            [Tooltip("流れる向きへ板を伸ばす倍率。1 以下なら伸ばさずに散らして回す")]
+            public float stretch;
+            [Tooltip("噴き出した板が縮んで消えるまでの秒。0 で消えない")]
+            public float fade;
             [Header("筋")]
             public Vector3 from;
             public Vector3 bend;
@@ -82,12 +94,27 @@ namespace HalfAware
                     continue;
                 }
                 var s = Mathf.Lerp(spec.size.x, spec.size.y, d * d);
-                var p = spec.shape == Shape.Bank ? Drift(i, a, b, c, t) : Pull(i, a, b, c, t, goal, ref s);
+                var p = Place(i, a, b, c, t, goal, ref s);
                 // 目の前へ来た大きな板は縮める。寄ると点描の一画素が大きな四角に見える
-                if (spec.shape == Shape.Bank) s = Mathf.Min(s, Vector3.Distance(p, from) * 0.45f);
+                if (spec.shape != Shape.Stream) s = Mathf.Min(s, Vector3.Distance(p, from) * 0.45f);
                 var spin = (d * 360f + t * (a - 0.5f) * 90f) * Mathf.Deg2Rad;
                 var x = (right * Mathf.Cos(spin) + up * Mathf.Sin(spin)) * (s * 0.5f);
                 var y = (up * Mathf.Cos(spin) - right * Mathf.Sin(spin)) * (s * 0.5f);
+                if (spec.stretch > 1f)
+                {
+                    // 流れの筋。画の中で動いている向きへ伸ばし、幅は細くする
+                    var same = s;
+                    var way = Place(i, a, b, c, t + 0.06f, goal, ref same) - p;
+                    float u = Vector3.Dot(way, right), v = Vector3.Dot(way, up);
+                    var far = Mathf.Sqrt(u * u + v * v);
+                    if (far > 1e-4f)
+                    {
+                        u /= far;
+                        v /= far;
+                        x = (right * u + up * v) * (s * 0.5f * spec.stretch);
+                        y = (up * u - right * v) * (s * 0.5f);
+                    }
+                }
                 var k = i * 4;
                 at[k] = p - x - y;
                 at[k + 1] = p - x + y;
@@ -113,6 +140,48 @@ namespace HalfAware
             at[k + 3] = p + x;
         }
 
+        Vector3 Place(int i, float a, float b, float c, float t, Vector3 goal, ref float s)
+        {
+            if (spec.shape == Shape.Stream) return Pull(i, a, b, c, t, goal, ref s);
+            return spec.shape == Shape.Burst ? Blow(i, a, b, c, t, ref s) : Drift(i, a, b, c, t);
+        }
+
+        Vector3 Blow(int i, float a, float b, float c, float t, ref float s)
+        {
+            // 板ごとに少しずつ遅れて出る
+            var since = t - spec.flow.x - Hash(i, 5) * spec.travel * 0.5f;
+            if (since <= 0f) { s = 0f; return spec.centre; }
+            var way = new Vector3(a * 2f - 1f, b * 2f - 1f, c * 2f - 1f);
+            way = way.normalized * Mathf.Pow(Hash(i, 6), 0.45f);
+            // 初めが速く、すぐに緩む
+            var wide = 1f - Mathf.Exp(-3.2f * since / Mathf.Max(0.01f, spec.travel));
+            s *= Mathf.Lerp(0.35f, 1f, wide);
+            if (spec.fade > 0f) s *= Mathf.Clamp01(1f - since / spec.fade);
+            var p = spec.centre + Vector3.Scale(way, spec.extent) * wide + spec.drift * since;
+            var w = i * 1.7f;
+            return p + new Vector3(Mathf.Sin(t * 1.3f + w), Mathf.Sin(t * 1.7f + w * 1.3f), 0f) * (spec.churn * wide);
+        }
+
+        /// <summary>楕円の中の点を軸のまわりに回す。中心ほど速く回り、腕の所へ寄る</summary>
+        Vector3 Whirl(Vector3 q, float t)
+        {
+            var axis = spec.axis.normalized;
+            var along = Vector3.Dot(q, axis);
+            var flat = q - axis * along;
+            var r = flat.magnitude;
+            if (r < 1e-4f) return q;
+            var turn = spec.swirl * t / (0.35f + r);
+            if (spec.arms > 0f)
+            {
+                var side = Vector3.Cross(axis, Mathf.Abs(axis.y) > 0.9f ? Vector3.right : Vector3.up).normalized;
+                var angle = Mathf.Atan2(Vector3.Dot(flat, Vector3.Cross(axis, side)), Vector3.Dot(flat, side));
+                // 三本の腕。外ほど後ろへ巻く
+                turn += spec.arms * 0.85f * Mathf.Sin(3f * angle + r * 5f);
+                turn -= r * 1.1f * Mathf.Sign(spec.swirl);
+            }
+            return axis * along + Quaternion.AngleAxis(turn * Mathf.Rad2Deg, axis) * flat;
+        }
+
         Vector3 Drift(int i, float a, float b, float c, float t)
         {
             var q = new Vector3(a * 2f - 1f, b * 2f - 1f, c * 2f - 1f);
@@ -122,6 +191,7 @@ namespace HalfAware
                 q.y * Mathf.Sqrt(Mathf.Max(0f, 1f - q.x * q.x / 2f - q.z * q.z / 2f + q.x * q.x * q.z * q.z / 3f)),
                 q.z * Mathf.Sqrt(Mathf.Max(0f, 1f - q.x * q.x / 2f - q.y * q.y / 2f + q.x * q.x * q.y * q.y / 3f)));
             q = Vector3.Lerp(q, ball, spec.round);
+            if (spec.swirl != 0f) q = Whirl(q, t);
             var p = spec.centre + Vector3.Scale(q, spec.extent) + spec.drift * t;
             var w = i * 1.7f;
             return p + new Vector3(Mathf.Sin(t * 1.3f + w), Mathf.Sin(t * 1.7f + w * 1.3f), Mathf.Cos(t * 1.1f + w * 0.7f)) * spec.churn;

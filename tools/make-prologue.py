@@ -82,24 +82,22 @@ def bus():
 
 
 def swarm():
-    """点の集まり。縁ほどまばらにして、板の四角い縁を見せない"""
+    """点の集まり。大きな塊を作ると木の葉に見えるので、細かい粒だけで描く。
+    芯が詰まり、縁へ行くほど粒が離れて、板の四角い縁を見せない"""
     n = 128
     out = np.zeros((n * 2, n * 2, 4), np.uint8)
     yy, xx = np.mgrid[0:n, 0:n] / (n - 1) * 2 - 1
     for k in range(4):
-        r = np.hypot(xx, yy)
-        lobes = np.zeros((n, n))
-        for _ in range(9):
-            cx, cy = rng.normal(0, 0.33, 2)
-            s = rng.uniform(0.16, 0.34)
-            lobes += np.exp(-((xx - cx) ** 2 + (yy - cy) ** 2) / (2 * s * s))
-        dens = np.clip(lobes / lobes.max() * 1.5 - 0.1, 0, 1) * np.clip((1 - r) * 3, 0, 1)
-        # 4 画素の升ごとに抜く。粗い画面で点が読める大きさ
-        cell = 4
-        noise = rng.random((n // cell, n // cell)).repeat(cell, 0).repeat(cell, 1)
-        fine = rng.random((n // 2, n // 2)).repeat(2, 0).repeat(2, 1)
-        a = (dens > noise * 0.75 + fine * 0.25)
-        tone = (150 + 90 * np.clip(-yy * 0.5 + 0.3 + fine * 0.5, 0, 1)).astype(np.uint8)
+        # 縦横の比と傾きを変えた、なだらかな山
+        turn = rng.uniform(0, np.pi)
+        u, v = xx * np.cos(turn) + yy * np.sin(turn), yy * np.cos(turn) - xx * np.sin(turn)
+        r = np.hypot(u, v * rng.uniform(1.1, 1.5))
+        dens = np.clip(1.05 - r * 1.25, 0, 1) ** 1.35 * np.clip((1 - np.hypot(xx, yy)) * 4, 0, 1)
+        # 粒は 2 画素と 4 画素。粗い画面でも一粒ずつ読める大きさ
+        small = rng.random((n // 2, n // 2)).repeat(2, 0).repeat(2, 1)
+        large = rng.random((n // 4, n // 4)).repeat(4, 0).repeat(4, 1)
+        a = (dens > small) | (dens * 0.45 > large)
+        tone = (150 + 90 * np.clip(-yy * 0.5 + 0.3 + small * 0.5, 0, 1)).astype(np.uint8)
         y, x = (k // 2) * n, (k % 2) * n
         out[y:y + n, x:x + n, :3] = tone[..., None]
         out[y:y + n, x:x + n, 3] = a * 255

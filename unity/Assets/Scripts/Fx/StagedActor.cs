@@ -43,7 +43,7 @@ namespace HalfAware
             [Tooltip("clips の番号")] public int clip;
             public Play play;
             [Tooltip("前のクリップから移る秒")] public float fade;
-            [Tooltip("速さの倍率")] public float rate;
+            [Tooltip("速さの倍率。負なら後ろ向きに歩く")] public float rate;
             [Tooltip("始める所。0〜1 周期")] public float from;
         }
 
@@ -67,6 +67,10 @@ namespace HalfAware
             Fall,
             /// <summary>痛みで震える。a.x = 度</summary>
             Tremble,
+            /// <summary>口を開けて叫ぶ。a.x = 顎の開き（度）</summary>
+            Cry,
+            /// <summary>体ごと向きを変える。a.y = 右へ回る角（度）</summary>
+            Turn,
         }
 
         [Serializable]
@@ -98,6 +102,9 @@ namespace HalfAware
             public float[] strides = new float[0];
             [Tooltip("うなじの光。初めが暈、後が芯")]
             public Renderer[] napes = new Renderer[0];
+            [Tooltip("顎のボーン（Bip01 MJaw）と、口を閉じた時の向き")]
+            public Transform jaw;
+            public Quaternion jawRest = Quaternion.identity;
         }
 
         /// <summary>一カットぶんの段取り</summary>
@@ -237,6 +244,7 @@ namespace HalfAware
         void Stand()
         {
             rig.body.SetPositionAndRotation(transform.TransformPoint(rig.seat), transform.rotation);
+            if (rig.jaw != null) rig.jaw.localRotation = rig.jawRest;
         }
 
         void Clips(float t, float far)
@@ -256,10 +264,10 @@ namespace HalfAware
                 rest -= w;
                 var clip = rig.clips[s.clip];
                 if (clip == null) continue;
-                var rate = s.rate > 0f ? s.rate : 1f;
+                var rate = s.rate == 0f ? 1f : s.rate;
                 float when;
                 if (s.play == Play.Travel)
-                    when = Mathf.Repeat(s.from + far / Mathf.Max(0.05f, rig.strides[s.clip]), 1f) * clip.length;
+                    when = Mathf.Repeat(s.from + Mathf.Sign(rate) * far / Mathf.Max(0.05f, rig.strides[s.clip]), 1f) * clip.length;
                 else if (s.play == Play.Loop)
                     when = Mathf.Repeat(s.from * clip.length + (t - s.at) * rate, clip.length);
                 else
@@ -353,6 +361,14 @@ namespace HalfAware
                     break;
                 case Kind.Tremble:
                     Tremble(act.a.x * w, t);
+                    break;
+                case Kind.Cry:
+                    // 叫びは息のたびに開きが替わる
+                    if (rig.jaw != null)
+                        rig.jaw.localRotation = rig.jawRest * PersonMotion.JawTurn(act.a.x * w * (0.72f + 0.28f * Mathf.Sin((t + part.lag * 3f) * 7f)));
+                    break;
+                case Kind.Turn:
+                    rig.body.rotation = transform.rotation * Quaternion.Euler(0f, act.a.y * w, 0f);
                     break;
             }
         }
