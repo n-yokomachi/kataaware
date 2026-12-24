@@ -170,6 +170,9 @@ namespace HalfAware
         AudioSource ambience, ring, blip;
         Take take;
         Transform place;
+        /// <summary>電車の揺れ（<see cref="Lurch"/>）が始まった時計の値と、出きった時の傾き。揺れていなければ -1</summary>
+        float lurchAt = -1f;
+        Vector2 lurchTilt;
         Mover[] movers = new Mover[0];
         /// <summary>台詞の合図で手から手へ渡る持ち物</summary>
         Handed[] handed = new Handed[0];
@@ -379,6 +382,7 @@ namespace HalfAware
             if (player == null) return;
             Unattend();
             CloseList();
+            Steady();
             player.CanLook = true;
             // 借りた体の速さは場面の外へ持ち出さない
             player.SpeedScale = 1f;
@@ -419,6 +423,7 @@ namespace HalfAware
             Wearing();
             Rise();
             Track();
+            Sway();
             Voice();
             Lull(dt);
             Clarify(dt);
@@ -476,6 +481,7 @@ namespace HalfAware
         {
             if (roster == null || i < 0 || i >= roster.Count) return;
             Quiet();
+            Steady();
             if (take != null) take.gameObject.SetActive(false);
             if (place != null) place.gameObject.SetActive(false);
 
@@ -1128,8 +1134,66 @@ namespace HalfAware
                 else hud.SetSubtitle(said.line, SubtitleKind.Line, true);
             }
             var turn = Glance(said.look);
+            if (said.lurch > 0f) Lurch(said.lurch);
             skim.Show(again ? Skim(said, turn) : 0f);
             Speak(at, skim.Left);
+        }
+
+        /// <summary>電車の揺れで目が出きるまでの秒と、戻るまでの秒。同じ行で相手の体が傾く秒と同じ</summary>
+        public const float LurchOut = 0.25f, LurchBack = 0.8f;
+
+        /// <summary>
+        /// 行が持つ揺れ（<see cref="Said.lurch"/>）を始める。主の目を乗り物の進む向き（Take のローカルの +z）へ degrees 度だけ揺らす。
+        /// 傾きは見回しの向きへ上乗せするだけで（<see cref="PlayerController.EyeTilt"/>）、目を留めている相手は変わらない
+        /// </summary>
+        void Lurch(float degrees)
+        {
+            var eye = player != null ? player.Eye : null;
+            if (eye == null || take == null) return;
+            lurchTilt = LurchTilt(take.transform.forward, eye.forward, degrees);
+            lurchAt = clock;
+        }
+
+        /// <summary>揺れを途中でやめて、傾きを 0 に返す。記憶を替える時と場面を離れる時</summary>
+        void Steady()
+        {
+            lurchAt = -1f;
+            if (player != null) player.EyeTilt = Vector2.zero;
+        }
+
+        /// <summary>揺れの 1 フレーム分。出きって戻ったら傾きを 0 に返して終わる</summary>
+        void Sway()
+        {
+            if (lurchAt < 0f) return;
+            var t = clock - lurchAt;
+            if (t >= LurchOut + LurchBack) lurchAt = -1f;
+            player.EyeTilt = lurchTilt * Lurched(t);
+        }
+
+        /// <summary>
+        /// 揺れ始めてから t 秒の時の揺れの割合。0〜1。<see cref="LurchOut"/> 秒で出きり、<see cref="LurchBack"/> 秒で戻って終わる。
+        /// **戻る時に行き過ぎない。** 揺れ返すと眩暈に見える。場面 4 の早い所で眩暈に見える動きは使わない（オーナーの差し戻し）
+        /// </summary>
+        public static float Lurched(float t)
+        {
+            if (t <= 0f || t >= LurchOut + LurchBack) return 0f;
+            if (t < LurchOut) return Mathf.SmoothStep(0f, 1f, t / LurchOut);
+            return 1f - Mathf.SmoothStep(0f, 1f, (t - LurchOut) / LurchBack);
+        }
+
+        /// <summary>
+        /// 目を way の向き（水平の成分）へ degrees 度だけ揺らす時の、目の向きへ上乗せする傾き。x が上下（正が下）、y が左右（正が右）。
+        /// way が目の横なら左右へ、目の前なら下へ、目の後ろなら上へ傾く
+        /// </summary>
+        public static Vector2 LurchTilt(Vector3 way, Vector3 forward, float degrees)
+        {
+            way.y = 0f;
+            forward.y = 0f;
+            if (way.sqrMagnitude < 1e-6f || forward.sqrMagnitude < 1e-6f) return Vector2.zero;
+            way.Normalize();
+            forward.Normalize();
+            var right = new Vector3(forward.z, 0f, -forward.x);
+            return new Vector2(Vector3.Dot(way, forward), Vector3.Dot(way, right)) * degrees;
         }
 
         /// <summary>行を話す秒。台詞の1字あたりと、下限と上限</summary>

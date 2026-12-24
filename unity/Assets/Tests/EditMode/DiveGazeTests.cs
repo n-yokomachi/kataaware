@@ -97,5 +97,48 @@ namespace HalfAware.Tests
                 Object.DestroyImmediate(child);
             }
         }
+
+        [Test]
+        public void TheLurchGoesOutOnceAndComesBackWithoutSwingingPast()
+        {
+            Assert.AreEqual(0f, DiveDirector.Lurched(0f));
+            Assert.AreEqual(1f, DiveDirector.Lurched(DiveDirector.LurchOut), 1e-4f, "0.25 秒で出きる");
+            Assert.AreEqual(0f, DiveDirector.Lurched(DiveDirector.LurchOut + DiveDirector.LurchBack), "0.8 秒で戻りきる");
+            Assert.AreEqual(0f, DiveDirector.Lurched(5f), "その後は揺れない");
+            var was = 0f;
+            for (var t = 0f; t <= DiveDirector.LurchOut; t += 0.01f)
+            {
+                var k = DiveDirector.Lurched(t);
+                Assert.GreaterOrEqual(k, was - 1e-5f, "出る間は増えるだけ");
+                was = k;
+            }
+            was = 1f;
+            for (var t = DiveDirector.LurchOut; t <= DiveDirector.LurchOut + DiveDirector.LurchBack + 0.2f; t += 0.01f)
+            {
+                var k = DiveDirector.Lurched(t);
+                Assert.LessOrEqual(k, was + 1e-5f, "戻る間は減るだけ");
+                Assert.GreaterOrEqual(k, 0f, "行き過ぎて逆へ振れない");
+                was = k;
+            }
+        }
+
+        [Test]
+        public void TheLurchTiltsTheEyesTowardTheWayTheTrainRuns()
+        {
+            var way = Vector3.forward;
+            // 進む向きが目の右にあれば右へ、左にあれば左へ。上下は動かない
+            var right = DiveDirector.LurchTilt(way, Vector3.left, 2.5f);
+            Assert.AreEqual(2.5f, right.y, 1e-4f);
+            Assert.AreEqual(0f, right.x, 1e-4f);
+            var left = DiveDirector.LurchTilt(way, Vector3.right, 2.5f);
+            Assert.AreEqual(-2.5f, left.y, 1e-4f);
+            // 進む向きを向いていれば下へ、背にしていれば上へ
+            Assert.AreEqual(2.5f, DiveDirector.LurchTilt(way, Vector3.forward, 2.5f).x, 1e-4f);
+            Assert.AreEqual(-2.5f, DiveDirector.LurchTilt(way, Vector3.back, 2.5f).x, 1e-4f);
+            // 見上げていても見下ろしていても、揺れの大きさは水平の向きだけで決まる
+            var down = DiveDirector.LurchTilt(way, new Vector3(-1f, -0.6f, 0f), 2.5f);
+            Assert.AreEqual(2.5f, down.y, 1e-4f);
+            Assert.AreEqual(Vector2.zero, DiveDirector.LurchTilt(Vector3.up, Vector3.forward, 2.5f));
+        }
     }
 }

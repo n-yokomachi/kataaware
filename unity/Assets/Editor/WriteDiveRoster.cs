@@ -177,6 +177,19 @@ namespace HalfAware.EditorTools
             return GlanceMark + what + GlanceMark + hold.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
+        /// <summary>目を揺らす印の頭。<see cref="Lurch"/> が付ける</summary>
+        const string LurchMark = "~";
+
+        /// <summary>
+        /// 次の一行が出た時に、主の目を電車の進む向きへ degrees 度だけ揺らす印（<see cref="Said.lurch"/>）。
+        /// 記憶 4 と記憶 11 の「わっ」は同じ電車の同じ揺れで、相手の体も同じ行で傾く。
+        /// 眩暈に見せないので、付けるのはこの行だけにする
+        /// </summary>
+        static string Lurch(float degrees)
+        {
+            return LurchMark + degrees.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
         /// <summary>
         /// 相手を替える印。設計書 7 節の「**相手: ○○**」。後ろに続く行を、この人と交わす。
         /// 名前は <c>BuildDive</c> が記憶に置く人の名前（<c>Cast(take, "Mother", ...)</c> の一つ目の文字列）と一字も違えない
@@ -201,6 +214,7 @@ namespace HalfAware.EditorTools
             var cut = false;
             var look = "";
             var hold = 0f;
+            var lurch = 0f;
             foreach (var t in talk)
             {
                 if (t == Cut) { cut = true; continue; }
@@ -212,10 +226,16 @@ namespace HalfAware.EditorTools
                     hold = float.Parse(mark[1], System.Globalization.CultureInfo.InvariantCulture);
                     continue;
                 }
-                said.Add(new Said { line = t, partner = said.Count == 0 ? "" : partner, cut = cut, look = look, hold = hold });
+                if (t.StartsWith(LurchMark))
+                {
+                    lurch = float.Parse(t.Substring(LurchMark.Length), System.Globalization.CultureInfo.InvariantCulture);
+                    continue;
+                }
+                said.Add(new Said { line = t, partner = said.Count == 0 ? "" : partner, cut = cut, look = look, hold = hold, lurch = lurch });
                 cut = false;
                 look = "";
                 hold = 0f;
+                lurch = 0f;
             }
             return said.ToArray();
         }
@@ -337,6 +357,7 @@ namespace HalfAware.EditorTools
                 "プリヤ「止まらなくて。ゆうべ最後まで」",
                 "エミリー「どうだった？　最後のとこ」",
                 "プリヤ「ずるいですよ。泣きました」",
+                Lurch(1.5f),
                 "プリヤ「わっ」",
                 "エミリー「大丈夫？　掴まってていいよ」",
                 "プリヤ「すみません……」",
@@ -479,6 +500,7 @@ namespace HalfAware.EditorTools
                 With("Senior"),  // エミリー
                 "プリヤ「借りてた本をちょうど持ってて」",
                 "エミリー「もう読んだの？　早いね」",
+                Lurch(2.5f),
                 "プリヤ「わっ」",
                 "エミリー「大丈夫？　掴まってていいよ」",
                 "プリヤ「すみません……」",
@@ -662,6 +684,7 @@ namespace HalfAware.EditorTools
                 p.FindPropertyRelative("cut").boolValue = said[i].cut;
                 p.FindPropertyRelative("look").stringValue = said[i].look ?? "";
                 p.FindPropertyRelative("hold").floatValue = said[i].hold;
+                p.FindPropertyRelative("lurch").floatValue = said[i].lurch;
             }
         }
 
