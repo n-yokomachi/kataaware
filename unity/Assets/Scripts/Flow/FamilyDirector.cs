@@ -1571,6 +1571,8 @@ namespace HalfAware
                     Level(an, Mathf.Min(bow, LevelMost));
                     var hips = an.GetBoneTransform(HumanBodyBones.Hips);
                     if (hips != null) hips.position += Vector3.down * (KneeDrop * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(KneeFrom, KneeTo, bow)));
+                    // 腰を下げた分は膝で受ける。掛けないと、足が床へ沈んで滑る
+                    twin.Reground();
                     // 何も持たない腕は、傾けた背に付いて後ろへ跳ねずに真下へ下がる
                     foreach (var a in new[] { twinRight, twinLeft })
                         if (a != null) a.guide.Hang(twin.Body.right, bow * HangShare);

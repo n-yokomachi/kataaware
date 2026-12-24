@@ -278,6 +278,83 @@ namespace HalfAware.Tests
             }
         }
 
+        /// <summary>沿道の区切りに載っている村の入口。区切りの中で左へ30 mと前へ9 mの所に20度回して置いてある</summary>
+        static readonly Vector3 GateAt = new Vector3(-30f, 0f, 9f);
+        static readonly Quaternion GateTurn = Quaternion.Euler(0f, 20f, 0f);
+
+        Transform Gate(int slice)
+        {
+            var gate = Child(slices[slice], "Gate");
+            gate.localPosition = GateAt;
+            gate.localRotation = GateTurn;
+            return gate;
+        }
+
+        [Test]
+        public void AThingStoodApartIsPutBeyondTheRingWhereASliceWouldBegin()
+        {
+            var gate = Gate(5);
+            world.Rewind();
+            Assert.AreEqual(220f, world.Stand(gate, 205f), 1e-4f, "区切りの長さの倍数へ切り上げる");
+            Same(SliceAt + GateAt + Vector3.forward * 220f, In(sides, gate, Vector3.zero), "環のいちばん奥（100 m）より先に置ける");
+            Assert.AreNotSame(slices[5], gate.parent, "元の区切りからは外れる");
+            Assert.AreEqual(Count + 1, sides.childCount);
+            // 環は外した物を載せる区切りを数えない。数えると一周の長さが変わって並びが崩れる
+            world.Rewind();
+            for (var i = 0; i < Count; i++)
+                Assert.AreEqual(Slot(i), slices[i].localPosition.z, 1e-4f, "区切り" + i + "の並びは外す前と同じ");
+            Same(SliceAt + GateAt + Vector3.forward * 220f, In(sides, gate, Vector3.zero), "並べ直しても同じ所");
+        }
+
+        [Test]
+        public void AThingStoodApartBendsWithTheRoadLikeTheSliceAtThatPlace()
+        {
+            var gate = Gate(5);
+            var bend = RightBend();
+            world.Bend = bend;
+            world.Rewind();
+            // 環の3番目の区切り（60 m先）と同じ所へ置く。そこの区切りに載っている時と同じ形に歪む
+            Assert.AreEqual(60f, world.Stand(gate, 60f), 1e-4f);
+            var tip = GateAt + GateTurn * Vector3.forward;
+            Assert.Less(Vector3.Distance(Sheared(bend, 3, GateAt) + SliceAt, In(sides, gate, Vector3.zero)), 2e-3f, "位置");
+            Assert.Less(Vector3.Distance(Sheared(bend, 3, tip) + SliceAt, In(sides, gate, Vector3.forward)), 2e-3f, "向き");
+            // 元の区切りは入口が無いまま歪み続ける
+            var p = new Vector3(40f, 0.2f, 5f);
+            Assert.Less(Vector3.Distance(Sheared(bend, 5, p) + SliceAt, In(sides, fields[5], p)), 2e-3f, "元の区切りの畑の点");
+        }
+
+        [Test]
+        public void StandRefusesWhatIsNotOnASliceOfTheBandOnShow()
+        {
+            var gate = Gate(5);
+            world.Rewind();
+            Assert.Less(world.Stand(null, 200f), 0f);
+            Assert.Less(world.Stand(lines[0], 200f), 0f, "道のタイルの子は沿道の区切りに載っていない");
+            Assert.Less(world.Stand(slices[2], 200f), 0f, "区切りそのものは外せない");
+            Assert.AreEqual(Count, sides.childCount, "断った時は何も作らない");
+            Assert.Greater(world.Stand(gate, 200f), 0f);
+            Assert.Less(world.Stand(fields[1], 200f), 0f, "外せるのは1つだけ");
+            Assert.AreSame(slices[1], fields[1].parent);
+        }
+
+        [Test]
+        public void DressingAgainPutsTheThingBackOnItsSlice()
+        {
+            var gate = Gate(5);
+            world.Bend = RightBend();
+            world.Rewind();
+            world.Stand(gate, 200f);
+            world.Bend = null;
+            world.Dress(0);
+            world.Rewind();
+            Assert.AreSame(slices[5], gate.parent);
+            Same(GateAt, gate.localPosition, "区切りの中の位置");
+            Same(GateTurn, gate.localRotation, "区切りの中の向き");
+            Assert.AreEqual(Count, sides.childCount, "外した物を載せる区切りは残さない");
+            for (var i = 0; i < Count; i++)
+                Assert.AreEqual(Slot(i), slices[i].localPosition.z, 1e-4f, "区切り" + i);
+        }
+
         [Test]
         public void TheCarMovingSidewaysStillSlidesTheWholeRoad()
         {
