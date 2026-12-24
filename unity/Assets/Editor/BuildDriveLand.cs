@@ -352,7 +352,11 @@ namespace HalfAware.EditorTools
                         new Color(1f, 0.97f, 0.91f, 0.90f), 0.135f, 0.42f, new Vector2(0.0016f, 0.0006f));
                     Deck(band, "Torn1", torn, 155f, 680f, 0.0034f,
                         new Color(0.94f, 0.96f, 1f, 0.55f), 0.232f, 0.58f, new Vector2(0.0008f, 0.0003f));
-                    LoneTree(band);
+                    // 遠い丘と木。車の向きが変わった分だけ一緒に回る
+                    var distance = Child(band, "Distance");
+                    distance.gameObject.AddComponent<FarLand>();
+                    Hills(distance);
+                    LoneTree(distance);
                     MorningLight(band);
                 }
                 // 三日月。**倫敦の市街に出す。**
@@ -617,6 +621,8 @@ namespace HalfAware.EditorTools
         /// **左に立てる。** 日は右の真横から差すので、こちらから見える面は
         /// 左に立てたときだけ日を受ける。右に置くと、通り過ぎるあいだ陰の側しか見えない。
         ///
+        /// 足元は後ろの丘（<see cref="Hills"/>）が受ける。道の曲がりでは丘と一緒に回るので、足元が空になる向きは無い。
+        ///
         /// 空の入れ物に入れておけば、帯の出し分け（DriveDirector.ShowSky）に連れて
         /// 出入りする。区切りの数を数える沿道と違って、いくつ入れても環は狂わない
         /// </summary>
@@ -633,7 +639,7 @@ namespace HalfAware.EditorTools
                 BuildEndingLand.Tree(b, true, new Vector3(-5.2f, 0.2f, -1.2f), 2.4f, 80f);
             });
             var tree = Piece(band, "LoneTree", mesh, BuildEndingLand.Greens());
-            tree.localPosition = new Vector3(Lane(-LoneTreeAt), LoneTreeFoot, LoneTreeFrom);
+            tree.localPosition = TreeFoot(0f);
             var far = tree.gameObject.AddComponent<FarTree>();
             var so = new SerializedObject(far);
             so.FindProperty("parallax").floatValue = LoneTreeCreep;
