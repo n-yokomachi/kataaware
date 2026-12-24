@@ -55,7 +55,8 @@ namespace HalfAware.EditorTools
             /// <summary>演出と人の動きの後の一歩。名を呼ばれるまでは何もしない</summary>
             void Together()
             {
-                if (family == null || !family.Running) return;
+                // 手を取り終えて暗転へ移った後も、ゲームと同じにつないだ手を保つ
+                if (family == null || !(family.Running || family.Finished)) return;
                 Call(player, "Steer", Dt);
                 Call(player, "Aim");
                 if (family.Recalling && woman != null && woman.isActiveAndEnabled)
