@@ -1148,7 +1148,7 @@ namespace HalfAware
 
         /// <summary>
         /// 行が持つ揺れ（<see cref="Said.lurch"/>）を始める。主の目を乗り物の進む向き（Take のローカルの +z）へ degrees 度だけ傾け、
-        /// 体ごと同じ向きへ少し出す（<see cref="lurchStep"/>）。
+        /// 体ごと同じ向きへ少し出す（<see cref="lurchStep"/>。先に物があれば手前で止める、<see cref="LurchRoom"/>）。
         /// 見回しの向きへ上乗せするだけで（<see cref="PlayerController.EyeTilt"/>、<see cref="PlayerController.EyeOffset"/>）、目を留めている相手は変わらない
         /// </summary>
         void Lurch(float degrees)
@@ -1177,8 +1177,26 @@ namespace HalfAware
             var size = lurchSize * Lurched(t);
             if (t >= Jolt.Length) lurchSize = 0f;
             var way = take != null ? take.transform.forward : Vector3.zero;
+            var body = player.transform.rotation;
             player.EyeTilt = LurchTilt(way, Quaternion.Euler(0f, player.Yaw, 0f) * Vector3.forward, size);
-            player.EyeOffset = LurchStep(way, player.transform.rotation, size * lurchStep);
+            var rest = player.Eye.position - body * player.EyeOffset;
+            player.EyeOffset = LurchStep(way, body, Mathf.Min(size * lurchStep, LurchRoom(rest, way, lurchSize * lurchStep)));
+        }
+
+        /// <summary>目を出す先に壁や人がある時に、目との間に残す長さ。m。画面の手前の切れ目（near の面の角まで 0.14 m）が物へ入らない長さ</summary>
+        public const float LurchKeep = 0.2f;
+
+        /// <summary>
+        /// 目の元の位置 from から way の向き（水平の成分）へ meters m 出す時に、出せる長さ。
+        /// 先に壁や人があれば <see cref="LurchKeep"/> を残して手前で止める。壁や相手のすぐ前に立っていても、物の中が見えない
+        /// </summary>
+        public static float LurchRoom(Vector3 from, Vector3 way, float meters)
+        {
+            way.y = 0f;
+            RaycastHit hit;
+            if (way.sqrMagnitude < 1e-6f || !Physics.Raycast(from, way.normalized, out hit, meters + LurchKeep,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return meters;
+            return Mathf.Max(0f, hit.distance - LurchKeep);
         }
 
         /// <summary>

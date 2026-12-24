@@ -154,5 +154,32 @@ namespace HalfAware.Tests
             Assert.AreEqual(0f, left.y, 1e-5f, "上下へは動かない");
             Assert.AreEqual(Vector3.zero, DiveDirector.LurchStep(Vector3.up, Quaternion.identity, 0.075f));
         }
+
+        [Test]
+        public void TheLurchStopsShortOfAWall()
+        {
+            // ほかのテストの物が無い離れた所に、+z を塞ぐ壁を1枚立てる
+            var from = new Vector3(-700f, 300f, 700f);
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
+            {
+                wall.transform.localScale = new Vector3(2f, 2f, 0.1f);
+                // 壁の手前の面が目から 0.25 m 先
+                wall.transform.position = from + new Vector3(0f, 0f, 0.3f);
+                Physics.SyncTransforms();
+                Assert.AreEqual(0.25f - DiveDirector.LurchKeep, DiveDirector.LurchRoom(from, Vector3.forward, 0.075f), 1e-3f, "壁の手前で止まる");
+                Assert.AreEqual(0.075f, DiveDirector.LurchRoom(from, Vector3.back, 0.075f), 1e-5f, "壁の無い向きへは全部出る");
+                wall.transform.position = from + new Vector3(0f, 0f, 0.15f);
+                Physics.SyncTransforms();
+                Assert.AreEqual(0f, DiveDirector.LurchRoom(from, Vector3.forward, 0.075f), 1e-5f, "すぐ前が壁なら出ない");
+                wall.transform.position = from + new Vector3(0f, 0f, 1f);
+                Physics.SyncTransforms();
+                Assert.AreEqual(0.075f, DiveDirector.LurchRoom(from, Vector3.forward, 0.075f), 1e-5f, "遠い壁には止められない");
+            }
+            finally
+            {
+                Object.DestroyImmediate(wall);
+            }
+        }
     }
 }
