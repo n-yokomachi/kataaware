@@ -99,7 +99,10 @@ namespace HalfAware.EditorTools
                 var found = false;
                 foreach (var handed in take.GetComponentsInChildren<Handed>(true))
                 {
-                    if (handed.name != "FeedBag" || !handed.Arrives) continue;
+                    if (handed.name != "FeedBag") continue;
+                    // 紺のスカートの前でも形が読めるように、ランチの紙袋より明るい紙にする
+                    handed.GetComponentInChildren<MeshRenderer>(true).sharedMaterial = Mat("FeedPaper");
+                    if (!handed.Arrives) continue;
                     found = true;
                     var who = handed.transform.parent;
                     // 袋を骨に付けた時と同じ、立った形で測る
@@ -280,6 +283,18 @@ namespace HalfAware.EditorTools
             so.FindProperty("strikes").intValue = strikes;
             so.FindProperty("gap").floatValue = gap;
             so.FindProperty("volume").floatValue = volume;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>仕草の手を、形へ移りきった後に count 回引いて打ち直させる（戸を叩く）。at は最初に打つ秒（合図から）</summary>
+        static void Rap(Gesture g, float at, int count, float gap, float depth)
+        {
+            if (g == null) return;
+            var so = new SerializedObject(g);
+            so.FindProperty("raps").intValue = count;
+            so.FindProperty("rapAt").floatValue = at;
+            so.FindProperty("rapGap").floatValue = gap;
+            so.FindProperty("rapDepth").floatValue = depth;
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 

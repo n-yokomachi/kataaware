@@ -1131,7 +1131,9 @@ namespace HalfAware.EditorTools
                 case "Ground": col = new Color(0.150f, 0.163f, 0.122f); smooth = 0.04f; break;
                 case "Leaf": col = new Color(0.062f, 0.078f, 0.056f); smooth = 0.02f; break;
                 case "Board": col = new Color(0.082f, 0.112f, 0.092f); smooth = 0.10f; break;
-                // 餌の紙袋。茶色いクラフト紙（記憶 10・11）
+                // 餌の紙袋。晒していない明るい紙（記憶 10・11）
+                case "FeedPaper": col = new Color(0.860f, 0.770f, 0.600f); smooth = 0.06f; break;
+                // ランチの紙袋。茶色いクラフト紙（記憶 6・7・13）
                 case "Paper": col = new Color(0.360f, 0.268f, 0.165f); smooth = 0.06f; break;
                 // 記憶の相手が持つ小物（設計書 2026-12-14 の 3.2 節の 8）
                 case "Bottle": col = new Color(0.300f, 0.460f, 0.520f); smooth = 0.40f; break;

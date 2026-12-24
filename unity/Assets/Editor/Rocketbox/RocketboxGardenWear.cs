@@ -32,7 +32,7 @@ namespace HalfAware.EditorTools.Rocketbox
         /// <summary>袖の付け根と袖口（上腕の長さの割合）。半袖</summary>
         public const float SleeveT0 = 0.05f, SleeveT1 = 0.58f;
         /// <summary>袖と腕の間の付け根での隙間、袖口での隙間、袖口の折り返しの帯（袖の長さの割合）と厚み</summary>
-        public const float SleeveBase = 0.007f, SleeveHemEase = 0.014f, SleeveCuff = 0.16f, CuffThick = 0.002f;
+        public const float SleeveBase = 0.005f, SleeveHemEase = 0.004f, SleeveCuff = 0.16f, CuffThick = 0.002f;
         /// <summary>胴の下の縁（腰の切り替えからの下がり）。ウエストバンドの内に隠れる</summary>
         const float BodiceHem = 0.012f;
         /// <summary>腰のたるみ: 膨らみの始まる高さと一番膨らむ高さ（腰の切り替えから上へ）、体から外へ出る量（前と後ろ、脇）</summary>

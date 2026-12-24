@@ -32,6 +32,8 @@ namespace HalfAware.Tests
             table.arraySize = PersonMotion.Reaches.Length;
             for (var i = 0; i < table.arraySize; i++) table.GetArrayElementAtIndex(i).floatValue = 1.2f;
             so.ApplyModifiedPropertiesWithoutUndo();
+            // 腰の場所を細かく見るので、立っている時の揺れは切っておく。揺れは PersonLifeTests で見る
+            rig.motion.Life = 0f;
             return rig;
         }
 
