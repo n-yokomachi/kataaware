@@ -464,7 +464,7 @@ namespace HalfAware.EditorTools
             // 夜のネオン。6 年のあいだに付いた物なので、逃げ込んだ時には無い
             var night = s.alleyNight.transform;
             // NERVE TERMINAL は路地をまたいで大きく掛ける。初めは看板そのものが見え、目が両手へ下がると、手の間の水たまりに逆さの字が映る
-            var nerve = new Vector3(-0.45f, 3.55f, 9f);
+            var nerve = new Vector3(-0.40f, 3.35f, 7.6f);
             Neon(night, "NeonNerve", nerve, 3f, 1.5f, new Color(1.00f, 0.18f, 0.66f));
             var hanger = new Bank();
             hanger.Box(new Vector3(0f, nerve.y + 0.95f, nerve.z + 0.06f), new Vector3(AlleyHalf * 2f, 0.07f, 0.07f));

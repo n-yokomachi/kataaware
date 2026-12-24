@@ -12,8 +12,10 @@ namespace HalfAware.EditorTools
         static void Wet(Transform night)
         {
             // 乾いた路面（AlleyRoad）と同じ色から少しだけ沈める。暗さで見せると、床に開いた穴に見える
-            var damp = Mirror("NightDamp", new Color(1.05f, 1.03f, 1.10f), 0.55f);
-            var water = Mirror("NightWater", new Color(1.00f, 0.99f, 1.10f), 0.82f);
+            var damp = Lit("NightDamp", new Color(1.15f, 1.13f, 1.19f), 0.55f, "AlleyAsphalt");
+            // 映り込みは WetMirror が描くので、水面のつやは路面と同じにとどめる。
+            // 上げると看板の横の灯り（点光源）の照り返しが一点に集まり、映った字を白く潰す
+            var water = Lit("NightWater", new Color(0.90f, 0.89f, 1.00f), 0.45f, "AlleyAsphalt");
             // 水面には、街の灯りを受けた雲が映る
             water.EnableKeyword("_EMISSION");
             water.SetColor("_EmissionColor", new Color(0.020f, 0.017f, 0.026f));
@@ -27,7 +29,7 @@ namespace HalfAware.EditorTools
                 seen = at => Mathf.Abs(at.x) < AlleyHalf + 0.1f || at.z > AlleyMouth + 5f && Mathf.Abs(at.x) < 6f,
                 pools = new[]
                 {
-                    new Vector4(0.00f, 4.15f, 2.6f, 1.8f),
+                    new Vector4(0.00f, 4.05f, 2.8f, 1.9f),
                     new Vector4(-0.55f, 6.40f, 1.9f, 1.4f),
                     new Vector4(0.90f, 8.10f, 1.4f, 1.7f),
                     new Vector4(-1.00f, 9.90f, 1.2f, 1.1f),
@@ -43,21 +45,11 @@ namespace HalfAware.EditorTools
                     new BuildAlleyWet.Pane { material = "ShopNight", tint = Hex(0x9a8c80).linear, picture = "AlleyShops" },
                     new BuildAlleyWet.Pane { material = "PaneNight", tint = Hex(0xb89a70).linear * 0.35f },
                 },
-                rain = 0.4f,
+                rain = 0.12f,
+                swell = 0.003f,
                 meshes = Generated,
                 materials = Materials,
             });
-        }
-
-        /// <summary>
-        /// 濡れた面。ネオンの灯り（点光源）の照り返しは切る。看板の映り込みと同じ所へ一点に集まって、映った字を白く潰す
-        /// </summary>
-        static Material Mirror(string name, Color colour, float smooth)
-        {
-            var m = Lit(name, colour, smooth, "AlleyAsphalt");
-            m.SetFloat("_SpecularHighlights", 0f);
-            m.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
-            return m;
         }
     }
 }

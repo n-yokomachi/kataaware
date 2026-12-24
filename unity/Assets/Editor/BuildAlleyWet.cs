@@ -31,6 +31,9 @@ namespace HalfAware.EditorTools
         const float StretchHigh = 2.6f;
         const float StretchWide = 0.35f;
 
+        /// <summary>路地裏の水面のうねりの傾き</summary>
+        const float Swell = 0.006f;
+
         /// <summary>これより高い灯りは、路面に映っても霧と荒さで見えない</summary>
         const float Ceiling = 13f;
 
@@ -56,12 +59,12 @@ namespace HalfAware.EditorTools
             var street = new Rect(-BuildAlley.StreetHalf, BuildAlley.StreetSouth, BuildAlley.StreetHalf * 2f, BuildAlley.StreetNorth - BuildAlley.StreetSouth);
             Lay(parent, "WetStreet", glows.FindAll(g => g.at.x > -BuildAlley.StreetHalf - 0.8f), neon,
                 Map("WetPuddlesStreet", street, pools, covers), street,
-                new Vector4(0f, BuildAlley.KerbRise, BuildAlley.RoadHalf, 0f), BuildAlley.Generated, BuildAlley.Materials);
+                new Vector4(0f, BuildAlley.KerbRise, BuildAlley.RoadHalf, 0f), Swell, BuildAlley.Generated, BuildAlley.Materials);
 
             var yard = Rect.MinMaxRect(BuildAlley.YardWest, BuildAlley.YardSouth, -BuildAlley.StreetHalf, BuildAlley.YardNorth);
             Lay(parent, "WetYard", glows.FindAll(g => g.at.x < -BuildAlley.StreetHalf + 0.2f && g.at.z > BuildAlley.YardSouth - 2f && g.at.z < BuildAlley.YardNorth + 2f), neon,
                 Map("WetPuddlesYard", yard, pools, covers), yard,
-                new Vector4(0.02f, 0.02f, 1000f, 0f), BuildAlley.Generated, BuildAlley.Materials);
+                new Vector4(0.02f, 0.02f, 1000f, 0f), Swell, BuildAlley.Generated, BuildAlley.Materials);
         }
 
         /// <summary>
@@ -96,6 +99,8 @@ namespace HalfAware.EditorTools
             public Pane[] panes;
             /// <summary>水たまりに広がる雨粒の輪の強さ。0〜1。看板の字を読ませたい所は弱くする</summary>
             public float rain;
+            /// <summary>水面のうねりの傾き。路地裏は <see cref="Swell"/>。小さいほど映る形が崩れない</summary>
+            public float swell;
             /// <summary>メッシュとマテリアルを書く先。/ で終わる</summary>
             public string meshes;
             public string materials;
@@ -123,7 +128,7 @@ namespace HalfAware.EditorTools
                         Panes(glows, r.GetComponent<MeshFilter>().sharedMesh, r.transform, p.tint, loan.span, p.picture, cells);
             if (loan.seen != null) glows.RemoveAll(g => !loan.seen(g.at));
             Lay(parent, loan.name, glows, Atlas(cells, loan.name + "Neon"), Map(loan.name + "Puddles", loan.region, rims, new List<Rect>(), loan.rain), loan.region,
-                new Vector4(0f, 0f, 1000f, 0f), loan.meshes, loan.materials);
+                new Vector4(0f, 0f, 1000f, 0f), loan.swell, loan.meshes, loan.materials);
         }
 
         // ---- 光る物を拾う ------------------------------------------------------------
@@ -246,7 +251,7 @@ namespace HalfAware.EditorTools
 
         // ---- mesh --------------------------------------------------------------------
 
-        static void Lay(Transform parent, string name, List<Glow> glows, Texture2D neon, Texture2D map, Rect region, Vector4 ground, string meshes, string materials)
+        static void Lay(Transform parent, string name, List<Glow> glows, Texture2D neon, Texture2D map, Rect region, Vector4 ground, float swell, string meshes, string materials)
         {
             var verts = new List<Vector3>();
             var local = new List<Vector2>();
@@ -304,7 +309,7 @@ namespace HalfAware.EditorTools
             go.transform.SetParent(parent, false);
             go.AddComponent<MeshFilter>().sharedMesh = saved;
             var r = go.AddComponent<MeshRenderer>();
-            r.sharedMaterial = Skin(name, neon, map, region, ground, materials);
+            r.sharedMaterial = Skin(name, neon, map, region, ground, swell, materials);
             r.shadowCastingMode = ShadowCastingMode.Off;
             r.receiveShadows = false;
             r.lightProbeUsage = LightProbeUsage.Off;
@@ -312,7 +317,7 @@ namespace HalfAware.EditorTools
             Debug.Log("路面の映り込み: " + name + "、灯り " + glows.Count + " 枚");
         }
 
-        static Material Skin(string name, Texture2D neon, Texture2D map, Rect region, Vector4 ground, string materials)
+        static Material Skin(string name, Texture2D neon, Texture2D map, Rect region, Vector4 ground, float swell, string materials)
         {
             var path = materials + name + ".mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -326,6 +331,8 @@ namespace HalfAware.EditorTools
             m.SetTexture("_Puddles", map);
             m.SetVector("_Region", new Vector4(region.xMin, region.yMin, region.width, region.height));
             m.SetVector("_Ground", ground);
+            var rough = m.GetVector("_Rough");
+            m.SetVector("_Rough", new Vector4(rough.x, swell, rough.z, 0f));
             EditorUtility.SetDirty(m);
             return m;
         }
