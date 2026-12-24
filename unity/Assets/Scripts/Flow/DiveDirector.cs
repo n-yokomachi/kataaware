@@ -121,6 +121,8 @@ namespace HalfAware
         [SerializeField] float skimMost = 3f;
         [Tooltip("目を移す行（鳩の群れを見上げる行）を流す時、目が向き終えてから見ている秒。流す秒はこれより短くしない")]
         [SerializeField] float skimLook = 1.2f;
+        [SerializeField, Range(0f, 0.06f), Tooltip("電車の揺れ（Said.lurch）で、目を傾ける 1 度あたりに体ごと進む向きへ出る長さ。m。傾きと同じ波で出て戻る。0 なら傾くだけ")]
+        float lurchStep = 0.03f;
         [Tooltip("行が流れて替わった後、Eを受けない秒。流れる行を急いで押したEが、替わったばかりのまだ読んでいない行まで送らないようにする")]
         [SerializeField] float skimGuard = 0.3f;
 
@@ -170,6 +172,8 @@ namespace HalfAware
         AudioSource ambience, ring, blip;
         Take take;
         Transform place;
+        /// <summary>電車の揺れ（<see cref="Lurch"/>）が始まった時計の値と、出きった時の角。度。揺れていなければ角は 0</summary>
+        float lurchAt, lurchSize;
         Mover[] movers = new Mover[0];
         /// <summary>台詞の合図で手から手へ渡る持ち物</summary>
         Handed[] handed = new Handed[0];
@@ -379,6 +383,7 @@ namespace HalfAware
             if (player == null) return;
             Unattend();
             CloseList();
+            Steady();
             player.CanLook = true;
             // 借りた体の速さは場面の外へ持ち出さない
             player.SpeedScale = 1f;
@@ -419,6 +424,7 @@ namespace HalfAware
             Wearing();
             Rise();
             Track();
+            Sway();
             Voice();
             Lull(dt);
             Clarify(dt);
@@ -476,6 +482,7 @@ namespace HalfAware
         {
             if (roster == null || i < 0 || i >= roster.Count) return;
             Quiet();
+            Steady();
             if (take != null) take.gameObject.SetActive(false);
             if (place != null) place.gameObject.SetActive(false);
 
@@ -1128,8 +1135,103 @@ namespace HalfAware
                 else hud.SetSubtitle(said.line, SubtitleKind.Line, true);
             }
             var turn = Glance(said.look);
+            if (said.lurch > 0f) Lurch(said.lurch);
             skim.Show(again ? Skim(said, turn) : 0f);
             Speak(at, skim.Left);
+        }
+
+        /// <summary>電車の揺れで目が出きるまでの秒と、戻るまでの秒</summary>
+        public const float LurchOut = 0.25f, LurchBack = 0.8f;
+
+        /// <summary>電車の揺れの波。<see cref="LurchOut"/> 秒で出きり、保たずに <see cref="LurchBack"/> 秒で戻る</summary>
+        static readonly EchoPulse Jolt = new EchoPulse(1f, LurchOut, 0f, LurchBack);
+
+        /// <summary>
+        /// 行が持つ揺れ（<see cref="Said.lurch"/>）を始める。主の目を乗り物の進む向き（Take のローカルの +z）へ degrees 度だけ傾け、
+        /// 体ごと同じ向きへ少し出す（<see cref="lurchStep"/>。先に物があれば手前で止める、<see cref="LurchRoom"/>）。
+        /// 見回しの向きへ上乗せするだけで（<see cref="PlayerController.EyeTilt"/>、<see cref="PlayerController.EyeOffset"/>）、目を留めている相手は変わらない
+        /// </summary>
+        void Lurch(float degrees)
+        {
+            lurchSize = degrees;
+            lurchAt = clock;
+        }
+
+        /// <summary>揺れを途中でやめて、目の傾きと位置を元へ返す。記憶を替える時と場面を離れる時</summary>
+        void Steady()
+        {
+            lurchSize = 0f;
+            if (player == null) return;
+            player.EyeTilt = Vector2.zero;
+            player.EyeOffset = Vector3.zero;
+        }
+
+        /// <summary>
+        /// 揺れの 1 フレーム分。出きって戻ったら目の傾きと位置を元へ返して終わる。
+        /// 向きは毎フレーム取り直すので、揺れている間に目が相手の方へ回っても、揺れる先は乗り物の進む向きのまま
+        /// </summary>
+        void Sway()
+        {
+            if (lurchSize <= 0f) return;
+            var t = clock - lurchAt;
+            var size = lurchSize * Lurched(t);
+            if (t >= Jolt.Length) lurchSize = 0f;
+            var way = take != null ? take.transform.forward : Vector3.zero;
+            var body = player.transform.rotation;
+            player.EyeTilt = LurchTilt(way, Quaternion.Euler(0f, player.Yaw, 0f) * Vector3.forward, size);
+            var rest = player.Eye.position - body * player.EyeOffset;
+            player.EyeOffset = LurchStep(way, body, Mathf.Min(size * lurchStep, LurchRoom(rest, way, lurchSize * lurchStep)));
+        }
+
+        /// <summary>目を出す先に壁や人がある時に、目との間に残す長さ。m。画面の手前の切れ目（near の面の角まで 0.14 m）が物へ入らない長さ</summary>
+        public const float LurchKeep = 0.2f;
+
+        /// <summary>
+        /// 目の元の位置 from から way の向き（水平の成分）へ meters m 出す時に、出せる長さ。
+        /// 先に壁や人があれば <see cref="LurchKeep"/> を残して手前で止める。壁や相手のすぐ前に立っていても、物の中が見えない
+        /// </summary>
+        public static float LurchRoom(Vector3 from, Vector3 way, float meters)
+        {
+            way.y = 0f;
+            RaycastHit hit;
+            if (way.sqrMagnitude < 1e-6f || !Physics.Raycast(from, way.normalized, out hit, meters + LurchKeep,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return meters;
+            return Mathf.Max(0f, hit.distance - LurchKeep);
+        }
+
+        /// <summary>
+        /// 揺れ始めてから t 秒の時の揺れの割合。0〜1。<see cref="LurchOut"/> 秒で出きり、<see cref="LurchBack"/> 秒で戻って終わる。
+        /// **戻る時に行き過ぎない。** 揺れ返すと眩暈に見える。場面 4 の早い所で眩暈に見える動きは使わない
+        /// </summary>
+        public static float Lurched(float t)
+        {
+            return Mathf.Clamp01(Jolt.At(t));
+        }
+
+        /// <summary>
+        /// 目を way の向き（水平の成分）へ degrees 度だけ揺らす時の、目の向きへ上乗せする傾き。x が上下（正が下）、y が左右（正が右）。
+        /// way が目の横なら左右へ、目の前なら下へ、目の後ろなら上へ傾く。forward は傾きを乗せる前の目の向き
+        /// </summary>
+        public static Vector2 LurchTilt(Vector3 way, Vector3 forward, float degrees)
+        {
+            way.y = 0f;
+            forward.y = 0f;
+            if (way.sqrMagnitude < 1e-6f || forward.sqrMagnitude < 1e-6f) return Vector2.zero;
+            way.Normalize();
+            forward.Normalize();
+            var right = new Vector3(forward.z, 0f, -forward.x);
+            return new Vector2(Vector3.Dot(way, forward), Vector3.Dot(way, right)) * degrees;
+        }
+
+        /// <summary>
+        /// 目を way の向き（水平の成分）へ meters m だけ出す時の、目の位置へ上乗せする分（<see cref="PlayerController.EyeOffset"/>）。
+        /// 体（body）から見た向きで返す
+        /// </summary>
+        public static Vector3 LurchStep(Vector3 way, Quaternion body, float meters)
+        {
+            way.y = 0f;
+            if (way.sqrMagnitude < 1e-6f) return Vector3.zero;
+            return Quaternion.Inverse(body) * way.normalized * meters;
         }
 
         /// <summary>行を話す秒。台詞の1字あたりと、下限と上限</summary>
