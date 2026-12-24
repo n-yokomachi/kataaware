@@ -57,5 +57,45 @@ namespace HalfAware.Tests
             var far = new Vector3(0f, 0f, 4f);
             Assert.AreEqual(far, DiveDirector.Shallow(eye, far, Vector3.forward, 50f));
         }
+
+        [Test]
+        public void AChildAtTheFeetKeepsThePromptThoughSheIsBelowTheScreen()
+        {
+            var eye = new GameObject("eye");
+            var child = new GameObject("child");
+            try
+            {
+                var lens = eye.AddComponent<Camera>();
+                lens.enabled = false;
+                lens.fieldOfView = 70f;
+                lens.aspect = 16f / 9f;
+                // 目の高さ 1.83 m の大人が、目の 0.12 m 先に立つ子どもをいちばん下（40 度）まで見下ろす。
+                // 骨もレンダラーも無い人は足元の 1.2 m 上が顔、0.9 m 上が胸と腰なので、顔が 1.07 m に来るように足元を下げる
+                eye.transform.position = new Vector3(0f, 1.83f, 0f);
+                eye.transform.rotation = Quaternion.Euler(40f, 0f, 0f);
+                child.transform.position = new Vector3(0f, 1.07f - 1.2f, 0.12f);
+                Vector3 face, chest, hips;
+                DiveDirector.Aims(child.transform, out face, out chest, out hips);
+                Assert.Less(lens.WorldToViewportPoint(face).y, -0.08f, "顔は画面の下の縁より外");
+                Assert.Less(lens.WorldToViewportPoint(chest).y, -0.08f, "胸も外");
+                Assert.Less(lens.WorldToViewportPoint(hips).y, -0.08f, "腰も外");
+                Assert.IsTrue(DiveDirector.Held(lens, eye.transform, child.transform, 0.08f, 40f, 12f),
+                    "拾う側と同じ角の内側にいる間は残す");
+
+                // 横を向けば、目を留める角からも画面からも外れるので消す
+                eye.transform.rotation = Quaternion.Euler(40f, 90f, 0f);
+                Assert.IsFalse(DiveDirector.Held(lens, eye.transform, child.transform, 0.08f, 40f, 12f));
+
+                // 画面に映っている人は、中央から 12 度より外れていても残す
+                eye.transform.rotation = Quaternion.identity;
+                child.transform.position = new Vector3(1.2f, 0f, 2f);
+                Assert.IsTrue(DiveDirector.Held(lens, eye.transform, child.transform, 0.08f, 40f, 12f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(eye);
+                Object.DestroyImmediate(child);
+            }
+        }
     }
 }
