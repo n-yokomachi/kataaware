@@ -434,6 +434,9 @@ namespace HalfAware.EditorTools
             new Scene4 { name = "talk_hanna", take = 0, who = "Mother", line = 1, after = 0f, seconds = 3f, talk = true, near = 1.8f },
             new Scene4 { name = "talk_giorgio", take = 1, who = "Neighbour", line = 8, after = 0f, seconds = 3f, talk = true, near = 1.8f },
             new Scene4 { name = "talk_pupil", take = 7, who = "Pupil", line = 1, after = 0f, seconds = 3f, talk = true },
+            new Scene4 { name = "bag_carla", take = 10, who = "Grandmother", line = 1, after = 1.5f, seconds = 0.5f, every = 6 },
+            new Scene4 { name = "bag_carla_near", take = 10, who = "Grandmother", line = 1, after = 1.5f, seconds = 0.5f, every = 6, near = 1.6f },
+            new Scene4 { name = "bag_lucas", take = 9, who = "Grandson", line = 7, after = 1.3f, seconds = 0.5f, every = 6, near = 1.4f },
         };
 
         static void ShootMemories()
