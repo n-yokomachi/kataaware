@@ -20,10 +20,12 @@ namespace HalfAware
     {
         [Header("黒のあいだ（場面の時計）")]
         [Tooltip("場面の頭から、イグニッションの音を鳴らすまで。秒。黒のまま音の無い間")]
-        public float ignitionAt = 0.8f;
+        public float ignitionAt = 0.2f;
+        [Tooltip("イグニッションの素材を、頭から何秒の所から鳴らすか。頭の 3 秒は鍵束の音だけなので飛ばす")]
+        public float ignitionFrom = 3.1f;
         [Tooltip("イグニッションを鳴らしてから明け始めるまで。秒。曲と走行音もここから鳴らし始める。" +
             "Ignition.wav は 4.0 秒でエンジンが掛かり、6.5 秒から先は掛かったままの繰り返し")]
-        public float openAfter = 6.4f;
+        public float openAfter = 3.3f;
         [Tooltip("明けてから、イグニッションの残りを消しきるまで。秒")]
         public float ignitionFade = 1.5f;
 

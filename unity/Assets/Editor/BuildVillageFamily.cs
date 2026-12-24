@@ -48,14 +48,15 @@ namespace HalfAware.EditorTools
         static readonly Vector3 TrayStand = new Vector3(-2.38f, TerraceTopY, 17.2f);
 
         /// <summary>片割れが家へ戻る道の途中と、盆を持って戻る道（お茶を淹れる間の黒が明けた時に立っている所から。卓の西を北へ）</summary>
-        static readonly Vector3[] Homeward = { new Vector3(-0.6f, TerraceTopY, 16.6f) };
+        static readonly Vector3[] Homeward = { new Vector3(-0.95f, TerraceTopY, 16.6f), new Vector3(0f, TerraceTopY, 15.85f) };
         static readonly Vector3[] Teaward =
         {
             new Vector3(-2.95f, TerraceTopY, 16.15f), new Vector3(-2.8f, TerraceTopY, 16.7f),
         };
 
-        /// <summary>片割れが椅子へ回り込んで椅子を回す間、近すぎるプレイヤーをよけさせる所。椅子の東（卓の縁のすぐ脇。北を片割れが通る）と西</summary>
-        static readonly Vector3 AsideEast = new Vector3(-0.12f, TerraceTopY, 17.45f);
+        /// <summary>片割れが椅子へ回り込んで椅子を回す間、近すぎるプレイヤーをよけさせる所。椅子の東と西。
+        /// 東は卓の東の空いた所。片割れは行きに北の縁、帰りに卓と南の縁の際を通る。どちらの道からも 0.9 m 離す</summary>
+        static readonly Vector3 AsideEast = new Vector3(0f, TerraceTopY, 16.95f);
         static readonly Vector3 AsideWest = new Vector3(-2.95f, TerraceTopY, 17.7f);
 
         /// <summary>二人の手首をつなぐケーブルの長さ。m。向かい合った手首の間（0.42 m ほど）より長く、間で緩く垂れる</summary>
