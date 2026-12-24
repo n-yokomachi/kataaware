@@ -352,7 +352,11 @@ namespace HalfAware.EditorTools
                         new Color(1f, 0.97f, 0.91f, 0.90f), 0.135f, 0.42f, new Vector2(0.0016f, 0.0006f));
                     Deck(band, "Torn1", torn, 155f, 680f, 0.0034f,
                         new Color(0.94f, 0.96f, 1f, 0.55f), 0.232f, 0.58f, new Vector2(0.0008f, 0.0003f));
-                    LoneTree(band);
+                    // 遠い丘と木。車の向きが変わった分だけ一緒に回る
+                    var distance = Child(band, "Distance");
+                    distance.gameObject.AddComponent<FarLand>();
+                    Hills(distance);
+                    LoneTree(distance);
                     MorningLight(band);
                 }
                 // 三日月。**倫敦の市街に出す。**
@@ -565,7 +569,7 @@ namespace HalfAware.EditorTools
         /// 空との差が画面で 2 しか残らず、木ではなく雲の切れ端に見えた。
         /// 130〜140 m まで寄せると 65% で、空 0.92 に対して木が 0.79 に沈む
         /// </summary>
-        const float LoneTreeAt = 72f;
+        const float LoneTreeAt = FarHills.TreeAcross;
 
         /// <summary>
         /// 木の足の高さ。m。道から 72 m のところの丘の高さ（<see cref="Land"/> でおよそ 8.1 m）。
@@ -574,7 +578,7 @@ namespace HalfAware.EditorTools
         /// 隠れて、樹冠だけが地平に浮いた塊になった。木に見えるのは樹冠の形ではなく、
         /// 幹が地面から立ち上がっているところ
         /// </summary>
-        const float LoneTreeFoot = 8.0f;
+        const float LoneTreeFoot = FarHills.TreeFoot;
 
         /// <summary>
         /// 走った距離に対して木が動く割合。
@@ -596,7 +600,7 @@ namespace HalfAware.EditorTools
         /// 詰まって、樹冠の天が仰角 20 度まで上がり、窓の縁に切られて灰色の板になった。
         /// 148 から始めれば、帯を走り切っても 126 m より近づかない
         /// </summary>
-        const float LoneTreeFrom = 148f;
+        const float LoneTreeFrom = FarHills.TreeFrom;
 
         /// <summary>木を戻す z。m。背中のずっと後ろ。画面に残っているところで戻すと跳ぶのが見える</summary>
         const float LoneTreeUntil = -212f;
@@ -616,6 +620,8 @@ namespace HalfAware.EditorTools
         ///
         /// **左に立てる。** 日は右の真横から差すので、こちらから見える面は
         /// 左に立てたときだけ日を受ける。右に置くと、通り過ぎるあいだ陰の側しか見えない。
+        ///
+        /// 足元は後ろの丘（<see cref="Hills"/>）が受ける。道の曲がりでは丘と一緒に回るので、足元が空になる向きは無い。
         ///
         /// 空の入れ物に入れておけば、帯の出し分け（DriveDirector.ShowSky）に連れて
         /// 出入りする。区切りの数を数える沿道と違って、いくつ入れても環は狂わない
