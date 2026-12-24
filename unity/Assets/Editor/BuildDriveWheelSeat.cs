@@ -19,9 +19,10 @@ namespace HalfAware.EditorTools
         /// ハンドルを握って座り、体の目が eye（世界の位置）に来る形を解く。場面8の握った形（<see cref="Sit"/>）から始め、
         /// 腰・足首・膝の狙いを窓の側へ hipShift（m）寄せる。横の残りは背を横へ倒して合わせ、上下と前後は腰を動かして合わせる。頭は立てたまま。
         /// 肘の狙い elbowR と elbowL は車の座標。
+        /// lean は背を前へ倒す角。大きくすると首元が目の下から後ろへ離れる。
         /// 解いた狙いを返す。体は解いた形のままにしておく（指も輪を握っている）
         /// </summary>
-        internal static BodyPoser.Sit WheelSeatAt(GameObject her, Animator an, Transform car, Vector3 eye, float hipShift, Vector3 elbowR, Vector3 elbowL)
+        internal static BodyPoser.Sit WheelSeatAt(GameObject her, Animator an, Transform car, Vector3 eye, float hipShift, Vector3 elbowR, Vector3 elbowL, float lean = DriveLean)
         {
             var s = Sit(car, true);
             var shift = car.TransformVector(new Vector3(hipShift, 0f, 0f));
@@ -32,6 +33,7 @@ namespace HalfAware.EditorTools
             s.kneePoleR += shift;
             s.elbowPoleR = car.TransformPoint(elbowR);
             s.elbowPoleL = car.TransformPoint(elbowL);
+            s.lean = lean;
             s.sideKeep = 1f;
             for (var i = 0; i < WheelSeatSteps; i++)
             {

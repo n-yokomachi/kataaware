@@ -15,10 +15,16 @@ namespace HalfAware.EditorTools
     public static partial class BuildEnding
     {
         /// <summary>
-        /// 腰と脚を座席の真ん中から窓の側へ寄せる量。m。大きくすると背の横への倒れが減り、腰が座席の縁と扉へ近づく。
-        /// 小さくすると腰は座席の真ん中へ戻り、背が大きく倒れる
+        /// 腰と脚を座席の真ん中から窓の側へ寄せる量。m。この値で背はほぼまっすぐ立つ。
+        /// 小さくすると背が窓の側へ倒れて左の肩が目に近づき、片割れを見る絵の隅を肩が大きく占める。大きくすると腰が扉へ近づく
         /// </summary>
-        const float DriverShift = 0.12f;
+        const float DriverShift = 0.25f;
+
+        /// <summary>
+        /// 背を前へ倒す角。度。場面8（20 度）のままでは、左の片割れを見下ろした時に開いた首元の縁が画面の隅に映る。
+        /// 小さくすると首の穴から体の中が見える
+        /// </summary>
+        const float DriverLean = 34f;
 
         /// <summary>右の肘を寄せる所（車の座標）。扉の内張り（<see cref="BuildDrive.CardIn"/>）より内に置く</summary>
         static readonly Vector3 DriverElbowR = new Vector3(0.74f, 0.95f, 0.10f);
@@ -45,7 +51,7 @@ namespace HalfAware.EditorTools
             her.transform.localPosition += Vector3.down * PlayerController.StandingEyeHeight;
 
             var eye = player.TransformPoint(new Vector3(0f, 0f, BuildDrive.EyeLead));
-            var sit = BuildDrive.WheelSeatAt(her, an, car, eye, DriverShift, DriverElbowR, DriverElbowL);
+            var sit = BuildDrive.WheelSeatAt(her, an, car, eye, DriverShift, DriverElbowR, DriverElbowL, DriverLean);
             note.AppendLine(BuildDrive.WheelSeatReport(her, an, car, eye, sit));
 
             var pose = her.AddComponent<SeatedPose>();
