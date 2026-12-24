@@ -226,21 +226,23 @@ namespace HalfAware.Tests
             var rig = Stander(go);
             try
             {
-                // 頭の小さな揺れを外して、うなずきだけを測る
-                rig.motion.Life = 0f;
                 var jaw = Jaw(rig).localRotation;
+                // 立ちの動きと揺れも頭を動かすので、うなずかずに流した時の頭と比べる
+                var plain = new Quaternion[8];
+                for (var i = 0; i < plain.Length; i++) { OneTick(rig); plain[i] = Head(rig).rotation; }
+                rig.motion.Restart();
+                rig.motion.Late();
                 OneTick(rig);
-                var was = Head(rig).rotation;
                 rig.motion.Nod();
                 var most = 0f;
-                for (var i = 0; i < 6; i++)
+                for (var i = 1; i < 7; i++)
                 {
                     OneTick(rig);
-                    most = Mathf.Max(most, Bowed(rig, was));
+                    most = Mathf.Max(most, Bowed(rig, plain[i]));
                 }
                 Assert.That(most, Is.EqualTo(PersonMotion.NodBow).Within(1f));
                 OneTick(rig);
-                Assert.That(Mathf.Abs(Bowed(rig, was)), Is.LessThan(1f), "頭が戻らない");
+                Assert.That(Mathf.Abs(Bowed(rig, plain[7])), Is.LessThan(0.1f), "頭が戻らない");
                 Assert.That(Quaternion.Angle(Jaw(rig).localRotation, jaw), Is.LessThan(0.05f));
             }
             finally
