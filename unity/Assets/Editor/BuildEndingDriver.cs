@@ -24,7 +24,9 @@ namespace HalfAware.EditorTools
         /// 背を前へ倒す角。度。場面8（20 度）のままでは、左の片割れを見下ろした時に開いた首元の縁が画面の隅に映る。
         /// 小さくすると首の穴から体の中が見える
         /// </summary>
-        const float DriverLean = 34f;
+        const float DriverLean = 46f;
+        /// <summary>左の肩を後ろへ引く角と下げる角。度。片割れを見る時に、左の袖が片割れの膝に掛からず画面の端に収まる</summary>
+        const float DriverTwist = 16f, DriverDropL = 10f;
 
         /// <summary>右の肘を寄せる所（車の座標）。扉の内張り（<see cref="BuildDrive.CardIn"/>）より内に置く</summary>
         static readonly Vector3 DriverElbowR = new Vector3(0.74f, 0.95f, 0.10f);
@@ -51,7 +53,7 @@ namespace HalfAware.EditorTools
             her.transform.localPosition += Vector3.down * PlayerController.StandingEyeHeight;
 
             var eye = player.TransformPoint(new Vector3(0f, 0f, BuildDrive.EyeLead));
-            var sit = BuildDrive.WheelSeatAt(her, an, car, eye, DriverShift, DriverElbowR, DriverElbowL, DriverLean);
+            var sit = BuildDrive.WheelSeatAt(her, an, car, eye, DriverShift, DriverElbowR, DriverElbowL, DriverLean, DriverTwist, DriverDropL);
             note.AppendLine(BuildDrive.WheelSeatReport(her, an, car, eye, sit));
 
             var pose = her.AddComponent<SeatedPose>();
