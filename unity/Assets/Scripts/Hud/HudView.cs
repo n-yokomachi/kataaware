@@ -357,7 +357,8 @@ namespace HalfAware
             // 書いてある改行（原稿の <br/>）には従い、窓の幅を超える行だけを割る（SubtitleBox.Wrap）
             var fits = Mathf.Max(SubtitleBox.BaseRows * 2, Mathf.FloorToInt(RoomEm(1f) * 2f) - 1);
             var shown = SubtitleBox.Wrap(said, fits);
-            var rows = SubtitleBox.Rows(shown);
+            // 記憶の中の窓は1行の台詞なら1行の高さにする。現実の帯は2行より低くしない
+            var rows = SubtitleBox.Rows(shown, memory ? SubtitleBox.MemoryRows : SubtitleBox.BaseRows);
             var scale = SubtitleBox.FontScale(shown);
             var fontSize = baseFontSize * scale;
             subtitleText.fontSize = fontSize;
