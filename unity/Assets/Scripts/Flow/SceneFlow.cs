@@ -110,9 +110,10 @@ namespace HalfAware
         Vector3 chairSpot;
         Choice choice;
         IInteractable asking;
+        /// <summary>行を選ぶ問いにする対象の id と、その行。場面の演出が渡す（<see cref="Offer"/>）。渡していなければ null</summary>
+        string offerId;
+        IReadOnlyList<string> offered;
         readonly ChoicePointer pointer = new ChoicePointer();
-        /// <summary>二択を開いたフレーム。札はまだ出ておらず、カーソルの位置も古いので、マウスは次のフレームから見る</summary>
-        bool opened;
         /// <summary>調べている物。その字幕・二択・止まりが済むまで見回しを封じる。調べていなければ null</summary>
         IInteractable attending;
         /// <summary>その物の文（と、調べたその時に演出が足した文）を積み終えた所。<see cref="SubtitleQueue.Passed"/> がここへ届けば読み終えた</summary>
@@ -153,6 +154,19 @@ namespace HalfAware
 
         /// <summary>二択を出している最中か</summary>
         public bool Choosing => choice != null;
+
+        /// <summary>直近に答えた問いで選んだ番号。横の並びは左から、行を選ぶ問いは上から数える。まだ答えていなければ -1。Examined の呼び手が読む</summary>
+        public int Picked { get; private set; } = -1;
+
+        /// <summary>
+        /// id の対象の問いを、はい / いいえ の代わりに rows から 1 行を選ぶ形にする（<see cref="Choice.Rows"/>）。
+        /// どの行を選んでも済んだ事にして先へ進める。rows が空なら はい / いいえ のまま。場面 3 で潜る相手を選ぶ所が使う
+        /// </summary>
+        public void Offer(string id, IReadOnlyList<string> rows)
+        {
+            offerId = id;
+            offered = rows;
+        }
 
         /// <summary>目覚めの起き上がりの途中か。起き上がりの無い場面と、起き上がり終えた後は false</summary>
         public bool Waking => wakeUp != null && !wakeUp.Done;
@@ -513,25 +527,19 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// 二択を出しているあいだ。左右で選び、調べる操作（E）で決める。
+        /// 二択を出しているあいだ。左右（行を選ぶ問いでは上下）で選び、調べる操作（E）で決める。
         /// マウスでは、札に入ると選び、札の上で押して離すと決める（<see cref="ChoicePointer"/>）。
         /// 止まっている間はマウスでも決めない。
         /// 「はい」なら済んだことにして続きの文を出し、「いいえ」なら何もせず閉じる
         /// </summary>
         void Ask(bool interact)
         {
-            choice.Tilt(player.ChoiceStep);
-            if (opened) opened = false;
-            else pointer.Step(hud.ChoiceAt(player.Pointer), player.PointerPressed, player.PointerReleased);
-            if (pointer.Entered >= 0) choice.Hover(pointer.Entered);
-            if (pointer.Picked >= 0 && !Frozen)
-            {
-                choice.Hover(pointer.Picked);
-                interact = true;
-            }
+            choice.Tilt(Tilt(choice));
+            if (pointer.Drive(choice, hud.ChoiceAt(player.Pointer), player.PointerPressed, player.PointerReleased, !Frozen)) interact = true;
             if (!interact) return;
             var accepted = choice.Accepted;
             var item = asking;
+            Picked = choice.Index;
             ConsoleLog.Picked(choice.Question, choice.Label);
             CloseChoice();
             if (!accepted) return;
@@ -588,15 +596,21 @@ namespace HalfAware
             Forget();
         }
 
+        /// <summary>問いの並びに合う向きの倒れ具合。横の並びは左右、行を選ぶ問いは上下</summary>
+        int Tilt(Choice c)
+        {
+            return c.Stacked ? player.ChoiceRowStep : player.ChoiceStep;
+        }
+
         /// <summary>
         /// 二択を開く。左右の入力が歩きに化けないよう、そのあいだは足を止める。
         /// カーソルを出してロックを外し、見回しを止める（<see cref="PlayerController.Pointing"/>）
         /// </summary>
         void OpenChoice()
         {
-            choice = new Choice(asking.Question);
+            choice = offered != null && asking.Id == offerId ? Choice.Rows(asking.Question, offered) : new Choice(asking.Question);
+            choice.Hold(Tilt(choice));
             pointer.Reset();
-            opened = true;
             player.CanMove = false;
             player.Pointing = true;
         }

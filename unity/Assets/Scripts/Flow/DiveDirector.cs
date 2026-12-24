@@ -336,7 +336,7 @@ namespace HalfAware
             if (!resumed)
             {
                 Ready();
-                chain = new DiveChain(roster.Count, DiveIds.Listed, cutAfter, new System.Random());
+                chain = new DiveChain(roster.Count, DiveIds.Listed, cutAfter, new System.Random(), DiveHandoff.First);
                 path.Clear();
                 path.Add(chain.Current);
                 Shut();
@@ -2180,13 +2180,13 @@ namespace HalfAware
         public System.Collections.Generic.IReadOnlyList<int> Path { get { return path; } }
 
         /// <summary>
-        /// 道筋 trail を頭から辿り直した渡り歩き。先頭は最初の一人（列の一番上なので読まない）、二つ目から板で渡った先。
+        /// 道筋 trail を頭から辿り直した渡り歩き。先頭は最初の一人（場面 3 のリストで選んだ相手）、二つ目から板で渡った先。
         /// 同じ人へ戻っても人数は増えないので、`切断` の大きさも目の疲れも、渡った時と同じになる。
         /// into があれば、辿り直した順をそこへ書く
         /// </summary>
         public static DiveChain Retrace(int count, int threshold, int[] trail, System.Collections.Generic.List<int> into)
         {
-            var c = new DiveChain(count, DiveIds.Listed, threshold, new System.Random());
+            var c = new DiveChain(count, DiveIds.Listed, threshold, new System.Random(), trail != null && trail.Length > 0 ? trail[0] : -1);
             if (into != null)
             {
                 into.Clear();

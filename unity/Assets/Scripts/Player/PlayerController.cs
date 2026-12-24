@@ -204,6 +204,12 @@ namespace HalfAware
         public int ChoiceStep { get; private set; }
 
         /// <summary>
+        /// 縦に並べた問いの上下の倒れ具合。下へ倒すと 1（次の行）、上へ倒すと -1。読む条件は <see cref="ChoiceStep"/> と同じ。
+        /// 前後へ倒していない時は、上下の送り（<see cref="LogStep"/>。上下の矢印とホイール）を読む
+        /// </summary>
+        public int ChoiceRowStep { get; private set; }
+
+        /// <summary>
         /// このフレームの歩く入力。x が左右で y が前後。-1から1。カーソルを掴んでいる間だけ読み、コンソールを開いている間と札を指している間は0。
         /// 歩けない場面（<see cref="CanMove"/> が false）でも読むので、場面8の朝の道の運転がこれを使う
         /// </summary>
@@ -478,6 +484,16 @@ namespace HalfAware
         }
 
         /// <summary>
+        /// 上下の倒れ具合を行の送りに直す。半分より手前へ倒していれば 1（下の行）、奥へ倒していれば -1。
+        /// 倒していなければ上下の送り logStep（上が 1）を行の向きへ直して返す
+        /// </summary>
+        public static int RowStep(Vector2 stick, int logStep = 0)
+        {
+            var step = -SideStep(new Vector2(stick.y, 0f));
+            return step != 0 ? step : -logStep;
+        }
+
+        /// <summary>
         /// 上下の送りの入力。専用の割り当ては作らず、車輪と上下の矢印を直に見る。
         /// 板を出している間しか使わないので、歩きの入力とは取り合わない
         /// </summary>
@@ -503,6 +519,7 @@ namespace HalfAware
             InteractPressed = false;
             LogStep = 0;
             ChoiceStep = 0;
+            ChoiceRowStep = 0;
             MoveInput = Vector2.zero;
             PointerPressed = false;
             PointerReleased = false;
@@ -531,6 +548,7 @@ namespace HalfAware
                 var stick = move.ReadValue<Vector2>();
                 MoveInput = stick;
                 ChoiceStep = SideStep(stick);
+                ChoiceRowStep = RowStep(stick, LogStep);
                 // 目を向けている間と、調べている間は、マウスで見回さない
                 if (CanLook && !LookHeld && !facing)
                     Look(LookTurn(look.ReadValue<Vector2>(), FromStick(look.activeControl), Time.deltaTime));
@@ -567,7 +585,9 @@ namespace HalfAware
             Running = false;
             Free();
             InteractPressed = PressedByKeys(interact);
-            ChoiceStep = SideStep(move.ReadValue<Vector2>());
+            var stick = move.ReadValue<Vector2>();
+            ChoiceStep = SideStep(stick);
+            ChoiceRowStep = RowStep(stick, LogStep);
             var mouse = Mouse.current;
             if (mouse == null) return;
             Pointer = mouse.position.ReadValue();

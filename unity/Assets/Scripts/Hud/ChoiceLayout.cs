@@ -8,6 +8,7 @@ namespace HalfAware
     ///
     /// 上から、問い・細い線・札の列の順に並べ、まわりを板で囲む。札は横に一列で、
     /// 板の幅は札の列（と問い）に合わせて伸びる。選ぶ物が三つ以上でも列が崩れない。
+    /// 行を縦に並べる問い（<see cref="Choice.Stacked"/>）では、同じ幅の札を上から積み、板の高さが行の数だけ伸びる。
     ///
     /// **寸法は粗い画面（<see cref="UiLens"/>、既定の粗さ 0.75）の 1 画素 = <see cref="Dot"/> で決める。**
     /// コンソールと字幕と同じ決まりで、いちばん小さい字（問い）でも 11 Dot（粗い画面の中で縦 10 画素ほど）。
@@ -52,6 +53,8 @@ namespace HalfAware
         const int Gap = 48;
         /// <summary>札が多くて板が上限を超えるとき、ここまで詰める</summary>
         const int GapLeast = 14;
+        /// <summary>縦に積む札のあいだ</summary>
+        const int RowGap = 3;
         /// <summary>板の幅の下限。案の 320 px</summary>
         const int Least = 256;
         /// <summary>板の幅の上限。画面の幅の 7 割ほど（キャンバス 1280 の 0.72）</summary>
@@ -67,6 +70,16 @@ namespace HalfAware
         /// <summary>板の高さ。Dot の奇数倍にして、画面の真ん中（405 の半分）に置いても縁が画素の境目に乗るようにする</summary>
         public const int HeightDots = PadTop + QuestionRow + LineGap + LineDots + CardsGap + CardRow + PadBottom;
 
+        /// <summary>札の中の字の両脇。キャンバスの単位。縦に積む札は字を左へ揃えるので、見せる側がこの幅だけ内へ入れる</summary>
+        public const float CardInset = CardPad * Dot;
+
+        /// <summary>行を縦に rows 個積んだ板の高さ。Dot の奇数倍に揃える</summary>
+        public static int StackedHeightDots(int rows)
+        {
+            var h = HeightDots + Mathf.Max(0, rows - 1) * (CardRow + RowGap);
+            return h % 2 == 0 ? h + 1 : h;
+        }
+
         /// <summary>並べた結果。矩形は板の中の座標</summary>
         public struct Frame
         {
@@ -78,27 +91,30 @@ namespace HalfAware
 
         /// <summary>
         /// 問いの字の幅と、札の字の幅（どちらもキャンバスの単位）から並べる。
-        /// 札の幅は字に合わせ、札の列を板の真ん中に置く
+        /// 札の幅は字に合わせ、札の列を板の真ん中に置く。
+        /// stacked なら、いちばん長い字に合わせた同じ幅の札を上から積む
         /// </summary>
-        public static Frame Lay(float questionWidth, IReadOnlyList<float> labelWidths)
+        public static Frame Lay(float questionWidth, IReadOnlyList<float> labelWidths, bool stacked = false)
         {
             var n = labelWidths != null ? labelWidths.Count : 0;
             var widths = new int[n];
             var sum = 0;
+            var widest = 0;
             for (var i = 0; i < n; i++)
             {
                 widths[i] = Mathf.Max(CardLeast, Dots(labelWidths[i]) + CardPad * 2);
                 sum += widths[i];
+                widest = Mathf.Max(widest, widths[i]);
             }
             var question = Dots(questionWidth);
             // 札が多くて板が上限を超えるなら、隙間から詰める
             var gap = Gap;
-            if (n > 1 && sum + gap * (n - 1) + Side * 2 > Most)
+            if (!stacked && n > 1 && sum + gap * (n - 1) + Side * 2 > Most)
                 gap = Mathf.Max(GapLeast, (Most - Side * 2 - sum) / (n - 1));
-            var row = sum + (n > 1 ? gap * (n - 1) : 0);
+            var row = stacked ? widest : sum + (n > 1 ? gap * (n - 1) : 0);
             var w = Mathf.Max(Least, Mathf.Max(row, question) + Side * 2);
             if (w % 2 == 1) w++;
-            var h = HeightDots;
+            var h = stacked ? StackedHeightDots(n) : HeightDots;
 
             var f = new Frame();
             f.size = new Vector2(w, h) * Dot;
@@ -116,8 +132,9 @@ namespace HalfAware
             var x = left + (w - row) / 2;
             for (var i = 0; i < n; i++)
             {
-                f.cards[i] = Box(x, y, widths[i], CardRow);
-                x += widths[i] + gap;
+                f.cards[i] = Box(x, y, stacked ? widest : widths[i], CardRow);
+                if (stacked) y -= CardRow + RowGap;
+                else x += widths[i] + gap;
             }
             return f;
         }

@@ -7,7 +7,7 @@ namespace HalfAware
     /// <summary>
     /// 渡り歩きの決まり。いま誰の記憶か、次は誰か、`切断` がどれだけ大きいか。
     ///
-    /// 最初の一人は列の一番上。プレイヤーが板で選べばそこへ、選ばずに尽きれば
+    /// 最初の一人は場面 3 のリストで選んだ相手（選んでいなければ列の一番上）。プレイヤーが板で選べばそこへ、選ばずに尽きれば
     /// 端末が列の順に、列が尽きれば一覧から無作為に選ぶ。端末は一度潜った人を飛ばすが、
     /// プレイヤーは板で戻ってよい。
     ///
@@ -37,13 +37,14 @@ namespace HalfAware
         /// </summary>
         public int Hops { get { return visited.Count - 1; } }
 
-        public DiveChain(int count, int[] listed, int threshold, System.Random random)
+        /// <summary>first は最初に頭を借りる人の番号。一覧に無い番号（負も）なら列の一番上から始める</summary>
+        public DiveChain(int count, int[] listed, int threshold, System.Random random, int first = -1)
         {
             this.count = count;
             this.listed = listed;
             this.threshold = Mathf.Max(1, threshold);
             this.random = random;
-            Current = listed.Length > 0 ? listed[0] : 0;
+            Current = first >= 0 && first < count ? first : listed.Length > 0 ? listed[0] : 0;
             visited.Add(Current);
         }
 

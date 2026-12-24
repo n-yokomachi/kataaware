@@ -15,6 +15,24 @@ namespace HalfAware.Tests
             Assert.AreEqual(0, chain.Hops);
         }
 
+        // 場面3のリストで選んだ相手から始まる。端末が次を選ぶ時は列の上から辿り、もう潜った人を飛ばす
+        [Test]
+        public void SheStartsWithWhomeverShePickedOnTheList()
+        {
+            var listed = new[] { 0, 1, 2, 4, 5, 7 };
+            var chain = new DiveChain(16, listed, 8, new Random(1), 4);
+            Assert.AreEqual(4, chain.Current);
+            Assert.AreEqual(0, chain.Hops, "最初の一人は渡った数に入らない");
+            chain.Next();
+            Assert.AreEqual(0, chain.Current, "端末は列の一番上へ");
+            chain.Next();
+            chain.Next();
+            chain.Next();
+            Assert.AreEqual(5, chain.Current, "選んで始めた 4 番は飛ばす");
+            Assert.AreEqual(0, new DiveChain(16, listed, 8, new Random(1), 16).Current, "一覧に無い番号なら列の一番上");
+            Assert.AreEqual(0, new DiveChain(16, listed, 8, new Random(1), -1).Current);
+        }
+
         [Test]
         public void TheSameHeadTwiceIsStillOneHead()
         {
