@@ -6,8 +6,11 @@ namespace HalfAware
     /// 手をつなぐ二人。<see cref="Gesture"/> の合図から、相手（partner）が主の脇へ来て手をつなぎ、主が歩けば並んで歩く。
     ///
     /// 主の体は描かないので、主の側は模型の腕を形のまま焼いた物（arm）を相手の手のひらに合わせて出す。
-    /// 相手の手は、動きが骨を置いた後に毎こま寄せる（<see cref="PersonMotion.Arms"/>）。
+    /// 相手の手は、動きがボーンを置いた後に毎こま寄せる（<see cref="PersonMotion.Arms"/>）。
     /// 相手が遅れて腕が届かなくなったら手を離し、追いついたらつなぎ直す。
+    ///
+    /// 行き先（goal）があれば、相手はそこを知っている。主が立ち止まっているか行き先と違う方へ歩いている間は、
+    /// 行き先の側へ出て主を振り返り、手を引く。主が行き先の近く（arrive）に入ったら手を離し、先に出て主を待つ。
     ///
     /// other があれば主ではなくその人と手をつなぐ。二人とも立ち位置は変えない。
     ///
@@ -32,6 +35,10 @@ namespace HalfAware
         [SerializeField] bool grown;
         [Tooltip("つなぎ始めに体を向ける所。Take からのローカル")]
         [SerializeField] Vector3 toward;
+        [Tooltip("二人の行き先。Take からのローカル。arrive が 0 なら行き先は無い")]
+        [SerializeField] Vector3 goal;
+        [Tooltip("主が行き先からこの長さの内に入ったら着いたとみなす。m。次の会話を始められる長さ（DiveDirector の reach）より少し長くして、主があと少し歩けば会話が始まるようにする。0 なら行き先は無い")]
+        [SerializeField] float arrive;
         [Tooltip("歩き出したら手に無い事にする物")]
         [SerializeField] Renderer stowed;
 
@@ -47,12 +54,35 @@ namespace HalfAware
         const float AboutTurn = 100f;
         /// <summary>立てるかを見る体の太さ（半径）。m</summary>
         const float Girth = 0.14f;
+        /// <summary>主がこの秒より長く立ち止まるか、この秒より長く行き先と違う方へ歩いたら、手を引く</summary>
+        public const float PullStill = 0.8f, PullAway = 0.6f;
+        /// <summary>主が歩いているとみなす速さ。m/s</summary>
+        const float Strolls = 0.35f;
+        /// <summary>手を引く時に、主から行き先の側へ出る長さ。m</summary>
+        const float PullOut = 0.58f;
+        /// <summary>手を引く時のつないだ手の所。主の足元から見て、行き先の側へと、足元からの高さ。m</summary>
+        const float PullHand = 0.31f, PullHigh = 0.93f;
+        /// <summary>手を引く形へ移る・戻る秒</summary>
+        const float PullSeconds = 0.5f;
+        /// <summary>手を引く人の体の向き（行き先の方からの角）と、主を振り返るために上体をひねる角。度</summary>
+        const float PullTurn = 60f, PullTwist = 35f;
+        /// <summary>
+        /// 着いた後に、主の足元から離れて待つ長さと、主がこれより近づいたら下がる長さ。m。
+        /// 目は足元より 0.22 m 前にある。目から 1 m 余り離れれば、主が 25 度見下ろすだけで、背の低い子どもの顔が目の中央から 12 度の内に入る
+        /// </summary>
+        const float WaitOut = 1.25f, WaitClose = 0.9f;
+        /// <summary>待つ所へ出る速さの上限と、着く前に主の方へ向き直り始める長さ。m/s と m</summary>
+        const float WaitPace = 1.6f, WaitTurn = 0.15f;
+        /// <summary>行き先の方へこの秒歩いたら、手を引くのをやめて並ぶ</summary>
+        const float PullEnds = 0.25f;
+        /// <summary>待つ所が塞がっている時に、行き先の方から左右へずらして探す角。度</summary>
+        static readonly float[] Asides = { 0f, 20f, -20f, 40f, -40f };
         static readonly Vector3 Below = new Vector3(0f, -0.35f, -0.25f);
         static readonly Collider[] near = new Collider[16];
 
-        bool begun, ended, wants, turned;
-        float was, link, pace, side, heading;
-        Vector3 at, footWas, stride;
+        bool begun, ended, wants, turned, pulls, arrived, waits;
+        float was, link, pace, side, heading, still, away, along, pull, lead;
+        Vector3 at, footWas, stride, wait;
         PlayerController host;
         HandGuide mine, theirs;
         float mineSize, theirsSize;
@@ -65,6 +95,10 @@ namespace HalfAware
         public float Heading { get { return heading; } }
         /// <summary>主から見た相手の居る所。x 右、z 前</summary>
         public Vector3 Offset { get { return host == null ? Vector3.zero : Quaternion.Inverse(Way) * (partner.transform.position - Foot); } }
+        /// <summary>行き先の方へ手を引いている強さ。0〜1</summary>
+        public float Pull { get { return pull; } }
+        /// <summary>行き先に着いて手を離したか</summary>
+        public bool Arrived { get { return arrived; } }
         /// <summary>並び始めたか</summary>
         public bool Begun { get { return begun; } }
 
@@ -76,10 +110,30 @@ namespace HalfAware
             return player != null && player.CanMove && !player.MoveHeld;
         }
 
+        /// <summary>主が行き先と違う方へ歩いているか。進む向き stride と行き先への向き way の内積で見る</summary>
+        public static bool Astray(Vector3 stride, Vector3 way)
+        {
+            stride.y = way.y = 0f;
+            return stride.magnitude > Strolls && Vector3.Dot(stride, way) <= 0f;
+        }
+
+        /// <summary>立ち止まっている秒 still と、行き先と違う方へ歩いている秒 away から、手を引くか</summary>
+        public static bool Pulls(float still, float away)
+        {
+            return still > PullStill || away > PullAway;
+        }
+
+        /// <summary>主の足元 foot が、行き先 goal から arrive m の内に入ったか。arrive が 0 なら行き先は無い</summary>
+        public static bool Reaches(Vector3 foot, Vector3 goal, float arrive)
+        {
+            return arrive > 0f && Flat(goal - foot).magnitude <= arrive;
+        }
+
         public override void Clear()
         {
-            begun = ended = wants = turned = false;
-            link = pace = 0f;
+            begun = ended = wants = turned = pulls = arrived = waits = false;
+            link = pace = still = away = along = pull = 0f;
+            if (partner != null) partner.LookBack = 0f;
             if (arm != null) arm.enabled = false;
             if (partner != null) { partner.Arms = null; partner.Led = false; }
             if (other != null) other.Arms = null;
@@ -103,7 +157,7 @@ namespace HalfAware
             }
             ended |= weight < 1f && held >= 0f;
             Walk(dt);
-            wants = !ended && !turned && (wants ? Gap < LetGoGap : Gap < TakeGap);
+            wants = !ended && !turned && !arrived && (wants ? Gap < LetGoGap : Gap < TakeGap);
             link = Mathf.MoveTowards(link, wants ? 1f : 0f, dt / LinkSeconds);
             if (stowed != null) stowed.enabled = false;
         }
@@ -119,6 +173,7 @@ namespace HalfAware
                 footWas = Foot;
                 var to = transform.parent.TransformPoint(toward) - Foot;
                 heading = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
+                lead = heading;
                 side = (Quaternion.Euler(0f, -heading, 0f) * (at - Foot)).x < 0f ? -1f : 1f;
                 if (Blocked(Spot(side, ahead)) && !Blocked(Spot(-side, ahead))) side = -side;
                 partner.Led = true;
@@ -163,7 +218,16 @@ namespace HalfAware
 
         Quaternion Way { get { return Quaternion.Euler(0f, heading, 0f); } }
         Vector3 Spot(float x, float z) { return Foot + Way * new Vector3(x * beside, 0f, z); }
-        float Gap { get { return Vector3.Distance(Flat(at), Flat(Spot(side, ahead))); } }
+        /// <summary>行き先への向き（主の足元から）</summary>
+        Quaternion Lead { get { return Quaternion.Euler(0f, lead, 0f); } }
+        /// <summary>二人の手の向きの基になる向き。並ぶ間は主の歩く向き、手を引く間は行き先への向き</summary>
+        Quaternion Facing { get { return Quaternion.Euler(0f, Mathf.LerpAngle(heading, lead, Eased), 0f); } }
+        float Eased { get { return Mathf.SmoothStep(0f, 1f, pull); } }
+        /// <summary>手を引く時に立つ所</summary>
+        Vector3 Ahead { get { return Foot + Lead * new Vector3(side * 0.08f, 0f, PullOut); } }
+        /// <summary>つないでいる間に相手の居る所</summary>
+        Vector3 Post { get { return Vector3.Lerp(Spot(side, ahead), Ahead, Eased); } }
+        float Gap { get { return Vector3.Distance(Flat(at), Flat(Post)); } }
         static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
 
         void Walk(float dt)
@@ -172,6 +236,8 @@ namespace HalfAware
             {
                 // 離した所に留まり、主の方を向く
                 partner.Led = false;
+                partner.LookBack = 0f;
+                if (waits) { partner.KeepFacing = false; waits = false; }
                 partner.transform.position = at;
                 var face = Flat(partner.Watched.position - at);
                 if (face.sqrMagnitude > 1e-4f) partner.transform.rotation = Quaternion.LookRotation(face);
@@ -180,10 +246,12 @@ namespace HalfAware
             var foot = Foot;
             if (dt > 0f) stride = Vector3.Lerp(stride, Flat(foot - footWas) / dt, 1f - Mathf.Exp(-dt / 0.12f));
             footWas = foot;
-            if (stride.magnitude > 0.35f)
+            if (arrive > 0f && Heeds(foot, dt)) return;
+            if (stride.magnitude > Strolls)
             {
                 var going = Mathf.Atan2(stride.x, stride.z) * Mathf.Rad2Deg;
-                if (Mathf.Abs(Mathf.DeltaAngle(heading, going)) > AboutTurn)
+                if (pulls) heading = Mathf.MoveTowardsAngle(heading, going, 150f * dt);
+                else if (Mathf.Abs(Mathf.DeltaAngle(heading, going)) > AboutTurn)
                 {
                     // 主が引き返した。前を横切らずに、いま居る側の脇へ付き直し、そちらの手でつなぐ
                     heading = going;
@@ -191,6 +259,7 @@ namespace HalfAware
                 }
                 else heading = Mathf.MoveTowardsAngle(heading, going, 150f * dt);
             }
+            else if (pulls) heading = Mathf.MoveTowardsAngle(heading, lead, 150f * dt);
             if (turned && link <= 0f)
             {
                 turned = false;
@@ -198,18 +267,82 @@ namespace HalfAware
                 mine = Guide(partner, side < 0f, out mineSize);
             }
             // 並ぶ所が塞がっていれば半歩後ろ、そこも塞がっていれば真後ろへ
-            var goal = Spot(side, ahead);
-            if (Blocked(goal)) goal = Spot(side * 0.9f, -0.3f);
-            if (Blocked(goal)) goal = Spot(0f, -0.55f);
-            if (Blocked(goal)) goal = at;
+            var post = Post;
+            if (Blocked(post)) post = Spot(side * 0.9f, -0.3f);
+            if (Blocked(post)) post = Spot(0f, -0.55f);
+            if (Blocked(post)) post = at;
             // 主の真ん前に居たら、まず脇へ大きくよける。目のすぐ前を横切ると、体が画面を塞ぐ
             var from = Quaternion.Inverse(Way) * (at - foot);
             var wide = beside + (link > 0f ? 0.1f : Around);
-            if (from.z > (link > 0f ? 0.1f : 0.3f) && Mathf.Abs(from.x) < wide - 0.1f)
-                goal = foot + Way * new Vector3((from.x < 0f ? -1f : 1f) * wide, 0f, from.z);
-            var left = Flat(goal - at);
+            if (pull <= 0f && from.z > (link > 0f ? 0.1f : 0.3f) && Mathf.Abs(from.x) < wide - 0.1f)
+                post = foot + Way * new Vector3((from.x < 0f ? -1f : 1f) * wide, 0f, from.z);
+            Go(post, foot, stride.magnitude, PaceMost, dt);
+            // 手を引いて止まっている間は、体を行き先の側へ向けたまま主を振り返る
+            var turns = pulls && stride.magnitude < Strolls;
+            partner.LookBack = turns && pull > 0.5f ? -PullTwist * side : 0f;
+            partner.transform.SetPositionAndRotation(at, turns ? Quaternion.Euler(0f, lead - PullTurn * side, 0f) : Way);
+        }
+
+        /// <summary>
+        /// 行き先のある二人。主が立ち止まっているか違う方へ歩いているかを見て、手を引くかを決める。
+        /// 主が着いたら手を離して先へ出る。着いた後なら true（並んで歩く分は動かさない）
+        /// </summary>
+        bool Heeds(Vector3 foot, float dt)
+        {
+            var end = transform.parent.TransformPoint(goal);
+            var way = Flat(end - foot);
+            if (!arrived && way.sqrMagnitude > 1e-4f) lead = Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg;
+            if (!arrived && Reaches(foot, end, arrive))
+            {
+                arrived = true;
+                pulls = false;
+                // 主が歩いていれば、止まるまでに進む分だけ先へ出る
+                wait = Waiting(foot + stride * 0.12f, Lead);
+            }
+            pull = Mathf.MoveTowards(pull, pulls ? 1f : 0f, dt / PullSeconds);
+            if (!arrived)
+            {
+                var strolls = stride.magnitude > Strolls;
+                var astray = Astray(stride, way);
+                // 手をつなぐまでは待たない。行き先の方へ歩き出したら、どちらも数え直す
+                still = strolls || link <= 0f ? 0f : still + dt;
+                away = astray ? away + dt : strolls ? 0f : away;
+                along = strolls && !astray ? along + dt : 0f;
+                if (along > PullEnds) pulls = false;
+                else if (Pulls(still, away)) pulls = true;
+                return false;
+            }
+            partner.LookBack = 0f;
+            var off = Flat(wait - foot);
+            if (waits && off.magnitude < WaitClose && off.sqrMagnitude > 1e-4f)
+                wait = Waiting(foot, Quaternion.LookRotation(off));
+            // 一度待つ所に着いたら、下がる間も主の方を向いたまま足を踏み替える
+            Go(wait, foot, 0f, waits ? 0.9f : WaitPace, dt);
+            waits |= Flat(wait - at).magnitude < WaitTurn;
+            partner.KeepFacing = waits;
+            var face = Flat(partner.Watched.position - at);
+            partner.transform.SetPositionAndRotation(at, face.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(face) : Way);
+            return true;
+        }
+
+        /// <summary>主の foot から way の方へ離れて待つ所。塞がっていれば左右へずらし、どこも塞がっていれば今の所</summary>
+        Vector3 Waiting(Vector3 foot, Quaternion way)
+        {
+            foreach (var far in new[] { WaitOut, WaitOut * 0.8f })
+                foreach (var aside in Asides)
+                {
+                    var p = foot + way * Quaternion.Euler(0f, aside, 0f) * new Vector3(0f, 0f, far);
+                    if (!Blocked(p)) return p;
+                }
+            return at;
+        }
+
+        /// <summary>居る所 at を post へ dt 秒分進める。along は主に付いて行く分の速さ</summary>
+        void Go(Vector3 post, Vector3 foot, float along, float most, float dt)
+        {
+            var left = Flat(post - at);
             var far = left.magnitude;
-            pace = Mathf.MoveTowards(pace, far > 1e-3f ? Mathf.Min(PaceMost, stride.magnitude + far * 5f) : 0f, PaceGain * dt);
+            pace = Mathf.MoveTowards(pace, far > 1e-3f ? Mathf.Min(most, along + far * 5f) : 0f, PaceGain * dt);
             var next = far > 1e-4f ? at + left / far * Mathf.Min(far, pace * dt) : at;
             // 主の体は避けて回る
             var off = Flat(next - foot);
@@ -217,7 +350,6 @@ namespace HalfAware
             if (!Blocked(next) || Blocked(at)) at = next;
             RaycastHit floor;
             if (Physics.Raycast(at + Vector3.up * 0.3f, Vector3.down, out floor, 1.3f, ~0, QueryTriggerInteraction.Ignore) && !Own(floor.collider)) at.y = floor.point.y;
-            partner.transform.SetPositionAndRotation(at, Way);
         }
 
         bool Own(Collider c) { return c.transform.IsChildOf(host.transform) || c.transform.IsChildOf(partner.transform); }
@@ -235,7 +367,9 @@ namespace HalfAware
             var way = other != null ? Quaternion.Euler(0f, other.transform.eulerAngles.y, 0f) : Way;
             var from = other != null ? other.transform.position : Foot;
             var p = from + way * new Vector3(side * meet.x, meet.y, meet.z);
-            if (other == null) p += Vector3.ClampMagnitude(Flat(at - Spot(side, ahead)), LetGoGap) * 0.6f;
+            if (other != null) return p;
+            if (pull > 0f) p = Vector3.Lerp(p, Foot + Lead * new Vector3(side * 0.08f, PullHigh, PullHand), Eased);
+            p += Vector3.ClampMagnitude(Flat(at - Post), LetGoGap) * 0.6f;
             return p;
         }
 
@@ -262,8 +396,21 @@ namespace HalfAware
         void Hold(HandGuide guide, float size, PersonMotion who, bool big, float facing)
         {
             if (link <= 0f) return;
-            var way = Quaternion.Euler(0f, other != null ? other.transform.eulerAngles.y : heading, 0f);
-            guide.Apply(Clasp(Meet(), way, big, facing, size), Mathf.SmoothStep(0f, 1f, link));
+            var way = other != null ? Quaternion.Euler(0f, other.transform.eulerAngles.y, 0f) : Facing;
+            var palm = Meet();
+            var hold = Clasp(palm, way, big, facing, size);
+            if (other == null && pull > 0f)
+            {
+                // 手を引く人の指は、自分から主の方へ伸びる。手のひらの向きは並ぶ時のまま
+                var reach = Flat(palm - who.transform.position).normalized + Vector3.down * 0.15f;
+                var fingers = Vector3.RotateTowards(hold.fingers, reach.normalized, Mathf.PI * Eased, 0f);
+                var back = Vector3.ProjectOnPlane(hold.back, fingers).normalized;
+                hold.wrist = palm - fingers * (size * 0.85f) + back * (size * 0.32f);
+                hold.fingers = fingers;
+                hold.back = back;
+                hold.pole = Vector3.Slerp(hold.pole, Vector3.down, Eased);
+            }
+            guide.Apply(hold, Mathf.SmoothStep(0f, 1f, link));
         }
 
         /// <summary>相手の今の手のひらの真ん中</summary>
@@ -284,14 +431,15 @@ namespace HalfAware
             transform.position = link > 0f ? palm : Meet();
             if (!show) return;
             var flip = new Vector3(side, 1f, 1f);
-            var baked = Way * Vector3.Scale(shoulder, flip);
-            var real = Foot + Way * new Vector3(side * ShoulderOut, 0f, 0f);
+            var way = Facing;
+            var baked = way * Vector3.Scale(shoulder, flip);
+            var real = Foot + way * new Vector3(side * ShoulderOut, 0f, 0f);
             real.y = partner.Watched.position.y - ShoulderDown;
-            var turn = Quaternion.FromToRotation(baked, real - palm) * Way;
+            var turn = Quaternion.FromToRotation(baked, real - palm) * way;
             // 肩の向きへ回す角は小さく留める。手のひらの向きが相手の手から外れない
-            turn = Quaternion.RotateTowards(Way, turn, 30f);
+            turn = Quaternion.RotateTowards(way, turn, 30f);
             arm.transform.localScale = flip;
-            arm.transform.SetPositionAndRotation(palm + Way * (Below * (1f - Mathf.SmoothStep(0f, 1f, link))), turn);
+            arm.transform.SetPositionAndRotation(palm + way * (Below * (1f - Mathf.SmoothStep(0f, 1f, link))), turn);
         }
 
         /// <summary>主の肩の、体の真ん中からの離れと、目からの下がり。m</summary>

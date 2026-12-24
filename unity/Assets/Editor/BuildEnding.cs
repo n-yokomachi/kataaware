@@ -122,6 +122,7 @@ namespace HalfAware.EditorTools
             note.AppendLine(Credits(roll));
 
             Wire(root, rig, sun, cam, screen, note);
+            Driver(root, car, rig, note);
             AddToBuild(note);
 
             var scene = SceneManager.GetActiveScene();

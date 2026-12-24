@@ -877,7 +877,7 @@ namespace HalfAware
         /// <summary>見る先（主の目）。渡されていなければ null</summary>
         public Transform Watched { get { return gaze; } }
 
-        /// <summary>骨を置き終えた後に毎こま呼ぶ、腕の置き直し。手をつなぐ人のため（<see cref="HandInHand"/>）</summary>
+        /// <summary>ボーンを置き終えた後に毎こま呼ぶ、腕の置き直し。手をつなぐ人のため（<see cref="HandInHand"/>）</summary>
         public System.Action Arms { get; set; }
 
         /// <summary>
@@ -1009,7 +1009,7 @@ namespace HalfAware
             switch (gait)
             {
                 case Gait.Walk:
-                    reach = ReachOf(speed, natural);
+                    reach = SteadyMost(ReachOf(speed, natural));
                     phase = Mathf.Repeat(phase + way * travelled / Mathf.Max(0.05f, Mathf.Lerp(StrideAt(strides, reach), runStride, running)), 1f);
                     idleTime += span;
                     break;
@@ -1163,6 +1163,7 @@ namespace HalfAware
             if (body != null) Laden();
             for (var i = 0; i < feet.Length && i < ankles.Length; i++)
                 if (feet[i] != null && ankles[i] != null) feet[i].position = ankles[i].position;
+            if (living) { Steadying(); Twisting(); }
             if (living) Liven();
             Aim();
             if (living) Talk();
@@ -1625,7 +1626,9 @@ namespace HalfAware
             if (!attends || gaze == null || body == null || head == null) return;
             var eye = head.position + body.up * (EyeAbove * body.lossyScale.y);
             var rest = AnglesOf(head.rotation * headAim);
-            var want = GazeAt(AnglesOf(gaze.position - eye), rest, gazeUp, gazeUpRelease) - rest;
+            // 上体をひねった分だけ、首を回せる範囲も回る
+            var turned = new Vector2(twisted, 0f);
+            var want = GazeAt(AnglesOf(gaze.position - eye) - turned, rest - turned, gazeUp, gazeUpRelease) + turned - rest;
             // 一度きりの動きは首と頭も動かす。向けた分は戻しておく
             if (act != null) want = Vector2.zero;
             want.x = Mathf.DeltaAngle(0f, want.x);
