@@ -1343,9 +1343,15 @@ namespace HalfAware.EditorTools
         {
             return TakeFrom(DiveScene(), () =>
             {
+                // 立っている所を先に選ぶ。座った所しか無い人もいる
+                GameObject seated = null;
                 foreach (var m in Object.FindObjectsByType<PersonMotion>(FindObjectsInactive.Include, FindObjectsSortMode.InstanceID))
-                    if (!m.Seated && CheckDivePeople.PersonId(m.transform) == id) return m.gameObject;
-                return null;
+                {
+                    if (CheckDivePeople.PersonId(m.transform) != id) continue;
+                    if (!m.Seated) return m.gameObject;
+                    if (seated == null) seated = m.gameObject;
+                }
+                return seated;
             });
         }
 
