@@ -874,6 +874,18 @@ namespace HalfAware
             gaze = eye;
         }
 
+        /// <summary>見る先（主の目）。渡されていなければ null</summary>
+        public Transform Watched { get { return gaze; } }
+
+        /// <summary>骨を置き終えた後に毎こま呼ぶ、腕の置き直し。手をつなぐ人のため（<see cref="HandInHand"/>）</summary>
+        public System.Action Arms { get; set; }
+
+        /// <summary>
+        /// 主と並んで歩いている。根の位置は <see cref="HandInHand"/> が置く。
+        /// こまの間も模型を根に付いて動かす。すぐ脇の人が1こまごとに主から離れては追いつくと、震えて見える
+        /// </summary>
+        public bool Led { get; set; }
+
         /// <summary>
         /// 頭から流し直す。有効になるたびに呼ばれる。エディタで確かめるときは直に呼ぶ
         /// </summary>
@@ -1073,7 +1085,7 @@ namespace HalfAware
         void Place()
         {
             if (body == null) return;
-            body.position = heldAt;
+            body.position = Led ? heldAt + transform.position - shownRoot : heldAt;
             body.rotation = Quaternion.Euler(0f, heldYaw, 0f);
         }
 
@@ -1162,6 +1174,7 @@ namespace HalfAware
             Melt();
             // 姿勢の移りは脚も動かすので、足はその後で留める
             Footing();
+            if (living && Arms != null) Arms();
             for (var i = 0; i < carried.Length && i < carriers.Length && i < carryAt.Length && i < carryTurn.Length; i++)
             {
                 if (carried[i] == null || carriers[i] == null) continue;

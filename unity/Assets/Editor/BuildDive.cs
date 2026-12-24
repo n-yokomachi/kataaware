@@ -85,6 +85,7 @@ namespace HalfAware.EditorTools
             var places = Places(root);
             var takes = Takes(root, roster);
             HoldFeedBags(takes, roster);
+            HandOver(takes, roster);
             Panel(root);
             Wire(root, roster, places, takes);
             Register();
