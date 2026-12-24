@@ -62,6 +62,36 @@ namespace HalfAware
             hand.rotation = Quaternion.Slerp(hand.rotation, goal, weight);
         }
 
+        /// <summary>
+        /// 曲がっている指を、手のひらの面に沿ってまっすぐ伸ばす。指どうしの開きは残す。
+        /// <see cref="Curl"/> は今の曲がりへ重ねるので、立ちの動きで軽く握っている手を開いて見せる時に先に掛ける
+        /// </summary>
+        public void Open(float weight)
+        {
+            if (!Valid || weight <= 0f) return;
+            Vector3 f, b;
+            Read(out f, out b);
+            for (var i = 0; i < 4; i++)
+            {
+                var turn = Quaternion.identity;
+                for (var k = 0; k < 3; k++)
+                {
+                    var j = joints[i][k];
+                    if (j == null) break;
+                    if (k < 2)
+                    {
+                        if (joints[i][k + 1] == null) break;
+                        var along = joints[i][k + 1].position - j.position;
+                        var flat = Vector3.ProjectOnPlane(along, b);
+                        if (flat.sqrMagnitude < 1e-10f) break;
+                        turn = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(along, flat), weight);
+                    }
+                    // 先の節には先の点が無いので、中の節を伸ばした分だけ同じように伸ばす
+                    j.rotation = turn * j.rotation;
+                }
+            }
+        }
+
         /// <summary>指を手のひらの側へ曲げる。curl と grip（親指）は付け根の角度のおおよそのラジアン</summary>
         public void Curl(float curl, float grip, float weight)
         {

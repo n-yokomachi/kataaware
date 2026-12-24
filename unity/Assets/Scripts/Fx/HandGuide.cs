@@ -12,6 +12,8 @@ namespace HalfAware
         /// <summary>四本の指と親指の曲げ。付け根の角度のおおよそのラジアン（<see cref="HandAim.Curl"/>）</summary>
         public float curl;
         public float grip;
+        /// <summary>曲げる前に、動きの付けた指の曲がりを伸ばす強さ。0 なら今の曲がりへ重ねる（<see cref="HandAim.Open"/>）</summary>
+        public float open;
 
         /// <summary>手首から手のひらの真ん中までと、手の芯から手のひらの面まで。m</summary>
         public const float PalmAhead = 0.085f, PalmDeep = 0.022f;
@@ -38,6 +40,7 @@ namespace HalfAware
                 pole = Vector3.Slerp(a.pole, b.pole, k),
                 curl = Mathf.Lerp(a.curl, b.curl, k),
                 grip = Mathf.Lerp(a.grip, b.grip, k),
+                open = Mathf.Lerp(a.open, b.open, k),
             };
         }
     }
@@ -97,7 +100,14 @@ namespace HalfAware
             ArmReach.Solve(upper, lower, hand, to.wrist, upper.position + to.pole, weight);
             aim.Turn(to.fingers, to.back, weight);
             ArmReach.UntwistFrom(lower, hand, rest, forearm, wrist, ArmReach.TwistShare);
+            aim.Open(weight * to.open);
             aim.Curl(to.curl, to.grip, weight);
+        }
+
+        /// <summary>前かがみ（axis まわりに degrees 度）で一緒に傾いた腕を、肩から戻す</summary>
+        public void Hang(Vector3 axis, float degrees)
+        {
+            if (upper != null) upper.rotation = Quaternion.AngleAxis(-degrees, axis) * upper.rotation;
         }
     }
 }

@@ -51,8 +51,8 @@ namespace HalfAware.EditorTools
         static readonly Vector3 AsideEast = new Vector3(-0.15f, TerraceTopY, 17.55f);
         static readonly Vector3 AsideWest = new Vector3(-2.95f, TerraceTopY, 17.7f);
 
-        /// <summary>二人の手首をつなぐケーブルの長さ。m。向かい合った手首の間（0.6 m ほど）より長く、間で緩く垂れる</summary>
-        const float TwinCableLength = 0.95f;
+        /// <summary>二人の手首をつなぐケーブルの長さ。m。向かい合った手首の間（0.42 m ほど）より長く、間で緩く垂れる</summary>
+        const float TwinCableLength = 0.62f;
 
         /// <summary>
         /// batchmode から呼ぶ。村を開き、庭の女性に表情を繋ぎ、場面 10 の物を組み直して保存する。
@@ -424,8 +424,9 @@ namespace HalfAware.EditorTools
             foreach (var z in new[] { -0.065f, 0.065f }) Prism(china, new Vector3(0.09f, 0.012f, z), 0.06f, 0.008f, 12, 0.065f);
             Emit(root, "MorningChina", china, chinaMat, false);
 
-            cup = Cup(root, "Cup", new Vector3(0.09f, 0.020f, 0.065f), chinaMat);
-            Cup(root, "CupTwin", new Vector3(0.09f, 0.020f, -0.065f), chinaMat);
+            // 渡す一客は、盆を出した片割れの手前。奥の一客には立った所から手が届かない
+            cup = Cup(root, "Cup", new Vector3(0.09f, 0.020f, -0.065f), chinaMat);
+            Cup(root, "CupTwin", new Vector3(0.09f, 0.020f, 0.065f), chinaMat);
             return root;
         }
 
