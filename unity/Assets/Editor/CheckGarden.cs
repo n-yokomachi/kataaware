@@ -98,13 +98,12 @@ namespace HalfAware.EditorTools
                 sb.AppendLine(run.Note("1 明けた直後") + " → " + run.Shot(dir + "/g6_01_open.png"));
                 // 2. 字幕が出ていく途中（口が動いている）
                 var so = new SerializedObject(run.D);
-                var voiceAt = so.FindProperty("voiceAt").floatValue;
                 var mouth = so.FindProperty("mouthSeconds").floatValue;
-                run.Until(() => run.D.Clock >= voiceAt + mouth * 0.5f, true);
+                run.Until(() => run.D.Clock >= run.D.CallAt + mouth * 0.5f, true);
                 sb.AppendLine(run.Note("2 字幕の途中") + "・下げ " + run.D.Duck.ToString("0.00") + " → " + run.Shot(dir + "/g6_02_typing.png"));
                 // 3. 出し終えて、聞き返す案内が出た所
                 run.Until(() => run.D.CanAsk, true);
-                run.Until(() => run.D.Clock >= voiceAt + mouth + 0.2f, true);
+                run.Until(() => run.D.Clock >= run.D.CallAt + mouth + 0.2f, true);
                 sb.AppendLine(run.Note("3 出し終えた") + "・下げ " + run.D.Duck.ToString("0.00") + " → " + run.Shot(dir + "/g6_03_asked.png"));
                 // 4. 聞き返して身を乗り出した所
                 run.Step(true);

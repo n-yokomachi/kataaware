@@ -34,8 +34,6 @@ namespace HalfAware.EditorTools
             var lean = Leans(edges, rnd);
             var near = new[] { FarHills.Near - 28f, FarHills.Near - 19f, FarHills.Near - 9f, FarHills.Near };
             var share = new[] { 0f, 0.42f, 0.80f, 1f };
-            var beyond = new[] { FarHills.Far - 46f, FarHills.Far - 22f, FarHills.Far };
-            var rise = new[] { 0f, 0.62f, 1f };
 
             System.Action<Bank, int> crop = (b, which) =>
             {
@@ -44,9 +42,6 @@ namespace HalfAware.EditorTools
                 b.RootHigh = 1f;
                 for (var i = 0; i + 1 < edges.Count; i++)
                     if (i % 2 == which) Slope(b, edges[i], edges[i + 1], lean[i], lean[i + 1], HillStep, near, share, false);
-                // 奥の丘は靄で色の差がほとんど消えるので、60度ずつの大きな区切りで交互にする
-                for (var i = 0; i < 6; i++)
-                    if (i % 2 != which) Slope(b, i * 60, i * 60 + 60, i % 2 == 0 ? -14f : 18f, i % 2 == 0 ? 18f : -14f, HillStep * 2, beyond, rise, true);
             };
             var wheat = Piece(holder, "HillWheat", Shape("HillWheat", FieldTexel, b => crop(b, 0)),
                 Crop("HillWheat", "DriveField", false, new Color(0.400f, 0.300f, 0.135f), new Color(0.660f, 0.530f, 0.250f), 0.10f, 0.26f));
@@ -74,7 +69,18 @@ namespace HalfAware.EditorTools
                     }
                 }
             }), CityMat("CroftShade", new Color(0.085f, 0.095f, 0.072f), 0.08f));
-            foreach (var t in new[] { wheat, grass, hedge })
+            // 奥の丘は一色の灰みの緑。手前の丘と同じ麦と草の色にすると、背の境が消えて二つの丘が一枚の面に見え、
+            // 間に立つ村の入口の塔（240 m 先。足元は手前の丘に隠れる）が、面の途中から宙に浮いて見えた
+            var beyond = new[] { FarHills.Far - 46f, FarHills.Far - 22f, FarHills.Far };
+            var rise = new[] { 0f, 0.62f, 1f };
+            var back = Piece(holder, "HillFar", Shape("HillFar", FieldTexel, b =>
+            {
+                b.Rooted = true;
+                b.RootY = 0f;
+                b.RootHigh = 1f;
+                Slope(b, 0, 360, 0f, 0f, HillStep * 2, beyond, rise, true);
+            }), Crop("HillFar", "DriveField", false, new Color(0.330f, 0.335f, 0.290f), new Color(0.470f, 0.480f, 0.420f), 0.10f, 0.26f));
+            foreach (var t in new[] { wheat, grass, hedge, back })
             {
                 var r = t.GetComponent<MeshRenderer>();
                 r.shadowCastingMode = ShadowCastingMode.Off;

@@ -1090,14 +1090,16 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>
-        /// 人が手に持つ物のマテリアル。人と同じシェーダー（<see cref="PersonMaterial"/>）で光を受ける。
-        /// URP の Lit のままだと、日に背を向けた面に届くのが環境光だけになる。人の服は日の光を陰にも残すので、
-        /// 白いズボンの横に提げた生成りの紙袋が、焦げ茶の箱に見えた
+        /// 人が手に持つ物のマテリアル。人と同じシェーダー（<see cref="PersonMaterial"/>）で光を受け、手や服と陰の付き方を揃える。
+        /// 体の前に提げた物は日に背を向けることが多いので、地の色を <see cref="InHandGlow"/> だけ自分で光らせ、陰でも何の色か読めるようにする
         /// </summary>
         static readonly HashSet<string> InHand = new HashSet<string>
         {
             "FeedPaper", "Paper", "Bottle", "Bag", "Stone", "Book", "Newsprint", "Plate"
         };
+
+        /// <summary>手に持つ物が自分で光る強さ。地の色に掛ける。0.2 では、陰にある生成りの紙袋が、持つ人の白い上着より明るくなった</summary>
+        const float InHandGlow = 0.08f;
 
         /// <summary>
         /// 素材ごとのマテリアル。組み直すたびに色と艶を結び直すので、
@@ -1116,7 +1118,15 @@ namespace HalfAware.EditorTools
             Color col;
             float smooth;
             Tone(name, out col, out smooth);
-            if (InHand.Contains(name)) PersonMaterial.Put(m, true);
+            if (InHand.Contains(name))
+            {
+                PersonMaterial.Put(m, true);
+                m.EnableKeyword("_EMISSION");
+                // 既定の EmissiveIsBlack のままだと、URP のマテリアルの見直しが _EMISSION を落とすことがある（BuildAlleyCrowd と同じ）
+                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+                // [HDR] の色はリニアのまま渡る
+                m.SetColor("_EmissionColor", col.linear * InHandGlow);
+            }
             Clad(m, name, col);
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smooth);
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", name == "Rail" ? 0.6f : 0f);
@@ -1151,7 +1161,7 @@ namespace HalfAware.EditorTools
                 // 記憶の相手が持つ小物（設計書 2026-12-14 の 3.2 節の 8）
                 case "Bottle": col = new Color(0.300f, 0.460f, 0.520f); smooth = 0.40f; break;
                 case "Bag": col = new Color(0.075f, 0.090f, 0.150f); smooth = 0.05f; break;
-                case "Stone": col = new Color(0.560f, 0.555f, 0.530f); smooth = 0.20f; break;
+                case "Stone": col = new Color(0.760f, 0.750f, 0.715f); smooth = 0.20f; break;
                 case "Book": col = new Color(0.230f, 0.075f, 0.065f); smooth = 0.10f; break;
                 case "Newsprint": col = new Color(0.330f, 0.325f, 0.305f); smooth = 0.04f; break;
                 case "Plate": col = new Color(0.520f, 0.520f, 0.505f); smooth = 0.55f; break;

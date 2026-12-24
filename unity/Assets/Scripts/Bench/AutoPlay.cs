@@ -206,7 +206,8 @@ namespace HalfAware
         /// <summary>字幕の体裁の印。読む速さとログには本文だけを使う</summary>
         static readonly System.Text.RegularExpressions.Regex Tags = new System.Text.RegularExpressions.Regex("<[^>]*>");
 
-        static bool GardenOn { get { return garden != null && garden.Running; } }
+        /// <summary>場面 6 の庭の中か。場面 10 でもう一度見る所は、場面 10 の進行が字幕を送らせるので含めない</summary>
+        static bool GardenOn { get { return garden != null && garden.Running && garden.Current != GardenMemoryDirector.Beat.Recall; } }
 
         /// <summary>一覧の枠に出ている字。場面 9 の看板のように SceneFlow を通らない一覧で使う</summary>
         static string Listed()

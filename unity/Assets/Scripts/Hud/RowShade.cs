@@ -7,6 +7,7 @@ namespace HalfAware
     /// <summary>
     /// 右上の行（記憶の主の名前と時刻）の後ろに敷く薄い影。明るい空や夕焼けの前では緑の字が地に溶けて名前が読めない。
     /// 画面の右上の角がいちばん濃く、左と下へ消える。行の字が無い間は出さず、行が薄くなれば影も薄くなる。
+    /// コンソールを開いている間は行ごと伏せる（<see cref="Update"/>）。
     /// 行を持つ場面の演出が実行時に付ける。シーンのファイルには入れない
     /// </summary>
     [DefaultExecutionOrder(100)]
@@ -27,6 +28,8 @@ namespace HalfAware
         TMP_Text row;
         RawImage shade;
         float shown;
+        /// <summary>コンソールを開いたので行を伏せているか</summary>
+        bool veiled;
 
         /// <summary>rowの後ろに影を敷く。もう敷いてあるかrowが無ければ何もしない。エディタで撮る時も敷かない</summary>
         public static void Under(TMP_Text row)
@@ -66,11 +69,35 @@ namespace HalfAware
             shade.enabled = false;
         }
 
+        /// <summary>
+        /// コンソールを開いている間は行を伏せ、閉じたら戻す。行はコンソールの「TAB　閉じる」と同じ所に出るので、重なると両方が読めない。
+        /// 行に付いたカーソル（<see cref="TextCursor"/>）と後ろの影は字に合わせて消える。
+        /// コンソールが開閉を決める Update より後に動くので、開いたフレームから消える
+        /// </summary>
+        void Update()
+        {
+            if (row == null) return;
+            if (ImplantConsole.IsOpen)
+            {
+                if (!row.enabled) return;
+                row.enabled = false;
+                veiled = true;
+            }
+            else if (veiled) Unveil();
+        }
+
+        void Unveil()
+        {
+            veiled = false;
+            if (row != null) row.enabled = true;
+        }
+
         void LateUpdate()
         {
             if (row == null || shade == null) return;
             var on = row.enabled && !string.IsNullOrEmpty(row.text);
-            shown = on ? Mathf.MoveTowards(shown, 1f, Time.deltaTime / RiseSeconds) : 0f;
+            // コンソールで伏せている間は濃さを保ち、閉じた時に影が濃くなり直さないようにする
+            if (!veiled) shown = on ? Mathf.MoveTowards(shown, 1f, Time.deltaTime / RiseSeconds) : 0f;
             shade.enabled = on;
             if (!on) return;
             shade.color = new Color(0f, 0f, 0f, Depth * shown * row.alpha);
@@ -82,6 +109,7 @@ namespace HalfAware
         void OnDisable()
         {
             if (shade != null) shade.enabled = false;
+            if (veiled) Unveil();
         }
 
         void OnDestroy()

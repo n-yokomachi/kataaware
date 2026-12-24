@@ -27,6 +27,21 @@ namespace HalfAware.Tests
         }
 
         [Test]
+        public void TheMemoryWindowIsOneRowForOneLine()
+        {
+            Assert.AreEqual(1, SubtitleBox.Rows("一行だけ", SubtitleBox.MemoryRows));
+            Assert.AreEqual(1, SubtitleBox.Rows("", SubtitleBox.MemoryRows));
+            Assert.AreEqual(2, SubtitleBox.Rows("一行\n二行", SubtitleBox.MemoryRows));
+            Assert.AreEqual(3, SubtitleBox.Rows("一\n二\n三", SubtitleBox.MemoryRows));
+        }
+
+        [Test]
+        public void AWindowAlwaysHasARow()
+        {
+            Assert.AreEqual(1, SubtitleBox.Rows("", 0));
+        }
+
+        [Test]
         public void TheWindowGrowsWithTheLines()
         {
             Assert.AreEqual(3, SubtitleBox.Rows("一\n二\n三"));
