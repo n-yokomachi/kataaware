@@ -1067,14 +1067,14 @@ namespace HalfAware.EditorTools
             Do(her, A(StagedActor.Kind.Lean, split, 0.25f, V(-14f, 10f, 8f), 1f, 0.3f, 0.5f));
             // 肩ごと前へ出して手を伸ばす
             Do(her, A(StagedActor.Kind.Lean, split + 0.5f, 0.5f, V(0f, 16f, -14f)));
-            // 人に押されて体が先に回り、顔は遅れて付いて来る。目は離れていく手へ落とすので、顔は額の髪と、間を横切る人で一部が隠れる
-            Do(her, A(StagedActor.Kind.Head, split, 0.12f, V(8f, -78f, 0f), 1f, 0.36f, 0.24f));
+            // 人に押されて体が先に回り、顔は遅れて付いて来る。正面を向き切る前に人が横切り、目は離れていく手へ落とすので、顔は額の髪と、間を横切る人で一部が隠れる
+            Do(her, A(StagedActor.Kind.Head, split, 0.12f, V(8f, -78f, 0f), 1f, 0.58f, 0.25f));
             Do(her, A(StagedActor.Kind.Head, split + 0.4f, 0.4f, V(30f, 6f, 10f)));
             Do(her, Cry(split + 0.7f, 0.2f, 12f));
             // x, z = 0.9 に着く秒, 速さ, 前のめり。三人目が握った手の所を抜け、手が離れた時には目の後ろへ回っている。姉妹の流される道には重ねない
             var who = new[] { "Male_Adult_16", "Female_Adult_09", "Male_Adult_01", "Business_Male_02", "Female_Adult_04", "Male_Adult_09", "Business_Male_06", "Female_Adult_11", "Male_Adult_10" };
             // 二人の間を横切る人。姉妹が一瞬隠れ、次に見えた時には遠い
-            var between = Runner(c, "Male_Adult_08", 0.35f, 3.9f, new[] { V(6.4f, 0f, 5.55f), V(-0.1f, 0f, 1.5f), V(-3.2f, 0f, 0.3f) }, 14f);
+            var between = Runner(c, "Male_Adult_08", 0.35f, 3.9f, new[] { V(5.74f, 0f, 5.14f), V(-0.1f, 0f, 1.5f), V(-3.2f, 0f, 0.3f) }, 14f);
             Do(between, Cry(-1f, 0f, 12f));
             var way = new[]
             {
