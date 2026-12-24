@@ -1598,17 +1598,22 @@ namespace HalfAware.EditorTools
             // DriveWorld が帯の子の数を環の枠の数に使うので、区切り以外を 1 つ混ぜると
             // 環が 10 枠になって道と沿道の継ぎ目が丸ごとずれる
             var wheat = Look(root, "Roadsides/Band" + (Bands - 1));
+            // 村の入口も区切りの 1 つの下にある（BuildDrive.LandmarkHolder）。無ければ DriveDirector は農家の前で停める
             var holders = dso.FindProperty("crofts");
             holders.arraySize = 0;
+            Transform gate = null;
             if (wheat != null)
                 foreach (Transform slice in wheat)
                 {
+                    if (gate == null) gate = slice.Find(BuildDrive.LandmarkHolder);
                     var held = slice.Find(BuildDrive.CroftHolder);
                     if (held == null) continue;
                     holders.arraySize = holders.arraySize + 1;
                     holders.GetArrayElementAtIndex(holders.arraySize - 1).objectReferenceValue = held.gameObject;
                 }
             if (holders.arraySize == 0) Debug.LogWarning("小麦畑の農家の入れ物が見つからない");
+            dso.FindProperty("landmark").objectReferenceValue = gate != null ? gate.gameObject : null;
+            if (gate == null) Debug.LogWarning("村の入口の入れ物が見つからない");
             // 風防の水とワイパー。BuildDriveCar が Drive/Car/Rain として組む。
             // **無くても知らせない。** まだ作っていない段では毎回組むたびに知らせが出る。
             // DriveDirector は null を見て何もしないので、無いまま走っても止まらない
