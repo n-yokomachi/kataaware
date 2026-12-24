@@ -420,17 +420,19 @@ namespace HalfAware.EditorTools
             /// <summary>台詞を送るか</summary>
             public bool talk;
             public int every = 1;
+            /// <summary>撮り始めに、相手からこの距離（m）の、隠れずに見える所へ立つ。0 なら会話を始めた所のまま</summary>
+            public float near;
         }
 
         static readonly Scene4[] Scenes =
         {
-            new Scene4 { name = "earphone", take = 3, who = "Passerby", line = 11, after = 0.3f, seconds = 2.4f },
+            new Scene4 { name = "earphone", take = 3, who = "Passerby", line = 11, after = 0.3f, seconds = 2.4f, near = 1.7f },
             new Scene4 { name = "newspaper", take = 4, who = "Passenger", line = 14, after = 0.3f, seconds = 1.6f },
-            new Scene4 { name = "pinch", take = 9, who = "Grandson", line = 7, after = 0f, seconds = 2f },
+            new Scene4 { name = "pinch", take = 9, who = "Grandson", line = 7, after = 0f, seconds = 2f, near = 1.3f },
             new Scene4 { name = "sofa", take = 15, who = "Husband", line = 1, after = 8.2f, seconds = 1.8f },
-            new Scene4 { name = "knock", take = 15, who = "Shopper", line = 8, after = 0.2f, seconds = 2.8f },
-            new Scene4 { name = "talk_hanna", take = 0, who = "Mother", line = 1, after = 0f, seconds = 3f, talk = true },
-            new Scene4 { name = "talk_giorgio", take = 1, who = "Neighbour", line = 8, after = 0f, seconds = 3f, talk = true },
+            new Scene4 { name = "knock", take = 15, who = "Shopper", line = 8, after = 0.2f, seconds = 2.8f, near = 2.2f },
+            new Scene4 { name = "talk_hanna", take = 0, who = "Mother", line = 1, after = 0f, seconds = 3f, talk = true, near = 1.8f },
+            new Scene4 { name = "talk_giorgio", take = 1, who = "Neighbour", line = 8, after = 0f, seconds = 3f, talk = true, near = 1.8f },
             new Scene4 { name = "talk_pupil", take = 7, who = "Pupil", line = 1, after = 0f, seconds = 3f, talk = true },
         };
 
@@ -482,7 +484,12 @@ namespace HalfAware.EditorTools
             Directory.CreateDirectory(folder);
             var rows = new StringBuilder(Header());
             float clock = 0f, since = 0f, wait = 0f;
-            int seen = who.Ticks, made = 0, ticks = 0, line = 0, face = 0;
+            int seen = who.Ticks, made = 0, ticks = 0, line = 0;
+            var talks = DiveEntry.Exchanges(entry.said);
+            var walking = type.GetMethod("Walking", Any);
+            var talkable = type.GetMethod("Talkable", Any);
+            // 次の会話の相手を見ている秒。負なら、まだ立つ所を探していない
+            var held = -1f;
             var stop = -1f;
             while (clock < 240f)
             {
@@ -492,16 +499,24 @@ namespace HalfAware.EditorTools
                 if (wait >= 1.6f && (stop < 0f || s.talk)) { press = true; wait = 0f; }
                 step.Invoke(d, new object[] { Dt, press });
                 if (d.Spoken != line) { line = d.Spoken; since = 0f; } else since += Dt;
-                if (stop < 0f && line >= s.line && since >= s.after) stop = clock + s.seconds;
+                if (stop < 0f && line >= s.line && since >= s.after)
+                {
+                    stop = clock + s.seconds;
+                    if (s.near > 0f) log.AppendLine(s.name + "\t" + Close(d, player, take, who.transform, s.near));
+                }
                 steer.Invoke(player, new object[] { Dt });
                 var on = stop >= 0f || line >= s.line ? who : null;
-                if (on == null && !d.Talking && line > 0)
+                Transform next = null;
+                if (d.Talking || d.Leading) held = -1f;
+                else if (stop < 0f && line > 0 && d.Done < talks.Length)
                 {
-                    // 会話の切れ目。相手を順に見て、次の会話を始められる人を探す
-                    if (press) face++;
-                    on = motions[face % motions.Length];
+                    // 会話の切れ目。相手が歩き終えたら、次の会話を始められる所に立って相手の顔を見る
+                    next = take.Find(talks[d.Done].partner);
+                    if (held < 0f && !(bool)walking.Invoke(d, new object[] { next }) && Stand(d, player, take, talks[d.Done], next, talkable)) { held = 0f; wait = 0f; }
+                    else if (held >= 0f) held += Dt;
                 }
-                if (on != null) Toward(player, foot, at, on);
+                if (next != null) Face(player, foot, at, next);
+                else if (on != null) Toward(player, foot, at, on);
                 else aim.Invoke(player, null);
                 Physics.SyncTransforms();
                 foreach (var m in motions) { m.Step(Dt); m.Late(); }
@@ -522,6 +537,101 @@ namespace HalfAware.EditorTools
             File.WriteAllText(Path.Combine(folder, "bones.tsv"), rows.ToString());
             log.AppendFormat("{0}\t{1} こま\t行 {2}/{3}\t記憶の時計 {4:0.0} 秒\t{5} まで {6:0.00} m\n", s.name, made, line, entry.said.Length, clock, s.who, Vector3.Distance(at.position, who.Body.position + Vector3.up * 1.5f));
             foreach (var m in motions) m.Close();
+        }
+
+        /// <summary>次の会話を始められる所を、行き先（<see cref="Take.Stop"/>）・主の通り道・相手のまわりの順に探して立つ</summary>
+        static bool Stand(DiveDirector d, PlayerController player, Transform take, Exchange talk, Transform who, MethodInfo talkable)
+        {
+            var place = (Transform)Of(d, "place");
+            var way = take.GetComponent<Take>();
+            var spots = new List<Vector3> { player.transform.position };
+            Action<Vector3, float> ring = (mid, wide) =>
+            {
+                for (var a = 0; a < 12; a++)
+                {
+                    RaycastHit hit;
+                    var c = mid + Quaternion.Euler(0f, a * 30f, 0f) * Vector3.forward * wide;
+                    if (Physics.Raycast(c + Vector3.up, Vector3.down, out hit, 1.6f) && hit.collider.GetComponent<Renderer>() != null) spots.Add(hit.point);
+                }
+            };
+            Vector3 goal;
+            if (talk.Cut && way.Stop(talk.stop, out goal))
+                foreach (var wide in new[] { 0f, 0.5f, 1f }) ring(place.TransformPoint(goal), wide);
+            var keys = Array.ConvertAll(way.Keys, k => place.TransformPoint(k.position));
+            Array.Sort(keys, (a, b) => (a - who.position).sqrMagnitude.CompareTo((b - who.position).sqrMagnitude));
+            spots.AddRange(keys);
+            foreach (var wide in new[] { 1.2f, 1.8f, 2.6f }) ring(who.position, wide);
+            var foot = player.transform;
+            var hull = foot.GetComponent<CharacterController>();
+            var back = foot.position;
+            foreach (var spot in spots)
+            {
+                if (new Vector2(spot.x - who.position.x, spot.z - who.position.z).magnitude < 0.6f) continue;
+                hull.enabled = false;
+                foot.position = spot == back ? back : spot + Vector3.up * 0.06f;
+                hull.enabled = true;
+                Face(player, foot, player.Eye, who);
+                Physics.SyncTransforms();
+                if ((bool)talkable.Invoke(d, new object[] { who })) return true;
+            }
+            hull.enabled = false;
+            foot.position = back;
+            hull.enabled = true;
+            return false;
+        }
+
+        /// <summary>相手の正面から順に左右へ回り、壁にも他の人にも隠れずに顔と胸が見える所へ立つ</summary>
+        static string Close(DiveDirector d, PlayerController player, Transform take, Transform who, float near)
+        {
+            var blocking = typeof(DiveDirector).GetMethod("Blocking", Any);
+            var foot = player.transform;
+            var hull = foot.GetComponent<CharacterController>();
+            var back = foot.position;
+            var front = who.GetComponent<PersonMotion>().Body.eulerAngles.y;
+            Vector3 face, chest, hips;
+            DiveDirector.Aims(who, out face, out chest, out hips);
+            foreach (var wide in new[] { near, near * 1.3f, near * 0.75f })
+                for (var a = 0; a < 12; a++)
+                {
+                    var yaw = (a + 1) / 2 * 30f * (a % 2 == 0 ? 1f : -1f);
+                    var c = who.position + Quaternion.Euler(0f, front + yaw, 0f) * Vector3.forward * wide;
+                    RaycastHit hit;
+                    hull.enabled = false;
+                    var open = Physics.Raycast(c + Vector3.up, Vector3.down, out hit, 1.6f) && !Physics.CheckCapsule(hit.point + Vector3.up * 0.4f, hit.point + Vector3.up * 1.5f, 0.2f, ~0, QueryTriggerInteraction.Ignore);
+                    if (open) foot.position = hit.point + Vector3.up * 0.06f;
+                    hull.enabled = true;
+                    if (!open) continue;
+                    Face(player, foot, player.Eye, who);
+                    var from = player.Eye.position;
+                    if (blocking.Invoke(d, new object[] { from, face, who }) != null || blocking.Invoke(d, new object[] { from, chest, who }) != null) continue;
+                    var crossed = false;
+                    foreach (var p in take.GetComponent<Take>().People)
+                    {
+                        if (p == null || p == who || !p.gameObject.activeInHierarchy) continue;
+                        Vector3 f, m, h;
+                        DiveDirector.Aims(p, out f, out m, out h);
+                        crossed |= DiveDirector.Crosses(from, chest, h, f, DiveDirector.BodyRadius);
+                    }
+                    if (!crossed) return string.Format(CultureInfo.InvariantCulture, "正面から {0:0} 度、{1:0.0} m に立つ", yaw, wide);
+                }
+            hull.enabled = false;
+            foot.position = back;
+            hull.enabled = true;
+            return "近くに隠れずに見える所が無い";
+        }
+
+        /// <summary>体ごと相手の顔へ向け、目も顔へ向ける。下を見る角度の限りはゲームと同じ</summary>
+        static void Face(PlayerController player, Transform foot, Transform at, Transform who)
+        {
+            Vector3 face, chest, hips;
+            DiveDirector.Aims(who, out face, out chest, out hips);
+            var flat = face - at.position;
+            flat.y = 0f;
+            if (flat.sqrMagnitude > 1e-6f) foot.rotation = Quaternion.LookRotation(flat);
+            Physics.SyncTransforms();
+            var to = DiveDirector.Within(face - at.position, player.PitchDown);
+            at.rotation = Quaternion.LookRotation(to);
+            player.Pitch = -Mathf.Asin(to.normalized.y) * Mathf.Rad2Deg;
         }
 
         static void Toward(PlayerController player, Transform foot, Transform at, PersonMotion who)
@@ -710,8 +820,8 @@ namespace HalfAware.EditorTools
                     BvhMotion.Save(made, kind, save);
                     size = new FileInfo(save + "/" + w[0] + ".anim").Length;
                 }
-                log.AppendFormat(CultureInfo.InvariantCulture, "{0}\t{1}\t{2:0.00}-{3:0.00}\t長さ {4:0.00}\t一周期の進み {5:0.00}\t輪の差 平均{6:0.0} 最大{7:0.0} {8} 腰{9:0.000}\t比 {10:0.000}\t下げ {11:0.000}\t届かない {12:0.000}\t{13} KB\t顔を下げる {14:0.0}\t腰を戻す {15:0.000}\t床 {16:0.000} {17:0.000} 止まるこま {18} {19}\t膝を伸ばす {20:0.000}\tつなぎ {21}\n",
-                    w[0], kind, made.From, made.To, made.Clip.length, made.Stride, made.SeamMean, made.SeamMost, made.SeamBone, made.SeamHeight, made.Scale, made.Drop, made.Miss, size / 1024, made.Nod, made.Back, made.Floor.x, made.Floor.y, made.Stops.x, made.Stops.y, made.Raise, string.Join(",", made.Joins));
+                log.AppendFormat(CultureInfo.InvariantCulture, "{0}\t{1}\t{2:0.00}-{3:0.00}\t長さ {4:0.00}\t一周期の進み {5:0.00}\t輪の差 平均{6:0.0} 最大{7:0.0} {8} 腰{9:0.000}\t比 {10:0.000}\t下げ {11:0.000}\t届かない {12:0.000}\t{13} KB\t顔を下げる {14:0.0}\t腰を戻す {15:0.000}\t床 {16:0.000} {17:0.000} 止まるこま {18} {19}\t膝を伸ばす {20:0.000}\tつなぎ {21}\t足の間 +{22:0.000} つま先 +{23:0.0} +{24:0.0}\n",
+                    w[0], kind, made.From, made.To, made.Clip.length, made.Stride, made.SeamMean, made.SeamMost, made.SeamBone, made.SeamHeight, made.Scale, made.Drop, made.Miss, size / 1024, made.Nod, made.Back, made.Floor.x, made.Floor.y, made.Stops.x, made.Stops.y, made.Raise, string.Join(",", made.Joins), made.Parted.x, made.Parted.y, made.Parted.z);
                 if (kind == BvhMotion.Kind.Walk || kind == BvhMotion.Kind.Run)
                 {
                     var stride = made.Stride * who.Body.lossyScale.y;
