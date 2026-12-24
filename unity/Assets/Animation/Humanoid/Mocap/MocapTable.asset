@@ -13,6 +13,22 @@ MonoBehaviour:
   m_Name: MocapTable
   m_EditorClassIdentifier: HalfAware::HalfAware.MocapTable
   entries:
+  - clip: {fileID: 7400000, guid: e9b3426cbc39c3f4e9b769a4b9ba36a3, type: 2}
+    loop: 0
+    stride: 0
+    travel: {x: 0.007916678, y: 1.7837236}
+    turn: 17.416006
+    stand: {x: 0, y: 0}
+    yaw: 0
+    humanScale: 1.0433284
+  - clip: {fileID: 7400000, guid: 5eae61f54974bc74f87aa320af1d69fc, type: 2}
+    loop: 0
+    stride: 0
+    travel: {x: 0.0085457, y: 1.852934}
+    turn: 17.452686
+    stand: {x: 0, y: -0.75}
+    yaw: 180
+    humanScale: 1.0355341
   - clip: {fileID: 7400000, guid: fe1d83c416ccc2c4d9ffa3ee7e57bdae, type: 2}
     loop: 0
     stride: 0
@@ -45,11 +61,27 @@ MonoBehaviour:
     stand: {x: 0, y: 0}
     yaw: 0
     humanScale: 1.0355341
+  - clip: {fileID: 7400000, guid: 5712f2351803b7a4094c63dfb79f31fa, type: 2}
+    loop: 1
+    stride: 2.2167158
+    travel: {x: 0, y: 2.2167158}
+    turn: 0
+    stand: {x: 0, y: 0}
+    yaw: 0
+    humanScale: 1.0355341
   - clip: {fileID: 7400000, guid: 5dd43231a0ff7cf4ea96074ae4f774f6, type: 2}
     loop: 1
     stride: 2.7539394
     travel: {x: 0, y: 2.7539394}
     turn: 0
+    stand: {x: 0, y: 0}
+    yaw: 0
+    humanScale: 1.0355341
+  - clip: {fileID: 7400000, guid: 63e405a2120cac3458e496db57506d72, type: 2}
+    loop: 0
+    stride: 0
+    travel: {x: 0.06279118, y: 0.024466634}
+    turn: -6.802532
     stand: {x: 0, y: 0}
     yaw: 0
     humanScale: 1.0355341
@@ -66,6 +98,14 @@ MonoBehaviour:
     stride: 0
     travel: {x: -0.122692734, y: 0.46215662}
     turn: 24.544415
+    stand: {x: 0, y: 0}
+    yaw: 0
+    humanScale: 1.0355341
+  - clip: {fileID: 7400000, guid: a5c4ce1e0f5f1a04ea13344be15f09bd, type: 2}
+    loop: 0
+    stride: 0
+    travel: {x: 0.6682489, y: 5.541206}
+    turn: 15.360209
     stand: {x: 0, y: 0}
     yaw: 0
     humanScale: 1.0355341
@@ -181,3 +221,11 @@ MonoBehaviour:
     stand: {x: 0, y: 0}
     yaw: 0
     humanScale: 1.0433284
+  - clip: {fileID: 7400000, guid: 1700d39701a7edb43b5752b7c4a50e03, type: 2}
+    loop: 0
+    stride: 0
+    travel: {x: -0.11487893, y: 2.806471}
+    turn: 0
+    stand: {x: 0, y: 0}
+    yaw: 0
+    humanScale: 1.0355341

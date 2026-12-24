@@ -992,6 +992,8 @@ namespace HalfAware.EditorTools.Rocketbox
                 if (axis.sqrMagnitude < 1e-6f) axis = Vector3.Cross(goal - upper.position, Vector3.down);
                 Bend(upper, lower, hand, goal, turn, Quaternion.Inverse(upper.rotation) * axis.normalized);
                 var miss = Vector3.Distance(hand.position, goal);
+                // 届かない時は、指を前腕の先へまっすぐ伸ばす。手のひらを合わせる向きのままでは、手首が垂れて見える
+                hand.rotation = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(hand.rotation * fingers, hand.position - lower.position), Mathf.InverseLerp(0.03f, 0.15f, miss)) * hand.rotation;
                 Quaternion want1 = upper.rotation, want2 = lower.rotation, want3 = hand.rotation;
                 upper.rotation = Quaternion.Slerp(a, want1, w);
                 lower.rotation = Quaternion.Slerp(b, want2, w);
@@ -1038,18 +1040,18 @@ namespace HalfAware.EditorTools.Rocketbox
                     case "chest":
                         // 息を切らして胸を押さえる
                         frame = chest.rotation * chestRest;
-                        touch = chest.position + frame * new Vector3(-0.02f * side, 0.06f, 0.15f);
+                        touch = chest.position + frame * new Vector3(-0.02f * side, 0.04f, 0.105f);
                         along = frame * new Vector3(-side, 0.35f, 0f);
                         face = frame * new Vector3(0f, 0f, -1f);
                         elbow = frame * new Vector3(side, -0.8f, 0.1f);
                         break;
                     case "crown":
-                        // 頭をかばう。手のひらを頭の横の上へ
+                        // 頭をかばう。手のひらを頭の横へ当て、指を後ろの上へ向ける
                         frame = head.rotation * headRest;
-                        touch = head.position + frame * new Vector3(0.05f * side, 0.2f, -0.02f);
-                        along = frame * new Vector3(-side, 0.2f, -0.5f);
-                        face = frame * new Vector3(-0.3f * side, -1f, 0f);
-                        elbow = chest.rotation * chestRest * new Vector3(side * 0.7f, 0.5f, 0.8f);
+                        touch = head.position + frame * new Vector3(0.095f * side, 0.12f, -0.02f);
+                        along = frame * new Vector3(-0.25f * side, 0.8f, -0.7f);
+                        face = frame * new Vector3(-side, -0.25f, 0f);
+                        elbow = chest.rotation * chestRest * new Vector3(side * 0.7f, -0.2f, 1f);
                         break;
                     default:
                         throw new InvalidOperationException("手を当てる所が分からない: " + spot);
