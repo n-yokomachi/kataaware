@@ -1481,7 +1481,7 @@ namespace HalfAware
         /// **一度出た板は、中央から外れたくらいでは消さない。** 目の中央から外れて
         /// 半秒で消していた頃は、歩きながら人を画面の中央に留め続けられず、
         /// 近づくだけで消えていた（オーナーの差し戻し）。消えるのは、
-        /// その人が画面から外れたときと、別の人がもっと中央へ来たときの二つだけ
+        /// その人が画面からも目を留める角からも外れたとき（<see cref="Held"/>）と、別の人がもっと中央へ来たときの二つだけ
         /// </summary>
         void Watch(float dt)
         {
@@ -1633,24 +1633,37 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// その人がまだ画面に映っているか。一度出た板を消してよいかは、これだけで決める。
-        /// 端でふつりと消えないように、少し外へ出るまでは映っていることにする
+        /// 一度出た板と案内を残してよいか。消してよいかは、これだけで決める
         /// </summary>
         bool OnScreen(Transform who)
         {
             if (who == null || !who.gameObject.activeInHierarchy) return false;
             if (lens == null) return true;
-            Vector3 face, chest, hips;
-            Aims(who, out face, out chest, out hips);
-            return InView(face) || InView(chest) || InView(hips);
+            return Held(lens, player.Eye, who, edgeMargin, player.PitchDown, watchAngle);
         }
 
-        bool InView(Vector3 point)
+        /// <summary>
+        /// その人の板と案内を残してよいか。顔・胸・腰のどれかが画面に映っている間は残す。
+        /// 端でふつりと消えないように、画面の縁から margin だけ外へ出るまでは映っていることにする。
+        ///
+        /// **目を留めたことになる角（within）の内側にいる間も残す。** 手をつないだ子どもは主のすぐ脇に付くので、
+        /// いちばん下まで見下ろしても顔・胸・腰が画面の下へ外れる。拾う側（<see cref="Nearest"/>）は見下ろせる限り（down）で
+        /// 測った角で拾うので、映っているかだけで消すと、拾った次のフレームに消えて、`話す` が半秒ごとに 1 フレームしか出ない
+        /// </summary>
+        public static bool Held(Camera lens, Transform eye, Transform who, float margin, float down, float within)
+        {
+            Vector3 face, chest, hips;
+            Aims(who, out face, out chest, out hips);
+            if (InView(lens, face, margin) || InView(lens, chest, margin) || InView(lens, hips, margin)) return true;
+            return eye != null && Apart(eye, who, down) < within;
+        }
+
+        static bool InView(Camera lens, Vector3 point, float margin)
         {
             var at = lens.WorldToViewportPoint(point);
             if (at.z <= 0f) return false;
-            return at.x >= -edgeMargin && at.x <= 1f + edgeMargin
-                && at.y >= -edgeMargin && at.y <= 1f + edgeMargin;
+            return at.x >= -margin && at.x <= 1f + margin
+                && at.y >= -margin && at.y <= 1f + margin;
         }
 
         /// <summary>顔の真ん中。頭の骨（首の付け根寄りにある）からこれだけ上。m</summary>
