@@ -988,6 +988,7 @@ namespace HalfAware
                 heldYaw = transform.eulerAngles.y;
             }
             var speed = seated ? 0f : travelled / span;
+            paceNow = speed;
             var natural = Natural;
             var stood = Upright;
             // 後ろへ小さく下がる間は立ちのまま、足の踏み替えで付いて行かせる
@@ -1169,6 +1170,7 @@ namespace HalfAware
             if (living) Talk();
             Shifting();
             Posed();
+            AimPosed();
             // 首と頭は持ち物より先に回す（イヤホンは頭に付いてくる）
             Gaze();
             Face();
