@@ -701,14 +701,16 @@ namespace HalfAware.EditorTools
                 if (who == null) return;
                 var goal = who.position;
                 var far = 3.2f;
+                var heading = false;
                 if (talk.Cut && Get<int>(dive, "came") != dive.Done)
                 {
                     Vector3 stop;
-                    if (take.Stop(talk.stop, out stop)) goal = Get<Transform>(dive, "place").TransformPoint(stop);
+                    heading = take.Stop(talk.stop, out stop);
+                    if (heading) goal = Get<Transform>(dive, "place").TransformPoint(stop);
                     far = 0.5f;
                 }
                 else if (dive.Done == 0 && entry.approach) far = 1.2f;
-                Meet(who, goal, far, "話す", since);
+                Meet(who, goal, far, "話す", since, heading);
                 return;
             }
             var at = Array.IndexOf(Tour, dive.Current);
@@ -737,15 +739,21 @@ namespace HalfAware.EditorTools
             return Vector3.Lerp(chest, face, 0.6f);
         }
 
-        static void Meet(Transform who, Vector3 goal, float near, string word, double since)
+        /// <summary>
+        /// who のそばへ行き、案内 word が出たら押す。heading は〔区切り〕の後の行き先へ歩いている間。
+        /// 手をつないだ相手は主の脇に付いて来るので、その間は立ち止まらず、離れようともしない
+        /// </summary>
+        static void Meet(Transform who, Vector3 goal, float near, string word, double since, bool heading = false)
         {
             var ready = dive.Shown == who && lastPrompt.Contains(word);
             // 相手が歩いている間は待って見る。近すぎたら下がる
             var body = who.GetComponent<Mover>();
             var from = Flat(who.position - lastWho).magnitude;
             lastWho = who.position;
-            if (body != null && from > 0.001f && from < 1f) { LookAt(Chest(who)); stuckAt = Now; return; }
-            if (!ready && Flat(who.position - player.transform.position).magnitude < 0.75f) { LookAt(Chest(who)); Press(Key.S, 0.05); return; }
+            if (!heading && body != null && from > 0.001f && from < 1f) { LookAt(Chest(who)); stuckAt = Now; return; }
+            var motion = who.GetComponent<PersonMotion>();
+            var led = motion != null && motion.Led;
+            if (!ready && !heading && !led && Flat(who.position - player.transform.position).magnitude < 0.75f) { LookAt(Chest(who)); Press(Key.S, 0.05); return; }
             seek = goal == who.position ? who : null;
             var there = ready || WalkTo(goal, near);
             seek = null;
