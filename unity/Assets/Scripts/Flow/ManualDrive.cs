@@ -35,12 +35,17 @@ namespace HalfAware
         public float verge;
         /// <summary>道の外のいちばん奥で速さの上限から引く割合。0.5ならアクセルを踏み続けても上限の半分までしか出ない。0なら引かない</summary>
         public float drag;
+        /// <summary>車の所の道の曲がりの強さ。1m進むと道の向きが変わる角。度/m。右へ曲がる道が正。真っ直ぐな道は0</summary>
+        public float bend;
+        /// <summary>曲がりの間にハンドルを離していると車が曲がりの外へ向く量。道の向きが変わる速さ（度/秒）に掛ける秒</summary>
+        public float slip;
     }
 
     /// <summary>
     /// 手動で運転する帯の車の動き。アクセルとブレーキで速さを、ハンドルで道の上の左右の位置を動かす。
     ///
     /// 失敗は作らない。道の外へ出ると揺れが増えて速さが落ちる。奥へ入るほど外へ向けなくなるので麦の中へは入れない。ハンドルを離すと道の上へ戻る。
+    /// 道が曲がっている間は車が曲がりの外へ流れる。ハンドルを曲がりの内へ切ると道の上に残れる。離したままでも外の縁で止まる。曲がりを抜けると道の上へ戻る。
     /// 何も踏まないと <see cref="DriveTune.creep"/> まで速さが落ち、そこからは自分で進み続ける。止まるにはブレーキを踏み続ける。
     ///
     /// <see cref="BandClock"/> と同じく MonoBehaviour の外に出してあるのは、テストで丸ごと確認するため
@@ -134,8 +139,11 @@ namespace HalfAware
             Rumble = 1f + RumbleGain * deep;
             Wheel = Mathf.MoveTowards(Wheel, steer, tune.turn * dt);
             Heading += Wheel * tune.yaw * grip * dt;
-            // ハンドルを離すと道の向きへ戻る。道の外にいる時は道の方へ少し向いて道の上へ戻る
-            var home = -Mathf.Sign(off) * tune.swing * HomeShare * deep;
+            // 道が曲がると車は真っ直ぐ進もうとする。道に対する向きは曲がりの外へずれていく
+            var veer = tune.bend * Speed;
+            Heading -= veer * dt;
+            // ハンドルを離すと道の向きへ戻る。道の外にいる時は道の方へ少し向いて道の上へ戻る。曲がりの間は戻りきらずに外へ向いた分が残る
+            var home = -Mathf.Sign(off) * tune.swing * HomeShare * deep - veer * tune.slip;
             if (steer == 0f) Heading = Mathf.MoveTowards(Heading, home, tune.align * grip * dt);
             Heading = Mathf.Clamp(Heading, -tune.swing, tune.swing);
             // 道の外では、奥へ入るほど外へ向けなくなる。いちばん奥では道と平行までしか向けない

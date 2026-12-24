@@ -237,6 +237,20 @@ namespace HalfAware
         [Tooltip("窓を下ろし始めてから大きく息を吸うまで。秒")]
         [SerializeField] float inhaleAfter = 2.4f;
 
+        [Header("朝の道の曲がり")]
+        [Tooltip("手動で運転する帯で走り出してから最初の曲がりが始まるまで。m")]
+        [SerializeField] float bendFirst = 50f;
+        [Tooltip("曲がり1つの長さ。m")]
+        [SerializeField] float bendLength = 150f;
+        [Tooltip("曲がりと曲がりの間の真っ直ぐな道の長さ。m")]
+        [SerializeField] float bendGap = 30f;
+        [Tooltip("曲がり1つで道の向きが変わる角。度。右・左・左・右の順に繰り返す。0で曲がらない")]
+        [SerializeField] float bendDegrees = 30f;
+        [Tooltip("曲がりの間にハンドルを離していると車が曲がりの外へ向く量。道の向きが変わる速さ（度/秒）に掛ける秒")]
+        [SerializeField] float bendSlip = 0.7f;
+        [Tooltip("最後の曲がりの終わりの何m手前から停められるか。m。農家はここで停める案内が出る距離へ入るようにもっと手前から道の先に出し始める")]
+        [SerializeField] float townSight = 40f;
+
         [Header("計器とハンドル")]
         [Tooltip("ハンドルを切りきった時に輪が回る角。度。両手は輪を握ったまま付いて回る")]
         [SerializeField] float wheelLock = 45f;
@@ -351,6 +365,9 @@ namespace HalfAware
 
         /// <summary>家が見えていて、停めれば村へ着くか。自動で通す道具が読む</summary>
         public bool VillageInSight { get { return Driving && VillageNear(); } }
+
+        /// <summary>車が道の真ん中から右へずれている量。m。左は負。自動で通す道具がハンドルを切る向きを決めるために読む</summary>
+        public float OffTrack { get { return world.Lateral - trackCentre; } }
 
         /// <summary>今の仮眠の瞼の形</summary>
         public NapBlink Blink { get { return new NapBlink(napDroop, napHeavy, napLift, napLight, napShut, napDark, napOpen); } }
@@ -562,6 +579,8 @@ namespace HalfAware
                 // 目の前に湧くのは見ていて分かるので、環が一周して
                 // 道の先から入ってくる区切りにだけ載せる
                 croftsDue = true;
+                // 朝の道はここで曲がりの繰り返しを終える。家は最後の曲がりの先に見えてくる
+                if (world.Bend != null) world.Bend.Close(world.Travelled, TownLead);
                 // 次が手動で運転する帯なら余韻の秒を待たずに仮眠の一連へ入る。車が路肩へ動いて停まる間が余韻になる
                 if (Driven(band + 1))
                 {
@@ -918,6 +937,8 @@ namespace HalfAware
                 half = TrackHalf,
                 verge = trackVerge,
                 drag = vergeDrag,
+                bend = world.Bend != null ? world.Bend.Curve(world.Travelled) : 0f,
+                slip = bendSlip,
             };
         }
 
@@ -1432,6 +1453,11 @@ namespace HalfAware
             flow.ActionPrompt = null;
             if (sound != null) sound.Pace(pace, pace);
             inhaleAt = -1f;
+            // 手動で運転する帯だけ道が曲がる。並べ直す前に渡す。
+            // 再生していない間は曲げない。再生せずに撮る道具がシーンの区切りに歪めた形を残さないため
+            world.Bend = Driven(which) && bendDegrees != 0f && Application.isPlaying
+                ? new RoadBend(bendFirst, bendLength, bendGap, bendDegrees)
+                : null;
             world.Dress(which);
             world.Rewind();
             ShowTrigger(parked ? -1 : which);
@@ -1483,6 +1509,13 @@ namespace HalfAware
         /// <summary>閉め切った車内での漂い。m/s。BuildProps.BuildSmoke の既定と同じ</summary>
         const float SmokeStill = 0.018f;
 
+        /// <summary>
+        /// 最後の曲がりの終わりの何m手前から農家を出し始めるか。m。
+        /// 道の先（<see cref="croftFrom"/>）に出た農家が停める案内の出る距離（<see cref="villageSpan"/> の奥の端）へ入るまでに走る分を、
+        /// <see cref="townSight"/> に加える
+        /// </summary>
+        float TownLead { get { return townSight + Mathf.Max(0f, croftFrom - villageSpan.y); } }
+
         /// <summary>小麦畑の農家を出す／伏せる。区切りごとに 1 つあるのでまとめて切る</summary>
         void ShowCrofts(bool on)
         {
@@ -1496,11 +1529,15 @@ namespace HalfAware
         /// **一度に全部出さない。** 独白を送り切った瞬間に出すと、すぐ横にも
         /// 目の前にも家が湧いて見える。区切りは環を回って道の先（110 m）から
         /// 入ってくるので、そこまで下がった区切りにだけ載せれば、
-        /// 家はいつも遠景から現れて近づいてくる
+        /// 家はいつも遠景から現れて近づいてくる。
+        ///
+        /// 道が曲がる帯では最後の曲がりの終わりの <see cref="TownLead"/> m手前まで待つ。
+        /// そこから出し始めると家は曲がりの先に現れる。停める案内は曲がりを抜ける手前で出る
         /// </summary>
         void AdmitCrofts()
         {
             if (!croftsDue) return;
+            if (world.Bend != null && world.Travelled < world.Bend.End - TownLead) return;
             for (var i = 0; i < crofts.Length; i++)
             {
                 var held = crofts[i];
