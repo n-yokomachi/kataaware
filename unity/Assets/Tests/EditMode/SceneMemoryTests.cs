@@ -524,6 +524,25 @@ namespace HalfAware.Tests
             Assert.AreEqual(0, old.matched.Length);
         }
 
+        // 切断が押せるようになった時に渡っていた人数を残す。目の疲れと眩暈はそこから先に渡った人数で出るので、読み直した後も同じ所から続く
+        [Test]
+        public void TheDiveKeepsWhereTheCutOpened()
+        {
+            var memo = new DiveDirector.Memo { path = new[] { 0, 1, 9, 3, 11, 4 }, matched = new[] { 0, 1, 9, 3, 11 }, opened = 4 };
+            var scene = new SceneMemo { parts = new[] { new MemoPart(DiveDirector.MemoryKey, JsonUtility.ToJson(memo)) } };
+            var back = JsonUtility.FromJson<DiveDirector.Memo>(ThroughTheStore(scene, 4, "Dive").Part(DiveDirector.MemoryKey));
+            Assert.AreEqual(4, back.opened);
+
+            var chain = DiveDirector.Retrace(16, 6, back.path, null, 9);
+            chain.Collated(9, back.opened);
+            Assert.AreEqual(4, chain.Opened);
+            Assert.AreEqual(1f / 6f, chain.Past, 1e-5f, "開いた後に渡ったのは 1 人");
+
+            // 開いた所を持たない頃のセーブは -1 で戻り、読み直した所から数える
+            var old = JsonUtility.FromJson<DiveDirector.Memo>("{\"path\":[0,9],\"matched\":[0]}");
+            Assert.AreEqual(-1, old.opened);
+        }
+
         [Test]
         public void TheDiveKeepsTheMemoriesLeftHalfMatched()
         {

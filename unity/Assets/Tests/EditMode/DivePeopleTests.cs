@@ -68,16 +68,8 @@ namespace HalfAware.Tests
         }
 
         [Test]
-        public void TheBoardCountsThePeopleNotYetMatched()
+        public void TheBoardSaysHowManyPeopleAreNotYetMatched()
         {
-            var done = new System.Collections.Generic.List<string> { "ハンナ" };
-            Assert.AreEqual(2, DivePeople.Pending(Names, done));
-            Assert.AreEqual(3, DivePeople.Pending(Names, null), "まだ何も照合していない");
-            done.Add("ジョルジョ");
-            done.Add("カルラ");
-            Assert.AreEqual(0, DivePeople.Pending(Names, done));
-            Assert.AreEqual(1, DivePeople.Pending(new[] { "", "エレナ", null }, done), "一覧に居ない飛び先の空の名は数えない");
-            Assert.AreEqual(0, DivePeople.Pending(null, done));
             Assert.AreEqual("未照合　2人", DivePeople.Waiting(2));
             Assert.AreEqual("", DivePeople.Waiting(0), "残りが居ない板には行ごと出さない");
         }
@@ -118,6 +110,24 @@ namespace HalfAware.Tests
             Assert.IsTrue(DivePeople.Has(5, 2));
             Assert.IsFalse(DivePeople.Has(5, -1));
             Assert.IsFalse(DivePeople.Has(-1, DivePeople.Most), "一つの数で持てる人数の外");
+        }
+
+        // 利用者の行のいちばん後ろに、これまでに照合した人の数と、切断が押せるようになる数を出す。届いた後は数だけ
+        [Test]
+        public void TheUserRowEndsWithHowManyPeopleWereMatched()
+        {
+            Assert.AreEqual("照合　0/9人", DivePeople.Tally(0, 9));
+            Assert.AreEqual("照合　7/9人", DivePeople.Tally(7, 9));
+            Assert.AreEqual("照合　9/9人", DivePeople.Tally(9, 9), "届いた時はまだ分母を見せる");
+            Assert.AreEqual("照合　12人", DivePeople.Tally(12, 9), "越えたら数だけ");
+            Assert.AreEqual("照合　0/9人", DivePeople.Tally(-1, 9));
+            Assert.AreEqual(User + "　照合　7/9人", DivePeople.UserLine(false, null, DivePeople.Tally(7, 9)));
+            Assert.AreEqual(User + "　3回目　" + DivePeople.NoMatch + "　照合　7/9人", DivePeople.UserLine(false, DivePeople.Verdict(3), DivePeople.Tally(7, 9)));
+            // カーソルは最後の開く鉤括弧の後ろに出す（TextCursor.AfterLast）
+            Assert.Less(DivePeople.Tally(12, 9).IndexOf(RowDrain.Open), 0);
+            var row = "女　21　『メイ』　2166/08/10 14:02";
+            Assert.AreEqual(row + "\n" + Head + "『ハンナ』\n" + User + "　" + DivePeople.Broken + "　照合　2/9人",
+                DivePeople.Caption(row, new[] { "ハンナ" }, 1, 0, -1, DivePeople.Broken, DivePeople.Tally(2, 9)));
         }
 
         [Test]

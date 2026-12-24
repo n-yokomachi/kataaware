@@ -86,8 +86,8 @@ namespace HalfAware
         [SerializeField] string[] afterSmokeLines = new string[0];
 
         /// <summary>
-        /// 渡った人数がこれに届いた所から濃くし始める。場面 4 で `切断` が押せるようになる人数。
-        /// **場面 4 の DiveDirector の cutAfter（Dive.unity に入っている値）と揃える。** 場面 4 を閉じた後は読めないので、ここに同じ値を持つ
+        /// 渡った人数がこれに届いた所から濃くし始める。場面 4 の記憶を1つずつ照合して進むと、`切断` は 4〜6 人渡った所で押せるようになる。
+        /// そのいちばん遅い人数（DiveRosterRouteTests が見る）。押せるようになってすぐ切断した時は <see cref="Shallow"/> で明ける
         /// </summary>
         public const int DeepFrom = 6;
         /// <summary>DeepFrom からさらにこれだけ渡ると、いちばん濃くなる</summary>
