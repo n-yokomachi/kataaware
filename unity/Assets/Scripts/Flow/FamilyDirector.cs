@@ -137,7 +137,7 @@ namespace HalfAware
         [SerializeField] float claspHold = 1.1f;
         [SerializeField] float handHold = 1.9f;
         [Tooltip("終わりに片割れの顔へ寄せる画角（度）と、寄せる秒と、寄せきってから黒へ落とし始めるまで")]
-        [SerializeField] float closeView = 40f;
+        [SerializeField] float closeView = 34f;
         [SerializeField] float closeSeconds = 2.6f;
         [SerializeField] float closeHold = 1.0f;
 
@@ -250,6 +250,8 @@ namespace HalfAware
                 focus.SetParent(transform, false);
                 glance = new GameObject("FamilyGlance").transform;
                 glance.SetParent(transform, false);
+                chairBack = new GameObject("FamilyChairBack").transform;
+                chairBack.SetParent(transform, false);
             }
             if (veil == null) veil = new PictureVeil("FamilyVeil", gameObject.scene);
             twinRight = new Arm(new HandGuide(twin.GetComponentInChildren<Animator>(true), true), true);
@@ -294,6 +296,7 @@ namespace HalfAware
             if (lookAt != null) focus.position = lookAt();
             var stood = Twin();
             glance.position = stood.position + stood.rotation * GlanceAt;
+            chairBack.position = ChairAt + Vector3.up * 0.9f;
             Turn(dt);
             Speak(dt);
         }
@@ -508,7 +511,7 @@ namespace HalfAware
             var first = Around(chair.position, from + 180f, 0.62f);
             var path = ReunionDirector.Route(twin.transform.position, first, tableBox);
             // 先に椅子へ目をやって、主人公が場所を空けるのを待つ
-            Watch(chair);
+            Watch(chairBack);
             yield return MakeRoom(path);
             // 片割れが椅子へ着くにつれて、顔から椅子の方へ目を寄せる。離れている間に寄せると、狙いが目のすぐそばへ来て向きが暴れる
             Look(() => Vector3.Lerp(stage.Face(), ChairAt + Vector3.up * 0.7f, 0.35f * Mathf.InverseLerp(1.5f, 0.8f, Flat(twin.transform.position - ChairAt).magnitude)), 1.4f);
@@ -1057,6 +1060,8 @@ namespace HalfAware
         /// <summary>伏せた目が向く所。片割れの足元から見た値</summary>
         static readonly Vector3 GlanceAt = new Vector3(0.1f, 1.12f, 0.75f);
         Transform glance;
+        /// <summary>椅子の背の高さ。椅子の足元を見せると、頭が落ちて顔が髪に隠れる</summary>
+        Transform chairBack;
 
         /// <summary>「どうだった？」。手を重ねて、顔を覗き込む</summary>
         IEnumerator Asks()
@@ -1230,8 +1235,7 @@ namespace HalfAware
             Run(Bow(4f, 1.0f));
             Look(() => Vector3.Lerp(stage.Face(), ChairFrame(raised), 0.55f), 1.2f);
             yield return Wait(handHold);
-            // 終わりに、笑っている片割れの顔だけを見る
-            Lean(5f, 0f);
+            // 終わりに、笑っている片割れの顔だけを見る。首は傾けない（傾けると、上がった口の端が片方だけに見える）
             Look(() => stage.Face() + Vector3.down * 0.03f, closeSeconds * 0.7f);
             yield return Closer();
             yield return Wait(closeHold);
