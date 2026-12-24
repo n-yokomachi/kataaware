@@ -877,7 +877,7 @@ namespace HalfAware
         /// <summary>見る先（主の目）。渡されていなければ null</summary>
         public Transform Watched { get { return gaze; } }
 
-        /// <summary>骨を置き終えた後に毎こま呼ぶ、腕の置き直し。手をつなぐ人のため（<see cref="HandInHand"/>）</summary>
+        /// <summary>ボーンを置き終えた後に毎こま呼ぶ、腕の置き直し。手をつなぐ人のため（<see cref="HandInHand"/>）</summary>
         public System.Action Arms { get; set; }
 
         /// <summary>

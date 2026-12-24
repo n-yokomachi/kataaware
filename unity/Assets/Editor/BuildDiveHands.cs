@@ -250,7 +250,7 @@ namespace HalfAware.EditorTools
 
         /// <summary>
         /// 白い石を手のひらに載る所へ置き直す。目の行き先の印（子の Mark）も付ける。
-        /// 石は骨に付いて動くので、立った形の手のひらの上に置く
+        /// 石はボーンに付いて動くので、立った形の手のひらの上に置く
         /// </summary>
         static void PalmStone(Transform who, Transform stone, int seed)
         {
