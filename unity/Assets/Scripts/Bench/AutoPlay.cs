@@ -329,7 +329,13 @@ namespace HalfAware
                 return;
             }
             // 朝の道は字幕の間も運転できる。家が見えるまで走り、見えたら停める
-            if (drive != null && drive.Driving) Press(drive.VillageInSight ? Key.S : Key.W, 0.05);
+            if (drive != null && drive.Driving)
+            {
+                Press(drive.VillageInSight ? Key.S : Key.W, 0.05);
+                // 曲がりで外へ流れたぶんを切り戻す。路肩へ出たままだと速さが落ちて、計測が遊ぶ人の速さとずれる
+                if (drive.OffTrack > 0.2f) Press(Key.A, 0.05);
+                else if (drive.OffTrack < -0.2f) Press(Key.D, 0.05);
+            }
             // 送れる字幕は、読む速さ（一秒に九字ほど）で読んでから送る
             if (lastSub != "" && !GardenOn)
             {
