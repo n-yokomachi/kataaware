@@ -1151,7 +1151,7 @@ namespace HalfAware.EditorTools
             Face(man, Toward(new Vector3(RoomWalk, EstateTop, EstateFace - 0.70f), stood), Hearth, Hearth);
             // 座った腰の場所は chair の 30 cm 後ろ。前へ出て立つ分だけ余計に下がる
             var seat = Quaternion.Inverse(Quaternion.Euler(0f, Hearth, 0f)) * (chair - front) + new Vector3(0f, 0f, -0.30f);
-            Posture(man, 0, 5, seat, 1, 9.0f, 0.7f);
+            Posture(man, 0, 5, seat, 1, 9.0f, 1.0f);
             // 取ってきた新聞を持っている
             Paper(man);
 
