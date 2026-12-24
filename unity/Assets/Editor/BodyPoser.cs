@@ -30,6 +30,14 @@ namespace HalfAware.EditorTools
             public float lean;
             /// <summary>首と頭で起こし返す割合（0 で背と一緒に倒れたまま、1 で頭は立ったまま）</summary>
             public float headKeep;
+            /// <summary>背を横へ倒す角（度、正で体の右。Spine・Chest・UpperChest のボーンへ分けて掛ける）</summary>
+            public float side;
+            /// <summary>背をひねって左の肩を後ろへ引く角（度）。首と頭で同じだけ戻すので、顔は前を向いたまま</summary>
+            public float twist;
+            /// <summary>左の肩を下げる角（度）</summary>
+            public float dropL;
+            /// <summary>横へ倒した分を首と頭で戻す割合（0 で背と一緒に倒れたまま、1 で頭は立ったまま）</summary>
+            public float sideKeep;
             /// <summary>左右の足首の狙い</summary>
             public Vector3 ankleL, ankleR;
             /// <summary>足の甲を下へ向ける角（度、正で爪先が下がる）</summary>
@@ -100,6 +108,23 @@ namespace HalfAware.EditorTools
             // 首と頭で起こし返す
             Turn(B(HumanBodyBones.Neck), right, -s.lean * s.headKeep * 0.5f);
             Turn(B(HumanBodyBones.Head), right, -s.lean * s.headKeep * 0.5f);
+            // 横へ倒す。forward まわりの正の角では上向きのボーンが体の左へ倒れるので、符号を返す
+            var forward = root.forward;
+            Turn(B(HumanBodyBones.Spine), forward, -s.side * 0.40f);
+            Turn(B(HumanBodyBones.Chest), forward, -s.side * 0.35f);
+            Turn(B(HumanBodyBones.UpperChest), forward, -s.side * 0.25f);
+            Turn(B(HumanBodyBones.Neck), forward, s.side * s.sideKeep * 0.5f);
+            Turn(B(HumanBodyBones.Head), forward, s.side * s.sideKeep * 0.5f);
+
+            // ひねる。上向きの軸まわりの負の角で、体の左が後ろへ下がる
+            var up = root.up;
+            Turn(B(HumanBodyBones.Spine), up, -s.twist * 0.40f);
+            Turn(B(HumanBodyBones.Chest), up, -s.twist * 0.35f);
+            Turn(B(HumanBodyBones.UpperChest), up, -s.twist * 0.25f);
+            Turn(B(HumanBodyBones.Neck), up, s.twist * 0.5f);
+            Turn(B(HumanBodyBones.Head), up, s.twist * 0.5f);
+            // 左へ出るボーンは、forward まわりに正へ回すと先が下がる
+            Turn(B(HumanBodyBones.LeftShoulder), forward, s.dropL);
 
             // 脚。足首を狙いへ。足の向きは立っていたときの世界の向き（床に平ら）に爪先の下げを重ねる
             Leg(an, HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot, s.ankleL, s.kneePoleL, right, s.footPoint);
