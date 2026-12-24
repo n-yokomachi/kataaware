@@ -125,9 +125,9 @@ Material:
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1
     m_Colors:
-    - _BaseColor: {r: 0.56, g: 0.555, b: 0.53, a: 1}
-    - _Color: {r: 0.56, g: 0.555, b: 0.53, a: 1}
-    - _EmissionColor: {r: 0.0219071, g: 0.021482, b: 0.0194293, a: 0.08}
+    - _BaseColor: {r: 0.76, g: 0.75, b: 0.715, a: 1}
+    - _Color: {r: 0.76, g: 0.75, b: 0.715, a: 1}
+    - _EmissionColor: {r: 0.0430588, g: 0.0418017, b: 0.0375718, a: 0.08}
     - _LidColor: {r: 0, g: 0, b: 0, a: 0}
     - _LidL: {r: 0, g: 0, b: 0, a: 0}
     - _LidR: {r: 0, g: 0, b: 0, a: 0}

@@ -1161,7 +1161,7 @@ namespace HalfAware.EditorTools
                 // 記憶の相手が持つ小物（設計書 2026-12-14 の 3.2 節の 8）
                 case "Bottle": col = new Color(0.300f, 0.460f, 0.520f); smooth = 0.40f; break;
                 case "Bag": col = new Color(0.075f, 0.090f, 0.150f); smooth = 0.05f; break;
-                case "Stone": col = new Color(0.560f, 0.555f, 0.530f); smooth = 0.20f; break;
+                case "Stone": col = new Color(0.760f, 0.750f, 0.715f); smooth = 0.20f; break;
                 case "Book": col = new Color(0.230f, 0.075f, 0.065f); smooth = 0.10f; break;
                 case "Newsprint": col = new Color(0.330f, 0.325f, 0.305f); smooth = 0.04f; break;
                 case "Plate": col = new Color(0.520f, 0.520f, 0.505f); smooth = 0.55f; break;
