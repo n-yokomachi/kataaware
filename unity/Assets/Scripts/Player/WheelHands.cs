@@ -9,7 +9,7 @@ namespace HalfAware
     /// <see cref="SeatedPose"/> がハンドルに手を乗せた形（輪の9時と3時を握った形）を当てた後にこの部品が動く。握った所を輪と一緒に回した先へ手を届かせる。
     /// 腕の曲げ方は煙草の右手（<see cref="SmokeArm"/>）と同じ <see cref="ArmReach"/> を使う。指は握った形のまま手に付いて回る。
     /// 腕組みの帯では手を動かさない。ハンドルだけを回す。
-    /// シーンのファイルには入れない。<see cref="DriveDirector"/> が再生中に主人公の体へ付ける
+    /// シーンのファイルには入れない。<see cref="DriveDirector"/> が再生中に主人公の体へ付ける（エンディングでは <see cref="EndingDriver"/>）
     /// </summary>
     [DefaultExecutionOrder(23)]
     public sealed class WheelHands : MonoBehaviour
