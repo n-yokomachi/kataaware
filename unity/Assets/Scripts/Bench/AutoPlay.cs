@@ -24,7 +24,7 @@ namespace HalfAware
     /// - 場面 4: 相手のそばまで歩いて「話す」。会話が終わったら次の人の板を見て潜る。決めた人数を渡ったらホイールを下へ回して「切断」を選ぶ
     /// - 場面 6: 「聞き返す」で E。女性と庭を見回し、女性の板で E
     /// - 場面 9: 近くの対象を順に調べる。閉じた門は開けて通る。最後にテーブルを調べる
-    /// - 場面 10: 片割れを見ながら W で歩み寄る。案内が出たら E
+    /// - 場面 10: 片割れを見ながら W で歩み寄る。片割れが家へ戻ったら椅子まで歩いて見る。案内が出たら E
     /// - エンディング: 見回すだけで進む
     ///
     /// ブラウザでは URL の <c>?play=Title</c> で動く（<c>tools/web-bench/play.mjs</c>）。引数:
@@ -251,7 +251,7 @@ namespace HalfAware
             var f = hud != null ? hud.Fade : 0f;
             if (f > 0.98f && dark < 0) { dark = Now; Log("暗転 始"); }
             if (f <= 0.98f && dark >= 0) { Log("暗転 終 " + (Now - dark).ToString("0.0") + "s"); dark = -1; }
-            var beat = reunion != null && reunion.Current != ReunionDirector.Beat.Off ? "reunion " + reunion.Current + " " + reunion.MontageFrame
+            var beat = reunion != null && reunion.Current != ReunionDirector.Beat.Off ? "reunion " + reunion.Current + " " + reunion.MontageFrame + " " + (reunion.Family != null ? reunion.Family.At : FamilyDirector.Part.None)
                 : GardenOn ? "garden " + garden.Current
                 : dive != null ? "dive " + dive.Current + " hops " + dive.Hops + " cut " + dive.CanCut : "";
             if (beat != lastBeat)
@@ -754,6 +754,14 @@ namespace HalfAware
                 LookAt(twin.transform.position + Vector3.up * 1.5f);
                 if (reunion.BeatClock > 1.5f) Press(Key.W, 0.05);
                 return;
+            }
+            // 片割れが家へ戻っている間に、椅子のそばへ歩いて座る
+            var family = reunion.Family;
+            if (family != null && family.WaitsAtChair)
+            {
+                var seat = family.ChairPoint;
+                if (Flat(seat - player.transform.position).magnitude > 1.3f && !WalkTo(new Vector3(seat.x, player.transform.position.y, seat.z), 1.3f)) return;
+                LookAt(seat);
             }
             if (lastPrompt != "" && Now - promptAt > 1.5) PressE("案内 " + lastPrompt);
         }

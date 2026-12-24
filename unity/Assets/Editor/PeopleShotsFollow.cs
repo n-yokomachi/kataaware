@@ -135,9 +135,8 @@ namespace HalfAware.EditorTools
             for (var i = 0; i < 9000 && d.Current < ReunionDirector.Beat.Touch; i++) step(false, false);
             name("頬");
             for (var i = 0; i < 600 && d.Current == ReunionDirector.Beat.Touch; i++) step(false, true);
-            for (var i = 0; i < 6000 && d.Current != ReunionDirector.Beat.Words; i++) step(i % 15 == 14, false);
-            for (var i = 0; i < 6000 && d.Page < 0; i++) step(false, false);
-            name("独白");
+            for (var i = 0; i < 6000 && d.Current != ReunionDirector.Beat.Family; i++) step(i % 15 == 14, false);
+            name("名");
             for (var i = 0; i < 180; i++) step(false, true);
         }
     }

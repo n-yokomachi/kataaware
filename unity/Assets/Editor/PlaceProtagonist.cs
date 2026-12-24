@@ -296,7 +296,7 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>骨の向きを書き戻す（腰は位置も）</summary>
-        static void Restore(Animator an, SeatedPose.Bone[] bones)
+        internal static void Restore(Animator an, SeatedPose.Bone[] bones)
         {
             foreach (var b in bones)
             {
@@ -307,7 +307,7 @@ namespace HalfAware.EditorTools
             }
         }
 
-        static void WriteBones(SerializedProperty p, SeatedPose.Bone[] bones)
+        internal static void WriteBones(SerializedProperty p, SeatedPose.Bone[] bones)
         {
             p.arraySize = bones.Length;
             for (var i = 0; i < bones.Length; i++)

@@ -140,7 +140,7 @@ namespace HalfAware
         readonly Quaternion[] restTurn = new Quaternion[2];
 
         /// <summary>足を留める人か</summary>
-        bool Steps { get { return !seated && feet.Length == 0 && lifeLegs.Length == 6 && body != null && shift <= 0f; } }
+        bool Steps { get { return !seated && !KeepFacing && feet.Length == 0 && lifeLegs.Length == 6 && body != null && shift <= 0f; } }
 
         Footwork Working { get { return act != null ? Footwork.Act : gait == Gait.Stand ? Footwork.Stand : gait == Gait.Run ? Footwork.Run : Footwork.Walk; } }
 

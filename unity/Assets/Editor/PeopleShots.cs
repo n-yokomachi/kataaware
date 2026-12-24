@@ -1193,7 +1193,12 @@ namespace HalfAware.EditorTools
                 look();
                 strip();
                 take("B8_reunion_gasp");
-                run.Until(() => d.Current == ReunionDirector.Beat.Approach, true);
+                // 出てきた片割れを見ての独白を送る
+                for (var i = 0; d.Current == ReunionDirector.Beat.Door && i < 3000; i++)
+                {
+                    look();
+                    run.Call("Step", i % 30 == 0);
+                }
                 var start = d.Apart;
                 run.Until(() => d.Apart <= (start + 1f) * 0.5f || d.Current != ReunionDirector.Beat.Approach, true);
                 look();
@@ -1226,8 +1231,8 @@ namespace HalfAware.EditorTools
                     Blinked("twin", twin, shoot);
                     return;
                 }
-                for (var i = 0; d.Current != ReunionDirector.Beat.Words && i < 3000; i++) run.Call("Step", i % 15 == 14);
-                run.Until(() => d.Page >= 0, true);
+                for (var i = 0; d.Current != ReunionDirector.Beat.Family && i < 3000; i++) run.Call("Step", i % 15 == 14);
+                run.Until(() => d.Family.Reading, true);
                 run.Call("Hold", 0.4f);
                 look();
                 strip();

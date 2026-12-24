@@ -130,6 +130,7 @@ namespace HalfAware
         public void Show(Transform beside, string row, string targetRow)
         {
             host = beside;
+            pinned = false;
             if (IsLocked) Backing(avoid != null ? DenseBacking : -1f);
             locked = null;
             Underlay();
@@ -145,6 +146,7 @@ namespace HalfAware
         public void Hide()
         {
             host = null;
+            pinned = false;
             index = 0;
             locked = null;
             if (gameObject.activeSelf) gameObject.SetActive(false);
@@ -258,6 +260,7 @@ namespace HalfAware
         void Place()
         {
             if (host == null || eye == null) return;
+            if (pinned) { Put(pinAt, pinSpan); return; }
             var at = host.position + Vector3.up * (tall * shoulder);
             var away = at - eye.position;
             if (away.sqrMagnitude < 1e-6f) return;
@@ -370,6 +373,22 @@ namespace HalfAware
             if (!Physics.Raycast(eye.position, away / (reach + Thin), out hit, reach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 return true;
             return hit.collider == mine;
+        }
+
+        bool pinned;
+        Vector3 pinAt;
+        float pinSpan;
+
+        /// <summary>
+        /// 置き場 pos と大きさ span を呼び手が決める。次に <see cref="Show"/> か <see cref="Hide"/> を呼ぶまで、肩の脇へは置き直さない。
+        /// 目の前まで寄った人の顔に板を掛けたくない所（場面 10 でもう一度見る記憶）で、顔の脇へ出すのに使う
+        /// </summary>
+        public void Pin(Vector3 pos, float span)
+        {
+            pinned = true;
+            pinAt = pos;
+            pinSpan = span;
+            if (host != null && eye != null) Put(pos, span);
         }
 
         void Put(Vector3 pos, float span)
