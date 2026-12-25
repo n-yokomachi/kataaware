@@ -28,7 +28,7 @@ namespace HalfAware.EditorTools
         /// <summary>一歩の秒。再生中の 60 こまに近く</summary>
         const float Dt = 1f / 30f;
 
-        /// <summary>batchmode から呼ぶ。-shots &lt;フォルダ&gt; へ絵と結果の文（log.txt）を書く。-rebuild で場面 10 の物を組み直してから撮り、-side で横からの絵も撮る。例外で止まった時は失敗で終わる</summary>
+        /// <summary>batchmode から呼ぶ。-shots &lt;フォルダ&gt; へ絵と結果の文（log.txt）を書く。-rebuild で場面 10 の物を組み直してから撮り、-side で横からの絵も撮る。-film で動く絵とボーンの表も film の下へ書く（<see cref="Run.Film"/>）。例外で止まった時は失敗で終わる</summary>
         public static void Batch()
         {
             var args = System.Environment.GetCommandLineArgs();
@@ -36,7 +36,7 @@ namespace HalfAware.EditorTools
             if (at < 0 || at + 1 >= args.Length) throw new System.ArgumentException("-shots <フォルダ> が要る");
             var dir = args[at + 1];
             System.IO.Directory.CreateDirectory(dir);
-            var log = Shoot(dir, System.Array.IndexOf(args, "-rebuild") >= 0, System.Array.IndexOf(args, "-side") >= 0);
+            var log = Shoot(dir, System.Array.IndexOf(args, "-rebuild") >= 0, System.Array.IndexOf(args, "-side") >= 0, System.Array.IndexOf(args, "-film") >= 0);
             Debug.Log(log);
             System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "log.txt"), log);
             if (log.Contains("例外: ")) throw new System.Exception("撮る途中で止まった");
@@ -46,7 +46,7 @@ namespace HalfAware.EditorTools
         /// 流れを回して、決めた所で撮る。dir に PNG を書く。結果の文を返す。
         /// side なら、名を呼ばれてからの所を、二人を横から見た絵でも撮る（腕と持ち物の位置を見る）
         /// </summary>
-        public static string Shoot(string dir, bool rebuild, bool side = false)
+        public static string Shoot(string dir, bool rebuild, bool side = false, bool film = false)
         {
             for (var i = 0; i < SceneManager.sceneCount; i++)
                 if (SceneManager.GetSceneAt(i).isDirty) return "未保存の変更がある: " + SceneManager.GetSceneAt(i).path;
@@ -66,6 +66,7 @@ namespace HalfAware.EditorTools
                 if (rebuild) sb.AppendLine(BuildVillage.RebuildReunion(false));
                 run = new Run();
                 if (!run.Ready(sb)) return sb.ToString();
+                if (film) run.Film(System.IO.Path.Combine(dir, "film"));
 
                 // 場面 9 の終わり。トンネルの南の口から下りる小路を歩いて、テラスの北の縁を東へ、場面 6 で主が座っていた椅子（北の一脚）の脇まで
                 run.Place(new Vector3(-3.45f, 0.06f, 20.2f), 170f);
@@ -253,6 +254,7 @@ namespace HalfAware.EditorTools
             {
                 if (twin != null) twin.Close();
                 if (woman != null) woman.Close();
+                EndFilm();
             }
 
             public void Place(Vector3 at, float yaw)
@@ -275,7 +277,9 @@ namespace HalfAware.EditorTools
                     twin.Late();
                 }
                 Together();
+                LongSkirt.FollowAll(Dt);
                 Physics.SyncTransforms();
+                Filming();
                 if (D.Current != last)
                 {
                     marks.Add(string.Format("{0:0.00} 秒（場面 10 の頭から {1:0.00}）: {2}", played, D.Clock, D.Current));

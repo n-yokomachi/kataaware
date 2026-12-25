@@ -26,6 +26,8 @@ namespace HalfAware
         public const float QuestionFont = 11f * Dot;
         /// <summary>札の字</summary>
         public const float CardFont = 12f * Dot;
+        /// <summary>行の後ろの小さい字（<see cref="Choice.Note"/>）。これより小さいと粗い画面で画数の多い字が潰れる</summary>
+        public const float NoteFont = 10f * Dot;
         /// <summary>字の間。CSS の 0.12 em と 0.15 em</summary>
         public const float QuestionSpacing = 12f;
         public const float CardSpacing = 15f;
@@ -55,6 +57,10 @@ namespace HalfAware
         const int GapLeast = 14;
         /// <summary>縦に積む札のあいだ</summary>
         const int RowGap = 3;
+        /// <summary>縦に積む札の、行の字と後ろの小さい字のあいだ</summary>
+        public const float NoteGap = 12f * Dot;
+        /// <summary>縦に積む札の行を列に組む時に使ってよい幅（em）。板の幅の上限から両脇の余白を引いた分</summary>
+        public const float TableRoomEm = (Most - Side * 2 - CardPad * 2) * Dot / CardFont;
         /// <summary>板の幅の下限。案の 320 px</summary>
         const int Least = 256;
         /// <summary>板の幅の上限。画面の幅の 7 割ほど（キャンバス 1280 の 0.72）</summary>

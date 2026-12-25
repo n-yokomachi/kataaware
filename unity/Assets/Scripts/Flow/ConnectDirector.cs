@@ -22,7 +22,8 @@ namespace HalfAware
     ///
     /// **「潜る」では、モニターのリストの行から最初に潜る相手を選ぶ。** はい / いいえ の代わりに、リストの 6 行を縦に並べた問いを出す
     /// （<see cref="SceneFlow.Offer"/>）。選んだ行の人の記憶から場面 4 が始まる（<see cref="DiveHandoff.First"/>）。
-    /// 初めに選ばれているのは一番上の行。行は文面のリストのページから引く（<see cref="Targets"/>）
+    /// 初めに選ばれているのは一番上の行。行は文面のリストのページから引く（<see cref="Targets"/>）。
+    /// 行の後ろには、その人の記憶に居る人の数を小さく出す（<see cref="TargetNotes"/>）
     ///
     /// **リストを送る間は間をおく行でモニターの文字の流れが止まる。** 原作の「個人情報リストのスクロールが止まっているのに気づいて」に当たる。
     /// 次の行へ送ると流れが戻る（<see cref="TerminalScreen.Pace"/>）
@@ -129,7 +130,7 @@ namespace HalfAware
             Shut(jackItem);
             Shut(monitorItem);
             pauseLine = PauseLine();
-            flow.Offer(ConnectIds.Dive, Targets(script));
+            flow.Offer(ConnectIds.Dive, Targets(script), TargetNotes());
             // Web: 潜る音は読み替えの直前に鳴らすので、頭で展開を始めておく
             SoundLoad.Warm(divePlug, diveGlitch);
             flow.Examined += OnExamined;
@@ -434,6 +435,18 @@ namespace HalfAware
                 return rows.Length == DiveIds.Listed.Length ? rows : null;
             }
             return null;
+        }
+
+        /// <summary>
+        /// 潜る相手の行の後ろに小さく出す字。その人の記憶に居る人の数を「未照合　N人」で出す。
+        /// 場面 4 の右上の「照合　N/9人」は、その人の記憶の照合を終えるとこの数だけ増える。多い人から潜ると早く 9 人に届く。
+        /// 問いの行にだけ付ける。モニターのリストのページには付けない
+        /// </summary>
+        public static string[] TargetNotes()
+        {
+            var notes = new string[DiveIds.ListedPeople.Length];
+            for (var i = 0; i < notes.Length; i++) notes[i] = DivePeople.Waiting(DiveIds.ListedPeople[i]);
+            return notes;
         }
 
         /// <summary>リストの picked 行目（上から 0）の人の、記憶の一覧での番号。行の外（はい / いいえ で答えた時も）なら列の一番上</summary>

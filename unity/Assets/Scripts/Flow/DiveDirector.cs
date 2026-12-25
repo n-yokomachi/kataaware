@@ -1395,7 +1395,7 @@ namespace HalfAware
                 dropped.Remove(playing);
                 ConsoleLog.Reported(DivePeople.Matching, DivePeople.Report(matched.Count, seenNames));
                 Count();
-                // 出ている板の「未照合」の数も、いま照合した人の分だけ減る
+                // 出ている板の「未照合」の数も、いま照合した人の分だけ減る。行き止まりになったら「未照合　0人」が出る
                 if (panel != null && shown != null && Divable(shown)) panel.Note(Waiting(Target(shown)));
             }
             else if (match.At == before) return;
@@ -1465,11 +1465,12 @@ namespace HalfAware
 
         /// <summary>
         /// 一覧の target 番の人の板に出す「未照合　N人」。その人の記憶にいる人のうち、まだ照合していない人の数（<see cref="DiveChain.Fresh"/>）。
-        /// 0人なら空で、板は行ごと出さない。潜る相手を選ぶ手がかりになる。その記憶の照合を終えると、右上の照合した人の数がこの数だけ増える
+        /// 0人なら空で、板は行ごと出さない。潜る相手を選ぶ手がかりになる。その記憶の照合を終えると、右上の照合した人の数がこの数だけ増える。
+        /// 行き止まりの間は0人でも出す。板からは先へ進めない理由になる
         /// </summary>
         string Waiting(int target)
         {
-            return DivePeople.Waiting(DiveChain.Fresh(target, links, Counted()));
+            return DivePeople.Waiting(DiveChain.Fresh(target, links, Counted()), stranded);
         }
 
         /// <summary>照合の結果が出た後の環境音。少し引いてからゆっくり戻す（<see cref="DiveMatch.Gain"/>）。会話の間もコンソールを開いている間も進める</summary>
@@ -1647,6 +1648,9 @@ namespace HalfAware
         void Watch(float dt)
         {
             if (panel == null) return;
+            panel.KeepOff(CaptionBox(caption));
+            // 板の二行目の左の字。行き止まりの間は「リストを見る」で、画面の下の案内（Guide）と同じ字になる
+            panel.Offer(stranded ? ListLabel : HoloPanel.Dive);
             if (shown != null && (!OnScreen(shown) || !Offers(shown) || !Visible(shown))) Drop();
 
             var who = Nearest();
@@ -1673,6 +1677,24 @@ namespace HalfAware
             }
             panel.Grow(chain.CutSize);
             Guide();
+        }
+
+        /// <summary>
+        /// 右上の行の字が画面の上で占める四角。画面の割合。字が無ければ幅も高さも 0。
+        /// 板はここに掛けない（<see cref="HoloPanel.KeepOff"/>）。板が行に重なると、端末の緑どうしでどちらも読めない
+        /// </summary>
+        public static Rect CaptionBox(TMP_Text text)
+        {
+            if (text == null || string.IsNullOrEmpty(text.text) || text.canvas == null) return new Rect();
+            var bounds = text.textBounds;
+            if (bounds.size.x <= 0f || bounds.size.y <= 0f) return new Rect();
+            var root = (RectTransform)text.canvas.rootCanvas.transform;
+            var whole = root.rect;
+            if (whole.width <= 0f || whole.height <= 0f) return new Rect();
+            var min = root.InverseTransformPoint(text.transform.TransformPoint(bounds.min));
+            var max = root.InverseTransformPoint(text.transform.TransformPoint(bounds.max));
+            return Rect.MinMaxRect((min.x - whole.xMin) / whole.width, (min.y - whole.yMin) / whole.height,
+                (max.x - whole.xMin) / whole.width, (max.y - whole.yMin) / whole.height);
         }
 
         /// <summary>
@@ -2203,19 +2225,28 @@ namespace HalfAware
             return all;
         }
 
-        /// <summary>
-        /// 行き止まりで開くリストの行。場面 3 のモニターの列（<see cref="DiveIds.Listed"/>）と同じ 6 人で、右上の行と同じ字。
-        /// もう頭を借りた人の行には印（<see cref="DivePeople.Been"/>）を付ける。その人の記憶を通って先へ行けるので、印の付いた行も選べる
-        /// </summary>
-        public static string[] ListRows(DiveRoster roster, DiveChain chain)
+        /// <summary>行き止まりで開くリストの行。場面 3 のモニターの列（<see cref="DiveIds.Listed"/>）と同じ 6 人で、右上の行と同じ字</summary>
+        public static string[] ListRows(DiveRoster roster)
         {
             var rows = new string[DiveIds.Listed.Length];
-            for (var i = 0; i < rows.Length; i++)
+            for (var i = 0; i < rows.Length; i++) rows[i] = roster[DiveIds.Listed[i]].row;
+            return rows;
+        }
+
+        /// <summary>
+        /// 行き止まりで開くリストの行の後ろに小さく出す字（<see cref="DivePeople.RowNote"/>）。<see cref="ListRows"/> と同じ並び。
+        /// もう頭を借りた人の行には印（<see cref="DivePeople.Been"/>）。その人の記憶を通って先へ行けるので、印の付いた行も選べる。
+        /// まだ照合していない人の居る記憶の行には「未照合　N人」。people はもう照合した人（<see cref="DiveChain.Checked"/>）
+        /// </summary>
+        public static string[] ListNotes(DiveChain chain, int[][] links, System.Collections.Generic.ICollection<int> people)
+        {
+            var notes = new string[DiveIds.Listed.Length];
+            for (var i = 0; i < notes.Length; i++)
             {
                 var at = DiveIds.Listed[i];
-                rows[i] = chain != null && chain.Visited(at) ? Marked(roster[at].row) : roster[at].row;
+                notes[i] = DivePeople.RowNote(DiveChain.Fresh(at, links, people), chain != null && chain.Visited(at));
             }
-            return rows;
+            return notes;
         }
 
         /// <summary>
@@ -2228,20 +2259,15 @@ namespace HalfAware
             return Mathf.Max(0, DiveChain.Nearest(DiveIds.Listed, links, people));
         }
 
-        /// <summary>リストの行に、もう頭を借りた印を付ける。印の字と大きさは右上の行（<see cref="DivePeople"/>）と同じ</summary>
-        public static string Marked(string row)
-        {
-            return row + "　" + DivePeople.BeenSize + DivePeople.Been + DivePeople.BeenEnd;
-        }
-
         /// <summary>
         /// 行き止まりの板で E を押した所。場面 3 の「潜る」と同じ問いを出す。初めに選んでおくのは、照合していない人の居る記憶へいちばん近い行（<see cref="FirstNew"/>）。板と案内は伏せる。
         /// 出している間はカーソルを出して、見回しと歩きを止める（<see cref="PlayerController.Pointing"/>）
         /// </summary>
         void OpenList()
         {
-            relist = Choice.Rows(HoloPanel.Dive, ListRows(roster, chain));
-            relist.Hover(FirstNew(links, Counted()));
+            var people = Counted();
+            relist = Choice.Rows(HoloPanel.Dive, ListRows(roster), ListNotes(chain, links, people));
+            relist.Hover(FirstNew(links, people));
             relist.Hold(player.ChoiceRowStep);
             pointer.Reset();
             if (panel != null) panel.Hide();

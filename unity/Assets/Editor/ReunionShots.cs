@@ -325,6 +325,7 @@ namespace HalfAware.EditorTools
                     d.RecallStep(Dt);
                     woman.Step(Dt);
                     woman.Late();
+                    LongSkirt.FollowAll(Dt);
                 }
                 // 粒は再生していないと出ないので、水の弧が伸び切る所まで進めておく
                 if (spray != null) spray.Simulate(2f, true, true, true);
