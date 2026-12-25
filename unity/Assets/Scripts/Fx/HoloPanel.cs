@@ -71,12 +71,12 @@ namespace HalfAware
         /// <summary>小さい行の字の箱の高さ。m。この分だけ板が縦に伸びて、一行目は上へ、二行目は下へ半分ずつ動く</summary>
         const float NoteHigh = 0.12f;
         /// <summary>
-        /// 小さい行の字の大きさ。一行目（0.74）より小さくして、その人の行と見分ける。粗い画面で漢字がつぶれない大きさにする。
-        /// 字が短い行なので自動では縮めない。行の中の数は一行目と同じ大きさにする（<see cref="Enlarge"/>）
+        /// 小さい行の字の大きさ。一行目（0.74）よりわずかに小さくする。0.60 では一文字が 9 画素になり、「合」の横棒が消えて「台」に見えた。
+        /// 字が短い行なので自動では縮めない。行の中の数は一行目より大きくする（<see cref="Enlarge"/>）
         /// </summary>
-        public const float NoteFont = 0.60f;
-        /// <summary>小さい行の中の数に掛ける TextMeshPro のタグ。一行目と同じ大きさ（0.74 ÷ <see cref="NoteFont"/>）</summary>
-        public const string NoteBig = "<size=123%>", NoteBigEnd = "</size>";
+        public const float NoteFont = 0.70f;
+        /// <summary>小さい行の中の数に掛ける TextMeshPro のタグ。周りの字より目立つ大きさ（0.84）</summary>
+        public const string NoteBig = "<size=120%>", NoteBigEnd = "</size>";
 
         /// <summary>
         /// 小さい行に出す形。note の中の数（半角の数字の並び）だけを <see cref="NoteBig"/> で挟む。
