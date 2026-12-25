@@ -109,12 +109,12 @@ namespace HalfAware
         /// <summary>並び始めたか</summary>
         public bool Begun { get { return begun; } }
 
-        /// <summary>会話が終わり、主が歩けるか</summary>
+        /// <summary>会話が終わり、主が歩けるか。歩けるまま会話の行を聞いている間（<see cref="PlayerController.Listening"/>）は、まだ終わっていない</summary>
         public static bool Free(PersonMotion who)
         {
             var eye = who != null ? who.Watched : null;
             var player = eye != null ? eye.GetComponentInParent<PlayerController>() : null;
-            return player != null && player.CanMove && !player.MoveHeld;
+            return player != null && player.CanMove && !player.MoveHeld && !player.Listening;
         }
 
         /// <summary>主が行き先と違う方へ歩いているか。進む向き stride と行き先への向き way の内積で見る</summary>

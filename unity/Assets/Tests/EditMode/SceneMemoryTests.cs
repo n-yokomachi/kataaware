@@ -465,13 +465,14 @@ namespace HalfAware.Tests
             CollectionAssert.AreEqual(new[] { 5, 9, 5 }, trail);
             DiveDirector.Retrace(16, 8, new[] { DiveIds.Listed[0], 4, DiveIds.Listed[0], 7, 4 }, trail);
 
-            var memo = new DiveDirector.Memo { path = trail.ToArray(), clock = 31.5f, spoken = 7, talked = 2, cued = new[] { -1f, 12f }, cued2 = new[] { -1f, -1f } };
+            var memo = new DiveDirector.Memo { path = trail.ToArray(), clock = 31.5f, spoken = 7, talked = 2, apart = true, cued = new[] { -1f, 12f }, cued2 = new[] { -1f, -1f } };
             var scene = new SceneMemo { parts = new[] { new MemoPart(DiveDirector.MemoryKey, JsonUtility.ToJson(memo)) } };
             var back = JsonUtility.FromJson<DiveDirector.Memo>(ThroughTheStore(scene, 4, "Dive").Part(DiveDirector.MemoryKey));
             CollectionAssert.AreEqual(memo.path, back.path);
             Assert.AreEqual(31.5f, back.clock, 1e-4f);
             Assert.AreEqual(7, back.spoken);
             Assert.AreEqual(2, back.talked);
+            Assert.IsTrue(back.apart, "聞いた会話を流して済ませた後で、次の会話をまだ始めていない事");
             CollectionAssert.AreEqual(memo.cued, back.cued);
             Assert.AreEqual(DiveDirector.Retrace(16, 8, back.path, null).Hops, chain.Hops);
         }
@@ -493,6 +494,7 @@ namespace HalfAware.Tests
             // 読んだ行を持たない頃のセーブは、空で戻る
             var old = JsonUtility.FromJson<DiveDirector.Memo>("{\"path\":[0,9],\"clock\":3.0,\"spoken\":1,\"talked\":0}");
             Assert.AreEqual(0, old.heard.Length);
+            Assert.IsFalse(old.apart);
         }
 
         [Test]

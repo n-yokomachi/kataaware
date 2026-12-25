@@ -94,5 +94,33 @@ namespace HalfAware.Tests
         {
             Assert.That(HandInHand.Free(null), Is.False);
         }
+
+        // 差し出した手を下ろすのも手をつなぐのも、会話が終わってから。歩けるまま行が流れている間（場面4の聞いた会話）は、まだ終わっていない
+        [Test]
+        public void TheHostIsNotFreeWhileTheLinesOfAConversationFlow()
+        {
+            var body = new GameObject("HandInHandTests.Player");
+            var person = new GameObject("HandInHandTests.Person");
+            try
+            {
+                var player = body.AddComponent<PlayerController>();
+                var eye = new GameObject("Eye").transform;
+                eye.SetParent(body.transform, false);
+                var motion = person.AddComponent<PersonMotion>();
+                motion.Watch(eye);
+                Assert.That(HandInHand.Free(motion), Is.True);
+                player.Listening = true;
+                Assert.That(HandInHand.Free(motion), Is.False, "行が流れている間");
+                player.Listening = false;
+                Assert.That(HandInHand.Free(motion), Is.True);
+                player.HoldMove(this);
+                Assert.That(HandInHand.Free(motion), Is.False, "相手を選んで始めた会話の間");
+            }
+            finally
+            {
+                Object.DestroyImmediate(person);
+                Object.DestroyImmediate(body);
+            }
+        }
     }
 }
