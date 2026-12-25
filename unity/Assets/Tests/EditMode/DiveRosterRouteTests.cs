@@ -16,12 +16,8 @@ namespace HalfAware.Tests
     {
         const string Path = "Assets/Data/DiveRoster.asset";
 
-        /// <summary>
-        /// `切断` が `潜る` と同じ大きさになる人数。<c>DiveDirector.cutAfter</c> の既定値で、
-        /// 作り込みの設計（2026-12-14）3.2 節の 1 の 6。場面の Director は組み立てが置くので、ここからは読めない。
-        /// 変えるなら両方を直す
-        /// </summary>
-        const int CutAfter = 6;
+        /// <summary>`切断` が押せるようになってから目の疲れが出きるまでに渡る人数。ここで見る道には効かない</summary>
+        const int Span = 6;
 
         static DiveRoster Load()
         {
@@ -129,104 +125,123 @@ namespace HalfAware.Tests
                 Assert.That(reach.ContainsKey(i), Is.True, "0 番から " + i + " 番へ辿り着けない");
         }
 
-        // 最初の記憶から最後の場所へ着くまでに、必ず `切断` が押せる人数を渡っている。
-        // 最後の場所で行き止まっても、帰る口は開いている
-        [Test]
-        public void TheLastPlaceIsAtLeastCutAfterHopsAway()
-        {
-            var roster = Load();
-            var reach = Reach(roster, 0);
-            var last = DiveIds.Places[DiveIds.Places.Length - 1];
-            var shortest = int.MaxValue;
-            foreach (var i in In(roster, last))
-            {
-                int hops;
-                if (reach.TryGetValue(i, out hops) && hops < shortest) shortest = hops;
-            }
-            Assert.That(shortest, Is.LessThan(int.MaxValue), "0 番から " + last + " へ辿り着けない");
-            Assert.That(shortest, Is.GreaterThanOrEqualTo(CutAfter),
-                "0 番から " + last + " まで " + shortest + " 人で着いてしまう。切断が押せるのは " + CutAfter + " 人から");
-        }
-
         /// <summary>
-        /// 場面 3 のリストの first 番の行から始めて、新しい人を選び続ける歩き方。
-        /// 見える人から新しい人へ辿れる間は、いちばん近い新しい人の方へ板で渡る。
-        /// 行き止まり（<see cref="DiveChain.Stranded"/>）ではリストを開き、まだ潜っていない行のうち一番上を選ぶ。
-        /// 全部潜っていたら一番上の行を選ぶ。返すのは行き止まりでリストを開いた回数。steps 回で切断が押せなければ -1
+        /// 場面 3 のリストの first 番の行から始めて、入った記憶では必ず全員を照合してから渡る歩き方。
+        /// most なら板の「未照合」がいちばん多い人へ、そうでなければいちばん少ない人へ渡る（0 人の人は選ばない）。
+        /// 見える人の誰の記憶にも照合していない人が居なければ、照合していない人の居る記憶へいちばん近い人へ渡る。
+        /// 行き止まり（<see cref="DiveChain.Stranded"/>）ではリストを開き、開いた時に選ばれている行（<see cref="DiveDirector.FirstNew"/>）を選ぶ。
+        /// 返すのは行き止まりでリストを開いた回数。切断が押せなければ -1。memories は切断が押せるまでに入った記憶の数（戻った記憶も数える）
         /// </summary>
-        static int Walk(DiveRoster roster, int first, int steps, out DiveChain chain)
+        static int Walk(DiveRoster roster, int first, bool most, out DiveChain chain, out int memories)
         {
             var links = DiveDirector.Links(roster);
-            chain = new DiveChain(roster.Count, DiveIds.Listed, CutAfter, new System.Random(1), first);
+            chain = new DiveChain(roster.Count, DiveIds.Listed, Span, new System.Random(1), first);
+            var matched = new List<int>();
             var lists = 0;
-            for (var n = 0; n < steps && !chain.CanCut; n++)
+            memories = 0;
+            for (var n = 0; n < roster.Count * 4; n++)
             {
-                if (chain.Stranded(links))
+                if (!matched.Contains(chain.Current)) matched.Add(chain.Current);
+                memories++;
+                var people = DiveChain.Checked(links, matched);
+                chain.Collated(people.Count);
+                if (chain.CanCut) return lists;
+                if (chain.Stranded(links, people))
                 {
                     lists++;
-                    var pick = DiveIds.Listed[0];
-                    foreach (var at in DiveIds.Listed)
-                        if (!chain.Visited(at)) { pick = at; break; }
-                    chain.Hop(pick);
+                    chain.Hop(DiveIds.Listed[DiveDirector.FirstNew(links, people)]);
                     continue;
                 }
-                chain.Hop(Toward(roster, chain));
+                chain.Hop(Toward(links, chain.Current, people, most));
             }
-            return chain.CanCut ? lists : -1;
+            return -1;
         }
 
-        /// <summary>今の記憶に見える人のうち、いちばん近い新しい人へ続く人。行き止まりでない時にだけ呼ぶ</summary>
-        static int Toward(DiveRoster roster, DiveChain chain)
+        /// <summary>今の記憶に見える人のうち、次に渡る人（<see cref="Walk"/>）。行き止まりでない時にだけ呼ぶ</summary>
+        static int Toward(int[][] links, int current, ICollection<int> people, bool most)
         {
             var best = -1;
-            var least = int.MaxValue;
-            foreach (var who in roster[chain.Current].seen)
+            foreach (var to in links[current])
             {
-                if (who.target < 0 || who.target >= roster.Count) continue;
-                foreach (var far in Reach(roster, who.target))
-                {
-                    if (chain.Visited(far.Key) || far.Value >= least) continue;
-                    least = far.Value;
-                    best = who.target;
-                }
+                var fresh = DiveChain.Fresh(to, links, people);
+                if (fresh <= 0) continue;
+                var had = best < 0 ? 0 : DiveChain.Fresh(best, links, people);
+                if (best < 0 || (most ? fresh > had : fresh < had)) best = to;
             }
-            Assert.That(best, Is.GreaterThanOrEqualTo(0), chain.Current + " 番から新しい人へ辿れない");
-            return best;
+            if (best >= 0) return best;
+            var near = DiveChain.Nearest(links[current], links, people);
+            Assert.That(near, Is.GreaterThanOrEqualTo(0), current + " 番から照合していない人の居る記憶へ辿れない");
+            return links[current][near];
         }
 
-        // 場面 3 のリストの 6 人のどこから始めても、切断が押せる所まで行ける。
+        // 場面 3 のリストの 6 人のどこから始めても、選び方がどちらでも、切断が押せる所（照合した人が DiveChain.Goal 人）まで行ける。
         // 見える人を辿るだけで足りない人から始めた時は、行き止まりでリストを開いて選び直す
         [Test]
         public void FromAnyoneOnTheListTheCutComesWithinReach()
         {
             var roster = Load();
             foreach (var first in DiveIds.Listed)
-            {
-                DiveChain chain;
-                var lists = Walk(roster, first, roster.Count * 4, out chain);
-                Assert.That(lists, Is.GreaterThanOrEqualTo(0),
-                    first + " 番から始めると、切断が押せる " + CutAfter + " 人へ届かない（" + chain.Hops + " 人で止まる）");
-            }
+                foreach (var most in new[] { true, false })
+                {
+                    DiveChain chain;
+                    int memories;
+                    var lists = Walk(roster, first, most, out chain, out memories);
+                    Assert.That(lists, Is.GreaterThanOrEqualTo(0),
+                        first + " 番から始めると、切断が押せる " + DiveChain.Goal + " 人へ届かない（" + chain.People + " 人で止まる）");
+                }
         }
 
-        // 一番上のメイから始めた時は、リストを開かずに切断まで行ける。行き止まりの形は前と同じ遊びを変えない
+        // 未照合の多い人を選び続けると、少ない人を選び続けるより多くの記憶は要らない。どちらの選び方でも 8 つ目の記憶に入る前に切断が押せる。
+        // 8 つ目から先は同じ会話の読み直しが増えて飽きる（2026-12-24 の再生の評価）
+        [Test]
+        public void ChoosingTheMostUnmatchedIsNeverSlowerAndBothEndBeforeTheEighthMemory()
+        {
+            var roster = Load();
+            var quicker = 0;
+            foreach (var first in DiveIds.Listed)
+            {
+                DiveChain quick, slow;
+                int well, poorly;
+                Walk(roster, first, true, out quick, out well);
+                Walk(roster, first, false, out slow, out poorly);
+                Assert.That(well, Is.LessThanOrEqualTo(poorly), first + " 番から: 多い人を選んだ方が記憶を多く要る");
+                Assert.That(poorly, Is.LessThan(8), first + " 番から: 少ない人を選び続けると " + poorly + " つの記憶が要る");
+                Assert.That(well, Is.GreaterThanOrEqualTo(4), first + " 番から: " + well + " つの記憶で切断が押せてしまう");
+                if (well < poorly) quicker++;
+            }
+            Assert.That(quicker, Is.GreaterThanOrEqualTo(4), "選び方で記憶の数が変わる始め方が少ない");
+        }
+
+        // 一番上のメイから始めた時は、リストを開かずに切断まで行ける
         [Test]
         public void FromTheTopOfTheListTheListNeverOpens()
         {
             var roster = Load();
             DiveChain chain;
-            Assert.AreEqual(0, Walk(roster, DiveIds.Listed[0], roster.Count * 4, out chain));
+            int memories;
+            Assert.AreEqual(0, Walk(roster, DiveIds.Listed[0], true, out chain, out memories));
+            Assert.AreEqual(0, Walk(roster, DiveIds.Listed[0], false, out chain, out memories));
         }
 
-        // 最後の場所（教室）のリーから始めると、見える人だけでは切断の人数に届かない。リストを開く所が必ず来る
+        // 最後の場所（教室）のリーから始めると、見える人を全部照合しても切断の人数に届かない。リストを開く所が必ず来る
         [Test]
         public void FromTheLastPlaceTheListOpensBeforeTheCut()
         {
             var roster = Load();
             var last = DiveIds.Listed[DiveIds.Listed.Length - 1];
-            Assert.That(Reach(roster, last).Count - 1, Is.LessThan(CutAfter), "教室から見える人だけで切断へ届くなら、この試験は要らない");
+            Assert.That(Reach(roster, last).Count, Is.LessThan(DiveChain.Goal), "教室から辿れる人だけで切断へ届くなら、この試験は要らない");
             DiveChain chain;
-            Assert.That(Walk(roster, last, roster.Count * 4, out chain), Is.GreaterThan(0));
+            int memories;
+            Assert.That(Walk(roster, last, true, out chain, out memories), Is.GreaterThan(0));
+        }
+
+        // 曲の先読みと耳鳴りは、次の記憶の照合で切断が押せるようになり得る所から始める（DiveDirector.Readies）。1 つの記憶に居る人のいちばん多い数をそこで使う
+        [Test]
+        public void NoMemoryShowsMorePeopleThanTheRingAndTheMusicAllowFor()
+        {
+            var most = 0;
+            foreach (var seen in DiveDirector.Links(Load())) most = System.Math.Max(most, seen.Length);
+            Assert.AreEqual(DiveDirector.MostInAMemory, most);
         }
 
         // 行き止まりのリストは場面 3 のモニターと同じ 6 行。もう潜った人の行にだけ印が付く
@@ -234,7 +249,7 @@ namespace HalfAware.Tests
         public void TheListAtADeadEndMarksWhereSheHasBeen()
         {
             var roster = Load();
-            var chain = new DiveChain(roster.Count, DiveIds.Listed, CutAfter, new System.Random(1), DiveIds.Listed[5]);
+            var chain = new DiveChain(roster.Count, DiveIds.Listed, Span, new System.Random(1), DiveIds.Listed[5]);
             chain.Hop(DiveIds.Listed[3]);
             var rows = DiveDirector.ListRows(roster, chain);
             Assert.AreEqual(DiveIds.Listed.Length, rows.Length);
@@ -247,17 +262,20 @@ namespace HalfAware.Tests
             }
         }
 
-        // 行き止まりのリストは、まだ潜っていない一番上の行を選んだ形で開く。E を続けて押しても、もう潜った人へ戻らない
+        // 行き止まりのリストは、照合していない人の居る記憶へいちばん近い行を選んだ形で開く。E を続けて押しても、照合の増えない記憶へ戻らない
         [Test]
-        public void TheListOpensOnTheFirstRowSheHasNotBeenTo()
+        public void TheListOpensOnTheRowNearestToSomeoneUnmatched()
         {
-            var chain = new DiveChain(16, DiveIds.Listed, CutAfter, new System.Random(1), DiveIds.Listed[5]);
-            Assert.AreEqual(0, DiveDirector.FirstNew(chain), "リーから始めた時は一番上のメイ");
-            chain.Hop(DiveIds.Listed[0]);
-            chain.Hop(DiveIds.Listed[1]);
-            Assert.AreEqual(2, DiveDirector.FirstNew(chain), "メイとハンナへ潜った後はアルベルト");
-            foreach (var at in DiveIds.Listed) chain.Hop(at);
-            Assert.AreEqual(0, DiveDirector.FirstNew(chain), "全員へ潜った後は一番上");
+            var roster = Load();
+            var links = DiveDirector.Links(roster);
+            Assert.AreEqual(0, DiveDirector.FirstNew(links, DiveChain.Checked(links, new int[0])), "誰も照合していなければ一番上のメイ");
+            // リー・アイシャ・マテオの記憶を照合し終えた行き止まり。メイの記憶にハンナが居る
+            Assert.AreEqual(0, DiveDirector.FirstNew(links, DiveChain.Checked(links, new[] { 7, 13, 14 })));
+            // ジョルジョの記憶だけを照合した時は、ハンナがもう済んでいる。メイの記憶に照合していない人は居ないので、すぐ下のハンナの行
+            Assert.AreEqual(1, DiveDirector.FirstNew(links, DiveChain.Checked(links, new[] { 8 })));
+            var everyone = new int[roster.Count];
+            for (var i = 0; i < everyone.Length; i++) everyone[i] = i;
+            Assert.AreEqual(0, DiveDirector.FirstNew(links, DiveChain.Checked(links, everyone)), "全員を照合した後は一番上");
         }
 
         // 場所は一方向に渡る。後の場所から前の場所へ戻る道は無い

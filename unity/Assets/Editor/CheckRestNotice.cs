@@ -68,7 +68,7 @@ namespace HalfAware.EditorTools
             var limit = HeadTurn.DefaultLimit;
 
             // 1. 明けて煙草にピン。濃さは `切断` を押せるようになってすぐ切った時（いちばん薄い明け）と、いちばん濃い明け
-            var shallow = RestDirector.Depth(true, RestDirector.DeepFrom);
+            var shallow = RestDirector.Depth(true, 0);
             var deepest = RestDirector.Depth(true, 99);
             Look(player, foot, seatEye, limit, 0f, 0f);
             Daze(shallow);

@@ -253,13 +253,14 @@ namespace HalfAware.Tests
             Object.DestroyImmediate(dull);
         }
 
-        // 耳鳴りは「切断」が押せる一人前から小さく、押せるようになって一段上がる。それより前は鳴らない
+        // 耳鳴りは、次の記憶の照合で「切断」が押せるようになるかも知れない所（照合した人があと3人まで）から小さく、押せるようになって一段上がる。それより前は鳴らない
         [Test]
-        public void TheRingStartsOneHopBeforeTheCut()
+        public void TheRingStartsOneMemoryBeforeTheCut()
         {
-            Assert.That(DiveDirector.RingLevel(false, 4, 6, 0.02f, 0.05f), Is.EqualTo(0f));
-            Assert.That(DiveDirector.RingLevel(false, 5, 6, 0.02f, 0.05f), Is.EqualTo(0.02f));
-            Assert.That(DiveDirector.RingLevel(true, 6, 6, 0.02f, 0.05f), Is.EqualTo(0.05f));
+            Assert.That(DiveDirector.RingLevel(5, 9, 0.02f, 0.05f), Is.EqualTo(0f));
+            Assert.That(DiveDirector.RingLevel(6, 9, 0.02f, 0.05f), Is.EqualTo(0.02f));
+            Assert.That(DiveDirector.RingLevel(8, 9, 0.02f, 0.05f), Is.EqualTo(0.02f));
+            Assert.That(DiveDirector.RingLevel(9, 9, 0.02f, 0.05f), Is.EqualTo(0.05f));
         }
     }
 }
