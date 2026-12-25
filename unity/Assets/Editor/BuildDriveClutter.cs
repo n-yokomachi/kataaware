@@ -88,17 +88,33 @@ namespace HalfAware.EditorTools
             { 'I', new[] { 7, 2, 2, 2, 7 } }, { 'K', new[] { 5, 5, 6, 5, 5 } }, { 'L', new[] { 4, 4, 4, 4, 7 } }, { 'N', new[] { 7, 5, 5, 5, 5 } },
             { 'O', new[] { 7, 5, 5, 5, 7 } }, { 'P', new[] { 7, 5, 7, 4, 4 } }, { 'R', new[] { 7, 5, 6, 5, 5 } }, { 'S', new[] { 7, 4, 7, 1, 7 } },
             { 'T', new[] { 7, 2, 2, 2, 2 } }, { 'U', new[] { 5, 5, 5, 5, 7 } }, { 'V', new[] { 5, 5, 5, 5, 2 } }, { 'X', new[] { 5, 5, 2, 5, 5 } },
+            { 'M', new[] { 5, 7, 7, 5, 5 } }, { 'W', new[] { 5, 5, 7, 7, 5 } }, { 'Y', new[] { 5, 5, 2, 2, 2 } },
             { '2', new[] { 7, 1, 7, 4, 7 } }, { '4', new[] { 5, 5, 7, 1, 1 } }, { '7', new[] { 7, 1, 1, 2, 2 } },
         };
 
         static readonly string[] BoardWords = { "CAFE", "CHIP", "TAXI", "BOOK", "NOOK", "DELI", "PAGE", "SPUD" };
-        static readonly string[] ShopWords = { "OPEN LATE", "TEA AND PIE", "FISH BAR", "RADIO REPAIR", "CORNER SHOP", "PAPER GOODS", "HOT FOOD", "NIGHT CHEF" };
+        /// <summary>店先の字。並びは <see cref="ShopInside"/> の店の種類と同じ</summary>
+        static readonly string[] ShopWords = { "NIGHT CHEF", "RADIO REPAIR", "CHEMIST", "OLD COATS", "OPEN LATE", "CORNER SHOP", "LAUNDRY", "PAPER BOOKS", "TEA AND PIE" };
+
+        /// <summary>
+        /// 市街の店の並び。暖かい灯りの店の間に、緑がかった白（薬・食料）と青い白（洗濯・修理）を交互に挟む。
+        /// 店は左右とも 9 軒なので、環を一周するまで同じ店は出ない
+        /// </summary>
+        static readonly int[] CityRow = { 0, 2, 3, 6, 7, 5, ShopInside.DiningRoom, 1, 4 };
+        static int cityShops;
+
+        /// <summary>次の店の種類。右の列は並びをずらし、道を挟んだ向かいにも同じ店を置かない</summary>
+        static int CityShop(float side) { return CityRow[(cityShops++ + (side > 0f ? 4 : 0)) % CityRow.Length]; }
+
+        static bool CityCold(int kind) { return kind == 1 || kind == 2 || kind == 5 || kind == 6; }
+
+        /// <summary>平らな絵のある種類。食事の店の絵は無いので、麺の店で代える</summary>
+        static int CityFlat(int kind) { return kind == ShopInside.DiningRoom ? 0 : kind; }
         static readonly string[] SideWords = { "24", "TV", "IN", "GO" };
 
         /// <summary>店先の看板の字。間口の真ん中に、見る人の左から並べる</summary>
-        static void Lettering(Bank b, System.Random rnd, float x, int look, float z0, float z1, float y0, float y1)
+        static void Lettering(Bank b, string word, float x, int look, float z0, float z1, float y0, float y1)
         {
-            var word = ShopWords[rnd.Next(ShopWords.Length)];
             var step = Mathf.Min(0.42f, (z1 - z0) / word.Length);
             var run = step * word.Length;
             var left = (z0 + z1 - look * run) * 0.5f;
