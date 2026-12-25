@@ -21,7 +21,7 @@ namespace HalfAware
     /// 場面ごとの操作
     /// - 共通: 画面をクリックしてカーソルを掴む。字幕は読む時間を待って E で送る。二択は表示から 1.6 秒待って E
     /// - 場面 1・2・3・5・7・8: 案内の対象まで歩いて見て E。煙草は E を 1.6 秒長押しして離す
-    /// - 場面 4: 相手のそばまで歩いて「話す」。会話が終わったら次の人の板を見て潜る。決めた人数を渡ったらホイールを下へ回して「切断」を選ぶ
+    /// - 場面 4: 相手のそばまで歩いて「話す」。会話が終わったら照合が済むのを待ち、次の人の板を見て潜る。行き止まりでは「リストを見る」で開いたリストを E で決める。「切断」が押せて、決めた人数を渡っていたら、ホイールを下へ回して「切断」を選ぶ
     /// - 場面 6: 「聞き返す」で E。女性と庭を見回し、女性の板で E
     /// - 場面 9: 近くの対象を順に調べる。閉じた門は開けて通る。最後にテーブルを調べる
     /// - 場面 10: 片割れを見ながら W で歩み寄る。片割れが家へ戻ったら椅子まで歩いて見る。案内が出たら E
@@ -694,6 +694,8 @@ namespace HalfAware
             foreach (var s in entry.seen) if (s.target == want) to = s;
             who = take.Person(to.name);
             if (who == null) return;
+            // 照合が済むまで潜らない。途中で潜ると、照合した人の数が増えない
+            if (!dive.Matched) { LookAt(Chest(who)); return; }
             if (dive.CanCut && dive.Hops >= CutAt && dive.Shown == who && lastPrompt.Contains("潜る"))
             {
                 LookAt(Chest(who));
@@ -702,7 +704,8 @@ namespace HalfAware
                 else { nextE = Now + 1.0; wheel = -120f; Log("ホイール 下"); }
                 return;
             }
-            Meet(who, who.position, 3.0f, "潜る", since);
+            // 行き止まりでは案内が「リストを見る」になる。開いたリストは二択と同じ所で E を押して決める
+            Meet(who, who.position, 3.0f, lastPrompt.Contains(DiveDirector.ListLabel) ? DiveDirector.ListLabel : "潜る", since);
         }
 
         static Vector3 lastWho;

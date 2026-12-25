@@ -16,6 +16,15 @@ namespace HalfAware.Tests
 
         static DiveChain Chain() { return new DiveChain(16, new[] { 0, 1, 2, 4, 5, 7 }, 8, new System.Random(1)); }
 
+        /// <summary>hops 人渡った所で `切断` が押せるようになった渡り歩き</summary>
+        static DiveChain Opened(int count, int hops)
+        {
+            var chain = new DiveChain(count, new[] { 0, 1, 2, 4, 5, 7 }, 8, new System.Random(1));
+            for (var i = 1; i <= hops; i++) chain.Hop(i);
+            chain.Collated(DiveChain.Goal);
+            return chain;
+        }
+
         [Test]
         public void NothingBlursWhileTheWayOutIsStillShut()
         {
@@ -25,6 +34,9 @@ namespace HalfAware.Tests
                 Assert.AreEqual(0f, chain.Past, 1e-4f, "まだ切断が押せないのに曇っている: " + chain.Hops + " 人目");
                 chain.Hop(i);
             }
+            Assert.IsFalse(chain.CanCut, "人を渡っただけでは押せるようにならない");
+            Assert.AreEqual(0f, chain.Past, 1e-4f);
+            chain.Collated(DiveChain.Goal);
             Assert.IsTrue(chain.CanCut);
             Assert.AreEqual(0f, chain.Past, 1e-4f, "押せるようになった瞬間はまだ素のまま");
         }
@@ -32,10 +44,9 @@ namespace HalfAware.Tests
         [Test]
         public void AfterTheWayOutOpensEachNewHeadCostsHerSight()
         {
-            var chain = Chain();
-            for (var i = 1; i <= 8; i++) chain.Hop(i);
+            var chain = Opened(16, 5);
             var before = chain.Past;
-            for (var i = 9; i <= 15; i++)
+            for (var i = 6; i <= 13; i++)
             {
                 chain.Hop(i);
                 Assert.Greater(chain.Past, before, "押せた後も曇りが増えていない: " + chain.Hops + " 人目");
@@ -44,31 +55,28 @@ namespace HalfAware.Tests
         }
 
         /// <summary>
-        /// 疲れが出きるのは、`切断` が押せるようになってからもう一度同じ人数を渡ったとき。
+        /// 疲れが出きるのは、`切断` が押せるようになってから 8 人を渡ったとき。
         ///
-        /// 名簿が十六人なので、実際の場面 4 では渡れて十五人、疲れは 0.88 止まりになる。
-        /// 目が完全に溶ける前にプレイヤーが帰る作りで、それでよい
+        /// 名簿は十六人で、押せるようになるまでに 3 人は渡るので、実際の場面 4 では出きる手前でプレイヤーが帰る事が多い。それでよい
         /// </summary>
         [Test]
-        public void TheEyesOnlyGiveOutAfterTwiceTheWayOut()
+        public void TheEyesOnlyGiveOutEightHeadsPastTheWayOut()
         {
-            var wide = new DiveChain(32, new[] { 0, 1, 2, 4, 5, 7 }, 8, new System.Random(1));
-            for (var i = 1; i <= 16; i++) wide.Hop(i);
-            Assert.AreEqual(16, wide.Hops);
-            Assert.AreEqual(1f, wide.Past, 1e-4f);
-
-            var roster = Chain();
-            for (var i = 1; i <= 15; i++) roster.Hop(i);
-            Assert.AreEqual(0.875f, roster.Past, 1e-3f, "十六人の名簿では 0.88 で止まる");
+            var chain = Opened(16, 5);
+            for (var i = 6; i <= 12; i++) chain.Hop(i);
+            Assert.AreEqual(0.875f, chain.Past, 1e-3f, "7 人目ではまだ出きらない");
+            chain.Hop(13);
+            Assert.AreEqual(1f, chain.Past, 1e-4f);
         }
 
         [Test]
         public void GoingBackToTheSameHeadCostsHerNothing()
         {
-            var chain = Chain();
-            for (var i = 1; i <= 10; i++) chain.Hop(i);
+            var chain = Opened(16, 5);
+            for (var i = 6; i <= 10; i++) chain.Hop(i);
             var hops = chain.Hops;
             var before = chain.Past;
+            Assert.Greater(before, 0f);
             for (var k = 0; k < 5; k++) { chain.Hop(3); chain.Hop(5); }
             Assert.AreEqual(hops, chain.Hops, "同じ人へ戻っただけで人数が増えている");
             Assert.AreEqual(before, chain.Past, 1e-4f, "同じ人へ戻っただけで目が疲れている");
@@ -77,8 +85,8 @@ namespace HalfAware.Tests
         [Test]
         public void TheStrainNeverRunsPastItself()
         {
-            var wide = new DiveChain(32, new[] { 0, 1, 2, 4, 5, 7 }, 8, new System.Random(1));
-            for (var i = 1; i < 32; i++) wide.Hop(i);
+            var wide = Opened(32, 5);
+            for (var i = 6; i < 32; i++) wide.Hop(i);
             Assert.AreEqual(1f, wide.Past, 1e-4f);
         }
 
