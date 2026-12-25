@@ -1066,6 +1066,7 @@ namespace HalfAware
             // **吐くところまで任せない。** あちらは吸い終わって 0.55 秒で吐き始めるが、
             // 窓を下ろす音は 4.45 秒あるので、任せると窓の途中で吐いてしまう。
             // 順は「火を点ける → 吸う → 窓が下りる → 吐く」でなければならない
+            if (smoke != null) smoke.Ink = SmokeInk;
             cigarette.Light(drags);
             var lit = Time.time;
             var drawn = SmokeBeats.DragAt(0, drags) + SmokeBeats.DragSeconds;
@@ -1088,7 +1089,7 @@ namespace HalfAware
 
             // 窓が下りきってから吐く。煙のひと吹きも合わせる
             if (sound != null) sound.Exhale();
-            if (smoke != null) smoke.Blow();
+            if (smoke != null) smoke.Blow(SmokeBeats.BlowSeconds, SmokeLean);
             yield return Wait((sound != null ? sound.ExhaleSeconds : 0f) + afterSmoke);
 
             clock.Trigger();
@@ -1097,6 +1098,13 @@ namespace HalfAware
 
         /// <summary>一筋がほどけるまでの長さの倍率（<see cref="SmokePuffs.Smolder"/>）。口元から目の高さまでの間でほどけて広がる</summary>
         const float SmokeReach = 0.5f;
+        /// <summary>煙の濃さの倍率（<see cref="SmokePuffs.Ink"/>）。雨の筋と街灯の光が動く後ろでも筋が追える濃さ</summary>
+        const float SmokeInk = 1.6f;
+        /// <summary>
+        /// 吐く向きの足し。開いた窓（右）へ寄せて、少し上げる。
+        /// 前の下へ吐くと、計器盤の中へ入って見えない
+        /// </summary>
+        static readonly Vector3 SmokeLean = new Vector3(0.42f, 0.32f, 0f);
 
         /// <summary>今の景色の独白を積む</summary>
         void Speak()

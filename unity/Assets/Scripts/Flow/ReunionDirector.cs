@@ -1162,6 +1162,8 @@ namespace HalfAware
             // 黒へ落とす（場面 10 の終わりだけ暗転を使う。ゲーム設計 8 節）
             var k = blackSeconds > 0f ? Mathf.Clamp01(t / blackSeconds) : 1f;
             if (hud != null) hud.SetFade(k);
+            // 右上の行は黒い層より手前にあるので、同じ割合で薄くする。そのままだと字だけが明るく残り、真っ黒になる時に急に消える
+            if (caption != null) caption.alpha = 1f - k;
             var hush = EndAt > 0f ? Mathf.Clamp01(t / EndAt) : 1f;
             for (var i = 0; i < quieted.Count; i++)
                 if (quieted[i] != null) quieted[i].volume = quietFrom[i] * (1f - hush);
