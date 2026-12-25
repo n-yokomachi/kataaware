@@ -258,6 +258,75 @@ namespace HalfAware.Tests
             Assert.AreEqual(0f, old.Past, 1e-4f);
         }
 
+        // 照合しても人数の増えない記憶が 2 つ続くと、決めた人数に届かなくても切断が押せるようになる
+        [Test]
+        public void TheCutOpensWhenTwoMemoriesInARowAddNobody()
+        {
+            var chain = Fresh();
+            chain.Settle(DiveChain.Goal - 1);
+            Assert.IsFalse(chain.CanCut);
+            chain.Hop(1);
+            chain.Settle(DiveChain.Goal - 1);
+            Assert.IsFalse(chain.CanCut, "増えない記憶が 1 つでは押せない");
+            Assert.Less(chain.CutSize, 1f);
+            chain.Hop(2);
+            chain.Settle(DiveChain.Goal - 1);
+            Assert.IsTrue(chain.CanCut);
+            Assert.AreEqual(DiveChain.Goal - 1, chain.People, "照合した人の数は増やさない");
+            Assert.AreEqual(1f, chain.CutSize, 1e-4f, "押せるようになったら潜ると同じ大きさ");
+            Assert.AreEqual(2, chain.Opened);
+            chain.Hop(3);
+            Assert.AreEqual(1, chain.Beyond, "眩暈は押せるようになった所から数える");
+        }
+
+        // 間に人数の増えた記憶があれば、増えない記憶は続いていない
+        [Test]
+        public void AMemoryThatAddsSomeoneStartsTheCountOver()
+        {
+            var chain = Fresh();
+            chain.Settle(6);
+            chain.Settle(6);
+            chain.Settle(7);
+            chain.Settle(7);
+            Assert.IsFalse(chain.CanCut);
+            chain.Settle(7);
+            Assert.IsTrue(chain.CanCut);
+        }
+
+        // まだ照合していない人の多い内は、増えない記憶が続いても開かない。次の照合で届くかも知れない所へ来てから数える
+        [Test]
+        public void FarFromTheGoalTheCutStaysShutHoweverManyMemoriesAddNobody()
+        {
+            var chain = Fresh();
+            var far = DiveChain.Goal - DiveChain.Reach - 1;
+            for (var i = 0; i < 6; i++) chain.Settle(far);
+            Assert.IsFalse(chain.CanCut);
+            chain.Settle(far + 1);
+            Assert.IsFalse(chain.CanCut, "手前で数えた分は持ち越さない");
+            chain.Settle(far + 1);
+            Assert.IsFalse(chain.CanCut);
+            chain.Settle(far + 1);
+            Assert.IsTrue(chain.CanCut);
+        }
+
+        // セーブから戻す時は、決めた人数に届く前に押せるようになっていた事も戻す
+        [Test]
+        public void AnEarlyOpeningComesBackWhenTheTrailIsRetraced()
+        {
+            var chain = Fresh();
+            for (var i = 1; i <= 4; i++) chain.Hop(i);
+            chain.Collated(DiveChain.Goal - 1, 3);
+            Assert.IsFalse(chain.CanCut, "人数だけでは戻らない");
+            chain.Reopen(3);
+            Assert.IsTrue(chain.CanCut);
+            Assert.AreEqual(3, chain.Opened);
+            Assert.AreEqual(1, chain.Beyond);
+            var shut = Fresh();
+            shut.Collated(DiveChain.Goal - 1);
+            shut.Reopen(-1);
+            Assert.IsFalse(shut.CanCut, "押せるようになっていなかった道筋は押せないまま");
+        }
+
         [Test]
         public void CutOnlyGrows()
         {

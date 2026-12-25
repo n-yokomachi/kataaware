@@ -24,12 +24,12 @@ namespace HalfAware
         public static int First;
 
         /// <summary>
-        /// 直前まで右上に出ていた記憶の主の行。場面4の切断と場面6の途切れが入れる。場面5と場面7が<see cref="TakeRow"/>で読む。
+        /// 直前まで右上に出ていた記憶の主の行。場面6の途切れが入れて、場面7が<see cref="TakeRow"/>で読む。場面4の切断は入れない（主の行は切断の後に消える）。
         /// 無ければnull。セーブには入れない
         /// </summary>
         public static string Row { get; private set; }
 
-        /// <summary>その行の字の大きさ。場面4と場面6で違うので一緒に持ち越す。分からなければ0</summary>
+        /// <summary>その行の字の大きさ。分からなければ0</summary>
         public static float RowFont { get; private set; }
 
         /// <summary>場面4で照合を終えた記憶の数。どの照合も結果は<see cref="DivePeople.NoMatch"/></summary>
