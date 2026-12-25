@@ -649,8 +649,8 @@ namespace HalfAware.EditorTools
                 if (side != 0f || down != 0f) Do(a, A(StagedActor.Kind.Head, -1f, 0f, V(down, side, 0f), 1f, stop + 1f, 0.15f));
                 Do(a, A(StagedActor.Kind.Lean, stop, 0.36f, V((late - 0.5f) * 14f, i % 3 == 0 ? 16f : -11f, (late - 0.5f) * 20f)));
                 Do(a, A(StagedActor.Kind.Head, stop, 0.3f, V(i % 2 == 0 ? 20f : -18f, (late - 0.5f) * 30f, (late - 0.5f) * 16f)));
-                if (i == 0) Do(a, A(StagedActor.Kind.Nape, turn + 1.18f, 0.5f));
-                else if (i % 4 != 3) Do(a, A(StagedActor.Kind.Nape, stop + 0.08f + late * 0.2f, 0.5f, default(Vector3), 1f, 0f, 0f, i % 3 == 2));
+                if (i == 0) Do(a, A(StagedActor.Kind.Nape, turn + 1.18f, 0.65f));
+                else if (i % 4 != 3) Do(a, A(StagedActor.Kind.Nape, stop + 0.08f + late * 0.2f, 0.65f, default(Vector3), 1f, 0f, 0f, i % 3 == 2));
                 else
                 {
                     // 自分より先に、隣で崩れる人を見る
@@ -658,7 +658,7 @@ namespace HalfAware.EditorTools
                     look.space = a.transform;
                     Do(a, look);
                 }
-                if (i % 4 == 1) Do(a, A(StagedActor.Kind.Nape, stop + 0.16f, 0.5f, default(Vector3), 1f, 0f, 0f, i % 3 != 2));
+                if (i % 4 == 1) Do(a, A(StagedActor.Kind.Nape, stop + 0.16f, 0.65f, default(Vector3), 1f, 0f, 0f, i % 3 != 2));
                 Do(a, A(StagedActor.Kind.Tremble, stop + 0.1f, 0.1f, V(1.6f, 0f, 0f)));
             }
             c.Look(V(0f, 1.55f, -0.25f), V(0.05f, 1.50f, 4f), 62f, V(0f, 0f, 0.95f * turn));
@@ -757,8 +757,8 @@ namespace HalfAware.EditorTools
             Do(a, A(StagedActor.Kind.Kneel, 0.45f, 0.78f));
             Do(a, A(StagedActor.Kind.Head, 0.6f, 0.45f, V(24f, -6f, 8f)));
             Do(a, A(StagedActor.Kind.Tremble, 0f, 0.05f, V(2.2f, 0f, 0f)));
-            Do(a, A(StagedActor.Kind.Nape, -0.2f, 0.5f));
-            Do(a, A(StagedActor.Kind.Nape, 0.35f, 0.5f, default(Vector3), 1f, 0f, 0f, true));
+            Do(a, A(StagedActor.Kind.Nape, -0.2f, 0.65f));
+            Do(a, A(StagedActor.Kind.Nape, 0.35f, 0.65f, default(Vector3), 1f, 0f, 0f, true));
             a.Script.grounded = true;
             var others = new[] { "Female_Adult_09", "Male_Adult_02", "Business_Female_03" };
             for (var i = 0; i < others.Length; i++)
@@ -773,8 +773,8 @@ namespace HalfAware.EditorTools
                 var b = Stander(c, others[i], i == 0 ? -0.95f : 0.95f, 2.4f + i * 0.3f, i == 0 ? 20f : -16f, i * 0.3f);
                 Do(b, A(StagedActor.Kind.Lean, 0.55f + i * 0.2f, 0.7f, V(0f, 34f, i * 8f)));
                 Do(b, A(StagedActor.Kind.Kneel, 0.15f + i * 0.2f, 0.75f));
-                Do(b, A(StagedActor.Kind.Nape, -0.5f, 0.5f, default(Vector3), 1f, 0f, 0f, i == 0));
-                Do(b, A(StagedActor.Kind.Nape, 0.1f, 0.5f, default(Vector3), 1f, 0f, 0f, i != 0));
+                Do(b, A(StagedActor.Kind.Nape, -0.5f, 0.65f, default(Vector3), 1f, 0f, 0f, i == 0));
+                Do(b, A(StagedActor.Kind.Nape, 0.1f, 0.65f, default(Vector3), 1f, 0f, 0f, i != 0));
                 Do(b, A(StagedActor.Kind.Tremble, -1f, 0.1f, V(2f, 0f, 0f)));
                 b.Script.grounded = true;
             }
@@ -809,8 +809,8 @@ namespace HalfAware.EditorTools
             var a = Stander(c, model, x, z, yaw, Mathf.Repeat(x * 3.7f, 1f));
             Do(a, A(StagedActor.Kind.Lean, down + 0.4f, 0.7f, V(0f, 42f, x * 4f)));
             Do(a, A(StagedActor.Kind.Kneel, down, 0.78f));
-            Do(a, A(StagedActor.Kind.Nape, down - 0.35f, 0.5f));
-            Do(a, A(StagedActor.Kind.Nape, down, 0.5f, default(Vector3), 1f, 0f, 0f, true));
+            Do(a, A(StagedActor.Kind.Nape, down - 0.35f, 0.65f));
+            Do(a, A(StagedActor.Kind.Nape, down, 0.65f, default(Vector3), 1f, 0f, 0f, true));
             Do(a, A(StagedActor.Kind.Tremble, down, 0.2f, V(1.8f, 0f, 0f)));
             a.Script.grounded = true;
             Burnt(a, -1f, 7f);
@@ -891,7 +891,7 @@ namespace HalfAware.EditorTools
             var stagger = Kneeler(c, "Business_Male_07", -3f, 7.4f, 100f, 1.15f);
             stagger.Script.points = new[] { V(-3.75f, 0f, 7.75f), V(-3.3f, 0f, 7.35f), V(-2.7f, 0f, 7.3f), V(-1f, 0f, 7.2f) };
             stagger.Script.pace = new[] { P(0f, 1.05f), P(0.7f, 0.9f), P(1.25f, 0f) };
-            stagger.Script.steps = new[] { S(Walk, 0.3f), S(Idle, 0.2f, 1.0f, 0.3f) };
+            stagger.Script.steps = new[] { S(Walk, 0.3f), S(Idle, 0.2f, 0.8f, 0.7f) };
             Do(stagger, A(StagedActor.Kind.Lean, -1f, 0f, V(-10f, 14f, 6f), 1f, 1.35f, 0.3f));
             Do(stagger, A(StagedActor.Kind.Lean, 0.3f, 0.4f, V(14f, 6f, -10f), 1f, 0.05f, 0.4f));
             Writhe(stagger, 1.8f, -1f);
