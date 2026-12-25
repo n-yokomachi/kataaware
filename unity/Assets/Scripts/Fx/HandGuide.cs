@@ -150,6 +150,29 @@ namespace HalfAware
         public Vector3 Shoulder { get { return upper.position; } }
         public float Span { get { return (Vector3.Distance(upper.position, lower.position) + Vector3.Distance(lower.position, hand.position)) * 0.95f; } }
 
+        /// <summary>
+        /// 歩く動きの腕の振りを、share（0〜1）だけ弱める。上腕の前後の振れと肘の曲がりを、体の脇に下げた形へ寄せる。
+        /// ahead は体の前の向き。数歩しか歩かない所で動きのまま振ると、前腕が水平近くまで上がって腕を広げて見える
+        /// </summary>
+        public void Soften(Vector3 ahead, float share) { Soften(upper, lower, hand, ahead, share); }
+
+        /// <summary><see cref="Soften(Vector3, float)"/> の中身。骨だけで動かす</summary>
+        public static void Soften(Transform upper, Transform lower, Transform hand, Vector3 ahead, float share)
+        {
+            if (share <= 0f || upper == null || lower == null || hand == null) return;
+            var arm = (lower.position - upper.position).normalized;
+            var across = Vector3.Cross(Vector3.up, ahead);
+            var swing = Mathf.Atan2(Vector3.Dot(arm, ahead), -arm.y) * Mathf.Rad2Deg;
+            upper.rotation = Quaternion.AngleAxis(swing * share, across) * upper.rotation;
+            arm = (lower.position - upper.position).normalized;
+            var fore = (hand.position - lower.position).normalized;
+            var bent = Vector3.Angle(arm, fore) - ElbowRest;
+            if (bent > 0f) lower.rotation = Quaternion.FromToRotation(fore, Vector3.RotateTowards(fore, arm, bent * share * Mathf.Deg2Rad, 0f)) * lower.rotation;
+        }
+
+        /// <summary>下げた腕の、肘の自然な曲がり。度</summary>
+        const float ElbowRest = 8f;
+
         /// <summary>前かがみ（axis まわりに degrees 度）で一緒に傾いた腕を、肩から戻す</summary>
         public void Hang(Vector3 axis, float degrees)
         {
