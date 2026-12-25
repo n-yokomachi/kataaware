@@ -57212,15 +57212,6 @@ MonoBehaviour:
     fall: 0
     loop: 0
     pitch: 1
-  - name: Advert
-    clip: {fileID: 8300000, guid: c702f099b1f0739469903346e38b1650, type: 3}
-    from: 7.5
-    to: 11
-    volume: 0.25
-    rise: 1
-    fall: 0
-    loop: 0
-    pitch: 1
   - name: Turned
     clip: {fileID: 8300000, guid: d889dabbc3f164d44a75508625cfd18c, type: 3}
     from: 11

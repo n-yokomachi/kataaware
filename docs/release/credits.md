@@ -4,7 +4,8 @@
 - 流れる順に上から並べる。`##` が見出し（しっぽり明朝）、その下の行が名前や素材（Noto Sans JP）
 - **表記は基本英語**（オーナー、2026-09-28）。題の「かたあはれ」だけ日本語を残す
 - 元にしたもの: `docs/release/credits-lines.md`（素材の短い表記）、`docs/superpowers/specs/2026-09-24-credits-design.md`（載せる物の整理）、各 `LICENSES.md`
-- 流す所はエンディングの場面（シナリオ設計 13 節）。曲は「HALF AWARE」
+- 流す所はエンディングの場面（シナリオ設計 13 節）。曲は流さない
+- 音楽の行にはゲームの中で実際に鳴る曲だけを載せる。路地裏のラジオの4曲と、場面10の対面の曲
 
 ---
 
@@ -18,18 +19,12 @@ yoko
 『かたあはれ』 by yoko
 
 ## Music
-"HALF AWARE"
 "Slow Country"
 "Peach Light"
 "The Ones Who Stayed"
 "Copper Heart"
 
 ## Background Music
-"Melancholic Ambient Background" by Universfield
-"Parkside" by blairellair
-"Mellow Ambient (Piano Pad, Guitar, Strings)" by sharvarion
-"Cinematic" by leberch
-"Remembrance" by JoelFazhari
 "Ambient" by leberch
 Pixabay Content License
 
@@ -65,9 +60,8 @@ Thank you for remembering.
 ## 決めてほしいこと
 
 1. **原作の行を出すか。** 冒頭のカードでは出していない（シナリオ設計 4.1）
-2. **音楽の書き方。** 今は曲名を並べて「Suno で生成」と添えた。主題歌として「HALF AWARE」だけを別に立てる、作詞・作曲の欄にする、など
-3. **Background Music の「Ambient」（leberch）は二曲ある**（村に近づく所と、対面）。一行にまとめた
-4. **効果音の作者は、名の分かる人を並べた。** 全員を並べるか、「Pixabay ほか」にまとめるか
-5. **Quaternius の行。** 今も場面で使っているかを確かめてから残す（人の模型は Rocketbox に替えた）
-6. **結びの一行**は「おもいだしてくれてありがとう」の英語で `Thank you for remembering.`（オーナー、2026-09-28）
-7. **題の「かたあはれ」と原作の行の日本語を残すか**（ほかは英語にした）
+2. **音楽の書き方。** 今は曲名を並べて「Suno で生成」と添えた。作詞・作曲の欄にする、など
+3. **効果音の作者は、名の分かる人を並べた。** 全員を並べるか、「Pixabay ほか」にまとめるか
+4. **Quaternius の行。** 今も場面で使っているかを確かめてから残す（人の模型は Rocketbox に替えた）
+5. **結びの一行**は「おもいだしてくれてありがとう」の英語で `Thank you for remembering.`（オーナー、2026-09-28）
+6. **題の「かたあはれ」と原作の行の日本語を残すか**（ほかは英語にした）
