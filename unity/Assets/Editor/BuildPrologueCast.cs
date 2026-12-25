@@ -760,7 +760,8 @@ namespace HalfAware.EditorTools
             Do(a, A(StagedActor.Kind.Nape, -0.2f, 0.65f));
             Do(a, A(StagedActor.Kind.Nape, 0.35f, 0.65f, default(Vector3), 1f, 0f, 0f, true));
             a.Script.grounded = true;
-            var others = new[] { "Female_Adult_09", "Male_Adult_02", "Business_Female_03" };
+            // 膝をつく人にスカートや長い上着の人を選ぶと、腿が裾を突き抜ける
+            var others = new[] { "Business_Female_02", "Male_Adult_02", "Business_Female_03" };
             for (var i = 0; i < others.Length; i++)
             {
                 if (i == 2)
@@ -792,8 +793,8 @@ namespace HalfAware.EditorTools
             c.shot.swapOff = new[] { burn.gameObject, sparks.gameObject };
             c.Look(nape + V(-0.25f, 0.10f, -0.85f), nape + V(0f, 0.02f, 0f), 38f, V(0f, 0f, 0.06f));
             // 膝が折れるのに合わせて、目も下へ追う
-            c.shot.eyeTo = nape + V(-0.25f, -0.10f, -0.88f);
-            c.shot.lookTo = nape + V(0f, -0.30f, 0.06f);
+            c.shot.eyeTo = nape + V(-0.30f, -0.12f, -0.68f);
+            c.shot.lookTo = nape + V(-0.06f, -0.33f, 0.30f);
             c.shot.easedLook = true;
             c.shot.shake = 0.7f;
             c.shot.jolts = new[] { new Vector2(0f, 2.5f) };
@@ -1077,6 +1078,11 @@ namespace HalfAware.EditorTools
             Do(me, Hand(true, me.transform, V(-0.34f, 1.18f, 0.66f), V(-0.35f, 0.55f, 0.75f), V(0.1f, 0.75f, -0.65f), V(-0.5f, -1f, 0f), -0.35f, -0.3f, split, 0.12f));
             Do(me, Hand(true, me.transform, V(-0.40f, 1.26f, 0.80f), V(-0.35f, 0.70f, 0.62f), V(0.1f, 0.65f, -0.75f), V(-0.5f, -1f, 0f), -0.40f, -0.35f, 1.35f, 0.3f));
             Do(me, Hand(true, me.transform, V(-0.36f, 1.19f, 0.76f), V(-0.35f, 0.35f, 0.9f), V(0.1f, 0.9f, -0.4f), V(-0.5f, -1f, 0f), 0.10f, 0.05f, 2.4f, 0.4f));
+            // 間へ割り込んだ人の体に払われて、腕が一度引ける。伸ばしたままだと、その人の胴を突き抜ける
+            var struck = Hand(true, me.transform, V(-0.34f, 0.98f, 0.20f), V(-0.2f, 0.2f, 1f), V(0.3f, 0.9f, 0f), V(-0.6f, -1f, -0.3f), 0.1f, 0f, split - 0.02f, 0.06f);
+            struck.hold = 0.07f;
+            struck.fall = 0.12f;
+            Do(me, struck);
             Do(her, A(StagedActor.Kind.Lean, -1f, 0f, V(4f, 6f, 10f)));
             Do(her, A(StagedActor.Kind.Head, -1f, 0f, V(35f, 0f, 0f), 1f, split + 1f, 0.4f));
             Do(her, Hand(false, me.transform, hold, V(0.5f, -0.05f, -0.9f), V(-0.4f, 0.8f, 0f), V(0.3f, -1f, 0f), 0.8f, 0.5f));
@@ -1090,17 +1096,20 @@ namespace HalfAware.EditorTools
             Do(her, A(StagedActor.Kind.Lean, split + 0.5f, 0.5f, V(0f, 16f, -14f)));
             // 人に押されて体が先に回り、顔は遅れて付いて来る。正面を向き切る前に人が横切り、目は離れていく手へ落とすので、顔は額の髪と、間を横切る人で一部が隠れる
             Do(her, A(StagedActor.Kind.Head, split - 0.50f, 0.38f, V(8f, -60f, 0f), 1f, 0.12f, 0.45f));
-            Do(her, A(StagedActor.Kind.Head, split + 0.4f, 0.4f, V(30f, 6f, 10f)));
+            // 人が横切るより先に向き終わるので、向き終わる時にはもう伏せている
+            Do(her, A(StagedActor.Kind.Head, split - 0.05f, 0.36f, V(56f, 4f, 8f)));
+            // 人が横切った後、遠くから顔を上げて呼ぶ。首の動きは足し合わされるので、上げる分だけを書く
+            Do(her, A(StagedActor.Kind.Head, split + 0.9f, 0.35f, V(-20f, 4f, 2f)));
             Do(her, Cry(split + 0.7f, 0.2f, 12f));
-            // x, z = 0.9 に着く秒, 速さ, 前のめり。姉妹の流される道には重ねない。三人目の道は下で決める
+            // x, z = 0.9 に着く秒, 速さ, 前のめり。姉妹の流される道にも、右から横切る人の道にも重ねない。三人目の道は下で決める
             var who = new[] { "Male_Adult_16", "Female_Adult_09", "Male_Adult_01", "Business_Male_02", "Female_Adult_04", "Male_Adult_09", "Business_Male_06", "Female_Adult_11", "Male_Adult_10" };
             // 二人の間を横切る人。姉妹が一瞬隠れ、次に見えた時には遠い
             var between = Runner(c, "Male_Adult_08", 0.35f, 3.9f, new[] { V(5.74f, 0f, 5.14f), V(-0.1f, 0f, 1.5f), V(-3.2f, 0f, 0.3f) }, 14f);
             Do(between, Cry(-1f, 0f, 12f));
             var way = new[]
             {
-                new Vector4(0.95f, 0.3f, 3.5f, 12f), new Vector4(1.0f, 0.95f, 3.4f, 16f), new Vector4(0f, 0f, 4.4f, 14f), new Vector4(0.55f, 1.35f, 3.5f, 14f), new Vector4(-1.9f, 1.6f, 3.4f, 16f),
-                new Vector4(-2.7f, 2.2f, 3.6f, 12f), new Vector4(0.6f, 1.9f, 3.3f, 14f), new Vector4(0.8f, 2.5f, 3.5f, 15f), new Vector4(0.35f, 2.9f, 3.6f, 12f),
+                new Vector4(0.95f, 0.3f, 3.5f, 12f), new Vector4(1.0f, 0.95f, 3.4f, 16f), new Vector4(0f, 0f, 4.4f, 14f), new Vector4(0.55f, 1.1f, 3.5f, 14f), new Vector4(-1.9f, 1.6f, 3.4f, 16f),
+                new Vector4(-2.7f, 2.2f, 3.6f, 12f), new Vector4(0.6f, 1.55f, 3.3f, 14f), new Vector4(0.8f, 2.5f, 3.5f, 15f), new Vector4(0.35f, 2.9f, 3.6f, 12f),
             };
             for (var i = 0; i < who.Length; i++)
             {
