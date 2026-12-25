@@ -1279,11 +1279,11 @@ namespace HalfAware
             Reach(twinRight, Palm(palm, show, 0.1f), 0.9f);
             Run(Bow(28f, 1.0f));
             Run(Sink(KneeOffer, 1.0f));
-            Look(() => Vector3.Lerp(ChairFrame(palm), stage.Face(), 0.37f), 0.9f);
+            Look(() => Vector3.Lerp(ChairFrame(palm), stage.Face(), OfferLook), 0.9f);
             yield return Wait(1.0f);
             yield return Asked(Reunion.HandLabel);
             // 手が重なる所を、片割れの顔も入る高さで見る
-            Look(() => Vector3.Lerp(ChairFrame(palm), stage.Face(), 0.33f), 0.7f);
+            Look(() => Vector3.Lerp(ChairFrame(palm), stage.Face(), OfferLook), 0.7f);
             Reach(heroineLeft, Clasp(palm, give), 0.8f);
             Reach(twinRight, Palm(palm, give, 0.1f), 0.6f);
             yield return Wait(0.75f);
@@ -1349,6 +1349,9 @@ namespace HalfAware
 
         /// <summary>手を差し出す時に落とす腰。m。深く落とすと、背を立てたまま膝だけを折った中腰に見える。高さの差は主に前かがみで吸う</summary>
         const float KneeOffer = 0.07f;
+
+        /// <summary>差し出された手を見る所。手のひら（0）から片割れの顔（1）までの割合。低いと、片割れの額が画面の上で切れる</summary>
+        const float OfferLook = 0.44f;
 
         /// <summary>最後に顔を寄せて見る間、片割れが顎を上げる角。度</summary>
         const float ChinUp = 2f;
