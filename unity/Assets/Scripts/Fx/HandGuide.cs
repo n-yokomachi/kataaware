@@ -112,6 +112,44 @@ namespace HalfAware
             aim.Wrap(to.thumb, to.tip, weight * to.wrap);
         }
 
+        Quaternion upperWas, lowerWas, handWas;
+        bool calmed;
+
+        /// <summary>
+        /// 腕が一こまで回る角を抑える。frame は体の向き、upperMost・lowerMost・handMost は上腕（体から見て）・前腕・手首の上限（度）。
+        /// 置き所が一こまで遠くへ替わっても、腕は何こまかかけて追いつく。追いついていれば true。
+        /// 腕を寄せ終えた後に、こまごとに一度だけ呼ぶ
+        /// </summary>
+        public bool Calm(Quaternion frame, float upperMost, float lowerMost, float handMost)
+        {
+            if (upper == null || lower == null || hand == null) return true;
+            var back = Quaternion.Inverse(frame);
+            var there = true;
+            if (calmed)
+            {
+                Quaternion u = back * upper.rotation, l = lower.localRotation, h = hand.localRotation;
+                there = Quaternion.Angle(upperWas, u) <= upperMost && Quaternion.Angle(lowerWas, l) <= lowerMost && Quaternion.Angle(handWas, h) <= handMost;
+                if (!there)
+                {
+                    upper.rotation = frame * Quaternion.RotateTowards(upperWas, u, upperMost);
+                    lower.localRotation = Quaternion.RotateTowards(lowerWas, l, lowerMost);
+                    hand.localRotation = Quaternion.RotateTowards(handWas, h, handMost);
+                }
+            }
+            upperWas = back * upper.rotation;
+            lowerWas = lower.localRotation;
+            handWas = hand.localRotation;
+            calmed = true;
+            return there;
+        }
+
+        /// <summary>次の <see cref="Calm"/> は前の形に縛られない。画が切り替わって、離れた形へ一度に移る時に呼ぶ</summary>
+        public void Forget() { calmed = false; }
+
+        /// <summary>肩（上腕の付け根）の今の所と、伸ばしきらずに届く長さ（<see cref="Short"/> と同じ、腕の 95 %）</summary>
+        public Vector3 Shoulder { get { return upper.position; } }
+        public float Span { get { return (Vector3.Distance(upper.position, lower.position) + Vector3.Distance(lower.position, hand.position)) * 0.95f; } }
+
         /// <summary>前かがみ（axis まわりに degrees 度）で一緒に傾いた腕を、肩から戻す</summary>
         public void Hang(Vector3 axis, float degrees)
         {
