@@ -702,7 +702,7 @@ namespace HalfAware.EditorTools
             dso.FindProperty("hopSound").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(DiveSounds + "DiveHop.wav");
             dso.FindProperty("cutSound").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(DiveSounds + "DiveCut.wav");
             dso.FindProperty("ringSound").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(DiveSounds + "DiveRing.wav");
-            // 「切断」が押せる人数。公営住宅・公園・電車の三か所を通って押せる（設計書 2026-12-14 の 3.2 節の 1）
+            // 「切断」が開いた後、目の疲れと眩暈が最大になるまでに渡る人数。開く人数は DiveChain.Goal
             dso.FindProperty("cutAfter").intValue = 6;
             Fill(dso.FindProperty("places"), Named(places, DiveIds.Places));
             var sky = dso.FindProperty("skies");
