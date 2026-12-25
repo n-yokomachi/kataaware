@@ -588,10 +588,8 @@ namespace HalfAware
             // 頭へ上げる腕は、束ねた姿勢（腕を横へ伸ばした形）から解く。クリップの振りから解くと、腕を後ろへ振ったこまだけ
             // 上腕と前腕のひねりが反対へ回り、手首が一こまで裏返る
             fold &= unwinds && !rig.mirrored;
-            Vector3 elbow = lower.position, wrist = end.position;
             if (fold) Unwind(left, upper, lower, end);
             ArmReach.Solve(upper, lower, end, at, upper.position + pole, 1f);
-            var plain = lower.localRotation;
             var rest = Quaternion.Inverse(lower.rotation) * end.rotation;
             hand.Turn(fingers, back, 1f);
             if (!rig.mirrored) Ease(lower, end, fingers, back);
@@ -601,10 +599,10 @@ namespace HalfAware
                 var full = end.localRotation;
                 if (fold)
                 {
-                    var roll = ArmReach.TwistAngle(Quaternion.Inverse(plain) * lower.localRotation, end.localPosition);
+                    Quaternion doneUpper = Bent(upper, lower, end), doneLower = Crook(upper, lower, end);
                     upper.localRotation = keepUpper;
                     lower.localRotation = keepLower;
-                    Rise(left, upper, lower, end, elbow, wrist, at, pole, roll, w);
+                    Rise(left, upper, lower, end, at, pole, doneUpper, doneLower, w);
                 }
                 else
                 {
@@ -619,37 +617,50 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// 頭へ上げる腕の途中の形。腕は今のクリップの形、elbow と wrist はその肘と手首の所、at と pole は届いた所と肘を向ける所、roll は届いた形での前腕のひねり。
+        /// 頭へ上げる腕の途中の形。腕は今のクリップの形、at と pole は届いた所と肘を向ける所、doneUpper と doneLower は届いた形での
+        /// 上腕と前腕のひねり（<see cref="Bent"/>・<see cref="Crook"/>）。
         /// 肘を先に畳み、手首は胸の前の近くから顔の横を通って1つの弧で上がる。肩・肘の角をそのまま混ぜると、前腕が横へ開いて拳が頭の横の上を回る。
         /// 肘を手首の向きと同じ速さで畳むと、伸びた腕を前へ突き出してから頭へ運ぶ形に見える
         /// </summary>
-        void Rise(bool left, Transform upper, Transform lower, Transform end, Vector3 elbow, Vector3 wrist, Vector3 at, Vector3 pole, float roll, float w)
+        void Rise(bool left, Transform upper, Transform lower, Transform end, Vector3 at, Vector3 pole, Quaternion doneUpper, Quaternion doneLower, float w)
         {
             var side = left ? -1f : 1f;
             var frame = tilt * rig.body.rotation;
-            var shoulder = upper.position;
+            Vector3 shoulder = upper.position, elbow = lower.position, wrist = end.position;
             float a = Vector3.Distance(shoulder, elbow), b = Vector3.Distance(elbow, wrist);
             Vector3 from = wrist - shoulder, to = at - shoulder;
             var fold = Mathf.Lerp(Vector3.Angle(elbow - shoulder, wrist - elbow), Folded(a, b, to.magnitude), Mathf.Clamp01(w / FoldBy)) * Mathf.Deg2Rad;
             var far = Mathf.Sqrt(a * a + b * b + 2f * a * b * Mathf.Cos(fold));
             // 伸びきった腕は肘の向きが決まらないので、後ろの外へわずかに寄せておく
             var bow = Vector3.ProjectOnPlane(elbow - shoulder, from) + frame * new Vector3(side * 0.004f, 0f, -0.02f);
-            var aim = shoulder + Bow(from, frame * new Vector3(side * 0.25f, -0.35f, 1f), to, Mathf.Pow(w, Trail)) * far;
-            var hint = shoulder + Bow(bow, frame * new Vector3(side * 0.8f, -0.5f, -0.3f), pole, w);
-            Quaternion wasUpper = upper.rotation, wasLower = lower.rotation;
-            Unwind(left, upper, lower, end);
+            var aim = shoulder + Bow(from, frame * new Vector3(side * -0.30f, 0.32f, 0.64f), to, Mathf.Pow(w, Trail)) * far;
+            var hint = shoulder + Bow(bow, frame * new Vector3(side * 1.05f, -0.94f, 0.11f), pole, w);
+            // 今のひねりは、寄せた後の肘の面から測る。寄せる前の面から測ると、伸びた腕が上げ始めの1こまで一度にひねられる
+            Quaternion wasUpper = Quaternion.Inverse(Quaternion.LookRotation(elbow - shoulder, -bow)) * upper.rotation;
+            Quaternion wasLower = Quaternion.Inverse(Quaternion.LookRotation(wrist - elbow, -bow)) * lower.rotation;
+            var twist = Mathf.Pow(w, Untwist);
             ArmReach.Solve(upper, lower, end, aim, hint, 1f);
-            lower.localRotation = lower.localRotation * Quaternion.AngleAxis(roll * w, end.localPosition);
-            // クリップと束ねた姿勢の違いは、ボーンの軸のまわりのひねりだけを混ぜる。肘と手首の所は変わらない
-            var nowLower = lower.rotation;
-            wasUpper = Quaternion.FromToRotation(elbow - shoulder, lower.position - shoulder) * wasUpper;
-            wasLower = Quaternion.FromToRotation(wrist - elbow, end.position - lower.position) * wasLower;
-            upper.rotation = Quaternion.Slerp(wasUpper, upper.rotation, w);
-            lower.rotation = Quaternion.Slerp(wasLower, nowLower, w);
+            // 上腕と前腕のひねりは、肘の曲がる面から見た角で混ぜる。腕の向きの最短の回転で混ぜると、
+            // 途中で肘が裏へ曲がる形になって袖が裂ける
+            Vector3 arm = lower.position - shoulder, fore = end.position - lower.position;
+            upper.rotation = Quaternion.LookRotation(arm, fore) * Quaternion.Slerp(wasUpper, doneUpper, twist);
+            lower.rotation = Quaternion.LookRotation(fore, -arm) * Quaternion.Slerp(wasLower, doneLower, twist);
         }
 
-        /// <summary>頭へ上げる腕で、肘を畳みきる重みと、手首の向きを遅らせる指数。肘を先に畳んで、手を体の近くで上げる</summary>
-        const float FoldBy = 0.65f, Trail = 1.3f;
+        /// <summary>肘の曲がる面から見た、上腕の向き</summary>
+        static Quaternion Bent(Transform upper, Transform lower, Transform end)
+        {
+            return Quaternion.Inverse(Quaternion.LookRotation(lower.position - upper.position, end.position - lower.position)) * upper.rotation;
+        }
+
+        /// <summary>肘の曲がる面から見た、前腕の向き</summary>
+        static Quaternion Crook(Transform upper, Transform lower, Transform end)
+        {
+            return Quaternion.Inverse(Quaternion.LookRotation(end.position - lower.position, upper.position - lower.position)) * lower.rotation;
+        }
+
+        /// <summary>頭へ上げる腕で、肘を畳みきる重みと、手首の向きの進み方の指数と、ひねりの進み方の指数。肘を先に畳んで、手を体の近くで上げる</summary>
+        const float FoldBy = 0.60f, Trail = 1.81f, Untwist = 2.0f;
 
         /// <summary>長さ a と b の腕で far 離れた所へ届く時の、肘を畳む角。度。0 が伸びきった形</summary>
         static float Folded(float a, float b, float far)
