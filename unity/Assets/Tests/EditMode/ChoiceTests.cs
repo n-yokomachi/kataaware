@@ -88,6 +88,19 @@ namespace HalfAware.Tests
             Assert.AreEqual("", new Choice("問い").Note(0), "横に並べる問いは持たない");
         }
 
+        // 見出しは行を縦に並べた問いだけが持つ
+        [Test]
+        public void StackedRowsCarryAHeadingAboveThem()
+        {
+            var c = Choice.Rows("潜る", new[] { "一行目", "二行目" }, null, "利用者　『　　』　照合　0/9人");
+            Assert.AreEqual("利用者　『　　』　照合　0/9人", c.Heading);
+            Assert.AreEqual("一行目", c.Label, "見出しは選ぶ行に数えない");
+            Assert.AreEqual(2, c.Count);
+            Assert.AreEqual("", Choice.Rows("潜る", new[] { "一行目" }).Heading, "渡さなければ空");
+            Assert.AreEqual("", Choice.Rows("潜る", null, null, "見出し").Heading, "行が無くて二択になった時は持たない");
+            Assert.AreEqual("", new Choice("問い").Heading, "横に並べる問いは持たない");
+        }
+
         [Test]
         public void EmptyOptionsFallBackToYesAndNo()
         {

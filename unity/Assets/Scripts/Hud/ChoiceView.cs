@@ -12,7 +12,9 @@ namespace HalfAware
     /// - 選ぶ物は、四隅の括弧で囲んだ札にして横に並べる。選んでいる札は薄い青緑で塗り、字と括弧を明るくする
     /// - 行を選ぶ問い（<see cref="Choice.Stacked"/>）では、同じ幅の札を上から積み、字を左へ揃える。行は列の頭を揃えた表に組み
     ///   （<see cref="ListFormat.Compose(string,float,bool,System.Func{string,float})"/>。モニターのリストのページと同じ組み方）、
-    ///   行の後ろの小さい字（<see cref="Choice.Note"/>）は表の右に頭を揃えて置く
+    ///   行の後ろの小さい字（<see cref="Choice.Note"/>）は表の右に頭を揃えて置く。
+    ///   見出し（<see cref="Choice.Heading"/>）があれば、線と行のあいだに小さい字で1行出し、行の字と頭を揃える。
+    ///   見出しに名の鉤括弧があれば、最後の開きの鉤括弧のすぐ後ろにカーソルを点滅させる（場面 3 の見出しの空の名）
     /// - 問いと札を、半ば透ける暗い板で囲む。板にはコンソールと同じ青緑の細い枠と、左上と右下の鉤
     ///
     /// **見た目はここで組む。** シーンにもプレハブにも置かない。<see cref="HudView"/> が初めて二択を出すときに、
@@ -48,6 +50,8 @@ namespace HalfAware
         readonly RectTransform root;
         readonly List<CardView> cards = new List<CardView>();
         TMP_Text question;
+        /// <summary>問いと行のあいだの見出し。初めて要る時に作る</summary>
+        TMP_Text heading;
         RectTransform rule;
         ChoiceLayout.Frame frame;
         /// <summary>いま並べている問い。同じ問いのあいだは並べ直さない</summary>
@@ -172,11 +176,44 @@ namespace HalfAware
                 if (note.Length > 0) widths[i] = table + ChoiceLayout.NoteGap + cards[i].note.GetPreferredValues(note).x;
             }
             var q = string.IsNullOrEmpty(question.text) ? 0f : question.GetPreferredValues(question.text).x;
-            frame = ChoiceLayout.Lay(q, widths, choice.Stacked);
+            var head = Head(choice.Heading);
+            frame = ChoiceLayout.Lay(q, widths, choice.Stacked, head);
             root.sizeDelta = frame.size;
             Place(question.rectTransform, frame.question);
             Place(rule, frame.line);
+            if (head > 0f)
+            {
+                Place(heading.rectTransform, frame.heading);
+                // カーソルは字の場所から決めるので、見出しを置いた後に出す。鉤括弧の無い見出しでは消える
+                TextCursor.On(heading).AfterLast(RowDrain.Open);
+            }
             for (var i = 0; i < choice.Count; i++) Place(cards[i].rect, frame.cards[i]);
+        }
+
+        /// <summary>見出しの字を text にして、その幅を返す。空か幅が測れなければ伏せて 0 を返す</summary>
+        float Head(string text)
+        {
+            var on = !string.IsNullOrEmpty(text);
+            if (!on && heading == null) return 0f;
+            if (heading == null) heading = Small(root, "Heading", Pale);
+            var wide = 0f;
+            if (on)
+            {
+                if (!heading.gameObject.activeSelf) heading.gameObject.SetActive(true);
+                heading.text = Ruby.Expand(text);
+                wide = heading.GetPreferredValues(heading.text).x;
+            }
+            if (heading.gameObject.activeSelf != wide > 0f) heading.gameObject.SetActive(wide > 0f);
+            return Mathf.Max(0f, wide);
+        }
+
+        /// <summary>行の後ろの小さい字と見出しの字。札の字より小さく、左へ揃える</summary>
+        static TMP_Text Small(Transform parent, string name, Color color)
+        {
+            var text = Text(parent, name, ChoiceLayout.NoteFont, color);
+            text.characterSpacing = ChoiceLayout.CardSpacing;
+            text.alignment = TextAlignmentOptions.Left;
+            return text;
         }
 
         void Paint(int index)
@@ -244,9 +281,7 @@ namespace HalfAware
                 if (!on && note == null) return;
                 if (note == null)
                 {
-                    note = Text(rect, "Note", ChoiceLayout.NoteFont, label.color);
-                    note.characterSpacing = ChoiceLayout.CardSpacing;
-                    note.alignment = TextAlignmentOptions.Left;
+                    note = Small(rect, "Note", label.color);
                     Stretch(note.rectTransform);
                 }
                 if (note.gameObject.activeSelf != on) note.gameObject.SetActive(on);
