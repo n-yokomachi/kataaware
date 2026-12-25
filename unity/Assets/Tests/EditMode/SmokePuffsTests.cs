@@ -146,5 +146,33 @@ namespace HalfAware.Tests
             Assert.That(least, Is.LessThan(0.4f), "切れかけの所が無い");
             Assert.That(most, Is.GreaterThan(1f), "濃い所が無い");
         }
+
+        // ---- 手を動かした跡（場面 7 で煙草を口元へ運ぶ所） ----------------------------------
+
+        [Test]
+        public void AMovingHandDrawsTheSameSmokeOutThinner()
+        {
+            Assert.AreEqual(1f, SmokePuffs.Dilute(0f), 1e-4f, "止まっている間は今のまま");
+            Assert.AreEqual(1f, SmokePuffs.Dilute(-1f), 1e-4f);
+            Assert.Greater(SmokePuffs.Dilute(0.01f), 0.95f, "座った体の揺れでは変わらない");
+            Assert.Less(SmokePuffs.Dilute(1.5f), 0.15f, "手を上げ下ろしする速さでは跡がほとんど見えない");
+        }
+
+        [Test]
+        public void TheTrailOfAMovingHandHasNoGaps()
+        {
+            var go = new GameObject("Puffs");
+            var tip = new GameObject("Tip");
+            try
+            {
+                var wisp = go.AddComponent<SmokePuffs>().MakeWisp(tip.transform);
+                Assert.Greater(wisp.emission.rateOverDistance.constant, 1f / SmokePuffs.WispWidth(0f), "粒の太さより間が空くと点々に見える");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+                Object.DestroyImmediate(tip);
+            }
+        }
     }
 }

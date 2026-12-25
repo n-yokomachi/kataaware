@@ -74,8 +74,14 @@ namespace HalfAware
         /// <summary>字の縁の影のぼかしと太さ（TMP の下敷きの値。0〜1）</summary>
         const float HaloSoftness = 0.45f, HaloDilate = 0.75f;
 
-        /// <summary>字のマテリアルごとに作る影を付けた写し。同じ字体の行で使い回す</summary>
-        static readonly Dictionary<Material, Material> haloed = new Dictionary<Material, Material>();
+        /// <summary>
+        /// 見出しと名前の行の線を太くする量（TMP の _FaceDilate）。粗い画面では細い線の色が後ろの空と混ざって薄く見える。
+        /// くっきり描く題と読みは太くしない
+        /// </summary>
+        const float Stroke = 0.12f;
+
+        /// <summary>字のマテリアルごとに作る影を付けた写し。同じ字体の行で使い回す。題と読みの物（太くしない）は分けて持つ</summary>
+        static readonly Dictionary<Material, Material> haloed = new Dictionary<Material, Material>(), haloedCrisp = new Dictionary<Material, Material>();
 
         /// <summary>行の後ろの影。字を最初に出す時に作る</summary>
         CreditPlate plate;
@@ -164,6 +170,7 @@ namespace HalfAware
                 y += i < before.Count ? before[i] : 0f;
                 var sharp = crispContent != null && t.transform.parent == crispContent;
                 var w = sharp ? wc : wb;
+                t.text = CreditsText.Tie(t.text);
                 var size = t.text.Length > 0 ? t.GetPreferredValues(t.text, w, 0f) : new Vector2(0f, t.fontSize);
                 var high = size.y;
                 var rt = t.rectTransform;
@@ -252,19 +259,21 @@ namespace HalfAware
         {
             if (plate != null || content == null) return;
             foreach (var t in lines)
-                if (t != null) t.fontSharedMaterial = Haloed(t.fontSharedMaterial);
+                if (t != null) t.fontSharedMaterial = Haloed(t.fontSharedMaterial, crispContent != null && t.transform.parent == crispContent);
             plate = CreditPlate.Under(content);
             plate.Show(inkTop, inkBottom, inkHalf);
         }
 
-        /// <summary>from の写しに字の縁の影（TMP の下敷き）を付けた物。字体ごとに1つ作って使い回す</summary>
-        static Material Haloed(Material from)
+        /// <summary>from の写しに字の縁の影（TMP の下敷き）を付けた物。字体ごとに1つ作って使い回す。crisp でなければ線も太くする</summary>
+        static Material Haloed(Material from, bool crisp)
         {
             if (from == null) return null;
+            var kept = crisp ? haloedCrisp : haloed;
             Material made;
-            if (haloed.TryGetValue(from, out made) && made != null) return made;
+            if (kept.TryGetValue(from, out made) && made != null) return made;
             made = TextUnderlay.Copy(from, from.name + " CreditHalo", HaloColor, HaloSoftness, HaloDilate, 0f, true);
-            haloed[from] = made;
+            if (!crisp && made.HasProperty(ShaderUtilities.ID_FaceDilate)) made.SetFloat(ShaderUtilities.ID_FaceDilate, Stroke);
+            kept[from] = made;
             return made;
         }
 

@@ -111,6 +111,19 @@ namespace HalfAware
             return Parse(Body(markdown));
         }
 
+        /// <summary>切れない空白</summary>
+        const char Tied = '\u00A0';
+
+        /// <summary>
+        /// 行を折り返す時に、頭へ来ると読みにくい字を前の語に付ける。名前を区切る「/」が行の頭に来ない事と、「©」と年が分かれない事。
+        /// もう付いている行はそのまま返る
+        /// </summary>
+        public static string Tie(string line)
+        {
+            if (string.IsNullOrEmpty(line)) return line;
+            return line.Replace(" / ", Tied + "/ ").Replace("\u00A9 ", "\u00A9" + Tied);
+        }
+
         static void Gap(List<Row> rows)
         {
             if (rows.Count == 0 || rows[rows.Count - 1].kind == Kind.Gap) return;
