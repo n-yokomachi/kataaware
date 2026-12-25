@@ -170,6 +170,8 @@ namespace HalfAware
             }
             StopAllCoroutines();
             smoking = false;
+            // 止めたコルーチンの finally は走らない。吸っている途中で消えた時も、手のまわりを薄める円を残さない
+            if (daze != null) daze.Unfocus();
             if (flow != null) flow.ActionPrompt = null;
             if (cigarette != null) cigarette.Stop();
             if (tone != null) tone.Boost = 1f;
@@ -277,6 +279,7 @@ namespace HalfAware
                         // 眩暈は吸っている間だけ下げる。離している間は今の濃さで保つ
                         var level = SmokeHold.Daze(depth, afterBlow, cigarette.Drawn, need);
                         if (daze != null) daze.Hold(level, level);
+                        Sharpen();
                         var enough = SmokeHold.Enough(cigarette.Drawn, need);
                         if (enough && !cigarette.Breathing) break;
                         input.Step(flow, cigarette, !enough);
@@ -294,6 +297,7 @@ namespace HalfAware
             {
                 smoking = false;
                 input.Close(flow, cigarette);
+                if (daze != null) daze.Unfocus();
             }
             Smoked = true;
             if (daze != null) daze.Clear();
@@ -301,6 +305,25 @@ namespace HalfAware
             // 独白を出してから開く。吸っている最中にピンが浮いていると、手が塞がっているのに調べられるように見える
             if (diveItem != null) diveItem.SetActive(true);
         }
+
+        /// <summary>
+        /// 口元へ上げている手のまわりだけ、眩暈のぼかしと二重像を薄める。二重像は画面の幅の 2% ずれて重なるので、
+        /// 目の近くの細い煙草では 2 本持っているように見える。部屋の側の眩暈は変えない
+        /// </summary>
+        void Sharpen()
+        {
+            var lens = Camera.main;
+            if (daze == null || lens == null || heldCigarette == null) return;
+            if (arm == null) arm = heldCigarette.GetComponentInParent<SmokeArm>();
+            var up = arm != null ? Mathf.SmoothStep(0f, 1f, arm.Weight * 2f) : 0f;
+            var view = lens.WorldToViewportPoint(heldCigarette.transform.position);
+            if (up <= 0f || view.z <= 0f) { daze.Unfocus(); return; }
+            daze.Focus(view, Vector2.one * DazeVolume.Apparent(HandRadius, view.z, lens.fieldOfView), lens.aspect, up);
+        }
+
+        /// <summary>眩暈を薄める円の半径。煙草と、挟んだ指が入る。m</summary>
+        const float HandRadius = 0.06f;
+        SmokeArm arm;
 
         /// <summary>at まで待つ。その間は調べる操作を止める</summary>
         IEnumerator Until(float at)
