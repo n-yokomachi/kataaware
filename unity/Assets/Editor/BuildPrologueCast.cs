@@ -1092,20 +1092,24 @@ namespace HalfAware.EditorTools
             Do(her, A(StagedActor.Kind.Head, split - 0.50f, 0.38f, V(8f, -60f, 0f), 1f, 0.12f, 0.45f));
             Do(her, A(StagedActor.Kind.Head, split + 0.4f, 0.4f, V(30f, 6f, 10f)));
             Do(her, Cry(split + 0.7f, 0.2f, 12f));
-            // x, z = 0.9 に着く秒, 速さ, 前のめり。三人目が握った手の所を抜け、手が離れた時には目の後ろへ回っている。姉妹の流される道には重ねない
+            // x, z = 0.9 に着く秒, 速さ, 前のめり。姉妹の流される道には重ねない。三人目の道は下で決める
             var who = new[] { "Male_Adult_16", "Female_Adult_09", "Male_Adult_01", "Business_Male_02", "Female_Adult_04", "Male_Adult_09", "Business_Male_06", "Female_Adult_11", "Male_Adult_10" };
             // 二人の間を横切る人。姉妹が一瞬隠れ、次に見えた時には遠い
             var between = Runner(c, "Male_Adult_08", 0.35f, 3.9f, new[] { V(5.74f, 0f, 5.14f), V(-0.1f, 0f, 1.5f), V(-3.2f, 0f, 0.3f) }, 14f);
             Do(between, Cry(-1f, 0f, 12f));
             var way = new[]
             {
-                new Vector4(0.95f, 0.3f, 3.5f, 12f), new Vector4(1.0f, 0.62f, 3.4f, 16f), new Vector4(-0.34f, split - 0.26f, 4.4f, 14f), new Vector4(0.55f, 1.35f, 3.5f, 14f), new Vector4(-1.9f, 1.6f, 3.4f, 16f),
+                new Vector4(0.95f, 0.3f, 3.5f, 12f), new Vector4(1.0f, 0.95f, 3.4f, 16f), new Vector4(0f, 0f, 4.4f, 14f), new Vector4(0.55f, 1.35f, 3.5f, 14f), new Vector4(-1.9f, 1.6f, 3.4f, 16f),
                 new Vector4(-2.7f, 2.2f, 3.6f, 12f), new Vector4(0.6f, 1.9f, 3.3f, 14f), new Vector4(0.8f, 2.5f, 3.5f, 15f), new Vector4(0.35f, 2.9f, 3.6f, 12f),
             };
             for (var i = 0; i < who.Length; i++)
             {
                 var w = way[i];
-                var a = Runner(c, who[i], Mathf.Repeat(i * 0.618f, 1f), w.z, new[] { V(w.x + 0.15f, 0f, 0.9f + w.y * w.z), V(w.x, 0f, 0.75f), V(w.x * 1.3f, 0f, -6f) }, w.w);
+                // 三人目は姉妹と目の間を斜めに横切り、手が抜ける秒に、つないだ手の所を通る
+                var path = i == 2
+                    ? new[] { V(2.90f, 0f, 2.44f), V(-0.28f, 0f, 0.46f), V(-3.70f, 0f, -1.67f) }
+                    : new[] { V(w.x + 0.15f, 0f, 0.9f + w.y * w.z), V(w.x, 0f, 0.75f), V(w.x * 1.3f, 0f, -6f) };
+                var a = Runner(c, who[i], Mathf.Repeat(i * 0.618f, 1f), w.z, path, w.w);
                 if (i == 1 || i == 4 || i == 7) Back(a, w.y - 1f, 0.5f, V(0f, 9f, 30f));
                 Do(a, Cry(-1f, 0f, 6f + Mathf.Repeat(i * 0.38f, 1f) * 12f));
             }
