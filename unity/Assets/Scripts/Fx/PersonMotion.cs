@@ -100,7 +100,7 @@ namespace HalfAware
         /// </summary>
         public const float GazeUpRelease = 35f;
         /// <summary>一こまで首と頭を回す上限。度</summary>
-        public const float GazePerTick = 15f;
+        public const float GazePerTick = 13.5f;
         /// <summary>回し始めに、一こまごとに増やせる角。度。止まった顔が一こまで上限の速さになると、首が弾かれたように見える</summary>
         public const float GazeGain = 7f;
         /// <summary>止まり際に一こまで詰める割合と、それに足す角（度）。残りが小さいほど遅くなる</summary>
