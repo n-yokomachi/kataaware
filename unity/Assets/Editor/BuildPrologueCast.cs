@@ -434,7 +434,7 @@ namespace HalfAware.EditorTools
         // ---- 1 呼ばれる ------------------------------------------------------------------
 
         /// <summary>伸ばし合う手。主人公から見た点。触れる前は 20 cm 空き、2.6 秒に <see cref="Clasp"/> で握り合う</summary>
-        static readonly Vector3 MyReach = new Vector3(0.18f, 1.24f, 0.58f), HerReach = new Vector3(0.14f, 1.27f, 0.84f);
+        static readonly Vector3 MyReach = new Vector3(0.18f, 1.24f, 0.58f), HerReach = new Vector3(0.08f, 1.32f, 0.72f);
 
         /// <summary>握り合う所。主人公の右の手首。腕が伸びきらない近さにする（届かない点を狙うと、二人の手の間が空く）</summary>
         static readonly Vector3 Clasp = new Vector3(0.14f, 1.33f, 0.45f);
@@ -536,17 +536,20 @@ namespace HalfAware.EditorTools
             // 半身で歩き、顔が主人公へ向く
             mother.Script.turnFixed = true;
             mother.Script.yaw = -16f;
-            Do(mother, A(StagedActor.Kind.Lean, 0.5f, 0.6f, V(-4f, 3f, -36f)));
-            Do(mother, Opened(Hand(true, me.transform, HerReach, V(-0.25f, -0.05f, -1f), V(-0.35f, 1f, 0f), V(-0.4f, -1f, 0.3f), 0.15f, 0.1f, 0.7f, 0.7f)));
-            var look = A(StagedActor.Kind.Watch, 0.3f, 0.4f, V(-0.1f, 1.45f, 0f));
+            Do(mother, A(StagedActor.Kind.Lean, 0.4f, 0.9f, V(-4f, 3f, -36f)));
+            // 歩きの振りで後ろへ来た腕を、そのまま差し出す。一度前へ振ってから出すと、別の腕を出し直したように見える
+            Do(mother, Opened(Hand(true, me.transform, HerReach, V(-0.72f, 0.16f, -0.67f), V(-0.55f, 0.65f, 0.55f), V(0.5f, -0.6f, 0.3f), 0.15f, 0.1f, 0.25f, 0.75f)));
+            var look = A(StagedActor.Kind.Watch, 0.25f, 0.55f, V(-0.1f, 1.45f, 0f));
             look.space = me.transform;
             Do(mother, look);
             // 主人公の手が実際に来た所へ、母の手を合わせる
             var held = Taken(WristAt(me, false, 2.8f, me.transform));
+            // 肘を下へ向けると、前腕が手の甲の側へ立ち上がって手首が横へ 55 度折れる。体の側へ向けて、前腕を手と同じ向きに揃える
+            var herElbow = V(1f, 0.35f, 0f);
             var tugged = Taken(WristAt(me, false, Nearest, me.transform));
             Near(mother, tugged, Nearest, me.transform);
-            Do(mother, Wrapped(Hand(true, me.transform, held, TakeWay, TakeBack, V(-0.4f, -1f, 0.3f), 0.72f, 0.2f, 2.3f, 0.35f), 1f, V(0.35f, 0.35f, 0.85f), V(0.1f, 0.35f, 0.93f)));
-            Do(mother, Wrapped(Hand(true, me.transform, tugged, TakeWay, TakeBack, V(-0.4f, -1f, 0.3f), 0.88f, 0.2f, 2.95f, 0.35f), 1f, V(0.35f, 0.35f, 0.85f), V(0.1f, 0.35f, 0.93f)));
+            Do(mother, Wrapped(Hand(true, me.transform, held, TakeWay, TakeBack, herElbow, 0.72f, 0.2f, 2.2f, 0.45f), 1f, V(0.35f, 0.35f, 0.85f), V(0.1f, 0.35f, 0.93f)));
+            Do(mother, Wrapped(Hand(true, me.transform, tugged, TakeWay, TakeBack, herElbow, 0.88f, 0.2f, 2.95f, 0.35f), 1f, V(0.35f, 0.35f, 0.85f), V(0.1f, 0.35f, 0.93f)));
             var gap = Vector3.Distance(WristAt(mother, true, Nearest, me.transform), tugged);
             me.Close();
             mother.Close();
@@ -591,6 +594,10 @@ namespace HalfAware.EditorTools
                 Do(me, Hand(true, me.transform, t + V(0.055f, 0.022f, -0.05f), V(-0.75f, -0.12f, 0.70f), V(0.15f, 1f, 0.1f), V(-0.3f, -1f, -0.5f), again ? 0.95f : 0.7f, again ? 0.9f : 0.7f, from, rise));
                 Do(her, Hand(false, me.transform, t + V(-0.055f, -0.022f, -0.05f), V(0.75f, -0.05f, 0.70f), V(-0.15f, -1f, 0f), V(0.3f, -1f, -0.5f), again ? 1.05f : 0.8f, again ? 0.9f : 0.7f, from, rise));
             }
+            // 空いた手は胸の横から先だけが見える。歩きの振りのままだと前腕が突き出ては戻るので、振りを小さくする
+            var free = Hand(true, her.transform, V(-0.25f, 0.86f, 0.08f), V(0f, -1f, 0.2f), V(-1f, 0f, 0f), V(-0.3f, 0f, -1f), 0.2f, 0.1f);
+            free.amount = 0.65f;
+            Do(her, free);
             Mover(c, "Business_Male_02", 1.6f, 2.2f, 0f, Walk, 1.15f, 0.2f);
             Mover(c, "Female_Adult_12", -1.75f, 2.5f, 0f, Walk, 1.05f, 0.6f);
             Mover(c, "Female_Adult_11", -2.3f, 6.4f, 178f, Walk, 1.2f, 0.4f);
