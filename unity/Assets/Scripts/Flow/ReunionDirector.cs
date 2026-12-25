@@ -230,7 +230,7 @@ namespace HalfAware
         [Tooltip("手を取ってから黒へ落とす秒")]
         [SerializeField] float blackSeconds = 2.2f;
         [Tooltip("黒のまま置いてから、エンディングを読むまでの秒。環境音と曲はここまで残し、エンディングを読む所で消えきる")]
-        [SerializeField] float blackHold = 0.8f;
+        [SerializeField] float blackHold = 0.2f;
         [Tooltip("暗転の後に読むシーン（エンディング、シナリオ設計書 13 節）。組み立ての一覧に無ければタイトルの画面へ戻る")]
         [SerializeField] string nextScene = EndingScene;
 
@@ -238,6 +238,8 @@ namespace HalfAware
         public const string EndingScene = "Ending";
 
         Beat beat = Beat.Off;
+        /// <summary>黒へ落とす間に読んでいるエンディング。切り替えは <see cref="Finish"/> で許す</summary>
+        AsyncOperation ahead;
         /// <summary>モンタージュの (b) で (a) と行き来した回数。2 で行き来し終えている</summary>
         int glances;
         float clock;
@@ -1123,6 +1125,12 @@ namespace HalfAware
         {
             beat = Beat.Closing;
             beatClock = 0f;
+            // 黒へ落とす間にエンディングを読んでおく。黒になってから読むと、その秒だけ真っ黒が延びる
+            if (Application.isPlaying && ahead == null && Next != null)
+            {
+                ahead = SceneManager.LoadSceneAsync(Next);
+                if (ahead != null) ahead.allowSceneActivation = false;
+            }
             // 音を細くする動きが残っていてもここからは暗転の絞りだけが音源に書く
             thinClock = -1f;
             if (hud != null) hud.SetSubtitle(null);
@@ -1181,6 +1189,11 @@ namespace HalfAware
                 SaveStore.MarkCleared();
             }
             if (!Application.isPlaying) return;
+            if (ahead != null)
+            {
+                ahead.allowSceneActivation = true;
+                return;
+            }
             var next = Next;
             if (next != null)
             {

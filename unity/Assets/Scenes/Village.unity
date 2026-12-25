@@ -84860,7 +84860,7 @@ MonoBehaviour:
   mirrorAgain: 0.7
   wordsAfter: 1
   blackSeconds: 2.2
-  blackHold: 0.8
+  blackHold: 0.2
   nextScene: Ending
 --- !u!1 &2082439144
 GameObject:
