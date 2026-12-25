@@ -92,7 +92,10 @@ namespace HalfAware.EditorTools
             { '2', new[] { 7, 1, 7, 4, 7 } }, { '4', new[] { 5, 5, 7, 1, 1 } }, { '7', new[] { 7, 1, 1, 2, 2 } },
         };
 
-        static readonly string[] BoardWords = { "CAFE", "CHIP", "TAXI", "BOOK", "NOOK", "DELI", "PAGE", "SPUD" };
+        /// <summary>閉まっている店の前のネオンの板の字</summary>
+        static readonly string[] BoardWords = { "TAXI", "NEWS", "LOAN", "KEYS" };
+        /// <summary>開いている店の前のネオンの板の字。並びは <see cref="ShopInside"/> の店の種類と同じ</summary>
+        static readonly string[] NeonWords = { "CHEF", "TECH", "PILL", "COAT", "BEER", "DELI", "WASH", "BOOK", "CAFE" };
         /// <summary>店先の字。並びは <see cref="ShopInside"/> の店の種類と同じ</summary>
         static readonly string[] ShopWords = { "NIGHT CHEF", "RADIO REPAIR", "CHEMIST", "OLD COATS", "OPEN LATE", "CORNER SHOP", "LAUNDRY", "PAPER BOOKS", "TEA AND PIE" };
 
@@ -100,8 +103,22 @@ namespace HalfAware.EditorTools
         /// 市街の店の並び。暖かい灯りの店の間に、緑がかった白（薬・食料）と青い白（洗濯・修理）を交互に挟む。
         /// 店は左右とも 9 軒なので、環を一周するまで同じ店は出ない
         /// </summary>
-        static readonly int[] CityRow = { 0, 2, 3, 6, 7, 5, ShopInside.DiningRoom, 1, 4 };
+        static readonly int[] CityRow = { 0, 2, 3, 6, 7, 5, 4, 1, ShopInside.DiningRoom };
         static int cityShops;
+
+        /// <summary>ネオンの板の半分の幅に、隣の字との隙間を加えた長さ。m</summary>
+        const float NeonHalf = 1.45f;
+
+        struct CityLot { public float side, ring, wide; public int kind; }
+        static readonly System.Collections.Generic.List<CityLot> CityShops = new System.Collections.Generic.List<CityLot>();
+
+        /// <summary>環の上のこの場所にある開いている店の種類。無ければ -1。near は店の端から外へ見る長さ</summary>
+        static int CityShopAt(float side, float ring, float near = 0f)
+        {
+            foreach (var lot in CityShops)
+                if (lot.side == side && Mathf.Repeat(ring - lot.ring + near, Span) <= lot.wide + near * 2f) return lot.kind;
+            return -1;
+        }
 
         /// <summary>次の店の種類。右の列は並びをずらし、道を挟んだ向かいにも同じ店を置かない</summary>
         static int CityShop(float side) { return CityRow[(cityShops++ + (side > 0f ? 4 : 0)) % CityRow.Length]; }
@@ -205,12 +222,14 @@ namespace HalfAware.EditorTools
                 var wall = Lane(CityFace * side);
                 for (var k = 0; k < Mathf.RoundToInt(Span / 30f); k++)
                 {
+                    var open = CityShopAt(side, k * 30f);
+                    var word = open < 0 ? BoardWords[(k + s) % BoardWords.Length] : NeonWords[open];
                     // 正面の板。縁取りと字を暗く抜く
                     Put(banks, k * 30f, (c, z) =>
                     {
                         var x = Lane((CityFace - 0.195f) * side);
                         var left = z - look * 1.03f;
-                        Word(BoardWords[rnd.Next(BoardWords.Length)], 0.54f, 0.44f, (u0, u1, q0, q1) =>
+                        Word(word, 0.54f, 0.44f, (u0, u1, q0, q1) =>
                         {
                             var a = left + look * u0;
                             var e = left + look * u1;
@@ -227,18 +246,22 @@ namespace HalfAware.EditorTools
                     });
                 }
                 for (var ring = 3f; ring < Span - 1f; ring += 4.5f + (float)rnd.NextDouble() * 4f)
+                {
+                    // 開いている店の硝子に貼り紙を掛けない
+                    var glazed = CityShopAt(side, ring, 1.0f) >= 0;
                     Put(banks, ring, (c, z) => BuildAlley.Lend(c.Junk, c.Room, c.Leaks, () =>
                     {
                         var at = new Vector3(wall + look * 0.55f, WalkY, z);
                         var roll = rnd.NextDouble();
                         if (roll < 0.16) BuildAlley.Vending(at, look, rnd.Next(3));
-                        else if (roll < 0.34) BuildAlley.Posters(new Vector3(wall + look * CityProud, 1.7f, z), new Vector3(look, 0f, 0f), 2.4f, rnd);
+                        else if (roll < 0.34 && !glazed) BuildAlley.Posters(new Vector3(wall + look * CityProud, 1.7f, z), new Vector3(look, 0f, 0f), 2.4f, rnd);
                         else
                         {
                             BuildAlley.Prop(at, look, rnd);
                             if (roll > 0.6) BuildAlley.Prop(at + new Vector3(0f, 0f, 0.75f), look, rnd);
                         }
                     }));
+                }
             }
         }
 
