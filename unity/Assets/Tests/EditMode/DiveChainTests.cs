@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using NUnit.Framework;
 
 namespace HalfAware.Tests
@@ -36,29 +37,70 @@ namespace HalfAware.Tests
         // 0 → 1 → 2 と一方向に見えて、3 は 4 だけが見える。4 からは誰も見えない
         static int[][] Lane() { return new[] { new[] { 1 }, new[] { 2 }, new int[0], new[] { 4 }, new int[0] }; }
 
-        // 見える人を辿って新しい人へ着けるなら行き止まりではない。もう潜った人の記憶を通った先も数える
+        // 見える人を辿って、まだ照合していない人の居る記憶へ着けるなら行き止まりではない。今いる記憶そのものも、照合を終えた記憶を通った先も数える
         [Test]
-        public void SheIsNotStrandedWhileSomeoneNewIsStillAhead()
+        public void SheIsNotStrandedWhileSomeoneUnmatchedIsStillAhead()
         {
-            var chain = new DiveChain(5, new[] { 0, 3 }, 3, new Random(1));
-            Assert.IsFalse(chain.Stranded(Lane()), "0 番から 1 番が見える");
+            var chain = new DiveChain(5, new[] { 0, 3 }, 3, new Random(1), -1, 3);
+            Assert.IsFalse(chain.Stranded(Lane(), DiveChain.Checked(Lane(), new int[0])), "今いる 0 番の記憶に、まだ照合していない 1 番が居る");
+            Assert.IsFalse(chain.Stranded(Lane(), DiveChain.Checked(Lane(), new[] { 0 })), "0 番の記憶は照合を終えたが、1 番の記憶に 2 番が居る");
             chain.Hop(1);
             chain.Hop(0);
-            Assert.IsFalse(chain.Stranded(Lane()), "潜った 1 番を通って 2 番へ着ける");
+            Assert.IsFalse(chain.Stranded(Lane(), DiveChain.Checked(Lane(), new[] { 0 })), "戻っても、照合していない人の居る先へ着ける");
         }
 
-        // 見える人を辿っても新しい人がいなくなり、切断もまだ押せない所が行き止まり
+        // 見える人を辿っても照合していない人がもう居らず、切断もまだ押せない所が行き止まり。新しい人へ渡れるかでは決めない
         [Test]
-        public void SheIsStrandedWhenNoOneNewIsAheadAndTheCutIsStillShut()
+        public void SheIsStrandedWhenNoOneUnmatchedIsAheadAndTheCutIsStillShut()
         {
-            var chain = new DiveChain(5, new[] { 0, 3 }, 3, new Random(1));
-            chain.Hop(1);
-            chain.Hop(2);
+            var chain = new DiveChain(5, new[] { 0, 3 }, 3, new Random(1), -1, 3);
+            Assert.IsTrue(chain.Stranded(Lane(), DiveChain.Checked(Lane(), new[] { 0, 1 })), "1 番と 2 番を照合した。2 番の記憶はまだだが誰も居ない");
+            chain.Collated(2);
             Assert.IsFalse(chain.CanCut);
-            Assert.IsTrue(chain.Stranded(Lane()), "2 番からは誰も見えない");
-            chain.Hop(3);
+            Assert.IsTrue(chain.Stranded(Lane(), DiveChain.Checked(Lane(), new[] { 0, 1 })));
+            chain.Collated(3);
             Assert.IsTrue(chain.CanCut);
-            Assert.IsFalse(chain.Stranded(Lane()), "切断が押せるなら行き止まりではない");
+            Assert.IsFalse(chain.Stranded(Lane(), DiveChain.Checked(Lane(), new[] { 0, 1, 3 })), "切断が押せるなら行き止まりではない");
+        }
+
+        // 照合していない人の居る記憶までの近さは、渡る人数で数える。今いる記憶に居れば 0、どこにも居なければ -1。行き止まりのリストはいちばん近い行を選んで開く
+        [Test]
+        public void TheWayToSomeoneUnmatchedIsCountedInHops()
+        {
+            var none = new HashSet<int>();
+            Assert.AreEqual(0, DiveChain.ToFresh(0, Lane(), none));
+            Assert.AreEqual(1, DiveChain.ToFresh(0, Lane(), new HashSet<int> { 1 }), "0 番の記憶の 1 番は済んでいて、1 番の記憶に 2 番が居る");
+            Assert.AreEqual(-1, DiveChain.ToFresh(0, Lane(), new HashSet<int> { 1, 2 }), "3 番の記憶の 4 番へは見える人を辿っても着けない");
+            Assert.AreEqual(0, DiveChain.ToFresh(3, Lane(), new HashSet<int> { 1, 2 }));
+            Assert.AreEqual(-1, DiveChain.ToFresh(4, Lane(), none), "誰も見えない記憶");
+            Assert.AreEqual(-1, DiveChain.ToFresh(9, Lane(), none), "一覧に無い番号");
+
+            // 並べた記憶のうち、いちばん近い物の位置。同じ近さなら前の物。どれからも着けなければ -1
+            Assert.AreEqual(0, DiveChain.Nearest(new[] { 0, 3 }, Lane(), none));
+            Assert.AreEqual(1, DiveChain.Nearest(new[] { 0, 3 }, Lane(), new HashSet<int> { 1 }), "0 番からは 1 人渡る。3 番にはそのまま居る");
+            Assert.AreEqual(1, DiveChain.Nearest(new[] { 4, 1, 0 }, Lane(), none), "4 番からは着けない。1 番と 0 番は同じ近さなので前の 1 番");
+            Assert.AreEqual(-1, DiveChain.Nearest(new[] { 2, 4 }, Lane(), none));
+            Assert.AreEqual(-1, DiveChain.Nearest(null, Lane(), none));
+        }
+
+        // 照合した人は、照合を終えた記憶に居た人。同じ人が2つの記憶に居ても1回だけ数える。板の「未照合」はその記憶でまだ数えていない人の数
+        [Test]
+        public void PeopleAreCountedOnceHoweverManyMemoriesShowThem()
+        {
+            // 0 番の記憶に 1・2、1 番の記憶に 0・2、2 番の記憶に 3
+            var links = new[] { new[] { 1, 2 }, new[] { 0, 2 }, new[] { 3 }, new int[0] };
+            Assert.AreEqual(0, DiveChain.Checked(links, new int[0]).Count);
+            var people = DiveChain.Checked(links, new[] { 0 });
+            Assert.AreEqual(2, people.Count);
+            Assert.AreEqual(1, DiveChain.Fresh(1, links, people), "1 番の記憶で新しいのは 0 番だけ");
+            Assert.AreEqual(1, DiveChain.Fresh(2, links, people));
+            Assert.AreEqual(0, DiveChain.Fresh(0, links, people), "照合を終えた記憶に新しい人は居ない");
+            Assert.AreEqual(3, DiveChain.Checked(links, new[] { 0, 1 }).Count, "2 番は 2 つの記憶に居るが 1 人");
+            Assert.AreEqual(0, DiveChain.Fresh(7, links, people), "一覧に無い番号");
+            // 一覧に居ない飛び先は右上の並びに名が出ないので、人数にも板の「未照合」にも数えない
+            var stray = new[] { new[] { 1, -1, 9 }, new int[0] };
+            Assert.AreEqual(1, DiveChain.Fresh(0, stray, new HashSet<int>()));
+            Assert.AreEqual(1, DiveChain.Checked(stray, new[] { 0 }).Count);
         }
 
         [Test]
@@ -75,13 +117,13 @@ namespace HalfAware.Tests
             Assert.AreEqual(4, chain.Current);
         }
 
+        // 人を渡っただけでは切断は育たない。育つのは利用者と照合した人が増えた時だけ
         [Test]
-        public void TheCutStopsGrowingWhenSheOnlyRetracesHerSteps()
+        public void TheCutDoesNotGrowByHoppingAlone()
         {
             var chain = Fresh();
-            chain.Hop(4);
             var size = chain.CutSize;
-            for (var i = 0; i < 6; i++) chain.Hop(4);
+            for (var i = 1; i < 12; i++) chain.Hop(i);
             Assert.AreEqual(size, chain.CutSize, 1e-4f);
             Assert.IsFalse(chain.CanCut);
         }
@@ -133,17 +175,33 @@ namespace HalfAware.Tests
         }
 
         [Test]
-        public void CutIsSmallAndDeadUntilTheEighthHop()
+        public void CutIsSmallAndDeadUntilEnoughPeopleAreMatched()
         {
             var chain = Fresh();
+            Assert.AreEqual(DiveChain.Goal, chain.Target);
             Assert.IsFalse(chain.CanCut);
             Assert.AreEqual(0.4f, chain.CutSize, 1e-4f);
-            for (var i = 0; i < 7; i++) chain.Hop(i + 1);
+            chain.Collated(DiveChain.Goal - 1);
             Assert.IsFalse(chain.CanCut);
             Assert.Less(chain.CutSize, 1f);
-            chain.Hop(9);
+            Assert.Greater(chain.CutSize, 0.4f);
+            chain.Collated(DiveChain.Goal);
             Assert.IsTrue(chain.CanCut);
             Assert.AreEqual(1f, chain.CutSize, 1e-4f);
+            chain.Collated(3);
+            Assert.AreEqual(DiveChain.Goal, chain.People, "照合した人の数は減らない");
+            Assert.IsTrue(chain.CanCut);
+        }
+
+        // 多い人数を一度に照合すると、切断は一度に大きく育つ
+        [Test]
+        public void TheCutGrowsByHowManyPeopleWereMatched()
+        {
+            var one = Fresh();
+            one.Collated(1);
+            var three = Fresh();
+            three.Collated(3);
+            Assert.AreEqual((one.CutSize - 0.4f) * 3f, three.CutSize - 0.4f, 1e-4f);
         }
 
         [Test]
@@ -151,23 +209,53 @@ namespace HalfAware.Tests
         {
             var chain = Fresh();
             Assert.AreEqual(0f, DiveDirector.Dizziness(chain, 0.8f), 1e-4f, "最初の一人から眩暈が出ている");
-            for (var i = 0; i < 8; i++)
+            for (var i = 0; i < 10; i++)
             {
                 chain.Hop(i + 1);
-                Assert.AreEqual(0f, DiveDirector.Dizziness(chain, 0.8f), 1e-4f, chain.Hops + " 人目で眩暈が出ている");
+                Assert.AreEqual(0f, DiveDirector.Dizziness(chain, 0.8f), 1e-4f, chain.Hops + " 人目で眩暈が出ている。切断はまだ押せない");
             }
+            chain.Collated(DiveChain.Goal);
             Assert.IsTrue(chain.CanCut);
-            chain.Hop(10);
+            Assert.AreEqual(10, chain.Opened);
+            Assert.AreEqual(0f, DiveDirector.Dizziness(chain, 0.8f), 1e-4f, "押せるようになった瞬間はまだ出ない");
+            chain.Hop(11);
             Assert.Greater(DiveDirector.Dizziness(chain, 0.8f), 0f, "押せるようになった後も眩暈が出ない");
         }
 
+        // 眩暈は、切断が押せるようになった時から渡った人数で濃くなる。早く押せるようになった人も、遅かった人も、そこから同じ人数で同じ濃さ
         [Test]
-        public void TheDazeTopsOutWhereTheRosterEnds()
+        public void TheDazeCountsFromWhereTheCutOpened()
+        {
+            var early = Fresh();
+            for (var i = 1; i <= 3; i++) early.Hop(i);
+            early.Collated(DiveChain.Goal);
+            var late = Fresh();
+            for (var i = 1; i <= 7; i++) late.Hop(i);
+            late.Collated(DiveChain.Goal);
+            for (var i = 0; i < 4; i++) { early.Hop(4 + i); late.Hop(8 + i); }
+            Assert.AreEqual(0.5f, early.Past, 1e-4f, "8 人で出きる所の 4 人目");
+            Assert.AreEqual(early.Past, late.Past, 1e-4f);
+            Assert.AreEqual(4, early.Beyond, "場面 5 へ渡すのも、押せるようになってから渡った人数");
+            Assert.AreEqual(4, late.Beyond);
+            Assert.AreEqual(0, Fresh().Beyond, "まだ押せなければ 0");
+            for (var i = 8; i < 16; i++) early.Hop(i);
+            Assert.AreEqual(1f, early.Past, 1e-4f);
+        }
+
+        // セーブから戻す時は、押せるようになった時の人数を渡して同じ濃さへ戻す
+        [Test]
+        public void TheDazeComesBackToWhereItWasWhenTheTrailIsRetraced()
         {
             var chain = Fresh();
-            for (var i = 1; i < 16; i++) chain.Hop(i);
-            Assert.AreEqual(15, chain.Hops);
-            Assert.AreEqual(0.875f * 0.8f, DiveDirector.Dizziness(chain, 0.8f), 1e-4f, "十六人の名簿では 0.7 で止まる");
+            for (var i = 1; i <= 6; i++) chain.Hop(i);
+            chain.Collated(DiveChain.Goal, 2);
+            Assert.AreEqual(2, chain.Opened);
+            Assert.AreEqual(0.5f, chain.Past, 1e-4f);
+            var old = Fresh();
+            for (var i = 1; i <= 6; i++) old.Hop(i);
+            old.Collated(DiveChain.Goal);
+            Assert.AreEqual(6, old.Opened, "覚えていない時は今の人数から数える");
+            Assert.AreEqual(0f, old.Past, 1e-4f);
         }
 
         [Test]
@@ -178,6 +266,7 @@ namespace HalfAware.Tests
             for (var i = 0; i < 12; i++)
             {
                 chain.Next();
+                chain.Collated(i);
                 Assert.GreaterOrEqual(chain.CutSize, last);
                 last = chain.CutSize;
             }

@@ -326,7 +326,7 @@
   - **セーブの中身**（`SaveData`）。PlayerPrefs に JSON で書き、書いたら `PlayerPrefs.Save()`（WebGL ではブラウザの IndexedDB に落ちる）
     - 場面の番号（1〜10）`stage` と、場面の頭の Unity のシーンの名 `scene`
     - 村の時刻 `hour`（`Morning`／`Evening`。村でなければ空）
-    - 場面をまたぐ進み具合: 場面 4 で切断するまでに渡った人数 `diveHops` と、場面 4 から切断して来たか `fromDive`（`DiveHandoff` の二つ。いまのコードで場面をまたいで持ち越している static な状態はこれだけ）
+    - 場面をまたぐ進み具合: 場面 4 で `切断` が押せるようになってから切断するまでに渡った人数 `diveHops` と、場面 4 から切断して来たか `fromDive`（`DiveHandoff` の二つ。いまのコードで場面をまたいで持ち越している static な状態はこれだけ）
     - 場面 3 のリストで選んだ最初に潜る相手 `diveFirst`（`DiveHandoff.First`。記憶の一覧での番号）。場面 4 を読み込み直しても同じ相手の記憶から始まる。前のセーブには無いので 0（一番上のメイ）になる
     - 書いた日時 `written`（その土地の時刻の文字。WebGL の書き出しは C# が時差を知らないので、ブラウザに訊く `Plugins/WebGL/LocalClock.jslib`）と、いちばん新しい物を選ぶための UTC の `writtenTicks`
     - 手動のセーブだけ、場面の中の状態 `memo`（`SceneMemo`）と、それを持っているか `within`。自動と前の形（版 1）のセーブは `within` が false で、場面の頭から始まる

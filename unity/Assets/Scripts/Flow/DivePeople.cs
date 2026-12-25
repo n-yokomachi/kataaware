@@ -62,10 +62,15 @@ namespace HalfAware
         /// <summary>count人の全員の名が出ているか。shownは名の出ている人（名が分かった人と頭を借りた人）の桁。人が居なければfalse</summary>
         public static bool All(int count, int shown)
         {
-            if (count <= 0) return false;
+            return count > 0 && Missing(count, shown) < 0;
+        }
+
+        /// <summary>count人のうち、まだ名の出ていない最初の人の番号。全員の名が出ていれば -1。shownは<see cref="All"/>と同じ桁</summary>
+        public static int Missing(int count, int shown)
+        {
             for (var i = 0; i < count && i < Most; i++)
-                if (!Has(shown, i)) return false;
-            return true;
+                if (!Has(shown, i)) return i;
+            return -1;
         }
 
         /// <summary>
@@ -91,11 +96,23 @@ namespace HalfAware
 
         /// <summary>
         /// 利用者の行。名は空のまま。lit なら空の名を白くする。
-        /// result があれば後ろに付ける。照合の結果（<see cref="Verdict"/>）か、途中で渡った時の <see cref="Broken"/>
+        /// result があれば後ろに付ける。照合の結果（<see cref="Verdict"/>）か、途中で渡った時の <see cref="Broken"/>。
+        /// tally があればいちばん後ろに付ける。これまでに照合した人の数（<see cref="Tally"/>）
         /// </summary>
-        public static string UserLine(bool lit, string result = null)
+        public static string UserLine(bool lit, string result = null, string tally = null)
         {
-            return User + "　" + (lit ? Lit + Blank + Unlit : Blank) + (string.IsNullOrEmpty(result) ? "" : "　" + result);
+            return User + "　" + (lit ? Lit + Blank + Unlit : Blank) + (string.IsNullOrEmpty(result) ? "" : "　" + result)
+                + (string.IsNullOrEmpty(tally) ? "" : "　" + tally);
+        }
+
+        /// <summary>
+        /// 利用者の行に出す、これまでに利用者と照合した人の数。goal 人に届くまでは「照合　7/9人」、届いた時は「照合　9/9人」、越えたら数だけ「照合　12人」。
+        /// goal は `切断` が押せるようになる数（<see cref="DiveChain.Target"/>）。潜る相手を選ぶと進む数で、板の「<see cref="Unmatched"/>　N人」の多い人ほど大きく進む
+        /// </summary>
+        public static string Tally(int people, int goal)
+        {
+            people = people > 0 ? people : 0;
+            return Matching + "　" + (people > goal ? people.ToString() : people + "/" + goal) + "人";
         }
 
         /// <summary>利用者の行に付ける照合の結果。nth は何回目に終えた照合か。0以下なら回数を付けない</summary>
@@ -106,13 +123,13 @@ namespace HalfAware
 
         /// <summary>
         /// 右上に出す字。一行目は記憶の主の行 row、二行目は名の並び、三行目は利用者の行。人が居なければ row だけ。
-        /// at は照合している所（<see cref="DiveMatch.At"/>）。人数と同じなら利用者の行。result は利用者の行の後ろに付ける字（<see cref="UserLine"/>）
+        /// at は照合している所（<see cref="DiveMatch.At"/>）。人数と同じなら利用者の行。result と tally は利用者の行の後ろに付ける字（<see cref="UserLine"/>）
         /// </summary>
-        public static string Caption(string row, string[] names, int known, int dived, int at = -1, string result = null)
+        public static string Caption(string row, string[] names, int known, int dived, int at = -1, string result = null, string tally = null)
         {
             var people = Line(names, known, dived, at);
             if (people.Length == 0) return row ?? "";
-            return (row ?? "") + "\n" + people + "\n" + UserLine(at >= names.Length, result);
+            return (row ?? "") + "\n" + people + "\n" + UserLine(at >= names.Length, result, tally);
         }
 
         /// <summary>コンソールのログに残す照合の結果。nth は何回目の照合か。names は照合した人の名</summary>
@@ -135,16 +152,6 @@ namespace HalfAware
             if (names != null)
                 foreach (var name in names) line.Append(RowDrain.Open).Append(name).Append(RowDrain.Close);
             return line;
-        }
-
-        /// <summary>names のうち、照合を終えた名 done に無い人の数。空の名は数えない</summary>
-        public static int Pending(string[] names, ICollection<string> done)
-        {
-            if (names == null) return 0;
-            var n = 0;
-            foreach (var name in names)
-                if (!string.IsNullOrEmpty(name) && (done == null || !done.Contains(name))) n++;
-            return n;
         }
 
         /// <summary>潜る相手の板に出す行。pending はその人の記憶でまだ照合していない人の数。0以下なら空を返す。板は行ごと出さない</summary>

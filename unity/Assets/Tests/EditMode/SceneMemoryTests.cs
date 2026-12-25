@@ -524,6 +524,25 @@ namespace HalfAware.Tests
             Assert.AreEqual(0, old.matched.Length);
         }
 
+        // 切断が押せるようになった時に渡っていた人数を残す。目の疲れと眩暈はそこから先に渡った人数で出るので、読み直した後も同じ所から続く
+        [Test]
+        public void TheDiveKeepsWhereTheCutOpened()
+        {
+            var memo = new DiveDirector.Memo { path = new[] { 0, 1, 9, 3, 11, 4 }, matched = new[] { 0, 1, 9, 3, 11 }, opened = 4 };
+            var scene = new SceneMemo { parts = new[] { new MemoPart(DiveDirector.MemoryKey, JsonUtility.ToJson(memo)) } };
+            var back = JsonUtility.FromJson<DiveDirector.Memo>(ThroughTheStore(scene, 4, "Dive").Part(DiveDirector.MemoryKey));
+            Assert.AreEqual(4, back.opened);
+
+            var chain = DiveDirector.Retrace(16, 6, back.path, null);
+            chain.Collated(9, back.opened);
+            Assert.AreEqual(4, chain.Opened);
+            Assert.AreEqual(1f / 6f, chain.Past, 1e-5f, "開いた後に渡ったのは 1 人");
+
+            // 開いた所を持たない頃のセーブは -1 で戻り、読み直した所から数える
+            var old = JsonUtility.FromJson<DiveDirector.Memo>("{\"path\":[0,9],\"matched\":[0]}");
+            Assert.AreEqual(-1, old.opened);
+        }
+
         [Test]
         public void TheDiveKeepsTheMemoriesLeftHalfMatched()
         {
@@ -621,15 +640,15 @@ namespace HalfAware.Tests
             Assert.IsFalse(flow.Progress.Done.Contains(RoomIds.Cigarette));
         }
 
-        // 眩暈の濃さは場面 4 で渡った人数で決まる。`切断` が押せる人数で薄く、さらに同じだけ渡るといちばん濃い
+        // 眩暈の濃さは、場面 4 で `切断` が押せるようになってから渡った人数で決まる。押せるようになってすぐ切断した時がいちばん薄い
         [Test]
-        public void TheRestDazeDeepensWithTheHops()
+        public void TheRestDazeDeepensWithTheHopsAfterTheCutOpened()
         {
             Assert.AreEqual(RestDirector.Shallow, RestDirector.Depth(false, 20), 1e-5f, "場面 4 を通らずに始めた時");
-            Assert.AreEqual(RestDirector.Shallow, RestDirector.Depth(true, RestDirector.DeepFrom), 1e-5f);
-            Assert.AreEqual(RestDirector.Deepest, RestDirector.Depth(true, RestDirector.DeepFrom + RestDirector.DeepSpan), 1e-5f);
+            Assert.AreEqual(RestDirector.Shallow, RestDirector.Depth(true, 0), 1e-5f);
+            Assert.AreEqual(RestDirector.Deepest, RestDirector.Depth(true, RestDirector.DeepSpan), 1e-5f);
             Assert.AreEqual(RestDirector.Deepest, RestDirector.Depth(true, 99), 1e-5f);
-            Assert.That(RestDirector.Depth(true, 12), Is.GreaterThan(RestDirector.Shallow).And.LessThan(RestDirector.Deepest));
+            Assert.That(RestDirector.Depth(true, 4), Is.GreaterThan(RestDirector.Shallow).And.LessThan(RestDirector.Deepest));
         }
 
         // ---- 場面 8（車内） ----------------------------------------------------

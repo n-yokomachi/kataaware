@@ -11,7 +11,7 @@ namespace HalfAware
     /// </summary>
     public static class DiveHandoff
     {
-        /// <summary>切断するまでに渡り歩いた人数</summary>
+        /// <summary>場面 4 で `切断` が押せるようになってから、切断するまでに渡り歩いた人数（<see cref="DiveChain.Beyond"/>）。場面 5 の明けの眩暈の濃さになる</summary>
         public static int Hops;
 
         /// <summary>場面 4 から切断して来たか</summary>

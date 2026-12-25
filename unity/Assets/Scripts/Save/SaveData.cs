@@ -48,7 +48,7 @@ namespace HalfAware
         /// <summary>場面 3 のリストで選んだ、最初に潜る相手（<see cref="DiveHandoff.First"/>）。前のセーブには無いので 0（列の一番上）になる</summary>
         public int diveFirst;
 
-        /// <summary>場面 4 で切断するまでに渡り歩いた人数（<see cref="DiveHandoff.Hops"/>）</summary>
+        /// <summary>場面 4 で `切断` が押せるようになってから、切断するまでに渡り歩いた人数（<see cref="DiveHandoff.Hops"/>）</summary>
         public int diveHops;
 
         /// <summary>場面 4 から切断して来たか（<see cref="DiveHandoff.FromDive"/>）</summary>
