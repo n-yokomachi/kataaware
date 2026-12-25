@@ -474,7 +474,7 @@ namespace HalfAware
                     {
                         case Footwork.Stand: Standing(n, scale); break;
                         case Footwork.Walk: Walking(n, scale); break;
-                        case Footwork.Run: break;
+                        case Footwork.Run: Dashing(n, scale); break;
                         default: Performing(n, scale); break;
                     }
                 work = now;
@@ -670,7 +670,9 @@ namespace HalfAware
                 }
                 else if (now == Footwork.Run || (now == Footwork.Walk && work == Footwork.Run))
                 {
-                    if (soles[i].how != Sole.Free) Begin(i, Sole.Ease, StepShort);
+                    if (now == Footwork.Run) runFor = 0;
+                    if (now == Footwork.Run && Grounded(i, soles[i].was) && Grounded(i, soles[i].aim)) Begin(i, Sole.Held);
+                    else if (soles[i].how != Sole.Free) Begin(i, Sole.Ease, StepShort);
                 }
                 else Begin(i, air ? Sole.Loose : Sole.Held);
             }
@@ -699,6 +701,37 @@ namespace HalfAware
         {
             var arm = ToeArm(i);
             return Mathf.Min(Flat(soles[i].aim - soles[i].was), Flat(soles[i].aim + soles[i].aimTurn * arm - soles[i].was - soles[i].wasTurn * arm));
+        }
+
+        /// <summary>走り出しで着いた足を留めるこま数と、立ちの高さからこれだけ上までの足首を着いているとみなす高さ。m</summary>
+        const int RunHolds = 6;
+        const float RunLow = 0.015f;
+        /// <summary>かかとの上がった足を放す、つま先の高さ。かかとが上がってもつま先が床にある間は、つま先を軸に留めておく。m</summary>
+        const float RunToe = 0.03f;
+        int runFor;
+
+        /// <summary>足首が立ちの高さまで下りているか。立ちの形をまだ読んでいなければ false</summary>
+        bool Grounded(int i, Vector3 ankle)
+        {
+            return restAt[i].y > 0f && Vector3.Dot(ankle - body.position, body.up) < (restAt[i].y + RunLow) * Mathf.Abs(body.lossyScale.y);
+        }
+
+        /// <summary>
+        /// 走り出しは、歩幅が開き切るまで動きの足が体より遅く後ろへ下がり、着いた足が前へ滑る。蹴り上げるまで床に留める。
+        /// 走りの速さに乗った後は動きのままにする
+        /// </summary>
+        void Dashing(int n, float scale)
+        {
+            runFor += n;
+            for (var i = 0; i < 2; i++)
+            {
+                if (soles[i].how == Sole.Held)
+                {
+                    // かかとから着いてつま先がまだ上がっているこまでは放さない
+                    if (!Grounded(i, soles[i].aim) && (soles[i].aim + soles[i].aimTurn * ToeArm(i)).y - body.position.y > RunToe * scale) Begin(i, Sole.Ease, StepShort);
+                }
+                else if (runFor <= RunHolds && Grounded(i, soles[i].aim) && Grounded(i, soles[i].was)) Begin(i, Sole.Held);
+            }
         }
 
         void Walking(int n, float scale)
@@ -943,7 +976,7 @@ namespace HalfAware
             switch (soles[i].how)
             {
                 case Sole.Held:
-                    if (n > 0 && Working == Footwork.Walk && !spinning) Roll(i, scale);
+                    if (n > 0 && (Working == Footwork.Walk && !spinning || Working == Footwork.Run)) Roll(i, scale);
                     Follow(i);
                     made.at = soles[i].at;
                     made.turn = soles[i].turn;
