@@ -169,6 +169,34 @@ namespace HalfAware.Tests
             Assert.That(at.yMin, Is.GreaterThanOrEqualTo(body.yMax));
         }
 
+        // 相手がすぐ前に居ると、空いているのは頭の上だけになる。そこが右上の行に重なるなら、行に掛からない所を選ぶ
+        [Test]
+        public void ABoardKeepsOffTheRowsAtTheTopRight()
+        {
+            float cost;
+            var body = Rect.MinMaxRect(0.30f, 0f, 0.70f, 0.72f);
+            var rows = Rect.MinMaxRect(0.45f, 0.80f, 0.99f, 0.97f);
+            var size = new Vector2(0.30f, 0.20f);
+            var free = HoloPanel.Choose(body, new Rect[0], size, 0.6f, 1f, out cost);
+            Assert.That(HoloPanel.Overlap(free, rows), Is.GreaterThan(0f), "掛けない四角を渡さなければ頭の上へ出て行に重なる形");
+            var kept = HoloPanel.Choose(body, new Rect[0], size, 0.6f, 1f, out cost, rows);
+            Assert.That(HoloPanel.Overlap(kept, rows), Is.EqualTo(0f));
+            Assert.That(kept.yMax, Is.LessThanOrEqualTo(rows.yMin));
+        }
+
+        // 行に掛かる板は行の下へ下げる。掛からない板と、渡していない時は動かさない
+        [Test]
+        public void ABoardDropsBelowTheRowsItWouldCover()
+        {
+            var rows = Rect.MinMaxRect(0.45f, 0.80f, 0.99f, 0.97f);
+            var m = HoloPanel.PromptMargin;
+            var over = Rect.MinMaxRect(0.35f, 0.73f, 0.65f, 0.93f);
+            Assert.That(HoloPanel.Drop(over, rows, m), Is.EqualTo(0.93f - (0.80f - m)).Within(1e-5f));
+            Assert.That(HoloPanel.Drop(Rect.MinMaxRect(0.05f, 0.73f, 0.35f, 0.93f), rows, m), Is.EqualTo(0f), "行の左に外れている");
+            Assert.That(HoloPanel.Drop(Rect.MinMaxRect(0.50f, 0.40f, 0.80f, 0.60f), rows, m), Is.EqualTo(0f), "行より下にある");
+            Assert.That(HoloPanel.Drop(over, new Rect(), m), Is.EqualTo(0f), "掛けない四角が無い");
+        }
+
         // 板と相手をつなぐ線は、板の縁のうち相手にいちばん近い所から出る。相手が板の横なら横の縁、斜めなら角、板に重なっていればその点
         [Test]
         public void TheLineLeavesTheBoardAtTheEdgeNearestTheHost()
