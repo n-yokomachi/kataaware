@@ -3317,7 +3317,7 @@ namespace HalfAware.EditorTools
             var bistro = glow.Lit(10);         // ビストロの中はタングステン。面が広いので暗め
             Backlight(bistro, 0, wx + 0.30f, 1, gz0, gz1, 0.55f, 2.85f);
             Behind(spare, 0, wx + 0.30f, 1, gz0 + 0.25f, gz1 - 0.25f, 0.55f, 2.85f, inside);
-            ShopRoom(0, wx, 1, gz0, gz1, 0.55f, 2.85f, YardDeep, 4);
+            ShopRoom(0, wx, 1, gz0, gz1, 0.55f, 2.85f, YardDeep, ShopInside.DiningRoom);
             Jambs(stone, 0, wx, 1, gz0, gz1, 0.55f, 2.85f);
             // 桟。縦だけだと硝子が一枚板に見えるので、横も入れる
             for (var y = 1.35f; y < 2.8f; y += 0.72f)

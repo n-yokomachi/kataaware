@@ -33,7 +33,6 @@ namespace HalfAware.EditorTools
         static List<Leak> leaks = new List<Leak>();
         /// <summary>壁の貼り紙とシャッターの字。看板の場所が決まった後の <see cref="Dress"/> で、看板に掛からない物だけを貼る。null の間はその場で貼る</summary>
         static List<Paper> papers;
-        static int shopSeen;
         static int shutterSeen;
 
         static void BeginClutter()
@@ -45,7 +44,6 @@ namespace HalfAware.EditorTools
             Claims.Clear();
             leaks = new List<Leak>();
             papers = new List<Paper>();
-            shopSeen = 0;
             shutterSeen = 0;
         }
 
@@ -379,11 +377,20 @@ namespace HalfAware.EditorTools
             Stuck(shops, at, n, Vector3.up, o.y - o.x, o.w - o.z, ShopWindow(pick));
         }
 
+        /// <summary>
+        /// 通りの店の種類。隣に掛かる板とネオンの字に合わせ、同じ内装が並ばないように決める。
+        /// 西は南から修理、古着、薬（HOLBORN CHEMIST の板）、古本、食料。東は酒場（BAR のネオン）、洗濯
+        /// </summary>
+        static int ShopKind(int inward, float z)
+        {
+            if (inward < 0) return z < 40f ? 4 : 6;
+            return z < -10f ? 1 : z < 4.5f ? 3 : z < 13f ? 2 : z < 30f ? 7 : 5;
+        }
+
         /// <summary>通りの店先。部屋の奥行きと、日除けの布と、店によって表へ出した台</summary>
         static void ShopStreet(float wx, float z0, float z1, float gz0, float gz1, float y0, float y1, int inward, float deep)
         {
-            var kind = (shopSeen * 3 + (inward > 0 ? 1 : 5)) % 8;
-            shopSeen++;
+            var kind = ShopKind(inward, (z0 + z1) * 0.5f);
             ShopRoom(0, wx, inward, gz0, gz1, y0, y1, deep, kind);
             leaks.Add(ShopLeak(new Vector3(wx, 0f, (gz0 + gz1) * 0.5f), inward, kind, Glazed(gz0, gz1, y0 + 0.06f, y1, 1.2f)));
 

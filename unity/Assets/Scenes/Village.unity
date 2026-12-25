@@ -40678,6 +40678,9 @@ MonoBehaviour:
   - {fileID: 2800000, guid: 1a196c08bf3c9dc488458db7ff43ed13, type: 3}
   - {fileID: 2800000, guid: 2a36d72988ef3a244a329f6174962b98, type: 3}
   - {fileID: 2800000, guid: 52d9b976c5622e94ab0d4b7d363153b9, type: 3}
+  - {fileID: 2800000, guid: e4856cd0167d4437a66d519042175953, type: 3}
+  - {fileID: 2800000, guid: f2c3156b33ef4549b0e4b5fa1f7ad344, type: 3}
+  - {fileID: 2800000, guid: 629f6efb35af4a668222ff4202ebc2f6, type: 3}
   voice: {fileID: 1034398887}
   plugClip: {fileID: 8300000, guid: 2bbdb75921a71bc499f822d1e435d43a, type: 3}
   chairClip: {fileID: 0}

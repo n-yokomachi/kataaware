@@ -99,7 +99,7 @@ namespace HalfAware.EditorTools
 
         /// <summary>
         /// 店を 1 軒。origin は硝子の面の、見る人から左の端（高さ 0）、into は店の奥への向き、span は間口、sill は硝子の下の端、
-        /// floor と ceiling は部屋の床と天井、deep は奥行き、kind は店の種類（<see cref="BuildAlley.ShopWall"/> と同じ 0〜7）
+        /// floor と ceiling は部屋の床と天井、deep は奥行き、kind は店の種類（<see cref="BuildAlley.ShopWall"/> と同じ 0〜7 と、<see cref="Dining"/>）
         /// </summary>
         internal static void Draw(Bank bank, Vector3 origin, Vector3 into, float span, float sill, float floor, float ceiling, float deep, int kind, int far, int seed)
         {
@@ -409,12 +409,15 @@ namespace HalfAware.EditorTools
 
         int seedWho;
 
+        /// <summary>卓を並べた食事の店。平らな絵（ShopWall）には無く、ヤードの店だけが使う</summary>
+        internal const int DiningRoom = 8;
+
         // ---- 店 --------------------------------------------------------------------------
 
         void Furnish(int kind)
         {
             seedWho = rng.Next(People.Length);
-            var warm = kind == 0 || kind == 3 || kind == 4 || kind == 7;
+            var warm = kind == 0 || kind == 3 || kind == 4 || kind == 7 || kind == DiningRoom;
             ambient = warm ? new Color(0.33f, 0.27f, 0.21f) : new Color(0.27f, 0.31f, 0.33f);
             Shell(kind, warm);
             switch (kind)
@@ -426,6 +429,7 @@ namespace HalfAware.EditorTools
                 case 4: Bar(); break;
                 case 5: Grocery(); break;
                 case 6: Laundry(); break;
+                case DiningRoom: Dining(); break;
                 default: Bookshop(); break;
             }
         }
@@ -437,6 +441,7 @@ namespace HalfAware.EditorTools
             {
                 new Color(0.62f, 0.50f, 0.37f), new Color(0.42f, 0.46f, 0.50f), new Color(0.66f, 0.74f, 0.70f), new Color(0.66f, 0.50f, 0.42f),
                 new Color(0.42f, 0.35f, 0.29f), new Color(0.70f, 0.74f, 0.70f), new Color(0.72f, 0.82f, 0.86f), new Color(0.44f, 0.32f, 0.24f),
+                new Color(0.46f, 0.50f, 0.40f),
             }[kind];
             var clad = kind == 0 || kind == 4 || kind == 7 ? Cell.Plank : kind == 6 ? Cell.Tile : Cell.Plain;
             Colour(wall);
@@ -444,7 +449,7 @@ namespace HalfAware.EditorTools
             Panel(new Vector3(0f, f, 0f), Vector3.forward * d, Vector3.up * (c - f), clad);
             Panel(new Vector3(s, f, d), Vector3.back * d, Vector3.up * (c - f), clad);
             // 腰板と見切り。横の壁を一枚の色のまま残さない
-            if (kind < 6)
+            if (kind < 6 || kind == DiningRoom)
             {
                 const float dado = 0.95f;
                 Colour(wall * 0.55f);
@@ -733,6 +738,45 @@ namespace HalfAware.EditorTools
             }
             Person(Who(0), 1, s * 0.74f, d - 1.05f, F(-20f, 24f));
             if (s > 3.4f) Person(Who(1), 0, s * 0.20f, d - 1.15f, F(120f, 210f));
+        }
+
+        void Dining()
+        {
+            // 奥の壁に沿った低い棚と葡萄酒、黒板の品書き
+            Counter(s * 0.30f, s - 0.05f, d - 0.22f, 0.92f, 0.36f, Cell.Plank, DeepWood, Wood);
+            for (var x = s * 0.30f + 0.15f; x < s * 0.62f; x += F(0.11f, 0.18f)) Bottle(new Vector3(x, f + 0.96f, d - 0.22f + F(-0.05f, 0.05f)), F(0.26f, 0.32f), Pick(Glass));
+            Rack(new Vector3(s * 0.64f, f + 0.96f, d - 0.32f), s * 0.34f, 1.05f, 0.24f, 3, DeepWood, new[] { Cell.Bowls, Cell.Bottles, Cell.Bowls }, Plain1);
+            Block(new Vector3(s * 0.46f, f + 1.86f, d - 0.03f), new Vector3(s * 0.24f, 0.66f, 0.04f), Cell.Plain, new Color(0.10f, 0.13f, 0.12f));
+            for (var i = 0; i < 4; i++)
+                Block(new Vector3(s * 0.46f + F(-0.03f, 0.03f), f + 2.08f - i * 0.13f, d - 0.055f), new Vector3(s * F(0.12f, 0.19f), 0.03f, 0.01f), Cell.Plain, White);
+            // 卓。白い布を掛け、向かい合わせに椅子を置く。卓ごとに灯りを吊るす
+            var n = Mathf.Max(1, Mathf.RoundToInt(s / 2.1f));
+            var tz = d * 0.36f;
+            for (var i = 0; i < n; i++)
+            {
+                var x = s * (i + 0.5f) / n;
+                Pendant(x, tz, c - 0.75f, Warm, 1.35f, 1.3f);
+                Block(new Vector3(x, f + 0.60f, tz), new Vector3(0.78f, 0.32f, 0.70f), Cell.Plain, White);
+                Block(new Vector3(x, f + 0.24f, tz), new Vector3(0.07f, 0.48f, 0.07f), Cell.Plain, Dark * 2f);
+                foreach (var side in new[] { -1f, 1f })
+                {
+                    var cx = x + side * 0.66f;
+                    Block(new Vector3(cx, f + 0.45f, tz), new Vector3(0.40f, 0.05f, 0.40f), Cell.Plank, Wood);
+                    foreach (var leg in new[] { -0.17f, 0.17f })
+                    {
+                        Block(new Vector3(cx - 0.17f, f + 0.22f, tz + leg), new Vector3(0.04f, 0.44f, 0.04f), Cell.Plain, DeepWood);
+                        Block(new Vector3(cx + 0.17f, f + 0.22f, tz + leg), new Vector3(0.04f, 0.44f, 0.04f), Cell.Plain, DeepWood);
+                        Block(new Vector3(cx + side * 0.18f, f + 0.68f, tz + leg), new Vector3(0.04f, 0.46f, 0.04f), Cell.Plank, DeepWood);
+                    }
+                    foreach (var y in new[] { 0.66f, 0.84f }) Block(new Vector3(cx + side * 0.18f, f + y, tz), new Vector3(0.03f, 0.10f, 0.36f), Cell.Plank, Wood);
+                    Colour(White);
+                    Turned(new Vector3(x + side * 0.22f, f + 0.765f, tz), new[] { new Vector2(0.12f, 0f), new Vector2(0.13f, 0.012f), new Vector2(0.01f, 0.014f) }, 8, Uv(Cell.Plain));
+                }
+                Bottle(new Vector3(x + F(-0.06f, 0.06f), f + 0.76f, tz + 0.16f), 0.29f, Pick(Glass));
+            }
+            // 給仕は白いシャツの人。客は席を待って卓の間に立つ
+            Person(0, 0, s * 0.36f, d - 0.66f, 180f + F(-16f, 16f));
+            if (n > 1) Person(5, 1, s / n, tz + 0.10f, F(20f, 60f));
         }
 
         void Bookshop()

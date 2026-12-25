@@ -24,7 +24,7 @@ namespace HalfAware.EditorTools
         /// <summary>前の晩に同じ椅子で見下ろした片割れの両手の絵と、冒頭の回想で手が離れるこま（<see cref="ReunionShots"/>）</summary>
         public const string HandsShotPath = "Assets/Textures/Reunion/twin_hands.png";
         public const string PartingShotPath = "Assets/Textures/Reunion/parting_{0}.png";
-        public const int PartingShots = 7;
+        public const int PartingShots = 10;
 
         /// <summary>主の足元から目を前へ出す量。撮る道具が同じ目を作るために読む</summary>
         public const float SeatLead = EyeLead;
