@@ -84,9 +84,9 @@ namespace HalfAware.Tests
         [Test]
         public void CreditsMoveAtAReadablePace()
         {
-            // 列は 720 画素。一行が下の縁から上の縁まで抜ける秒で見る。中身の長さは組んだ時の実寸（最後の行の深さ 2,174 画素）
+            // 列は 720 画素。一行が下の縁から上の縁まで抜ける秒で見る。中身の長さは組んだ時の実寸（最後の行の深さ 1,930 画素）
             var b = new EndingBeats();
-            var pace = (CreditRoll.Offset(1f, 720f, 2174f) - CreditRoll.Offset(0f, 720f, 2174f)) / (b.creditsTo - b.creditsFrom);
+            var pace = (CreditRoll.Offset(1f, 720f, 1930f) - CreditRoll.Offset(0f, 720f, 1930f)) / (b.creditsTo - b.creditsFrom);
             Assert.Greater(720f / pace, 9f, "速すぎて読めない");
             Assert.Less(720f / pace, 15f, "遅すぎる");
         }
