@@ -514,10 +514,11 @@ namespace HalfAware
             Call();
             Come(dt);
             var had = shown;
+            var board = Boarded;
             Watch(dt);
             Collate(dt);
-            // 板や `話す` が出たそのフレームの E は使わない。まだ画面に出ていない物を決めてしまう
-            Choose(press && shown == had);
+            // 板や `話す` が出たそのフレームと、同じ人の板が `話す` へ替わったそのフレームの E は使わない。まだ画面に出ていない物を決めてしまう
+            Choose(press && shown == had && Boarded == board);
             // ここで記憶を閉じない。会話を出し切っても、鍵打ちの秒を過ぎても、
             // 場所はそのまま続く。出る道は Choose の `潜る` と `切断` だけ
         }
@@ -602,8 +603,7 @@ namespace HalfAware
             match.Reset(matched.Contains(i));
             breaking = -1f;
             unnamed = 0f;
-            waited = 0f;
-            nearest = float.MaxValue;
+            Recount();
             rested = afterTalk;
             names.Clear();
             Roll();
@@ -881,16 +881,21 @@ namespace HalfAware
         bool Ready(Transform who)
         {
             // 壁の向こうにいる人とは続けない。相手のいる所まで歩いてから、選んで話す（記憶 8 のジョルジョの妻は居間にいる）
-            if (!Talkable(who) || !Visible(who)) return false;
+            return Talkable(who) && Visible(who) && !Leaving(who);
+        }
+
+        /// <summary>その人が、動き出す合図はもう来たのに、まだ歩き出していないか。合図から歩き出すまでには間がある（<see cref="Mover.At"/>）</summary>
+        bool Leaving(Transform who)
+        {
             for (var i = 0; i < movers.Length; i++)
             {
                 if (movers[i] == null || movers[i].transform != who) continue;
                 // 合図がまだ来ていない人は、会話の中の行で動き出す（記憶 0 の母は「いいから上がっておいで」で身を起こす）
                 if (movers[i].Cue >= 0 && cued[i] < 0f) continue;
                 var t = movers[i].Cue < 0 ? clock : clock - cued[i];
-                if (t < movers[i].At) return false;
+                if (t < movers[i].At) return true;
             }
-            return true;
+            return false;
         }
 
         /// <summary>k 番目の会話の相手。いなければ null</summary>
@@ -1106,11 +1111,16 @@ namespace HalfAware
         {
             if (DiveEntry.AllDone(talks, done)) return false;
             if (who == null) return false;
-            if (came != done && Reached(who)) came = done;
+            // 着いた後は、相手までの隔たりで近づいたかを見る（Come）。行き先までの隔たりは持ち越さない
+            if (came != done && Reached(who)) { came = done; nearest = float.MaxValue; }
             return came == done && !Walking(who);
         }
 
-        /// <summary>いま、次の会話を始められる所に立っているか。行き先の近くか、相手のそば</summary>
+        /// <summary>
+        /// いま、次の会話を始められる所に立っているか。行き先の近くか、立ち止まっている相手のそば。
+        /// **歩いている相手と、これから歩き出す相手（<see cref="Leaving"/>）のそばは数えない。** 会話を閉じた時に、
+        /// これから池の縁へ歩いて行く祖父がまだそばに居る。そこで着いた事にすると、祖父が離れた後に元のベンチから話せてしまう
+        /// </summary>
         bool Reached(Transform who)
         {
             var cut = talks[done].Cut;
@@ -1118,8 +1128,28 @@ namespace HalfAware
             var foot = player.transform.position;
             Vector3 goal;
             if (Bound(out goal) && Beside(foot, goal, reach, reachHigh)) return true;
-            return Beside(foot, who.position, cut ? beside : reach, reachHigh);
+            return !Walking(who) && !Leaving(who) && Beside(foot, who.position, cut ? beside : reach, reachHigh);
         }
+
+        /// <summary>
+        /// 次の会話を始める行き先へ、まだ着いていないか。着いていなければ stop に行き先を返す。
+        /// 着いた後と、行き先を持たない会話では false で、その時に向かう先は相手
+        /// </summary>
+        bool Heading(out Vector3 stop)
+        {
+            stop = Vector3.zero;
+            return came != done && Bound(out stop);
+        }
+
+        /// <summary>板を待つ秒（<see cref="waited"/>）を数え直す</summary>
+        void Recount()
+        {
+            waited = 0f;
+            nearest = float.MaxValue;
+        }
+
+        /// <summary>画面の脇に板が出ているか。`話す` の案内だけの間は false</summary>
+        bool Boarded { get { return panel != null && panel.Showing; } }
 
         /// <summary>
         /// 足元 foot が at から横に span m の内で、高さの差も high m の内か。
@@ -1135,7 +1165,8 @@ namespace HalfAware
         /// 次の会話を始める所に主が着いたかを見直す（<see cref="Reached"/>）。一度着いた会話は、その後に離れても着いたままにする。
         /// 次の会話を始めないまま歩けた秒も数える。長く続くと、会話が残っていても板が出る（<see cref="diveAfter"/>、<see cref="Divable"/>）。
         /// **次に話す所へ近づいている間は数え直す。** 三階まで駆け上がる途中で板が出ると、会話を聞かずに渡れてしまう。
-        /// 板を出すのは、立ち止まっているか、別の方へ歩いている時だけ
+        /// 板を出すのは、立ち止まっているか、別の方へ歩いている時だけ。
+        /// **一度板を出したら、会話を一つ済ませるまで数え直さない。** 出た板へ歩いて行く向きが次に話す所と同じだと、近づいた所で板が消えてしまう
         /// </summary>
         void Come(float dt)
         {
@@ -1144,8 +1175,9 @@ namespace HalfAware
             var who = Partner(done);
             if (who == null) return;
             Arrived(who);
+            if (waited >= diveAfter) return;
             Vector3 goal;
-            if (came == done || !Bound(out goal)) goal = who.position;
+            if (!Heading(out goal)) goal = who.position;
             var far = Vector3.Distance(player.transform.position, goal);
             if (far >= nearest - headway) return;
             nearest = far;
@@ -1772,9 +1804,10 @@ namespace HalfAware
             line = -1;
             skim.Clear();
             done++;
-            waited = 0f;
-            nearest = float.MaxValue;
+            Recount();
             rested = 0f;
+            // 次の会話を始める所にもう居るかを、ここで見直す。ピン（Mark）は同じフレームの後で置かれる
+            Arrived(Partner(done));
             Quiet();
             if (DiveEntry.AllDone(talks, done) && chain != null) finished.Add(chain.Current);
             glanced = null;
@@ -1879,12 +1912,10 @@ namespace HalfAware
             if (pins == null) pins = DivePins.Make(hud.transform);
             spots.Clear();
             var next = Partner(done);
-            // 会話を閉じたフレームは Come がまだ見直していない。着いているかを先に見直す
-            Arrived(next);
             // 次に話す所のピンを頭の上に立てた人。行き先に立てた時と、立てなかった時は null
             Transform led = null;
             Vector3 stop;
-            if (next != null && came != done && Bound(out stop))
+            if (next != null && Heading(out stop))
                 spots.Add(new DivePins.Spot { at = stop + Vector3.up * stopPin, lead = true });
             else if (next != null && next != shown)
             {

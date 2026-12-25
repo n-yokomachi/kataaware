@@ -36,8 +36,10 @@ namespace HalfAware
         public const float Faint = 0.45f;
         /// <summary>端に出すピンを右上の行の字から離す幅。画面の幅・高さに対する割合</summary>
         public static readonly Vector2 Clear = new Vector2(0.03f, 0.05f);
-        /// <summary>ピンの絵が、先の指す所から左右と上へ占める幅。画面の幅・高さに対する割合（幅の半分と、浮かせる分と揺れを含めた高さ）</summary>
-        public static readonly Vector2 Body = new Vector2(14f / 1280f, 64f / 720f);
+        /// <summary>ピンの絵の長さ。先の指す所から、浮かせる分と揺れを含めて絵の端まで。Dot</summary>
+        public static readonly float Tall = SightPins.Size.y + SightPins.Lift + 2f * SightPins.Bob;
+        /// <summary>HUD の基準の大きさ。Dot</summary>
+        static readonly Vector2 Dots = new Vector2(1280f, 720f);
 
         static Texture2D shape;
         readonly List<RawImage> pins = new List<RawImage>();
@@ -71,15 +73,35 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// ピンの所 at（真ん中が 0、端が ±1）に立てたピンの絵が、板の四角 board（画面の割合）に重なるか。
-        /// 板の字の上にピンが載ると、板の一部に見える。ピンの絵は先の指す所から上へ伸びるので、板のすぐ下に立つピンも重なる
+        /// ピンの所 at（真ん中が 0、端が ±1）に、先を tip へ向けて立てたピンの絵が、板の四角 board（画面の割合）に重なるか。
+        /// 板の字の上にピンが載ると、板の一部に見える。ピンの絵は先の指す所から tip の逆へ伸びる。
+        /// 画面の内のピンは上へ伸びるので、板のすぐ下に立つピンも重なる。端のピンは画面の内へ伸びる
         /// </summary>
-        public static bool Covered(Vector2 at, Rect board)
+        public static bool Covered(Vector2 at, Vector2 tip, Rect board)
         {
             if (board.width <= 0f || board.height <= 0f) return false;
-            var x = at.x * 0.5f + 0.5f;
-            var y = at.y * 0.5f + 0.5f;
-            return x >= board.xMin - Body.x && x <= board.xMax + Body.x && y >= board.yMin - Body.y && y <= board.yMax;
+            var foot = at * 0.5f + new Vector2(0.5f, 0.5f);
+            var head = foot - new Vector2(tip.x * Tall / Dots.x, tip.y * Tall / Dots.y);
+            var half = SightPins.Size.x * 0.5f;
+            var pad = new Vector2(Mathf.Abs(tip.y) * half / Dots.x, Mathf.Abs(tip.x) * half / Dots.y);
+            var min = Vector2.Min(foot, head) - pad;
+            var max = Vector2.Max(foot, head) + pad;
+            return Rect.MinMaxRect(min.x, min.y, max.x, max.y).Overlaps(board);
+        }
+
+        /// <summary>
+        /// 目から見た向き local にあるピンを出すなら、画面の上の所 at と先の向き tip を返す。
+        /// 出さないのは、画面の外にあって端に出さないピン（rims が false）と、出ている板に重なるピン（<see cref="Covered"/>）
+        /// </summary>
+        static bool Where(Camera lens, Vector3 local, bool rims, Rect keepOff, Rect board, out Vector2 at, out Vector2 tip)
+        {
+            at = Vector2.zero;
+            tip = Vector2.down;
+            var within = SightPins.Within(local, lens.fieldOfView, lens.aspect);
+            if (!within && !rims) return false;
+            at = SightPins.Place(local, lens.fieldOfView, lens.aspect, out tip);
+            if (!within) at = Lower(at, keepOff);
+            return !Covered(at, tip, board);
         }
 
         /// <summary>
@@ -102,20 +124,12 @@ namespace HalfAware
             }
             for (var i = 0; i < pins.Count; i++)
             {
-                var spot = i < spots.Count ? spots[i] : new Spot();
-                var local = turn * (spot.at - eye);
-                var within = i < spots.Count && SightPins.Within(local, lens.fieldOfView, lens.aspect);
-                var on = i < spots.Count && (within || Rims(spot.lead, anyLead, anyWithin));
-                var tip = Vector2.down;
                 var at = Vector2.zero;
-                if (on)
-                {
-                    at = SightPins.Place(local, lens.fieldOfView, lens.aspect, out tip);
-                    if (!within) at = Lower(at, keepOff);
-                    on = !Covered(at, board);
-                }
+                var tip = Vector2.down;
+                var on = i < spots.Count && Where(lens, turn * (spots[i].at - eye), Rims(spots[i].lead, anyLead, anyWithin), keepOff, board, out at, out tip);
                 pins[i].enabled = on;
                 if (!on) continue;
+                var spot = spots[i];
                 var bob = spot.lead && !spot.faint ? SightPins.Bob * (1f + Mathf.Sin(Time.time * SightPins.BobSpeed)) : 0f;
                 var rect = pins[i].rectTransform;
                 rect.sizeDelta = SightPins.Size * (spot.lead ? 1f : Small);
