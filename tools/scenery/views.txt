@@ -94,3 +94,17 @@ Village v_window -32.6 1.6 0.4 5 0
 Village v_car -57.2 1.6 -0.6 68 6
 Village v_car_n -46.0 1.6 -0.9 300 6
 Village v_drivecar -81.5 1.6 0.4 72 6
+Alley alley_in_w1 0.6 1.6 4 285 0
+Alley alley_in_w2 0.8 1.6 12 262 2
+Alley alley_in_e1 -0.6 1.6 8 75 0
+Alley alley_in_e2 -0.8 1.6 20 98 2
+Alley alley_in_e3 -1.2 1.6 27 90 2
+Alley alley_in_bistro -27.6 1.65 32.6 275 2
+Alley alley_in_inn -21.5 1.65 39.6 5 2
+Alley alley_in_tavern -24.4 1.65 29.6 185 2
+Drive d_in_l 0.4 1.35 20 292 0
+Drive d_in_r 0.4 1.35 60 62 0
+Drive d_in_f 0.4 1.35 100 12 -2
+Prologue p_in_l 0 1.55 6 290 0
+Prologue p_in_r 0 1.55 26 65 0
+Prologue p_street 0 1.55 2 8 -2

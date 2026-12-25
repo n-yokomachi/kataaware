@@ -56,6 +56,48 @@ namespace HalfAware.EditorTools
         public int Count { get { return tris.Count / 3; } }
 
         /// <summary>
+        /// 頂点カラーを持たせる。立てているあいだ、溜める頂点に <see cref="Paint"/>（リニア）を付ける。店の中（<see cref="ShopInside"/>）だけが使う。
+        /// 明るさは <see cref="Bake"/> で焼き込む。書き出しは 2 で割った値の平方根なので、シェーダーが二乗して戻す
+        /// </summary>
+        public bool Painted;
+        public Color Paint = Color.white;
+        readonly List<Color> paints = new List<Color>();
+
+        /// <summary>今までに溜めた頂点の数。<see cref="Bake"/> の始まりを覚えるのに使う</summary>
+        public int Mark { get { return verts.Count; } }
+
+        /// <summary>from 番目から後の頂点の色を、場所と面の向きから決め直す。頂点を共有する面（人の形）は向きをならす</summary>
+        public void Bake(int from, System.Func<Vector3, Vector3, Color, Color> shade)
+        {
+            var facing = new Vector3[verts.Count - from];
+            for (var i = tris.Count - 3; i >= 0 && tris[i] >= from; i -= 3)
+            {
+                var n = Vector3.Cross(verts[tris[i + 1]] - verts[tris[i]], verts[tris[i + 2]] - verts[tris[i]]);
+                for (var k = 0; k < 3; k++) facing[tris[i + k] - from] += n;
+            }
+            for (var i = 0; i < facing.Length; i++) paints[from + i] = shade(verts[from + i], facing[i].normalized, paints[from + i]);
+        }
+
+        /// <summary>出来ている形を写す。頂点は共有したまま。colour は頂点の場所（写した後）から色を返す</summary>
+        public void Shape(Vector3[] v, Vector2[] uv, int[] t, System.Func<Vector3, Vector3> place, System.Func<Vector3, Color> colour)
+        {
+            var from = verts.Count;
+            for (var i = 0; i < v.Length; i++)
+            {
+                Paint = colour(v[i]);
+                verts.Add(place(v[i]));
+                uvs.Add(uv[i]);
+                Root(v[i]);
+            }
+            foreach (var i in t) tris.Add(from + i);
+        }
+
+        static Color32 Packed(Color c)
+        {
+            return new Color(Mathf.Sqrt(Mathf.Clamp01(c.r * 0.5f)), Mathf.Sqrt(Mathf.Clamp01(c.g * 0.5f)), Mathf.Sqrt(Mathf.Clamp01(c.b * 0.5f)), c.a);
+        }
+
+        /// <summary>
         /// ほかの入れ物の面をすべて写す。uv は一点に揃える。
         /// 一色の升を引くマテリアル一つに、素材ごとに分けて作った形をまとめる時に使う
         /// </summary>
@@ -236,6 +278,7 @@ namespace HalfAware.EditorTools
 
         void Root(Vector3 v)
         {
+            if (Painted) paints.Add(Paint);
             if (!Rooted) return;
             if (RootFixed.HasValue)
             {
@@ -486,6 +529,7 @@ namespace HalfAware.EditorTools
             mesh.SetVertices(verts);
             mesh.SetUVs(0, uvs);
             if (roots.Count == verts.Count) mesh.SetUVs(1, roots);
+            if (Painted && paints.Count == verts.Count) mesh.SetColors(paints.ConvertAll(Packed));
             mesh.SetTriangles(tris, 0);
             // 札は面の向きどおりの法線では平らに沈むので、置く側が法線を決めている。
             // 札を 1 枚でも混ぜたら数が合わなくなるので、全部が札のときだけ使う
