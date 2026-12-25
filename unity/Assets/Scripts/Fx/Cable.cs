@@ -47,16 +47,45 @@ namespace HalfAware
         [Tooltip("押し出すときに皮膚から取るゆとり（m）。ケーブルの太さに加える")]
         [SerializeField] float clearance = 0.004f;
 
+        /// <summary>垂らしている間の点の数。目の近くを通るので、角が見えない数にする</summary>
+        const int HungPoints = 24;
+
         Vector3[] path;
         Mesh mesh;
         Vector3[] verts;
         Vector3[] normals;
         int[] tris;
+        /// <summary>垂らしていない時の道筋。垂らしている間、ここから混ぜる</summary>
+        Vector3[] flat, hung;
+
+        /// <summary>
+        /// 終わりの端を口元まで上げた時に、その端から腕の横を通して垂らす割合。0 なら両端を結ぶいつもの道筋。
+        /// 上げている間だけ <see cref="SmokeArm"/> が入れる
+        /// </summary>
+        public float Hang { get; set; }
+
+        /// <summary>終わりの端が limb に付いているか</summary>
+        public bool EndsOn(Transform limb) { return to != null && to.IsChildOf(limb); }
+
+        /// <summary>今のこまに張ってある道筋の点。from の側から</summary>
+        public Vector3[] Path { get { return path; } }
 
         void Awake()
         {
             points = Mathf.Max(2, points);
             sides = Mathf.Max(3, sides);
+            flat = new Vector3[points];
+            Size(points);
+            mesh = new Mesh();
+            mesh.name = "Cable";
+            mesh.MarkDynamic();
+            GetComponent<MeshFilter>().sharedMesh = mesh;
+        }
+
+        /// <summary>点の数に合わせて、道筋と筒の入れ物を作り直す</summary>
+        void Size(int points)
+        {
+            if (path != null && path.Length == points) return;
             path = new Vector3[points];
             verts = new Vector3[points * sides];
             normals = new Vector3[verts.Length];
@@ -73,43 +102,61 @@ namespace HalfAware
                     tris[k++] = a + s; tris[k++] = b + s1; tris[k++] = a + s1;
                 }
             }
-            mesh = new Mesh();
-            mesh.name = "Cable";
-            mesh.MarkDynamic();
-            GetComponent<MeshFilter>().sharedMesh = mesh;
         }
 
         void LateUpdate()
         {
             if (from == null || to == null) return;
+            Size(Hang > 0f ? HungPoints : points);
+            var plain = Hang > 0f ? flat : path;
+            Lay(plain);
+            Guard(plain);
+            if (Hang > 0f) Droop();
+            Build();
+        }
+
+        /// <summary>両端を結ぶいつもの道筋を into へ刻む</summary>
+        void Lay(Vector3[] into)
+        {
             if (reel)
                 CablePath.Reel(from.position, from.TransformDirection(fromAxis), to.position, to.TransformDirection(toAxis),
-                    reelSlack, stiffness, path);
+                    reelSlack, stiffness, into);
             else
                 CablePath.Curve(from.position, from.TransformDirection(fromAxis), to.position, to.TransformDirection(toAxis),
-                    length, stiffness, path);
-            Guard();
-            Build();
+                    length, stiffness, into);
+        }
+
+        /// <summary>
+        /// いつもの道筋から、終わりの端から垂らした道筋へ <see cref="Hang"/> だけ寄せる。
+        /// 垂らした道筋は腕の横を通してあるので、体から押し出さない。押し出すと、腕のまわりで折れる
+        /// </summary>
+        void Droop()
+        {
+            if (hung == null) hung = new Vector3[HungPoints];
+            CablePath.Resample(flat, path);
+            CablePath.Hang(from.position, from.TransformDirection(fromAxis), to.position, to.TransformDirection(toAxis), from.forward, hung);
+            var k = Mathf.Clamp01(Hang);
+            for (var i = 0; i < path.Length; i++) path[i] = Vector3.Lerp(path[i], hung[i], k);
         }
 
         /// <summary>
         /// 体の中に入った道筋の点を外へ押し出す。押しては隣の点と均すのを繰り返し、最後に押し出しだけをもう一度掛ける
         /// （均した後に中へ戻った点を残さない）。両端は動かさない
         /// </summary>
-        void Guard()
+        void Guard(Vector3[] path)
         {
             if (avoid == null || avoid.Length == 0) return;
             for (var pass = 0; pass < 4; pass++)
             {
-                Push();
+                Push(path);
                 for (var i = 1; i < path.Length - 1; i++)
                     path[i] = Vector3.Lerp(path[i], (path[i - 1] + path[i + 1]) * 0.5f, 0.35f);
             }
-            Push();
-            Push();
+            Push(path);
+            Push(path);
         }
 
-        void Push()
+        void Push(Vector3[] path)
         {
             for (var i = 1; i < path.Length - 1; i++)
             {
@@ -141,9 +188,9 @@ namespace HalfAware
         /// <summary>刻んだ点に沿って筒を張る。節ごとに前後の向きから断面を立てる</summary>
         void Build()
         {
-            for (var i = 0; i < points; i++)
+            for (var i = 0; i < path.Length; i++)
             {
-                var ahead = path[Mathf.Min(i + 1, points - 1)];
+                var ahead = path[Mathf.Min(i + 1, path.Length - 1)];
                 var behind = path[Mathf.Max(i - 1, 0)];
                 var dir = ahead - behind;
                 if (dir.sqrMagnitude < 1e-10f) dir = Vector3.up;
