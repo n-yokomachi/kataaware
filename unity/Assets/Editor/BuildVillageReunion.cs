@@ -356,7 +356,7 @@ namespace HalfAware.EditorTools
         /// <summary>
         /// 主人公と片割れの顔（同じ作り）の表情のボーンを人の動きに繋ぐ（<see cref="PersonMotion.Mood"/>）。表情の並びは <see cref="ReunionDirector.NoticeMood"/> から
         /// <see cref="ReunionDirector.NameMood"/> までの四つと、口を開ける間の <see cref="ReunionDirector.SpeakMood"/>、
-        /// 片割れがほほえむ <see cref="SmileMood"/>、片割れと庭の女性の満面の笑み <see cref="FamilyDirector.JoyMood"/>（<see cref="Faces"/>）。
+        /// 片割れと庭の女性がほほえむ <see cref="SmileMood"/>、片割れの満面の笑み <see cref="FamilyDirector.JoyMood"/>（<see cref="Faces"/>）。
         /// ずらしは立った形の体の向き（上・外）で決め、ボーンの親から見た向きに直して持たせる。顎は Bip01 MJaw、目の玉は Bip01 LEye・REye
         /// </summary>
         internal static void FaceRig(PersonMotion motion, Animator an, StringBuilder note)
@@ -417,7 +417,7 @@ namespace HalfAware.EditorTools
         static readonly string[] FaceParts = { "EyeBlinkTop", "EyeBlinkBottom", "InnerEyebrow", "MiddleEyebrow", "OuterEyebrow", "Cheek", "MouthCorner", "Upperlip", "MouthBottom", "UpperLip", "BottomLip" };
         static readonly bool[] FacePaired = { true, true, true, false, true, true, true, true, true, false, false };
 
-        /// <summary>片割れがほほえむ顔の番号。<see cref="Faces"/> の列</summary>
+        /// <summary>片割れと庭の女性がほほえむ顔の番号。<see cref="Faces"/> の列</summary>
         internal const int SmileMood = GardenMemoryDirector.SmileMood;
 
         /// <summary>

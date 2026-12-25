@@ -819,7 +819,7 @@ namespace HalfAware
             var pocket = new Vector3(-0.02f, 1.0f, 0.16f);
             var hand = new Vector3(-0.19f, 0.98f, 0.52f);
             Reach(heroineLeft, Grip(Chair, pocket, new Vector3(0.8f, 0.1f, -0.2f), new Vector3(0f, 0.1f, 1f), new Vector3(-0.4f, -0.35f, 0f), 0.6f, 0.4f), 0.7f);
-            Look(() => Vector3.Lerp(ChairFrame(new Vector3(-0.2f, 0.98f, 0.6f)), stage.Face(), 0.3f), 0.9f);
+            Look(() => Vector3.Lerp(ChairFrame(new Vector3(-0.2f, 0.98f, 0.6f)), stage.Face(), 0.4f), 0.9f);
             yield return Wait(0.95f);
             coil.gameObject.SetActive(true);
             Carry(coil, Chair, pocket, Quaternion.Euler(70f, 0f, 0f), 0f);
@@ -835,7 +835,7 @@ namespace HalfAware
             var wrist = Grip(Twin, new Vector3(-0.10f, 1.06f, 0.33f), new Vector3(0.45f, 0.12f, 0.8f), new Vector3(0f, -1f, 0.1f), new Vector3(-0.4f, -0.35f, -0.05f), 0.25f, 0.15f);
             Reach(twinLeft, wrist, 0.8f);
             Carry(coil, Twin, new Vector3(0.09f, 1.12f, 0.27f), Quaternion.Euler(10f, 0f, 0f), 0.8f, 0.03f);
-            Look(() => Vector3.Lerp(twinLeft.guide.Hand.position, stage.Face(), 0.3f), 0.9f);
+            Look(() => Vector3.Lerp(twinLeft.guide.Hand.position, stage.Face(), 0.42f), 0.9f);
             yield return Wait(0.95f);
             Carry(coil, TwinWrist, Vector3.zero, Quaternion.identity, 0.35f);
             yield return Wait(0.4f);
@@ -853,7 +853,7 @@ namespace HalfAware
             Reach(twinRight, OfferGrip(), 0.9f);
             // 差し出す手と顔が同じ画に入るように、身を屈めて顔を下げる
             Run(Bow(16f, 0.9f));
-            Look(() => Vector3.Lerp(offer.position, stage.Face(), 0.46f), 1.0f);
+            Look(() => Vector3.Lerp(offer.position, stage.Face(), 0.5f), 1.0f);
             Watch(null);
             yield return Wait(0.95f);
             yield return Asked(Reunion.PlugLabel);
@@ -953,7 +953,7 @@ namespace HalfAware
             yield return Wait(0.9f);
             MusicBed.CrossFade(MusicCue.Reunion, 3f);
             Run(Over(unveilSeconds, k => garden.Lit = k));
-            // 広い画角のままだと、笑った口も口元のほくろも粗い画に残らない
+            // 広い画角のままだと、ほほえみも口元のほくろも粗い画に残らない
             Run(Zoom(truthView, truthSeconds));
             yield return Wait(unveilSeconds * 0.6f);
             var name = Reunion.HeroineName;
@@ -1603,7 +1603,7 @@ namespace HalfAware
 
         // ---- 口と表情 ---------------------------------------------------------------
 
-        /// <summary>満面の笑み。目を細めて口角を大きく上げ、上の歯を見せる。片割れは行きたいと聞いた所と手を取る所で、二度目の記憶の女性は影の外れた所で使う</summary>
+        /// <summary>満面の笑み。目を細めて口角を大きく上げ、上の歯を見せる。片割れが行きたいと聞いた所と、手を取る所で使う</summary>
         public const int JoyMood = GardenMemoryDirector.SmileMood + 1;
 
         const int Moods = JoyMood + 1;
