@@ -43,6 +43,9 @@ namespace HalfAware
         /// <summary>行を縦に並べた問いか。左右の代わりに上下で選ぶ</summary>
         public bool Stacked { get; private set; }
 
+        /// <summary>問いと行のあいだに出す1行。無ければ空。行を縦に並べた問いだけが持つ。場面 3 のリストの「利用者　『　　』　照合　0/9人」</summary>
+        public string Heading { get; private set; } = "";
+
         /// <summary>先へ進める物を選んでいるか。横に並べた問いでは左端（既定の二択では「はい」）だけ。縦に並べた問いではどの行でも進める</summary>
         public bool Accepted { get { return Stacked || Index == 0; } }
 
@@ -63,13 +66,16 @@ namespace HalfAware
 
         /// <summary>
         /// 行を縦に並べた問い。一番上を選んだ状態で始まる。どの行を選んでも先へ進める。行が無ければ はい / いいえ の二択になる。
-        /// notes は行ごとの後ろに小さく出す字（<see cref="Note"/>）。行の文には入らないので、選んだ行をログへ残す時は付かない
+        /// notes は行ごとの後ろに小さく出す字（<see cref="Note"/>）。行の文には入らないので、選んだ行をログへ残す時は付かない。
+        /// heading は問いと行のあいだに出す1行（<see cref="Heading"/>）
         /// </summary>
-        public static Choice Rows(string question, IReadOnlyList<string> rows, IReadOnlyList<string> notes = null)
+        public static Choice Rows(string question, IReadOnlyList<string> rows, IReadOnlyList<string> notes = null, string heading = null)
         {
             var c = new Choice(question, rows);
             c.Stacked = rows != null && rows.Count > 0;
-            if (c.Stacked) c.notes = notes;
+            if (!c.Stacked) return c;
+            c.notes = notes;
+            c.Heading = heading ?? "";
             return c;
         }
 

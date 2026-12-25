@@ -312,6 +312,15 @@ namespace HalfAware.Tests
             }
         }
 
+        // 場面 3 のリストの見出しは、場面 4 の最初の記憶に入った時の右上の利用者の行と同じ字。選んだ直後に同じ行がもう一度出る
+        [Test]
+        public void TheSceneThreeHeadingIsTheUserRowOfTheFirstMemory()
+        {
+            var chain = new DiveChain(Load().Count, DiveIds.Listed, Span, new System.Random(1), DiveIds.Listed[0]);
+            Assert.AreEqual(DivePeople.UserLine(false, null, DivePeople.Tally(chain.People, chain.Target, chain.CanCut)), ConnectDirector.TargetHeading());
+            Assert.AreEqual("利用者　『　　』　照合　0/9人", ConnectDirector.TargetHeading());
+        }
+
         // 行き止まりのリストは、照合していない人の居る記憶へいちばん近い行を選んだ形で開く。E を続けて押しても、照合の増えない記憶へ戻らない
         [Test]
         public void TheListOpensOnTheRowNearestToSomeoneUnmatched()
