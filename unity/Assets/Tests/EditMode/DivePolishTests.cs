@@ -291,5 +291,45 @@ namespace HalfAware.Tests
             Assert.That(DiveDirector.RingLevel(true, 9, 9, 0.02f, 0.05f), Is.EqualTo(0.05f));
             Assert.That(DiveDirector.RingLevel(true, 8, 9, 0.02f, 0.05f), Is.EqualTo(0.05f), "9人に届く前に押せるようになった時も一段上げる");
         }
+
+        // 切断が押せるようになった所の点滅は、点いた所から始まって3回点き、消えた所で終わる
+        [Test]
+        public void TheOpenedCutBlinksThreeTimesAndEndsUnlit()
+        {
+            Assert.IsTrue(DiveDirector.Flaring(DiveDirector.FlareSeconds));
+            Assert.IsFalse(DiveDirector.Flaring(0f));
+            Assert.IsFalse(DiveDirector.Flaring(-1f));
+            var turns = 0;
+            var lit = false;
+            for (var left = DiveDirector.FlareSeconds; left > 0f; left -= 0.01f)
+            {
+                var now = DiveDirector.Flaring(left);
+                if (now && !lit) turns++;
+                lit = now;
+            }
+            Assert.AreEqual(3, turns);
+            Assert.IsFalse(lit);
+        }
+
+        // 板の「切断」は、押せる間だけ白くできる
+        [Test]
+        public void TheCutOnTheBoardTurnsWhiteOnlyWhileItCanBePressed()
+        {
+            var go = new GameObject("HoloPanel");
+            try
+            {
+                var panel = go.AddComponent<HoloPanel>();
+                panel.Flash(true);
+                StringAssert.DoesNotContain("#FFFFFF", panel.Action);
+                panel.Grow(1f);
+                StringAssert.Contains("<color=#FFFFFF>", panel.Action);
+                panel.Flash(false);
+                StringAssert.DoesNotContain("#FFFFFF", panel.Action);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
     }
 }

@@ -111,6 +111,7 @@ namespace HalfAware
         string line = "";
         float size = DiveChain.CutStart;
         int index;
+        bool flashed;
 
         /// <summary>いま出ているか</summary>
         public bool Showing { get { return host != null; } }
@@ -239,6 +240,17 @@ namespace HalfAware
         {
             this.size = Mathf.Clamp(size, DiveChain.CutStart, 1f);
             if (!Ready) index = 0;
+            Paint();
+        }
+
+        /// <summary>
+        /// 二行目の `切断` を白くする。false で元の色へ戻す。`切断` が押せるようになった所の点滅に使う（DiveDirector）。
+        /// 押せない間（<see cref="Ready"/> でない間）は白くならない
+        /// </summary>
+        public void Flash(bool on)
+        {
+            if (flashed == on) return;
+            flashed = on;
             Paint();
         }
 
@@ -1090,6 +1102,7 @@ namespace HalfAware
             var cut = "<size=" + Mathf.RoundToInt(Mathf.Clamp01(size) * 100f) + "%>"
                 + (index == 1 ? Choice.Cursor : "") + Cut + "</size>";
             if (!Ready) cut = "<color=#" + ColorUtility.ToHtmlStringRGB(Dead) + ">" + cut + "</color>";
+            else if (flashed) cut = "<color=#FFFFFF>" + cut + "</color>";
             return (index == 0 ? Choice.Cursor : "") + act + "　　　" + cut;
         }
     }
