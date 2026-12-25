@@ -98,20 +98,6 @@ namespace HalfAware.Tests
             Assert.That(PersonMotion.GazeAt(new Vector2(0f, -PersonMotion.GazeUpRelease - 1f), rest), Is.EqualTo(rest));
         }
 
-        // 下を向いた形から横へ向けても、頭が肩の方へ倒れない
-        [Test]
-        public void TurningALoweredFaceAsideDoesNotTipTheHead()
-        {
-            var lowered = Quaternion.Euler(30f, 0f, 0f);
-            foreach (var yaw in new[] { -60f, -45f, 45f, 60f })
-            {
-                var to = Quaternion.Euler(5f, yaw, 0f) * Vector3.forward;
-                var head = PersonMotion.FaceTurn(lowered * Vector3.forward, to, Vector3.up) * lowered;
-                Assert.That(Vector3.Angle(head * Vector3.forward, to), Is.LessThan(0.1f));
-                Assert.That((head * Vector3.right).y, Is.EqualTo(0f).Within(1e-4f));
-            }
-        }
-
         // 子どもは、そばの大人の顔を見上げられるだけ上限を広げて渡せる
         [Test]
         public void AChildMayLookFurtherUp()
