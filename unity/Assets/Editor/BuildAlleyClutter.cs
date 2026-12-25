@@ -20,6 +20,8 @@ namespace HalfAware.EditorTools
 
         static Bank junk = new Bank();
         static Bank shops = new Bank();
+        /// <summary>店の中の部屋（<see cref="ShopInside"/>）。壁を組む間に溜める</summary>
+        static Bank insides = ShopInside.Fresh();
         /// <summary>捨てる面の溜め先。乱数の進みを変えずに、前の作りの形だけを出さないために使う</summary>
         static Bank spare = new Bank();
         /// <summary>壁際に置いた大きな物。x・z・半径。ごみはここを避ける</summary>
@@ -35,6 +37,7 @@ namespace HalfAware.EditorTools
         {
             junk = new Bank();
             shops = new Bank();
+            insides = ShopInside.Fresh();
             spare = new Bank();
             Claims.Clear();
             leaks = new List<Leak>();
@@ -55,6 +58,7 @@ namespace HalfAware.EditorTools
             foreach (var c in Claims) Occupy(c.x, c.y, c.z * 0.5f);
             junk.Emit(parent, "Junk", JunkMat(), false, Generated);
             shops.Emit(parent, "Shops", ShopMat(), false, Generated);
+            insides.Emit(parent, "ShopInside", ShopInside.Mat(Materials + "ShopInside.mat", new Color(0.95f, 0.95f, 0.95f)), false, Generated);
             for (var i = 0; i < leaks.Count; i++) Shine(parent, LeakName + i, leaks[i], leaks[i].tall ? 5f : 50f);
         }
 
@@ -303,75 +307,35 @@ namespace HalfAware.EditorTools
 
         // ---- 店の中 ----------------------------------------------------------------------
 
+        /// <summary>店の床と天井（通り）。硝子の下の端より床が低く、上の端より天井が高いので、覗き込むと部屋が続いて見える</summary>
+        const float RoomFloor = 0.12f;
+        const float RoomOver = 0.30f;
+        /// <summary>店の奥行き。通りの店と、ヤードの三軒</summary>
+        const float StreetDeep = 2.6f;
+        const float YardDeep = 2.3f;
+
         /// <summary>
-        /// 硝子の内側に部屋を作る。奥の壁に店の絵を立て、横と床と天井を張り、窓辺に品を並べる。
-        /// axis は 0 なら面が x 一定、2 なら z 一定。towards は見る人の居る側。
-        /// deep が 0 なら奥行きを作らず、面のすぐ手前に絵だけを立てて桟を渡す（ヤードの三軒）
+        /// 硝子の内側に、棚と台と人のある部屋を作る（<see cref="ShopInside"/>）。
+        /// axis は 0 なら面が x 一定、2 なら z 一定。towards は見る人の居る側
         /// </summary>
         static void ShopRoom(int axis, float plane, int towards, float a0, float a1, float y0, float y1, float deep, int kind)
         {
             var n = axis == 0 ? new Vector3(towards, 0f, 0f) : new Vector3(0f, 0f, towards);
             var right = Vector3.Cross(n, Vector3.up);
-            var along = axis == 0 ? right.z : right.x;
             // 見る人の左の端から右へ測る
-            var left = along > 0f ? a0 : a1;
-            var span = a1 - a0;
-            System.Func<float, float, float, Vector3> p = (a, y, d) =>
-            {
-                var s = left + along * a;
-                var q = plane - towards * d;
-                return axis == 0 ? new Vector3(q, y, s) : new Vector3(s, y, q);
-            };
-            var wall = deep > 0f ? deep - 0.03f : -0.03f;
-            var count = Mathf.Max(1, Mathf.RoundToInt(span / 2.5f));
-            for (var i = 0; i < count; i++)
-            {
-                var x0 = span * i / count;
-                var x1 = span * (i + 1) / count;
-                var uv = ShopWall(kind);
-                // 細い窓は絵の真ん中だけを見せる。押し縮めると人が細る
-                var want = Mathf.Clamp01((x1 - x0) / (y1 - y0));
-                var cut = uv.width * (1f - want) * 0.5f;
-                uv = Rect.MinMaxRect(uv.xMin + cut, uv.yMin, uv.xMax - cut, uv.yMax);
-                Pane(shops, p(x0, y0, wall), p(x1, y0, wall), p(x1, y1, wall), p(x0, y1, wall), i % 2 == 0 ? uv : Flip(uv));
-            }
-            if (deep <= 0f)
-            {
-                var rail = Uv(Junk.Rubber);
-                var turn = Quaternion.LookRotation(-n, Vector3.up);
-                for (var a = 1.1f; a < span - 0.3f; a += 1.1f)
-                    Case(junk, p(a, (y0 + y1) * 0.5f, -0.05f), new Vector3(0.07f, y1 - y0, 0.06f), turn, rail, rail, rail);
-                Case(junk, p(span * 0.5f, y0 + (y1 - y0) * 0.72f, -0.05f), new Vector3(span, 0.06f, 0.06f), turn, rail, rail, rail);
-                return;
-            }
-            var warm = kind == 0 || kind == 3 || kind == 4 || kind == 7;
-            var side = ShopTall(warm ? 4 : 5);
-            Pane(shops, p(0.005f, y0, 0.13f), p(0.005f, y0, wall), p(0.005f, y1, wall), p(0.005f, y1, 0.13f), Flip(side));
-            Pane(shops, p(span - 0.005f, y0, wall), p(span - 0.005f, y0, 0.13f), p(span - 0.005f, y1, 0.13f), p(span - 0.005f, y1, wall), side);
-            var floor = Rect.MinMaxRect(side.xMin, side.yMin, side.xMin + side.width * 0.6f, side.yMin + side.height * 0.10f);
-            var ceiling = Rect.MinMaxRect(side.xMin, side.yMax - side.height * 0.10f, side.xMin + side.width * 0.6f, side.yMax);
-            Pane(shops, p(0f, y0 + 0.004f, 0.13f), p(span, y0 + 0.004f, 0.13f), p(span, y0 + 0.004f, wall), p(0f, y0 + 0.004f, wall), floor);
-            Pane(shops, p(0f, y1 - 0.004f, wall), p(span, y1 - 0.004f, wall), p(span, y1 - 0.004f, 0.13f), p(0f, y1 - 0.004f, 0.13f), ceiling);
+            var left = (axis == 0 ? right.z : right.x) > 0f ? a0 : a1;
+            var at = axis == 0 ? new Vector3(plane, 0f, left) : new Vector3(left, 0f, plane);
+            ShopInside.Draw(insides, at, -n, a1 - a0, y0, RoomFloor, y1 + RoomOver, deep, kind, 0, kind * 97 + (int)(a0 * 13f));
+        }
 
-            // 窓辺の品。段を付けて並べ、所どころ空ける
-            var rng = new System.Random(kind * 97 + (int)(a0 * 13f));
-            var spin = Quaternion.LookRotation(-n, Vector3.up);
-            var goods = new[] { new[] { 2, 6 }, new[] { 1, 5 }, new[] { 6, 0 }, new[] { 3, 4 }, new[] { 6, 2 }, new[] { 7, 0 }, new[] { 0, 1 }, new[] { 4, 4 } }[kind];
-            for (var a = 0.25f; a < span - 0.2f;)
-            {
-                var w = F(rng, 0.24f, 0.46f);
-                var h = F(rng, 0.16f, 0.42f);
-                if (rng.NextDouble() < 0.82)
-                {
-                    var uv = ShopGoods(goods[rng.Next(2)]);
-                    // 絵の一部だけを切って貼る。升のまま貼ると品が細かすぎて砂になる
-                    var cw = uv.width * 0.5f;
-                    var ch = uv.height * 0.5f;
-                    uv = new Rect(uv.x + (rng.Next(2) == 0 ? 0f : cw), uv.y + (rng.Next(2) == 0 ? 0f : ch), cw, ch);
-                    Case(shops, p(a + w * 0.5f, y0 + h * 0.5f, F(rng, 0.26f, 0.42f)), new Vector3(w, h, 0.18f), spin * Quaternion.Euler(0f, F(rng, -14f, 14f), 0f), uv, uv, uv);
-                }
-                a += w + F(rng, 0.03f, 0.22f);
-            }
+        /// <summary>
+        /// 店の明かりの板。部屋の奥を向けて張るので通りからは見えない。
+        /// 路面の映り込み（<see cref="BuildAlleyWet"/>）がこの板を拾って、濡れた路面へ店の光を落とす
+        /// </summary>
+        static void Backlight(Bank lit, int axis, float plane, int towards, float a0, float a1, float y0, float y1)
+        {
+            if (axis == 0) lit.FaceX(plane, a0, a1, y0, y1, -towards);
+            else lit.FaceZ(plane, a0, a1, y0, y1, -towards);
         }
 
         /// <summary>上の階の点いた窓。灯りの面は映り込みが拾うので残し、すぐ手前に中の見える絵を重ねる</summary>

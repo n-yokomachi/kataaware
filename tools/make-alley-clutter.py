@@ -3,7 +3,7 @@
 
 AlleyClutter は灯りを受ける物の絵で、128 画素の升を 8×8 に並べる。荷の箱、ごみ箱、露店の品、
 前垂れの布、棚、貼り紙、吊るした束を入れる。
-AlleyShops は自分で光る面の絵で、上の 2 段が店の奥の壁（256 画素の升を 4×2）、
+AlleyShops は自分で光る面の絵で、上の 2 段が店の奥の壁（256 画素の升を 4×2。こぼれる光の色と、水たまりの映り込みに使う）、
 3 段目が自動販売機と冷蔵の棚と横の壁（128×256）、その下が窓辺に飾る品、いちばん下が
 場面 8 の市街の上の階の窓（どちらも 128 画素の升）。
 文字は読ませない。線の並びで文字らしく見せる。
@@ -638,18 +638,6 @@ def glowmap(im, lamps, ambient):
     return im
 
 
-def person(k, x, foot, high, c, facing=1):
-    """店の人と客。肩から下は台に隠れることが多いので、頭と肩の形だけは丁寧に"""
-    s = high / 100.0
-    hair = k.rng.choice([(34, 26, 24), (70, 48, 34), (120, 116, 112), (24, 24, 30)])
-    skin = k.rng.choice([(168, 124, 98), (138, 98, 74), (100, 70, 54)])
-    k.d.rounded_rectangle([x - 17 * s, foot - 80 * s, x + 17 * s, foot], int(9 * s), fill=c)
-    k.d.rectangle([x + 5 * s, foot - 72 * s, x + 17 * s, foot], fill=dim(c, 0.65))
-    k.rect(int(x - 4 * s), int(foot - 88 * s), int(8 * s), int(10 * s), dim(skin, 0.7))
-    k.d.ellipse([x - 9 * s, foot - 106 * s, x + 9 * s, foot - 82 * s], fill=skin)
-    k.d.pieslice([x - 11 * s, foot - 109 * s, x + 10 * s, foot - 84 * s], 170 if facing > 0 else 190, 370 if facing > 0 else 350, fill=hair)
-
-
 WARM = (1.35, 1.0, 0.62)
 COOL = (0.85, 1.05, 1.15)
 
@@ -673,8 +661,6 @@ def shop(kind, seed):
             for i in range(11):
                 c = rng.choice([(176, 170, 156), (68, 96, 128), (146, 62, 46)])
                 k.d.pieslice([14 + i * 21, y - 18, 32 + i * 21, y + 14], 0, 180, fill=c)
-        person(k, 84, 222, 108, (196, 190, 178))
-        person(k, 190, 226, 92, (58, 70, 92), -1)
         k.block(0, 186, 256, 70, (110, 60, 36))
         k.block(0, 182, 256, 9, (168, 116, 70))
         for x in (32, 128, 224):
@@ -722,7 +708,6 @@ def shop(kind, seed):
             for x in range(10):
                 k.block(3 + x * 25, 136 + y * 18, 23, 16, (142, 112, 76))
                 k.rect(12 + x * 25, 143 + y * 18, 5, 3, (206, 180, 110))
-        person(k, 170, 240, 112, (206, 212, 208), -1)
         k.block(0, 196, 256, 60, (164, 174, 168))
         k.block(0, 190, 256, 9, (214, 222, 216))
         k.rect(20, 14, 34, 12, (70, 200, 120))
@@ -766,9 +751,6 @@ def shop(kind, seed):
                 k.rect(x + 1, y - h + 11, 2, h - 13, dim(c, 1.6))
                 x += w + 2
             k.block(10, y, 236, 5, (108, 66, 40))
-        person(k, 128, 236, 116, (44, 40, 46))
-        person(k, 38, 252, 104, (84, 60, 52), -1)
-        person(k, 214, 252, 100, (52, 62, 78))
         k.block(0, 204, 256, 52, (92, 50, 34))
         k.block(0, 198, 256, 9, (150, 92, 54))
         for x in (76, 88, 168):
@@ -818,7 +800,6 @@ def shop(kind, seed):
                 k.d.ellipse([x + 13, y + 23, x + 47, y + 57], fill=(36, 48, 60))
                 c = rng.choice([(150, 70, 60), (90, 120, 160), (190, 184, 166), (100, 134, 100)])
                 k.d.pieslice([x + 14, y + 24, x + 46, y + 56], 10 + rng.randint(0, 40), 190, fill=c)
-        person(k, 140, 250, 100, (92, 78, 104))
         k.block(0, 222, 256, 34, (110, 96, 78))
         lamps = [(128, 0, 280, (0.9, 1.1, 1.15), 1.0)]
         ambient = (0.40, 0.44, 0.48)
@@ -843,7 +824,6 @@ def shop(kind, seed):
         for i in range(9):
             y = 244 - i * 26
             k.d.line([(190 + i * 2.4, y), (219 + i * 1.4, y)], fill=(160, 122, 76), width=4)
-        person(k, 62, 248, 104, (96, 84, 66))
         k.block(0, 214, 170, 42, (92, 62, 40))
         for i in range(5):
             for j in range(rng.randint(2, 6)):
@@ -936,7 +916,7 @@ def lit_goods(seed, kind):
 
 
 def window(seed, kind):
-    """上の階の点いた窓。窓掛け・日除け・鉢・人影・画面の光・本棚"""
+    """上の階の点いた窓。窓掛け・日除け・長椅子・画面の光・鉢・本棚。人は描かない（平らな人の影は、通りの人と並ぶと張りぼてに見える）"""
     warm = kind % 4 != 3
     base = (226, 170, 100) if warm else (134, 170, 206)
     k = Cell(base=base, seed=seed)
@@ -950,13 +930,16 @@ def window(seed, kind):
         for y in range(0, 84, 9):
             k.rect(0, y, 128, 5, dim(base, 0.6))
     elif kind == 2:
-        k.d.ellipse([54, 40, 80, 70], fill=(48, 34, 30))
-        k.d.rounded_rectangle([42, 68, 92, 128], 12, fill=(48, 34, 30))
+        for x, y, w, h, c in ((66, 20, 26, 34, (120, 74, 52)), (98, 28, 18, 22, (86, 96, 84))):
+            k.block(x, y, w, h, c)
+            k.rect(x + 4, y + 4, w - 8, h - 8, (196, 160, 112))
+        k.block(34, 74, 74, 54, (104, 60, 44))
+        k.block(40, 66, 62, 22, (128, 76, 54))
         k.rect(0, 0, 24, 128, dim(base, 0.7))
     elif kind == 3:
         k.rect(0, 0, 128, 128, (38, 52, 78))
         k.block(30, 58, 60, 38, (150, 200, 236))
-        k.d.ellipse([4, 68, 30, 96], fill=(18, 22, 32))
+        k.block(24, 96, 74, 32, (28, 34, 48))
     elif kind == 4:
         for i in range(3):
             x = 14 + i * 38

@@ -40,6 +40,44 @@ namespace HalfAware.EditorTools
             CityPicture(c.Room, x, look, z0, z1, y0, y1, uv);
         }
 
+        /// <summary>この間口より狭い店は、中を作らず絵の板のままにする。m</summary>
+        const float ShopNarrow = 4.6f;
+        /// <summary>店の奥行き。m</summary>
+        const float ShopDeep = 1.9f;
+
+        /// <summary>
+        /// 一階に店の入る棟の壁。硝子の三枚の所だけを抜き、奥を <see cref="ShopInside"/> の部屋にする。
+        /// 硝子の割り付けは Raise の一階と同じ式
+        /// </summary>
+        static void HollowShell(CityBanks c, Bank wall, float side, float xIn, float xOut, float z0, float z1, float high, int kind)
+        {
+            const float top = 2.75f;
+            var y0 = WalkY + 0.35f;
+            var run = (z1 - z0 - 1.6f - 0.8f) / 3f;
+            var cz = (z0 + z1) * 0.5f;
+            // 店より上と、部屋の奥
+            wall.Box(new Vector3((xIn + xOut) * 0.5f, (high + top) * 0.5f, cz), new Vector3(Mathf.Abs(xOut - xIn), high - top, z1 - z0));
+            var xBack = xIn + side * ShopDeep;
+            wall.Box(new Vector3((xBack + xOut) * 0.5f, (top + CitySink) * 0.5f, cz), new Vector3(Mathf.Abs(xOut - xBack), top - CitySink, z1 - z0));
+            var mid = xIn + side * ShopDeep * 0.5f;
+            foreach (var z in new[] { z0 + 0.4f, z1 - 0.4f }) wall.Box(new Vector3(mid, (top + CitySink) * 0.5f, z), new Vector3(ShopDeep, top - CitySink, 0.8f));
+            wall.Box(new Vector3(xIn + side * 0.09f, (y0 + CitySink) * 0.5f, cz), new Vector3(0.18f, y0 - CitySink, z1 - z0));
+            for (var p = 1; p < 3; p++)
+                wall.Box(new Vector3(xIn + side * 0.09f, (y0 + top) * 0.5f, z0 + 0.8f + p * (run + 0.40f) - 0.20f), new Vector3(0.18f, top - y0, 0.40f));
+            // 見る人から左の端。右手の列（side 1）は手前が右に来る
+            var left = side > 0f ? z1 - 0.8f : z0 + 0.8f;
+            ShopInside.Draw(c.Inside, new Vector3(xIn + side * 0.02f, 0f, left), new Vector3(side, 0f, 0f), z1 - z0 - 1.6f, y0, WalkY, top + 0.02f, ShopDeep - 0.04f, kind, 1, (int)(z0 * 7f) + kind);
+        }
+
+        /// <summary>店の硝子の桟。抜けの上の縁と、真ん中に一本</summary>
+        static void Mullion(CityBanks c, float xIn, float side, float z0, float z1, float y0, float y1)
+        {
+            var x = xIn - side * 0.02f;
+            c.Dark.Box(new Vector3(x, y1 - 0.05f, (z0 + z1) * 0.5f), new Vector3(0.10f, 0.10f, z1 - z0));
+            c.Dark.Box(new Vector3(x, y0 + 0.04f, (z0 + z1) * 0.5f), new Vector3(0.14f, 0.08f, z1 - z0));
+            if (z1 - z0 > 1.2f) c.Dark.Box(new Vector3(x, (y0 + y1) * 0.5f, (z0 + z1) * 0.5f), new Vector3(0.08f, y1 - y0, 0.06f));
+        }
+
         /// <summary>3×5 の升の字。上の段から順に、左・中・右を 4・2・1 で持つ</summary>
         static readonly System.Collections.Generic.Dictionary<char, int[]> Letters = new System.Collections.Generic.Dictionary<char, int[]>
         {

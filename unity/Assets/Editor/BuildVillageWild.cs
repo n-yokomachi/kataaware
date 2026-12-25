@@ -484,6 +484,7 @@ namespace HalfAware.EditorTools
 
         /// <summary>
         /// 路地沿いの木。(x, z, 背, 樹冠の幅)。白いパラソルと似た日除けの見通し（<see cref="PeekGardens"/>）を塞がない所に立てる。
+        /// 庭の北西の樺は、場面 10 で向き直る片割れの頭の真上（目から見て z 24）を避けて z 31.5 に立てる。
         /// 東の二本は低い朝日の側なので影を落とさない（落とすと庭ぜんたいが陰に入る）
         /// </summary>
         static void LaneTrees(Banks b)
@@ -493,7 +494,7 @@ namespace HalfAware.EditorTools
             BroadTree(b, b.Canopy, new Vector3(-55.0f, 0f, 9.4f), 8.4f, 5.4f, Wild.BirchSpray, 921, 0.32f);
             BroadTree(b, b.Canopy, new Vector3(-22.0f, 0f, -11.8f), 8.6f, 7.4f, Wild.OakSpray, 931);
             BroadTree(b, b.Canopy, new Vector3(-33.0f, 0f, -17.2f), 8.0f, 6.6f, Wild.OakSpray, 941);
-            BroadTree(b, b.Canopy, new Vector3(-28.6f, 0f, 24.0f), 7.6f, 5.2f, Wild.BirchSpray, 951, 0.3f);
+            BroadTree(b, b.Canopy, new Vector3(-28.6f, 0f, 31.5f), 7.6f, 5.2f, Wild.BirchSpray, 951, 0.3f);
             BroadTree(b, b.Leaf, new Vector3(22.5f, 0f, -7.4f), 8.4f, 7.4f, Wild.OakSpray, 961);
             BroadTree(b, b.Leaf, new Vector3(16.8f, -0.9f, 19.5f), 7.4f, 5.6f, Wild.RowanSpray, 971, 0.2f);
             BroadTree(b, b.Leaf, new Vector3(1.0f, 0f, -14.5f), 8.2f, 7.0f, Wild.OakSpray, 981);

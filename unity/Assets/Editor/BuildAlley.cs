@@ -476,11 +476,9 @@ namespace HalfAware.EditorTools
             var gz0 = z0 + 0.35f;
             var gz1 = z1 - 1.55f;
             Reveal(stone, wx, back, new Vector4(gz0, gz1, y0, y1));
-            // 灯りの面は部屋の奥へ下げる。路面の映り込みがこの面を拾う
-            const float deep = 0.86f;
-            warm.FaceX(wx - inward * deep, gz0, gz1, y0, y1, inward);
+            Backlight(warm, 0, wx - inward * 0.86f, inward, gz0, gz1, y0, y1);
             Behind(spare, 0, back, inward, gz0 + 0.2f, gz1 - 0.2f, y0, y1, rng);
-            ShopStreet(wx, z0, z1, gz0, gz1, y0, y1, inward, deep);
+            ShopStreet(wx, z0, z1, gz0, gz1, y0, y1, inward, StreetDeep);
             for (var z = gz0 + 1.2f; z < gz1 - 0.2f; z += 1.2f)
                 metal.Box(new Vector3(wx + inward * 0.12f, (y0 + y1) * 0.5f, z), new Vector3(0.12f, y1 - y0, 0.07f));
             metal.Box(new Vector3(wx + inward * 0.12f, y0, (gz0 + gz1) * 0.5f), new Vector3(0.16f, 0.12f, gz1 - gz0));
@@ -2972,6 +2970,40 @@ namespace HalfAware.EditorTools
             YardWallZ(brick, stone, metal, glass, glow, YardNorth, -1, YardWest, LaneWest, rng);
         }
 
+        /// <summary>
+        /// ヤードの三軒（<see cref="Heritage"/>）の硝子の抜け。壁より奥に部屋があるので、囲い壁のその所を空ける。
+        /// axis が 0 なら x 一定の壁で、x・y は z の端。値は Heritage の硝子と揃える
+        /// </summary>
+        static List<Vector4> WithShops(List<Vector4> holes, int axis, float plane)
+        {
+            var all = new List<Vector4>(holes);
+            if (axis == 0 && Mathf.Approximately(plane, YardWest))
+            {
+                all.Add(new Vector4(LaneZ - 6.0f, LaneZ + 1.0f, 0.55f, 2.85f));
+                all.Add(new Vector4(LaneZ + 3.6f, LaneZ + 4.4f, 0.9f, 2.4f));
+            }
+            if (axis == 2 && Mathf.Approximately(plane, YardSouth))
+                for (var x = YardWest + 3.2f; x < LaneWest - 3f; x += 4.3f) all.Add(new Vector4(x - 0.85f, x + 0.85f, 0.55f, 2.7f));
+            if (axis == 2 && Mathf.Approximately(plane, YardNorth)) all.Add(new Vector4(RestaurantWest + 0.4f, RestaurantEast - 1.9f, 0.62f, 2.95f));
+            return all;
+        }
+
+        /// <summary>張り出した窓枠と壁の間を塞ぐ、抜けの四方の縁。無いと斜めから部屋の外側が覗く</summary>
+        static void Jambs(Bank stone, int axis, float plane, int towards, float a0, float a1, float y0, float y1)
+        {
+            const float thick = 0.12f;
+            const float proud = 0.30f;
+            System.Action<float, float, float, float> put = (a, y, wide, high) =>
+            {
+                var q = plane + towards * proud * 0.5f;
+                stone.Box(axis == 0 ? new Vector3(q, y, a) : new Vector3(a, y, q), axis == 0 ? new Vector3(proud, high, wide) : new Vector3(wide, high, proud));
+            };
+            put(a0 - thick * 0.5f, (y0 + y1) * 0.5f, thick, y1 - y0 + thick * 2f);
+            put(a1 + thick * 0.5f, (y0 + y1) * 0.5f, thick, y1 - y0 + thick * 2f);
+            put((a0 + a1) * 0.5f, y0 - thick * 0.5f, a1 - a0, thick);
+            put((a0 + a1) * 0.5f, y1 + thick * 0.5f, a1 - a0, thick);
+        }
+
         /// <summary>x が一定の囲い壁。窓を彫り、樋と物干しを掛ける</summary>
         static void YardWallX(Bank brick, Bank stone, Bank metal, Bank glass, Glazing glow,
             float wx, int inward, float z0, float z1, System.Random rng)
@@ -2989,7 +3021,7 @@ namespace HalfAware.EditorTools
                     holes.Add(new Vector4(z, z + w, sill, sill + h));
                 }
             }
-            brick.FaceXHoles(wx, z0, z1, 0f, WallHeight, inward, holes);
+            brick.FaceXHoles(wx, z0, z1, 0f, WallHeight, inward, WithShops(holes, 0, wx));
             var back = wx - inward * 0.18f;
             foreach (var o in holes)
             {
@@ -3037,7 +3069,7 @@ namespace HalfAware.EditorTools
                     holes.Add(new Vector4(x, x + w, sill, sill + h));
                 }
             }
-            brick.FaceZHoles(wz, x0, x1, 0f, WallHeight, inward, holes);
+            brick.FaceZHoles(wz, x0, x1, 0f, WallHeight, inward, WithShops(holes, 2, wz));
             var back = wz - inward * 0.18f;
             foreach (var o in holes)
             {
@@ -3282,9 +3314,10 @@ namespace HalfAware.EditorTools
             var gz1 = tz1 - 0.5f;
             var inside = new System.Random(4141);
             var bistro = glow.Lit(10);         // ビストロの中はタングステン。面が広いので暗め
-            bistro.FaceX(wx + 0.30f, gz0, gz1, 0.55f, 2.85f, 1);
+            Backlight(bistro, 0, wx + 0.30f, 1, gz0, gz1, 0.55f, 2.85f);
             Behind(spare, 0, wx + 0.30f, 1, gz0 + 0.25f, gz1 - 0.25f, 0.55f, 2.85f, inside);
-            ShopRoom(0, wx + 0.30f, 1, gz0, gz1, 0.55f, 2.85f, 0f, 4);
+            ShopRoom(0, wx, 1, gz0, gz1, 0.55f, 2.85f, YardDeep, 4);
+            Jambs(stone, 0, wx, 1, gz0, gz1, 0.55f, 2.85f);
             // 桟。縦だけだと硝子が一枚板に見えるので、横も入れる
             for (var y = 1.35f; y < 2.8f; y += 0.72f)
                 metal.Box(new Vector3(wx + 0.26f, y, (gz0 + gz1) * 0.5f), new Vector3(0.11f, 0.07f, gz1 - gz0));
@@ -3301,9 +3334,10 @@ namespace HalfAware.EditorTools
             // 扉と、その上の灯り
             timber.Box(new Vector3(wx + 0.16f, 1.10f, tz1 + 1.35f), new Vector3(0.20f, 2.2f, 1.1f));
             metal.Box(new Vector3(wx + 0.30f, 1.05f, tz1 + 1.05f), new Vector3(0.08f, 0.3f, 0.06f));
-            bistro.FaceX(wx + 0.30f, tz1 + 2.1f, tz1 + 2.9f, 0.9f, 2.4f, 1);
+            Backlight(bistro, 0, wx + 0.30f, 1, tz1 + 2.1f, tz1 + 2.9f, 0.9f, 2.4f);
             Behind(spare, 0, wx + 0.30f, 1, tz1 + 2.2f, tz1 + 2.8f, 0.9f, 2.4f, inside);
-            ShopRoom(0, wx + 0.30f, 1, tz1 + 2.1f, tz1 + 2.9f, 0.9f, 2.4f, 0f, 7);
+            ShopRoom(0, wx, 1, tz1 + 2.1f, tz1 + 2.9f, 0.9f, 2.4f, 1.4f, 7);
+            Jambs(stone, 0, wx, 1, tz1 + 2.1f, tz1 + 2.9f, 0.9f, 2.4f);
             // 品書きの黒板。扉の脇に立てかける
             timber.Box(new Vector3(wx + 0.72f, 0.62f, tz1 + 2.25f), new Vector3(0.09f, 1.2f, 0.7f),
                 Quaternion.Euler(0f, 0f, 9f));
@@ -3321,9 +3355,10 @@ namespace HalfAware.EditorTools
                 stone.Box(new Vector3(x, 2.85f, sz + 0.26f), new Vector3(2.3f, 0.30f, 0.52f));
                 for (var i = -1; i <= 1; i += 2)
                     stone.Box(new Vector3(x + i * 1.05f, 1.45f, sz + 0.24f), new Vector3(0.28f, 2.9f, 0.48f));
-                glow.Lit(12).FaceZ(sz + 0.40f, x - 0.85f, x + 0.85f, 0.55f, 2.7f, 1);
+                Backlight(glow.Lit(12), 2, sz + 0.40f, 1, x - 0.85f, x + 0.85f, 0.55f, 2.7f);
                 Behind(spare, 2, sz + 0.40f, 1, x - 0.78f, x + 0.78f, 0.55f, 2.7f, inside);
-                ShopRoom(2, sz + 0.40f, 1, x - 0.85f, x + 0.85f, 0.55f, 2.7f, 0f, 4);
+                ShopRoom(2, sz, 1, x - 0.85f, x + 0.85f, 0.55f, 2.7f, YardDeep, 4);
+                Jambs(stone, 2, sz, 1, x - 0.85f, x + 0.85f, 0.55f, 2.7f);
                 for (var i = -1; i <= 1; i += 2)
                     metal.Box(new Vector3(x + i * 0.42f, 1.62f, sz + 0.36f), new Vector3(0.09f, 2.15f, 0.13f));
                 metal.Box(new Vector3(x, 1.62f, sz + 0.36f), new Vector3(1.7f, 0.09f, 0.13f));
@@ -3363,9 +3398,10 @@ namespace HalfAware.EditorTools
             var rx0 = RestaurantWest;
             var rx1 = RestaurantEast;
             var rc = (rx0 + rx1) * 0.5f;
-            inn.FaceZ(nz - 0.34f, rx0 + 0.4f, rx1 - 1.9f, 0.62f, 2.95f, -1);
+            Backlight(inn, 2, nz - 0.34f, -1, rx0 + 0.4f, rx1 - 1.9f, 0.62f, 2.95f);
             Behind(spare, 2, nz - 0.34f, -1, rx0 + 0.6f, rx1 - 2.1f, 0.62f, 2.95f, inside);
-            ShopRoom(2, nz - 0.34f, -1, rx0 + 0.4f, rx1 - 1.9f, 0.62f, 2.95f, 0f, 0);
+            ShopRoom(2, nz, -1, rx0 + 0.4f, rx1 - 1.9f, 0.62f, 2.95f, YardDeep, 0);
+            Jambs(stone, 2, nz, -1, rx0 + 0.4f, rx1 - 1.9f, 0.62f, 2.95f);
             // 桟の横木
             for (var y = 1.35f; y < 2.9f; y += 0.74f)
                 metal.Box(new Vector3((rx0 + rx1 - 1.5f) * 0.5f, y, nz - 0.30f),
