@@ -69,9 +69,34 @@ namespace HalfAware
         [SerializeField] float most = 2.60f;
 
         /// <summary>小さい行の字の箱の高さ。m。この分だけ板が縦に伸びて、一行目は上へ、二行目は下へ半分ずつ動く</summary>
-        const float NoteHigh = 0.10f;
-        /// <summary>小さい行の字の大きさの上限と下限。一行目（0.74）より小さくして、その人の行と見分ける</summary>
-        const float NoteMost = 0.52f, NoteLeast = 0.40f;
+        const float NoteHigh = 0.12f;
+        /// <summary>
+        /// 小さい行の字の大きさ。一行目（0.74）より小さくして、その人の行と見分ける。粗い画面で漢字がつぶれない大きさにする。
+        /// 字が短い行なので自動では縮めない。行の中の数は一行目と同じ大きさにする（<see cref="Enlarge"/>）
+        /// </summary>
+        public const float NoteFont = 0.60f;
+        /// <summary>小さい行の中の数に掛ける TextMeshPro のタグ。一行目と同じ大きさ（0.74 ÷ <see cref="NoteFont"/>）</summary>
+        public const string NoteBig = "<size=123%>", NoteBigEnd = "</size>";
+
+        /// <summary>
+        /// 小さい行に出す形。note の中の数（半角の数字の並び）だけを <see cref="NoteBig"/> で挟む。
+        /// 「未照合　3人」の 3 が、選ぶ手がかりとして先に目に入る
+        /// </summary>
+        public static string Enlarge(string note)
+        {
+            if (string.IsNullOrEmpty(note)) return "";
+            var text = new System.Text.StringBuilder(note.Length + 24);
+            var inside = false;
+            foreach (var c in note)
+            {
+                var digit = c >= '0' && c <= '9';
+                if (digit != inside) text.Append(digit ? NoteBig : NoteBigEnd);
+                inside = digit;
+                text.Append(c);
+            }
+            if (inside) text.Append(NoteBigEnd);
+            return text.ToString();
+        }
         /// <summary>つなぐ線の太さ。画面の高さの割合。粗い画面（縦240）で1画素より少し太い</summary>
         const float TetherThick = 0.0055f;
         /// <summary>
@@ -1067,7 +1092,7 @@ namespace HalfAware
             noteText.gameObject.SetActive(grow > 0f);
             if (grow <= 0f) return;
             Level(noteText, (rowY + actionY) * 0.5f);
-            noteText.text = note;
+            noteText.text = Enlarge(note);
         }
 
         static void Level(TMP_Text text, float y)
@@ -1088,11 +1113,13 @@ namespace HalfAware
                 text.name = "Note";
                 text.gameObject.hideFlags = HideFlags.DontSave;
                 text.color = rowText != null ? rowText.color : actionText.color;
-                text.fontSizeMax = NoteMost;
-                text.fontSizeMin = NoteLeast;
-                var box = text.rectTransform.sizeDelta;
-                text.rectTransform.sizeDelta = new Vector2(box.x, NoteHigh);
             }
+            if (text == null) return null;
+            // 開いたままのシーンに残っていた物にも同じ大きさを入れる
+            text.enableAutoSizing = false;
+            text.fontSize = NoteFont;
+            var box = text.rectTransform.sizeDelta;
+            text.rectTransform.sizeDelta = new Vector2(box.x, NoteHigh);
             return text;
         }
 
