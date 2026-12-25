@@ -464,11 +464,14 @@ namespace HalfAware.EditorTools
         /// <summary>両脇の壁の浅い棚。床までは下ろさず、腰板の上に掛ける</summary>
         void Sides(Cell[] wares)
         {
-            if (d < 1.5f || s < 2.4f) return;
-            var long1 = d - 1.15f;
+            if (d < 1.5f || s < 1.5f) return;
+            // 間口の狭い部屋では棚を浅くして、斜めから覗いた時に横の壁だけが見えないようにする
+            var deep = s < 2.4f ? 0.14f : 0.20f;
+            var front = s < 2.4f ? 0.12f : 0.55f;
+            var long1 = d - 0.60f - front;
             var high = c - f - 1.35f;
-            Within(new Vector3(0.22f, 0f, 0.55f), -90f, () => Rack(new Vector3(0f, f + 1.0f, 0f), long1, high, 0.20f, far > 0 ? 2 : 3, White * 0.9f, wares, Plain1, 0.08f));
-            Within(new Vector3(s - 0.22f, 0f, 0.55f + long1), 90f, () => Rack(new Vector3(0f, f + 1.0f, 0f), long1, high, 0.20f, far > 0 ? 2 : 3, White * 0.9f, wares, Plain1, 0.08f));
+            Within(new Vector3(deep + 0.02f, 0f, front), -90f, () => Rack(new Vector3(0f, f + 1.0f, 0f), long1, high, deep, far > 0 ? 2 : 3, White * 0.9f, wares, Plain1, 0.08f));
+            Within(new Vector3(s - deep - 0.02f, 0f, front + long1), 90f, () => Rack(new Vector3(0f, f + 1.0f, 0f), long1, high, deep, far > 0 ? 2 : 3, White * 0.9f, wares, Plain1, 0.08f));
         }
 
         /// <summary>両脇の壁の額と貼り紙。広い壁を一色のまま残さない</summary>
