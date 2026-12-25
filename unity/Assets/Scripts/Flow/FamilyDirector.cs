@@ -1164,8 +1164,11 @@ namespace HalfAware
         {
             At = Part.Leave;
             // 盆のカップを取って戻り、主人公へ差し出す
+            var gone = Run(Go(walkSpeed, trayStand));
+            // 片割れが向き直って離れ始めてから、目を盆の方へ移す。先に移すと、まだ目の前にいる片割れの頭が画面の上で切れる
+            yield return Wait(0.7f);
             Look(() => Vector3.Lerp(stage.Face(), cup.position, 0.4f), 1.0f);
-            yield return Go(walkSpeed, trayStand);
+            while (side.Contains(gone)) yield return null;
             Face(Bearing(traySpot - trayStand));
             Watch(cup);
             Run(Over(0.9f, k => bend = StoopMost * k));
