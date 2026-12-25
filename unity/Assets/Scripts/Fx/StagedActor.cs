@@ -69,7 +69,7 @@ namespace HalfAware
             Tremble,
             /// <summary>口を開けて叫ぶ。a.x = 顎の開き（度）</summary>
             Cry,
-            /// <summary>体ごと向きを変える。a.y = 右へ回る角（度）</summary>
+            /// <summary>体ごと向きを変える。a.y = 右へ回る角（度）。b.x が 1 なら足を踏み替えて回る</summary>
             Turn,
         }
 
@@ -222,6 +222,8 @@ namespace HalfAware
             var at = part.smooth ? going : t;
             var far = Travelled(part.pace, t);
             Vector3 ahead;
+            var stepping = Stepping(acting);
+            if (stepping >= 0) Plant(part.acts[stepping].at);
             var place = Along(part.points, Travelled(part.pace, at), out ahead);
             var turn = part.yaw;
             if (!part.turnFixed && part.points.Length > 1)
@@ -247,9 +249,61 @@ namespace HalfAware
             Bend(acting, tense * SpasmLean);
             Shrug(tense * SpasmShrug, tense * SpasmHead);
             for (var i = 0; i < part.acts.Length; i++) if (!Handles(part.acts[i].kind) && !Whole(part.acts[i].kind)) Do(part.acts[i], acting);
+            if (stepping >= 0) Tread((acting - part.acts[stepping].at) / part.acts[stepping].rise);
             for (var i = 0; i < part.acts.Length; i++) if (Handles(part.acts[i].kind)) Do(part.acts[i], acting);
             if (part.grounded) Ground();
             Glow(acting);
+        }
+
+        // ---- 踏み替え ------------------------------------------------------
+
+        readonly Vector3[] planted = new Vector3[2];
+        readonly Quaternion[] plantedTurn = new Quaternion[2];
+
+        /// <summary>秒 t に、足を踏み替えて回っている向き直りの番号。無ければ -1</summary>
+        int Stepping(float t)
+        {
+            for (var i = 0; i < part.acts.Length; i++)
+            {
+                var act = part.acts[i];
+                if (act.kind == Kind.Turn && act.b.x > 0f && t > act.at && t < act.at + act.rise) return i;
+            }
+            return -1;
+        }
+
+        /// <summary>回り始める秒 t の両足の置き場を読む。姿勢は秒だけで決まるので、覚えておかずにその秒の形を作って読む</summary>
+        void Plant(float t)
+        {
+            Vector3 ahead;
+            var far = Travelled(part.pace, t);
+            transform.localPosition = Along(part.points, far, out ahead);
+            transform.localRotation = Quaternion.Euler(0f, part.yaw, 0f);
+            Stand();
+            Clips(t, far);
+            for (var i = 0; i < 2; i++)
+            {
+                var foot = Bone(HumanBodyBones.LeftFoot + i);
+                if (foot == null) continue;
+                planted[i] = foot.position;
+                plantedTurn[i] = foot.rotation;
+            }
+        }
+
+        /// <summary>
+        /// 向き直りの間、片足ずつ床に残す。u は 0〜1。右足が先に回り込み、着いてから左足が続く。
+        /// 残した足は回り始めの所から動かさず、上げた足だけを、今のクリップの足へ運ぶ
+        /// </summary>
+        void Tread(float u)
+        {
+            for (var i = 0; i < 2; i++)
+            {
+                Transform a = Bone(HumanBodyBones.LeftUpperLeg + i), b = Bone(HumanBodyBones.LeftLowerLeg + i), c = Bone(HumanBodyBones.LeftFoot + i);
+                if (a == null || b == null || c == null) continue;
+                var k = Mathf.Clamp01((u - (i == 0 ? 0.5f : 0.05f)) / 0.45f);
+                var s = Mathf.SmoothStep(0f, 1f, k);
+                var at = Vector3.Lerp(planted[i], c.position, s) + Vector3.up * (0.08f * Mathf.Sin(k * Mathf.PI));
+                ArmReach.Solve(a, b, c, at, a.position + rig.body.forward * 0.6f + Vector3.down * 0.3f, 1f, Quaternion.Slerp(plantedTurn[i], c.rotation, s));
+            }
         }
 
         /// <summary>体を役の置き場に立たせる。体は役の子ではない（同じ体をほかのカットの役も使う）</summary>

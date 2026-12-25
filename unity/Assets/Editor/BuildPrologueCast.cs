@@ -1052,7 +1052,10 @@ namespace HalfAware.EditorTools
                 new[] { P(0f, 0f), P(split, 0f), P(split + 0.15f, 1.6f), P(1.6f, 1.15f), P(3f, 0.9f) }, S(Walk, 0.4f, 0f, 0.25f, -1f));
             her.Script.smooth = true;
             her.Script.turnFixed = true;
-            Do(her, A(StagedActor.Kind.Turn, split, 0.42f, V(0f, 166f, 0f)));
+            // 正面を向ききる秒は、人が横切って顔を隠す秒に合わせてある。頭が先に回り、体が追い、足は片方ずつ踏み替える
+            var spun = A(StagedActor.Kind.Turn, split - 0.30f, 0.72f, V(0f, 166f, 0f));
+            spun.b = V(1f, 0f, 0f);
+            Do(her, spun);
             var hold = V(-0.30f, 1.08f, 0.50f);
             Do(me, Hand(true, me.transform, hold + V(0.02f, 0f, -0.03f), V(-0.45f, 0.05f, 1f), V(0.5f, 0.8f, 0f), V(-0.5f, -1f, 0f), 0.75f, 0.5f));
             // 指の曲げはクリップの形に重なる。歩きの軽く握った形から開くには負にする
@@ -1066,13 +1069,13 @@ namespace HalfAware.EditorTools
             // 抜けた手は、そのまま主人公の手を追って伸びる。狙いを主人公の手の少し先に留めておくと、
             // 押し流されて届かなくなった後も、腕は肩からこちらへまっすぐ伸びたままになる
             Vector3 toMe = V(-0.05f, 0.25f, -1f), above = V(0f, 1f, 0.25f), wing = V(-0.8f, -0.6f, 0f);
-            Do(her, Opened(Hand(false, me.transform, V(-0.44f, 1.20f, 0.84f), toMe, above, wing, 0.10f, 0.05f, split, 0.15f)));
+            Do(her, Opened(Hand(false, me.transform, V(-0.44f, 1.20f, 0.84f), toMe, above, wing, 0.10f, 0.05f, split, 0.3f)));
             Do(her, Opened(Hand(false, me.transform, V(-0.46f, 1.24f, 0.80f), V(-0.12f, 0.75f, -0.66f), V(0f, 0.65f, 0.75f), wing, 0.06f, 0f, 1.25f, 0.35f)));
-            Do(her, A(StagedActor.Kind.Lean, split, 0.25f, V(-14f, 10f, 8f), 1f, 0.3f, 0.5f));
+            Do(her, A(StagedActor.Kind.Lean, split, 0.35f, V(-14f, 10f, 8f), 1f, 0.2f, 0.5f));
             // 肩ごと前へ出して手を伸ばす
             Do(her, A(StagedActor.Kind.Lean, split + 0.5f, 0.5f, V(0f, 16f, -14f)));
             // 人に押されて体が先に回り、顔は遅れて付いて来る。正面を向き切る前に人が横切り、目は離れていく手へ落とすので、顔は額の髪と、間を横切る人で一部が隠れる
-            Do(her, A(StagedActor.Kind.Head, split, 0.12f, V(8f, -78f, 0f), 1f, 0.58f, 0.25f));
+            Do(her, A(StagedActor.Kind.Head, split - 0.50f, 0.38f, V(8f, -60f, 0f), 1f, 0.12f, 0.45f));
             Do(her, A(StagedActor.Kind.Head, split + 0.4f, 0.4f, V(30f, 6f, 10f)));
             Do(her, Cry(split + 0.7f, 0.2f, 12f));
             // x, z = 0.9 に着く秒, 速さ, 前のめり。三人目が握った手の所を抜け、手が離れた時には目の後ろへ回っている。姉妹の流される道には重ねない
