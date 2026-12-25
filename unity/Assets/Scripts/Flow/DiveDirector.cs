@@ -159,7 +159,11 @@ namespace HalfAware
         [SerializeField] float openSeconds = 0.6f;
         [Tooltip("記憶の頭から、名前を呼ぶ声が鳴るまでの秒数")]
         [SerializeField] float callAfter = 0.3f;
-        [Tooltip("切断してから自室が出るまで。秒。最後のこまが左右に割れる")]
+        [Tooltip("切断を押してから、右上の字を一段ずつ消す間。秒。名の並びと利用者の行の後ろの字、記憶の主の行の順に消える")]
+        [SerializeField] float partStep = 0.3f;
+        [Tooltip("黒の上に「利用者　『　　』」だけを残しておく秒。この後に自室を読む")]
+        [SerializeField] float partHold = 2.2f;
+        [Tooltip("切断を押した所で最後のこまが左右に割れきるまで。秒")]
         [SerializeField] float cutSeconds = 0.4f;
         [Tooltip("切断で読むシーン。空なら読まずに黒いまま止まる")]
         [SerializeField] string nextScene = "Rest";
@@ -1375,11 +1379,17 @@ namespace HalfAware
         /// </summary>
         void Point()
         {
+            Point(!match.Told && breaking < 0f);
+        }
+
+        /// <summary>show なら利用者の行の空の名にカーソルを出し、そうでなければ消す。人の並びの無い記憶では出さない</summary>
+        void Point(bool show)
+        {
             if (!Application.isPlaying) return;
             var cursor = TextCursor.On(caption);
             if (cursor == null) return;
-            if (match.Told || breaking >= 0f || seenNames.Length == 0) cursor.Hide();
-            else cursor.AfterLast(RowDrain.Open);
+            if (show && seenNames.Length > 0) cursor.AfterLast(RowDrain.Open);
+            else cursor.Hide();
         }
 
         /// <summary>
@@ -2398,45 +2408,50 @@ namespace HalfAware
 
         // ---- 切断 ------------------------------------------------------------
 
-        /// <summary>ケーブルを抜く。`切断` が押せるようになってから渡った人数を場面 5 へ持ち越す（明けの眩暈の濃さになる）</summary>
+        /// <summary>
+        /// ケーブルを抜く。`切断` が押せるようになってから渡った人数を場面 5 へ持ち越す（明けの眩暈の濃さになる）。
+        /// 記憶の主の行は持ち越さない。主の行はここで消え、空の名を見せるのはこの終わりの一度だけにする
+        /// </summary>
         void Cut()
         {
             if (cutting) return;
             cutting = true;
+            // 右上に出ている結果の字を覚えておく。照合の途中で押すと、この後の中断で字が替わる
+            parted = Result();
             Abandon();
             DiveHandoff.Hops = chain.Beyond;
             DiveHandoff.FromDive = true;
             DiveHandoff.KeepMatches(matched.Count, MatchedNames());
-            // 右上の行も持ち越す。自室で字が抜けて消える（LingerRow）
-            if (caption != null) DiveHandoff.KeepRow(entry.row ?? "", caption.fontSize);
-            // 曲は裂け目で断つ。借りた頭から抜けた瞬間に、記憶の曲も途切れる（ごく短く消して、波形の段で弾けないようにする）
+            // 曲は押した所で切る。自室の曲は場面 5 が頭から流す
             MusicBed.FadeOut(MusicBed.Snap);
             StartCoroutine(Cutting());
         }
 
+        /// <summary>
+        /// 押した所で音と絵を断ち切り、黒の上に右上の字だけを残す。字は一段ずつ消えて「利用者　『　　』」だけになり（<see cref="Parting"/>）、
+        /// 音の無いまま <see cref="partHold"/> 秒置いてから場面 5 を読む
+        /// </summary>
         IEnumerator Cutting()
         {
             if (panel != null) panel.Hide();
             // 抜けるあいだは歩きも見回しも受け付けない。視線はもう主のものではない
             player.CanMove = false;
             player.CanLook = false;
-            // 断ち切る音は場面を読み替えても鳴り残る（場面 3 の潜る音と同じく、場面の外の音源で鳴らす）
-            Linger(cutSound, cutVolume);
-            if (ambience != null) ambience.Stop();
-            if (ring != null) ring.Stop();
             if (hud != null)
             {
                 hud.SetPrompt(null);
                 hud.SetSubtitle(null);
-                // **最後のこまを左右に割る**（設計書 3 節の「縦の筋が入って左右へ割れる」、2026-12-14 の 3.2 節の 10）。
-                // 案内と帯を下ろしたこまを撮り、真ん中の縦の筋から左右へ開く。割れ目の奥は黒
-                yield return new WaitForEndOfFrame();
-                Texture2D shot = null;
-                try { shot = ScreenCapture.CaptureScreenshotAsTexture(); }
-                catch (System.Exception e) { Debug.LogWarning("DiveDirector: 最後のこまを撮れなかった。暗転で代える " + e.Message, this); }
-                if (shot != null) yield return hud.Tear(shot, cutSeconds);
-                else yield return hud.FadeTo(1f, cutSeconds);
             }
+            // 断ち切る音は場面を読み替えても鳴り残る（場面 3 の潜る音と同じく、場面の外の音源で鳴らす）
+            Linger(cutSound, cutVolume);
+            if (ambience != null) ambience.Stop();
+            if (ring != null) ring.Stop();
+            if (body != null) body.Hush();
+            // **最後のこまを左右に割る**（設計書 3 節の「縦の筋が入って左右へ割れる」、2026-12-14 の 3.2 節の 10）。
+            // 案内と帯を下ろしたこまが、真ん中の縦の筋から左右へ開く。割れ目の奥は黒。右上の字は端末の字なので、割れずに黒の上へ残る
+            Point(false);
+            if (hud != null) StartCoroutine(hud.TearScreen(cutSeconds, caption));
+            yield return Parting();
             // 借りた体の色味とぼやけ、角の白い膜は、自室が出る前に落とす
             if (body != null) body.Clear();
             if (hud != null) hud.SetHaze(0f);
@@ -2447,6 +2462,27 @@ namespace HalfAware
                 yield break;
             }
             SceneManager.LoadScene(SceneExit.Target(nextScene));
+        }
+
+        /// <summary>`切断` を押した後に右上の字を消す段の数（<see cref="DivePeople.Parting"/>）</summary>
+        public const int PartSteps = 2;
+        /// <summary>`切断` を押した時に利用者の行に出ていた結果の字（<see cref="Result"/>）</summary>
+        string parted;
+
+        /// <summary>
+        /// `切断` を押した後の右上の字。<see cref="partStep"/> 秒ごとに一段ずつ消し（名の並びと利用者の行の後ろの字、記憶の主の行の順）、
+        /// 「利用者　『　　』」とカーソルだけを <see cref="partHold"/> 秒残す。名の無いまま抜けた事を、ほかの字も絵も音も無い画で見せる。
+        /// 消し終えた所でカーソルを出す。照合の結果が出てから消えていたカーソルが、名の空いたままの所へ戻る
+        /// </summary>
+        IEnumerator Parting()
+        {
+            for (var gone = 1; gone <= PartSteps; gone++)
+            {
+                yield return new WaitForSeconds(partStep);
+                if (caption != null) caption.text = DivePeople.Parting(entry.row, seenNames, known[playing], Dived(), parted, Tally(), gone);
+                Point(gone >= PartSteps);
+            }
+            yield return new WaitForSeconds(partHold);
         }
 
         // ---- 記憶する・思い出す（設計書 5 節） ------------------------------------

@@ -4,7 +4,7 @@ using UnityEngine;
 namespace HalfAware
 {
     /// <summary>
-    /// 記憶から自室へ戻った時に記憶の主の行を右上に出す。字を1つずつ見えなくして鉤括弧だけを残してから消す（場面5と場面7）。
+    /// 庭の記憶から自室へ戻った時に記憶の主の行を右上に出す。字を1つずつ見えなくして鉤括弧だけを残してから消す（場面7）。
     /// 行は<see cref="DiveHandoff"/>で場面をまたいで受け取る。進み方は<see cref="RowDrain"/>が決める。
     ///
     /// 見せるだけで操作もほかの演出の時刻も変えない。
@@ -12,7 +12,7 @@ namespace HalfAware
     /// （行は一度読むと消える。セーブには入らない。<see cref="SaveStore.Restore"/>も消す）。
     ///
     /// 自室のHUDには右上の行が無いので実行時に作る。位置と色はBuildDiveとBuildVillageMemoryの右上の行（Caption）と同じ値にする。
-    /// 字の大きさは場面4と場面6で違うので記憶の中の行から持ち越した値を使う
+    /// 字の大きさは記憶の中の行から持ち越した値を使う
     /// </summary>
     public sealed class LingerRow : MonoBehaviour
     {
