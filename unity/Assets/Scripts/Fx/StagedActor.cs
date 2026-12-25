@@ -536,7 +536,7 @@ namespace HalfAware
                 var side = left ? -1f : 1f;
                 var at = head.position + rig.body.rotation * new Vector3(side * 0.11f, 0.11f, -0.03f);
                 Reach(left, at, rig.body.rotation * new Vector3(-side * 0.6f, 0.8f, -0.4f), rig.body.rotation * new Vector3(side, 0.4f, 0f),
-                    rig.body.rotation * new Vector3(side, -0.2f, 0.7f), 0.5f, 0.3f, w);
+                    rig.body.rotation * new Vector3(side, -0.2f, 0.7f), 0.5f, 0.3f, w, fold: true);
             }
         }
 

@@ -1000,7 +1000,12 @@ namespace HalfAware.EditorTools
                 }
                 var a = Runner(c, who[i], r, w.w, new[] { from, Vector3.Lerp(from, to, 0.5f) + V((r - 0.5f) * 0.4f, 0f, 0f), to, to + V(w.y * 0.3f, 0f, -8f) }, lean);
                 // 頭をかばってかがんで走る人
-                if (i == 7 || i == 10) a.Script.steps = new[] { S(Clip(a.Model, "crouchrun"), r) };
+                if (i == 7 || i == 10)
+                {
+                    a.Script.steps = new[] { S(Clip(a.Model, "crouchrun"), r) };
+                    // 録画は右の手首が裏返るこまを含むので、かばう腕は重ねて決める
+                    Do(a, A(StagedActor.Kind.Shield, -1f, 0f));
+                }
                 if (late[i] > 0f)
                 {
                     a.Script.pace = new[] { P(0f, 0f), P(late[i], 0f), P(late[i] + 0.4f, w.w) };
