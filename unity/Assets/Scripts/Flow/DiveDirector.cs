@@ -2593,13 +2593,21 @@ namespace HalfAware
             if (player != null) player.Pointing = false;
         }
 
-        /// <summary>一覧の target 番の人へ渡って、その記憶を頭から流す</summary>
+        /// <summary>
+        /// 一覧の target 番の人へ渡って、その記憶を頭から流す。
+        /// 渡った回数で `切断` が押せるようになった時（<see cref="DiveChain.Most"/>）は、渡った先の記憶の頭で知らせる
+        /// </summary>
         void Leave(int target)
         {
+            var shut = !chain.CanCut;
             chain.Hop(target);
             path.Add(chain.Current);
             StartCoroutine(Hop());
             Play(chain.Current);
+            if (!shut || !chain.CanCut) return;
+            Open();
+            // 右上の字は Play がもう書いた。点滅の最初の点いた形へ書き直す
+            Roll();
         }
 
         /// <summary>

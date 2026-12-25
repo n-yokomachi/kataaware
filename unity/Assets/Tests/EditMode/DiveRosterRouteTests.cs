@@ -177,7 +177,8 @@ namespace HalfAware.Tests
         }
 
         // 場面 3 のリストの 6 人のどこから始めても、選び方がどちらでも、切断が押せる所（照合した人が DiveChain.Goal 人）まで行ける。
-        // 見える人を辿るだけで足りない人から始めた時は、行き止まりでリストを開いて選び直す
+        // 見える人を辿るだけで足りない人から始めた時は、行き止まりでリストを開いて選び直す。
+        // 照合しながら渡る歩き方では、渡った回数（DiveChain.Most）で開くより前に、照合で開く
         [Test]
         public void FromAnyoneOnTheListTheCutComesWithinReach()
         {
@@ -190,6 +191,8 @@ namespace HalfAware.Tests
                     var lists = Walk(roster, first, most, out chain, out memories);
                     Assert.That(lists, Is.GreaterThanOrEqualTo(0),
                         first + " 番から始めると、切断が押せる " + DiveChain.Goal + " 人へ届かない（" + chain.People + " 人で止まる）");
+                    Assert.That(memories, Is.LessThanOrEqualTo(DiveChain.Most),
+                        first + " 番から始めると、照合で開く前に、渡った回数で切断が開く（" + chain.People + " 人）");
                 }
         }
 
