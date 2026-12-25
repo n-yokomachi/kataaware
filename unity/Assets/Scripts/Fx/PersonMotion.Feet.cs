@@ -323,6 +323,15 @@ namespace HalfAware
         /// <summary>根に合わせて回る時の、根の速さに対する割合と上限（度）。待った分を取り戻す</summary>
         const float FollowGain = 1.5f, FollowMost = 28f;
 
+        /// <summary>
+        /// 動いている人が、残り gap 度の時に一こまに体を回す角。歩いている人は止まり際をゆるめる。
+        /// 後ろへ歩き出す人はゆるめない。体が進む向きへ追い付く前に足が運ばれて、脚が交差する
+        /// </summary>
+        float OnTheMove(float gap)
+        {
+            return Steps && gait == Gait.Walk && act == null && Mathf.Abs(gap) < 80f ? Mathf.Min(WalkTurnPerTick, Mathf.Abs(gap) * 0.5f + 4f) : TurnPerTick;
+        }
+
         /// <summary>体を toward へ回す。立っている人は頭が先に向き、体は遅れてゆっくり回る</summary>
         void TurnTo(float toward, int n)
         {
@@ -343,7 +352,7 @@ namespace HalfAware
                 var ahead = greeting ? Mathf.Clamp(Mathf.DeltaAngle(heldYaw, transform.eulerAngles.y), -most, most) : 0f;
                 headLead = greeting ? Mathf.MoveTowards(headLead, ahead, most * 0.5f * n) : 0f;
                 leadWait = 0;
-                heldYaw = Mathf.MoveTowardsAngle(heldYaw, toward, (spinning ? SpinPerTick : TurnPerTick) * n);
+                heldYaw = Mathf.MoveTowardsAngle(heldYaw, toward, (spinning ? SpinPerTick : OnTheMove(gap)) * n);
                 return;
             }
             if (Mathf.Abs(gap) < 1f) leadWait = 0;
@@ -842,7 +851,14 @@ namespace HalfAware
         }
 
         /// <summary>歩きながら曲がる時に、体がこの先の何こまかで回る角。運んでいる足は、回った後の体に合う所へ着ける</summary>
-        float Ahead { get { return Mathf.Clamp(Mathf.DeltaAngle(heldYaw, turnTo), -TurnPerTick * 2f, TurnPerTick * 2f); } }
+        float Ahead
+        {
+            get
+            {
+                var gap = Mathf.DeltaAngle(heldYaw, turnTo);
+                return Mathf.Clamp(gap, -OnTheMove(gap) * 2f, OnTheMove(gap) * 2f);
+            }
+        }
 
         /// <summary>曲がった後などで体が留めた足より先へ行くか、体の回りで足が横へ外れたら、もう一方の足を早く着ける。回って歩き出す一歩は初めから急いでいるので早めない</summary>
         void Hurry(int i, int n)
