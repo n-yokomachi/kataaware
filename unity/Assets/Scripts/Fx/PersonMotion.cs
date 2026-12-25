@@ -352,6 +352,7 @@ namespace HalfAware
         /// <summary>演出が掛けている形の番号（-1 で掛けない）と効き</summary>
         int pose = -1;
         float poseWeight;
+        Quaternion[] poseFrom = new Quaternion[0];
         /// <summary>表情ごとの効き（<see cref="Mood"/>）</summary>
         float[] moods = new float[0];
         /// <summary>頭の傾け（度。顔の向きを軸に、正で本人の右の耳が下がる）と伏せ（度。正で下を向く）</summary>
@@ -1254,7 +1255,7 @@ namespace HalfAware
 
         /// <summary>
         /// 演出が掛けている形（<see cref="Pose"/>）を置く。親の骨から順に、動きが置いた向きから形の向きへ効きの分だけ寄せる。
-        /// 子の骨は親を回した後の向きから寄せるので、効き 1 なら形のまま、途中なら動きと形のあいだ
+        /// 寄せる元は、親を回す前の向き。親を回した後の向きから寄せると、途中で角が半周を越えた所で近道が裏返り、手首が一こまで反転する
         /// </summary>
         void Posed()
         {
@@ -1264,9 +1265,11 @@ namespace HalfAware
             for (var i = 0; i < n; i++)
             {
                 var k = pose * n + i;
+            if (poseFrom.Length != n) poseFrom = new Quaternion[n];
+            for (var i = 0; i < n; i++) if (posed[i] != null) poseFrom[i] = posed[i].rotation;
                 if (posed[i] == null || k >= poses.Length) continue;
                 var want = frame * poses[k];
-                posed[i].rotation = poseWeight >= 1f ? want : Quaternion.Slerp(posed[i].rotation, want, poseWeight);
+                posed[i].rotation = poseWeight >= 1f ? want : Quaternion.Slerp(poseFrom[i], want, poseWeight);
             }
         }
 
