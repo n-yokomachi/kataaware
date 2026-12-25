@@ -154,10 +154,14 @@ namespace HalfAware
             return line;
         }
 
-        /// <summary>潜る相手の板に出す行。pending はその人の記憶でまだ照合していない人の数。0以下なら空を返す。板は行ごと出さない</summary>
-        public static string Waiting(int pending)
+        /// <summary>
+        /// 潜る相手の板に出す行。pending はその人の記憶でまだ照合していない人の数。0以下なら空を返す。板は行ごと出さない。
+        /// zero なら0人でも「未照合　0人」を返す。行き止まりの板で、この人の先に照合の増える所が無い事を見せる
+        /// </summary>
+        public static string Waiting(int pending, bool zero = false)
         {
-            return pending > 0 ? Unmatched + "　" + pending + "人" : "";
+            if (pending < 0) pending = 0;
+            return pending > 0 || zero ? Unmatched + "　" + pending + "人" : "";
         }
 
         /// <summary>names の中でまだ into に無い名を後ろへ入れる。空の名は入れない</summary>

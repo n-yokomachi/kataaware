@@ -221,6 +221,19 @@ namespace HalfAware
             tether = true;
         }
 
+        /// <summary>
+        /// 二行目の左の字を word にする。初めは <see cref="Dive"/>。場面 4 の行き止まりでは、潜る代わりにリストを開く事を板にも書く。
+        /// 次に呼ぶまで続く。板が出ていない間に呼んでもよい
+        /// </summary>
+        public void Offer(string word)
+        {
+            if (act == word) return;
+            act = word;
+            Paint();
+        }
+
+        string act = Dive;
+
         /// <summary>二行目の `切断` の大きさ。0.4 で灰色、1 で緑</summary>
         public void Grow(float size)
         {
@@ -1037,7 +1050,7 @@ namespace HalfAware
             var cut = "<size=" + Mathf.RoundToInt(Mathf.Clamp01(size) * 100f) + "%>"
                 + (index == 1 ? Choice.Cursor : "") + Cut + "</size>";
             if (!Ready) cut = "<color=#" + ColorUtility.ToHtmlStringRGB(Dead) + ">" + cut + "</color>";
-            return (index == 0 ? Choice.Cursor : "") + Dive + "　　　" + cut;
+            return (index == 0 ? Choice.Cursor : "") + act + "　　　" + cut;
         }
     }
 }
