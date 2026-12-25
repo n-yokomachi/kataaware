@@ -393,6 +393,31 @@ namespace HalfAware.Tests
             Assert.IsTrue(DiveDirector.Beside(foot, new Vector3(2.5f, -1f, 1f), 3f, 1.2f), "階段の 1 m 下");
         }
 
+        // 板を待つ 15 秒は、主が次に話す所へ歩いて近づいた時だけ数え直す。降りてきた相手がそばに着いた時に数え直すと、待っていても板が出ない
+        [Test]
+        public void OnlyTheHostWalkingCloserCountsAsHeadway()
+        {
+            var nearest = float.MaxValue;
+            Assert.IsFalse(DiveEntry.Nearer(ref nearest, 6f, 0.5f, false), "会話を閉じた後の最初の隔たりは覚えるだけ");
+            Assert.AreEqual(6f, nearest);
+            Assert.IsFalse(DiveEntry.Nearer(ref nearest, 5.7f, 0.5f, false), "0.5 m に足りない");
+            Assert.AreEqual(6f, nearest);
+            Assert.IsTrue(DiveEntry.Nearer(ref nearest, 5.4f, 0.5f, false));
+            Assert.AreEqual(5.4f, nearest);
+            Assert.IsFalse(DiveEntry.Nearer(ref nearest, 7f, 0.5f, false), "離れた");
+            Assert.AreEqual(5.4f, nearest);
+            // 相手が歩いてくる間は、隔たりが縮んでも数え直さない。止まった後は、そこから主が近づいた分で見る
+            Assert.IsFalse(DiveEntry.Nearer(ref nearest, 3f, 0.5f, true));
+            Assert.IsFalse(DiveEntry.Nearer(ref nearest, 1.2f, 0.5f, true));
+            Assert.AreEqual(1.2f, nearest);
+            Assert.IsFalse(DiveEntry.Nearer(ref nearest, 1.0f, 0.5f, false));
+            Assert.IsTrue(DiveEntry.Nearer(ref nearest, 0.6f, 0.5f, false));
+            // 着いて測る先が行き先から相手へ替わった時（呼び手が nearest を戻す）
+            nearest = float.MaxValue;
+            Assert.IsFalse(DiveEntry.Nearer(ref nearest, 1.1f, 0.5f, false));
+            Assert.AreEqual(1.1f, nearest);
+        }
+
         // 次の会話の相手と同じ所に立つと、顔が目の真上か後ろへ回って `話す` が出ない。重なる所までは入れない
         [Test]
         public void TheHostIsMovedOutOfThePersonStandingThere()
