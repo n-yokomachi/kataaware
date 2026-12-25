@@ -67,7 +67,7 @@ namespace HalfAware.Tests
             var roll = Roll(out hud, out card, out content);
             try
             {
-                roll.Compose(CreditsText.Parse("\n## HALF AWARE\n\n## Sound Effects\nPixabay\nThe data used in this project was obtained\n"), Look());
+                roll.Compose(CreditsText.Parse("\n## HALF AWARE\n\n## Sound Effects\nPixabay\nThe data used in this project was obtained with care\n"), Look());
                 TMP_Text shortLine = null, longLine = null;
                 foreach (var t in content.GetComponentsInChildren<TMP_Text>(true))
                 {
