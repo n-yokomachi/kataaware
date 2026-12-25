@@ -86,6 +86,7 @@ namespace HalfAware
             [Tooltip("曲げる前に、クリップの付けた指の曲がりと前のしぐさの曲げを伸ばす強さ。0 なら今の曲がりへ重ねる")] public float open;
             [Tooltip("親指を回して掛ける強さと、手から見た付け根の向きと先の向き（HandAim.Wrap）")] public float wrap;
             public Vector3 thumb, tip;
+            [Tooltip("前のしぐさから移る途中で、手の向きを体の外から見た向きで混ぜる。手のひらを見せたまま握りへ移る時に使う。前腕から見た角で混ぜると、途中で手首が垂れる")] public bool steady;
             [Tooltip("a から d を測る座標。空なら舞台の座標")] public Transform space;
         }
 
@@ -450,7 +451,7 @@ namespace HalfAware
                     Shield(Quick(act, t));
                     break;
                 case Kind.Reach:
-                    Reach(act.left, Point(act, act.a), Way(act, act.b), Way(act, act.c), Way(act, act.d), act.curl, act.grip, w, act.open, act.wrap, act.thumb, act.tip);
+                    Reach(act.left, Point(act, act.a), Way(act, act.b), Way(act, act.c), Way(act, act.d), act.curl, act.grip, w, act.open, act.wrap, act.thumb, act.tip, steady: act.steady);
                     break;
                 case Kind.Kneel:
                     // カットの途中で膝をつく人は、立っている置き場から動かさない。頭からついている人は、膝をついた所が置き場
@@ -576,7 +577,7 @@ namespace HalfAware
         }
 
         void Reach(bool left, Vector3 at, Vector3 fingers, Vector3 back, Vector3 pole, float curl, float grip, float w,
-            float open = 0f, float wrap = 0f, Vector3 thumb = default(Vector3), Vector3 tip = default(Vector3), bool fold = false)
+            float open = 0f, float wrap = 0f, Vector3 thumb = default(Vector3), Vector3 tip = default(Vector3), bool fold = false, bool steady = false)
         {
             var upper = Arm(HumanBodyBones.LeftUpperArm, left);
             var lower = Arm(HumanBodyBones.LeftLowerArm, left);
@@ -584,7 +585,7 @@ namespace HalfAware
             if (upper == null || lower == null || end == null) return;
             var hand = left ? leftHand : rightHand;
             // 届いた形を先に解き、途中は肩・肘・手首の角を混ぜる。手の置き場を混ぜると、伸びた腕の肘の向きが定まらず一こまで跳ねる
-            Quaternion keepUpper = upper.localRotation, keepLower = lower.localRotation, keepEnd = end.localRotation;
+            Quaternion keepUpper = upper.localRotation, keepLower = lower.localRotation, keepEnd = end.localRotation, was = end.rotation;
             // 頭へ上げる腕は、束ねた姿勢（腕を横へ伸ばした形）から解く。クリップの振りから解くと、腕を後ろへ振ったこまだけ
             // 上腕と前腕のひねりが反対へ回り、手首が一こまで裏返る
             fold &= unwinds && !rig.mirrored;
@@ -596,7 +597,7 @@ namespace HalfAware
             Share(lower, end, rest);
             if (w < 1f)
             {
-                var full = end.localRotation;
+                Quaternion full = end.localRotation, done = end.rotation;
                 if (fold)
                 {
                     Quaternion doneUpper = Bent(upper, lower, end), doneLower = Crook(upper, lower, end);
@@ -609,7 +610,8 @@ namespace HalfAware
                     upper.localRotation = Quaternion.Slerp(keepUpper, upper.localRotation, w);
                     lower.localRotation = Quaternion.Slerp(keepLower, lower.localRotation, w);
                 }
-                end.localRotation = Quaternion.Slerp(keepEnd, full, w);
+                if (steady) end.rotation = Quaternion.Slerp(was, done, w);
+                else end.localRotation = Quaternion.Slerp(keepEnd, full, w);
             }
             hand.Open(w * open);
             hand.Curl(curl, grip, w);
