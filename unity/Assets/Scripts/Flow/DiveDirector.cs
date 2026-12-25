@@ -1212,6 +1212,8 @@ namespace HalfAware
         /// 次の会話を始めないまま歩けた秒も数える。長く続くと、会話が残っていても板が出る（<see cref="diveAfter"/>、<see cref="Divable"/>）。
         /// **次に話す所へ近づいている間は数え直す。** 三階まで駆け上がる途中で板が出ると、会話を聞かずに渡れてしまう。
         /// 板を出すのは、立ち止まっているか、別の方へ歩いている時だけ。
+        /// **数え直すのは、主が歩いて近づいた時だけ。** 相手が歩いて近づいた分と、着いて測る先が行き先から相手へ替わった時は数え直さない
+        /// （<see cref="DiveEntry.Nearer"/>）。降りてきた息子がそばに着いた時に数え直すと、会話を閉じてから 15 秒たっても板が出ない。
         /// **一度板を出したら、会話を一つ済ませるまで数え直さない。** 出た板へ歩いて行く向きが次に話す所と同じだと、近づいた所で板が消えてしまう
         /// </summary>
         void Come(float dt)
@@ -1223,11 +1225,11 @@ namespace HalfAware
             Arrived(who);
             if (waited >= diveAfter) return;
             Vector3 goal;
-            if (!Heading(out goal)) goal = who.position;
+            var bound = Heading(out goal);
+            if (!bound) goal = who.position;
             var far = Vector3.Distance(player.transform.position, goal);
-            if (far >= nearest - headway) return;
-            nearest = far;
-            waited = 0f;
+            // 歩いてくる相手までの隔たりは、主が立ち止まっていても縮む。その間は隔たりを覚え直すだけにする
+            if (DiveEntry.Nearer(ref nearest, far, headway, !bound && Walking(who))) waited = 0f;
         }
 
         /// <summary>
