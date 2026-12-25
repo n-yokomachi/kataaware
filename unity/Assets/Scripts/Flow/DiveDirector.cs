@@ -125,6 +125,10 @@ namespace HalfAware
         [SerializeField] float reachHigh = 1.2f;
         [Tooltip("〔区切り〕の後の会話を、行き先まで歩かなくても始められる、主の足元から相手までの横の隔たり。m。相手が目から見えている時だけ")]
         [SerializeField] float beside = 3f;
+        [Tooltip("次の会話を始めないまま、次に話す所へ近づきもしない時間がこの秒だけ続いたら、会話が残っていても誰にでも板を出す")]
+        [SerializeField] float diveAfter = 15f;
+        [Tooltip("次に話す所へこれだけ近づくたびに、上の秒を数え直す。m")]
+        [SerializeField] float headway = 0.5f;
         [Tooltip("歩いて行く先のピンを立てる、床からの高さ。m")]
         [SerializeField] float stopPin = 0.9f;
         [Tooltip("人のピンを立てる、顔からの高さ。m")]
@@ -320,6 +324,10 @@ namespace HalfAware
         readonly System.Collections.Generic.List<DivePins.Spot> spots = new System.Collections.Generic.List<DivePins.Spot>();
         /// <summary>ピンを隠しておく残りの秒（<see cref="PinRest"/>）。照合の結果が出た所と、`切断` が押せるようになった所で入れる</summary>
         float pinRest;
+        /// <summary>次の会話を始めないまま、次に話す所へ近づきもせずに歩けた秒（<see cref="diveAfter"/>）。会話を一つ済ませるたびに 0 へ戻す</summary>
+        float waited;
+        /// <summary>次に話す所へ、これまでにいちばん近づいた時の隔たり（<see cref="Come"/>）。m。会話を一つ済ませるたびに戻す</summary>
+        float nearest = float.MaxValue;
         /// <summary>会話を閉じてから歩けた秒（<see cref="afterTalk"/>）</summary>
         float rested;
         /// <summary>この記憶の人の名前。<see cref="Named"/> が初めて読んだ時に入れる。名前は読むたびに文字列が作られる</summary>
@@ -504,7 +512,7 @@ namespace HalfAware
                 return;
             }
             Call();
-            Come();
+            Come(dt);
             var had = shown;
             var board = Boarded;
             Watch(dt);
@@ -595,6 +603,7 @@ namespace HalfAware
             match.Reset(matched.Contains(i));
             breaking = -1f;
             unnamed = 0f;
+            Recount();
             rested = afterTalk;
             names.Clear();
             Roll();
@@ -1107,7 +1116,8 @@ namespace HalfAware
         {
             if (DiveEntry.AllDone(talks, done)) return false;
             if (who == null) return false;
-            if (came != done && Reached(who)) came = done;
+            // 着いた後は、相手までの隔たりで近づいたかを見る（Come）。行き先までの隔たりは持ち越さない
+            if (came != done && Reached(who)) { came = done; nearest = float.MaxValue; }
             return came == done && !Walking(who);
         }
 
@@ -1138,6 +1148,13 @@ namespace HalfAware
             return came != done && Bound(out stop);
         }
 
+        /// <summary>板を待つ秒（<see cref="waited"/>）を数え直す</summary>
+        void Recount()
+        {
+            waited = 0f;
+            nearest = float.MaxValue;
+        }
+
         /// <summary>画面の脇に板が出ているか。`話す` の案内だけの間は false</summary>
         bool Boarded { get { return panel != null && panel.Showing; } }
 
@@ -1152,11 +1169,26 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// 次の会話を始める所に主が着いたかを見直す（<see cref="Reached"/>）。一度着いた会話は、その後に離れても着いたままにする
+        /// 次の会話を始める所に主が着いたかを見直す（<see cref="Reached"/>）。一度着いた会話は、その後に離れても着いたままにする。
+        /// 次の会話を始めないまま歩けた秒も数える。長く続くと、会話が残っていても板が出る（<see cref="diveAfter"/>、<see cref="Divable"/>）。
+        /// **次に話す所へ近づいている間は数え直す。** 三階まで駆け上がる途中で板が出ると、会話を聞かずに渡れてしまう。
+        /// 板を出すのは、立ち止まっているか、別の方へ歩いている時だけ。
+        /// **一度板を出したら、会話を一つ済ませるまで数え直さない。** 出た板へ歩いて行く向きが次に話す所と同じだと、近づいた所で板が消えてしまう
         /// </summary>
-        void Come()
+        void Come(float dt)
         {
-            Arrived(Partner(done));
+            if (DiveEntry.AllDone(talks, done)) return;
+            waited += dt;
+            var who = Partner(done);
+            if (who == null) return;
+            Arrived(who);
+            if (waited >= diveAfter) return;
+            Vector3 goal;
+            if (!Heading(out goal)) goal = who.position;
+            var far = Vector3.Distance(player.transform.position, goal);
+            if (far >= nearest - headway) return;
+            nearest = far;
+            waited = 0f;
         }
 
         /// <summary>
@@ -1779,6 +1811,7 @@ namespace HalfAware
             line = -1;
             skim.Clear();
             done++;
+            Recount();
             rested = 0f;
             // 次の会話を始める所にもう居るかを、ここで見直す。ピン（Mark）は同じフレームの後で置かれる
             Arrived(Partner(done));
@@ -1868,8 +1901,8 @@ namespace HalfAware
         /// 着いていれば相手の頭の上に立て、相手がまだ歩いている間は薄くする。板か `話す` の案内を出している人には立てない。
         /// 出ている板と画面の下の案内の字に重なるピンは、潜れる人のピンなら出さず、次に話す所のピンならその上へ上げる
         /// （<see cref="DivePins.Covered"/>、<see cref="DivePins.Raise"/>）。
-        /// 潜れる人には小さいピンを立てる。会話が残っている間は薄くして、次に話す所のピンだけを目立たせる。
-        /// 会話を全部終えた後は、見える人のみなに立つ。
+        /// 潜れる人には小さいピンを立てる。会話が残っている間は薄くして、次に話す所のピンだけを目立たせる
+        /// （次の会話を始めないまま <see cref="diveAfter"/> 秒歩いた後は、濃くする）。会話を全部終えた後は、見える人のみなに立つ。
         ///
         /// 会話の間、記憶の頭で名を呼ばれている間、リスト、渡る所、コンソール、切断の間は消す。
         /// 照合の結果が出た所と `切断` が押せるようになった所でも <see cref="PinRest"/> 秒消す。人の顔と右上の字から目が離れないようにする
@@ -1897,7 +1930,7 @@ namespace HalfAware
                 led = next;
                 spots.Add(new DivePins.Spot { at = Above(next), lead = true, faint = came == done && !Talkable(next) });
             }
-            var early = next != null;
+            var early = next != null && waited < diveAfter;
             var people = take.People;
             for (var i = 0; i < people.Length; i++)
             {
@@ -1937,11 +1970,12 @@ namespace HalfAware
 
         /// <summary>
         /// その人の脇に板を出してよいか（<see cref="DiveEntry.MayDive"/>）。会話の相手なら、その人との会話が済んだあと。
-        /// 会話を持たない人なら、この記憶の会話が全部済んだあと
+        /// 会話を持たない人なら、この記憶の会話が全部済んだあと。
+        /// 次の会話を始めないまま <see cref="diveAfter"/> 秒歩いた後は、会話が残っていても出す
         /// </summary>
         bool Divable(Transform who)
         {
-            return who != null && DiveEntry.MayDive(talks, done, Named(who));
+            return who != null && DiveEntry.MayDive(talks, done, Named(who), came == done, waited >= diveAfter);
         }
 
         /// <summary>
