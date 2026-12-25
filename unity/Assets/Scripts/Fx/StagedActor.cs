@@ -620,7 +620,8 @@ namespace HalfAware
 
         /// <summary>
         /// 頭へ上げる腕の途中の形。腕は今のクリップの形、elbow と wrist はその肘と手首の所、at と pole は届いた所と肘を向ける所、roll は届いた形での前腕のひねり。
-        /// 手首は胸の前から顔の横を通って1つの弧で上がり、肘は一様に畳む。肩・肘の角をそのまま混ぜると、前腕が横へ開いて拳が頭の横の上を回る
+        /// 肘を先に畳み、手首は胸の前の近くから顔の横を通って1つの弧で上がる。肩・肘の角をそのまま混ぜると、前腕が横へ開いて拳が頭の横の上を回る。
+        /// 肘を手首の向きと同じ速さで畳むと、伸びた腕を前へ突き出してから頭へ運ぶ形に見える
         /// </summary>
         void Rise(bool left, Transform upper, Transform lower, Transform end, Vector3 elbow, Vector3 wrist, Vector3 at, Vector3 pole, float roll, float w)
         {
@@ -629,12 +630,12 @@ namespace HalfAware
             var shoulder = upper.position;
             float a = Vector3.Distance(shoulder, elbow), b = Vector3.Distance(elbow, wrist);
             Vector3 from = wrist - shoulder, to = at - shoulder;
-            var fold = Mathf.Lerp(Vector3.Angle(elbow - shoulder, wrist - elbow), Folded(a, b, to.magnitude), w) * Mathf.Deg2Rad;
+            var fold = Mathf.Lerp(Vector3.Angle(elbow - shoulder, wrist - elbow), Folded(a, b, to.magnitude), Mathf.Clamp01(w / FoldBy)) * Mathf.Deg2Rad;
             var far = Mathf.Sqrt(a * a + b * b + 2f * a * b * Mathf.Cos(fold));
             // 伸びきった腕は肘の向きが決まらないので、後ろの外へわずかに寄せておく
             var bow = Vector3.ProjectOnPlane(elbow - shoulder, from) + frame * new Vector3(side * 0.004f, 0f, -0.02f);
-            var aim = shoulder + Bow(from, frame * new Vector3(side * 0.2f, 0.1f, 1f), to, w) * far;
-            var hint = shoulder + Bow(bow, frame * new Vector3(side * 0.6f, -0.8f, 0f), pole, w);
+            var aim = shoulder + Bow(from, frame * new Vector3(side * 0.25f, -0.35f, 1f), to, Mathf.Pow(w, Trail)) * far;
+            var hint = shoulder + Bow(bow, frame * new Vector3(side * 0.8f, -0.5f, -0.3f), pole, w);
             Quaternion wasUpper = upper.rotation, wasLower = lower.rotation;
             Unwind(left, upper, lower, end);
             ArmReach.Solve(upper, lower, end, aim, hint, 1f);
@@ -646,6 +647,9 @@ namespace HalfAware
             upper.rotation = Quaternion.Slerp(wasUpper, upper.rotation, w);
             lower.rotation = Quaternion.Slerp(wasLower, nowLower, w);
         }
+
+        /// <summary>頭へ上げる腕で、肘を畳みきる重みと、手首の向きを遅らせる指数。肘を先に畳んで、手を体の近くで上げる</summary>
+        const float FoldBy = 0.65f, Trail = 1.3f;
 
         /// <summary>長さ a と b の腕で far 離れた所へ届く時の、肘を畳む角。度。0 が伸びきった形</summary>
         static float Folded(float a, float b, float far)
