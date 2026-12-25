@@ -123,8 +123,8 @@ namespace HalfAware
         [SerializeField] float reach = 1.6f;
         [Tooltip("行き先と主の足元の高さの差がこれを超えたら、横が近くても着いていない。m。階の違う真上と真下を分ける")]
         [SerializeField] float reachHigh = 1.2f;
-        [Tooltip("〔区切り〕の後の会話を、行き先まで歩かなくても始められる、主の足元から相手までの横の隔たり。m")]
-        [SerializeField] float beside = 3f;
+        [Tooltip("〔区切り〕の後の会話を、行き先まで歩かなくても始められる、主の足元から相手までの横の隔たり。m。相手が目から見えている時だけ")]
+        [SerializeField] float beside = 4.5f;
         [Tooltip("次の会話を始めないまま、次に話す所へ近づきもしない時間がこの秒だけ続いたら、会話が残っていても誰にでも板を出す")]
         [SerializeField] float diveAfter = 15f;
         [Tooltip("次に話す所へこれだけ近づくたびに、上の秒を数え直す。m")]
@@ -1101,9 +1101,9 @@ namespace HalfAware
         /// 着く前から話しかけられてしまう（設計書 7 節の「先生が机の列を歩いて近づいてから」）。
         /// **〔区切り〕の後の会話は、主が体を動かしてから次を話す所**（設計書 7 節）。三階まで駆け上がる、池の縁まで歩く、
         /// 玄関で靴を履く。主の足元が行き先（<see cref="Take.Stop"/>）の近くに来るまで始めない。
-        /// **相手がすぐそば（<see cref="beside"/>）に居れば、行き先まで歩かなくても始められる。** 手をつないだ孫や目の前の祖母に
-        /// 目を留めても何も出ないと、話しかけられない理由が分からない（2026-12-25 の再生の評価）。歩く形が残るのは、相手が離れている会話だけ
-        /// （三階の母、机の列の先の生徒、階段の下の父）。
+        /// **相手がそば（<see cref="beside"/>）に居て目から見えていれば、行き先まで歩かなくても始められる。** 手をつないだ孫や目の前の祖母、
+        /// 池の縁に立つ祖父に目を留めても何も出ないと、話しかけられない理由が分からない（2026-12-25 の再生の評価）。歩く形が残るのは、
+        /// 相手が離れているか壁の向こうに居る会話だけ（三階の母、階段の下の父、戸口の向こうの妻）。
         /// **最初の会話を相手のそばまで歩いてからにする記憶**（<see cref="DiveEntry.approach"/>、記憶 8 のジョルジョは居間まで入ってから）も、
         /// 最初の会話は相手のそばに来るまで始めない
         /// </summary>
@@ -1118,8 +1118,9 @@ namespace HalfAware
 
         /// <summary>
         /// いま、次の会話を始められる所に立っているか。行き先の近くか、立ち止まっている相手のそば。
+        /// 〔区切り〕の後の会話で相手のそばを数えるのは、相手が目から見えている時だけ。壁の向こうの相手なら、行き先のピンを残す。
         /// **歩いている相手と、これから歩き出す相手（<see cref="Leaving"/>）のそばは数えない。** 会話を閉じた時に、
-        /// これから池の縁へ歩いて行く祖父がまだそばに居る。そこで着いた事にすると、祖父が離れた後に元のベンチから話せてしまう
+        /// これから池の縁へ歩いて行く祖父がまだそばに居る。そこで着いた事にすると、祖父が歩いている間はピンが行き先を指さない
         /// </summary>
         bool Reached(Transform who)
         {
@@ -1128,7 +1129,8 @@ namespace HalfAware
             var foot = player.transform.position;
             Vector3 goal;
             if (Bound(out goal) && Beside(foot, goal, reach, reachHigh)) return true;
-            return !Walking(who) && !Leaving(who) && Beside(foot, who.position, cut ? beside : reach, reachHigh);
+            if (Walking(who) || Leaving(who)) return false;
+            return cut ? Beside(foot, who.position, beside, reachHigh) && Visible(who) : Beside(foot, who.position, reach, reachHigh);
         }
 
         /// <summary>
@@ -1892,7 +1894,7 @@ namespace HalfAware
         /// 行き先まで歩かないと始まらない。ピンが無いと、誰を見ても何も出ない時に、待つのか歩くのかが分からない。
         /// 次の会話が行き先まで歩いてから始まる物で、まだ着いていなければ行き先に立てる（最初の会話を相手のそばで始める記憶では相手に立てる）。
         /// 着いていれば相手の頭の上に立て、相手がまだ歩いている間は薄くする。板か `話す` の案内を出している人には立てない。
-        /// 出ている板に重なるピンも出さない（<see cref="DivePins.Covered"/>）。
+        /// 出ている板と画面の下の案内の字に重なるピンも出さない（<see cref="DivePins.Covered"/>）。
         /// 潜れる人には小さいピンを立てる。会話が残っている間は薄くして、次に話す所のピンだけを目立たせる
         /// （次の会話を始めないまま <see cref="diveAfter"/> 秒歩いた後は、濃くする）。会話を全部終えた後は、見える人のみなに立つ。
         ///
@@ -1930,7 +1932,7 @@ namespace HalfAware
                 if (who == null || who == shown || who == led || !who.gameObject.activeInHierarchy || !Divable(who)) continue;
                 spots.Add(new DivePins.Spot { at = Above(who), faint = early });
             }
-            pins.Show(lens, spots, CaptionBox(caption), panel != null ? panel.Box : new Rect());
+            pins.Show(lens, spots, CaptionBox(caption), panel != null ? panel.Box : new Rect(), CaptionBox(hud.PromptShown));
         }
 
         /// <summary>その人のピンの先が指す所。顔の少し上</summary>

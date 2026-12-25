@@ -382,15 +382,15 @@ namespace HalfAware.Tests
             Assert.That(DiveEntry.Speaker(null, daughter + "「えーなにー？」"), Is.EqualTo(-1));
         }
 
-        // 〔区切り〕の後の会話は、相手が横に 3 m の内に居れば行き先まで歩かなくても話せる。階の違う真上や真下の相手は、そばに居ない
+        // 〔区切り〕の後の会話は、相手が横に 4.5 m の内に居れば行き先まで歩かなくても話せる。階の違う真上や真下の相手は、そばに居ない
         [Test]
         public void ThePartnerOnAnotherFloorIsNotBeside()
         {
             var foot = new Vector3(2f, 0f, 1f);
-            Assert.IsTrue(DiveDirector.Beside(foot, new Vector3(4f, 0.1f, 3f), 3f, 1.2f), "横に 2.8 m");
-            Assert.IsFalse(DiveDirector.Beside(foot, new Vector3(4.4f, 0f, 3f), 3f, 1.2f), "横に 3.1 m");
-            Assert.IsFalse(DiveDirector.Beside(foot, new Vector3(2f, 5.6f, 1f), 3f, 1.2f), "真上の階");
-            Assert.IsTrue(DiveDirector.Beside(foot, new Vector3(2.5f, -1f, 1f), 3f, 1.2f), "階段の 1 m 下");
+            Assert.IsTrue(DiveDirector.Beside(foot, new Vector3(5f, 0.1f, 4f), 4.5f, 1.2f), "横に 4.2 m");
+            Assert.IsFalse(DiveDirector.Beside(foot, new Vector3(5.5f, 0f, 4f), 4.5f, 1.2f), "横に 4.6 m");
+            Assert.IsFalse(DiveDirector.Beside(foot, new Vector3(2f, 5.6f, 1f), 4.5f, 1.2f), "真上の階");
+            Assert.IsTrue(DiveDirector.Beside(foot, new Vector3(2.5f, -1f, 1f), 4.5f, 1.2f), "階段の 1 m 下");
         }
     }
 }

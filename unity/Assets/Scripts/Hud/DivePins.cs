@@ -10,7 +10,7 @@ namespace HalfAware
     /// 次に話す所（相手の頭の上か、歩いて行く先）のピンは大きく、上下に揺れる。画面の外にある時も、その向きの画面の端に先を外へ向けて出す。
     /// 相手が歩いてくる途中でまだ話せない間は、薄くして揺らさない。
     /// 潜れる人のピンは小さく、揺れない。会話が残っている間は薄い。画面の端に出すのは、次に話す所が無くて、画面の内にピンが1本も無い時だけ。
-    /// 端に出すピンは、右上の行の字には掛けない。出ている板に重なるピンは出さない。
+    /// 端に出すピンは、右上の行の字には掛けない。出ている板と画面の下の案内の字に重なるピンは出さない。
     /// HUD に描くので、壁の向こうの人や階の違う行き先にも立つ。実行時に作り、シーンのファイルには入れない
     /// </summary>
     public sealed class DivePins : MonoBehaviour
@@ -73,8 +73,8 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// ピンの所 at（真ん中が 0、端が ±1）に、先を tip へ向けて立てたピンの絵が、板の四角 board（画面の割合）に重なるか。
-        /// 板の字の上にピンが載ると、板の一部に見える。ピンの絵は先の指す所から tip の逆へ伸びる。
+        /// ピンの所 at（真ん中が 0、端が ±1）に、先を tip へ向けて立てたピンの絵が、板や案内の字の四角 board（画面の割合）に重なるか。
+        /// 板の字の上にピンが載ると、板の一部に見える。案内の字の上に載ると、どちらも読めない。ピンの絵は先の指す所から tip の逆へ伸びる。
         /// 画面の内のピンは上へ伸びるので、板のすぐ下に立つピンも重なる。端のピンは画面の内へ伸びる
         /// </summary>
         public static bool Covered(Vector2 at, Vector2 tip, Rect board)
@@ -91,9 +91,9 @@ namespace HalfAware
 
         /// <summary>
         /// 目から見た向き local にあるピンを出すなら、画面の上の所 at と先の向き tip を返す。
-        /// 出さないのは、画面の外にあって端に出さないピン（rims が false）と、出ている板に重なるピン（<see cref="Covered"/>）
+        /// 出さないのは、画面の外にあって端に出さないピン（rims が false）と、出ている板か案内の字に重なるピン（<see cref="Covered"/>）
         /// </summary>
-        static bool Where(Camera lens, Vector3 local, bool rims, Rect keepOff, Rect board, out Vector2 at, out Vector2 tip)
+        static bool Where(Camera lens, Vector3 local, bool rims, Rect keepOff, Rect board, Rect prompt, out Vector2 at, out Vector2 tip)
         {
             at = Vector2.zero;
             tip = Vector2.down;
@@ -101,14 +101,14 @@ namespace HalfAware
             if (!within && !rims) return false;
             at = SightPins.Place(local, lens.fieldOfView, lens.aspect, out tip);
             if (!within) at = Lower(at, keepOff);
-            return !Covered(at, tip, board);
+            return !Covered(at, tip, board) && !Covered(at, tip, prompt);
         }
 
         /// <summary>
         /// spots の所にピンを出す。前に出していて今は無い所のピンは消す。
-        /// keepOff は右上の行の字の四角（<see cref="Lower"/>）、board は出ている板の四角（<see cref="Covered"/>）。どちらも無ければ幅 0 の四角
+        /// keepOff は右上の行の字の四角（<see cref="Lower"/>）、board と prompt は出ている板と画面の下の案内の字の四角（<see cref="Covered"/>）。無ければ幅 0 の四角
         /// </summary>
-        public void Show(Camera lens, IList<Spot> spots, Rect keepOff, Rect board)
+        public void Show(Camera lens, IList<Spot> spots, Rect keepOff, Rect board, Rect prompt)
         {
             if (lens == null || spots == null) { Hide(); return; }
             if (shape == null) shape = SightPins.Draw("DivePin", Ink, Dark);
@@ -126,7 +126,7 @@ namespace HalfAware
             {
                 var at = Vector2.zero;
                 var tip = Vector2.down;
-                var on = i < spots.Count && Where(lens, turn * (spots[i].at - eye), Rims(spots[i].lead, anyLead, anyWithin), keepOff, board, out at, out tip);
+                var on = i < spots.Count && Where(lens, turn * (spots[i].at - eye), Rims(spots[i].lead, anyLead, anyWithin), keepOff, board, prompt, out at, out tip);
                 pins[i].enabled = on;
                 if (!on) continue;
                 var spot = spots[i];

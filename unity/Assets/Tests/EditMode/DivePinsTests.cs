@@ -37,7 +37,7 @@ namespace HalfAware.Tests
 
         RawImage[] Shown(Rect keepOff, params DivePins.Spot[] spots)
         {
-            pins.Show(lens, new List<DivePins.Spot>(spots), keepOff, new Rect());
+            pins.Show(lens, new List<DivePins.Spot>(spots), keepOff, new Rect(), new Rect());
             return pins.GetComponentsInChildren<RawImage>(true);
         }
 
@@ -96,7 +96,7 @@ namespace HalfAware.Tests
             Assert.AreEqual(new Vector2(-1f, 0.2f), DivePins.Lower(new Vector2(-1f, 0.2f), new Rect()), "四角が無ければ何もしない");
         }
 
-        // 出ている板に重なるピンは出さない。板のすぐ下に立つピンも、絵が板に掛かるので出さない
+        // 出ている板と案内の字に重なるピンは出さない。板のすぐ下に立つピンも、絵が板に掛かるので出さない
         [Test]
         public void APinOverTheBoardIsNotShown()
         {
@@ -111,8 +111,12 @@ namespace HalfAware.Tests
             var wide = new Rect(0.8f, 0.45f, 0.13f, 0.2f);
             Assert.IsTrue(DivePins.Covered(new Vector2(0.93f, 0f), Vector2.right, wide), "端のピンの絵が板へ伸びる");
             Assert.IsFalse(DivePins.Covered(new Vector2(0.93f, 0f), Vector2.down, wide), "同じ所でも、上へ伸びるピンなら板の右に外れる");
-            pins.Show(lens, new List<DivePins.Spot> { Ahead(true) }, new Rect(), new Rect(0.4f, 0.4f, 0.2f, 0.2f));
+            pins.Show(lens, new List<DivePins.Spot> { Ahead(true) }, new Rect(), new Rect(0.4f, 0.4f, 0.2f, 0.2f), new Rect());
             Assert.IsFalse(pins.GetComponentsInChildren<RawImage>(true)[0].enabled, "板に重なるピンが出ている");
+            pins.Show(lens, new List<DivePins.Spot> { Ahead(true) }, new Rect(), new Rect(), new Rect(0.4f, 0.5f, 0.2f, 0.05f));
+            Assert.IsFalse(pins.GetComponentsInChildren<RawImage>(true)[0].enabled, "案内の字に重なるピンが出ている");
+            pins.Show(lens, new List<DivePins.Spot> { Ahead(true) }, new Rect(), new Rect(), new Rect(0.4f, 0.3f, 0.2f, 0.05f));
+            Assert.IsTrue(pins.GetComponentsInChildren<RawImage>(true)[0].enabled, "案内の字から離れたピンが消えている");
         }
 
         // 次に話す所のピンは大きく、潜れる人のピンは小さい。歩いてくる途中の相手のピンは薄い
