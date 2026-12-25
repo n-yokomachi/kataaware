@@ -238,6 +238,29 @@ namespace HalfAware.Tests
             });
         }
 
+        [TestCase(30f)]
+        [TestCase(-30f)]
+        public void StartingDoesNotTurnTheHipsForwardAndBack(float turn)
+        {
+            With(go =>
+            {
+                var rig = Person(go);
+                Slide(rig, 6, i => { });
+                Transform left = rig.animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg), right = rig.animator.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+                Func<float> yaw = () => Vector3.SignedAngle(Vector3.right, Vector3.ProjectOnPlane(right.position - left.position, Vector3.up), Vector3.up);
+                var way = Quaternion.Euler(0f, turn, 0f) * Vector3.forward;
+                float was = yaw(), back = 0f;
+                for (var i = 0; i < 4; i++)
+                {
+                    Slide(rig, 1, n => go.transform.position += way * (Pace * PersonMotion.Tick));
+                    back = Mathf.Min(back, Mathf.DeltaAngle(was, yaw()) * Mathf.Sign(turn));
+                    was = yaw();
+                }
+                Assert.That(-back, Is.LessThan(5f), "歩き出しで腰が行って戻る");
+                rig.Dispose();
+            });
+        }
+
         [TestCase(100f)]
         [TestCase(-100f)]
         [TestCase(180f)]
