@@ -26,6 +26,8 @@ namespace HalfAware
         public const string Been = "済";
         /// <summary>印の字の大きさ。HUDのいちばん小さい字（11 Dot）に合わせる。閉じると並びの大きさへ戻る</summary>
         public const string BeenSize = "<size=67%>", BeenEnd = "</size>";
+        /// <summary>印の場所だけ取って字を見せない TextMeshPro のタグ</summary>
+        const string Unseen = "<alpha=#00>", Seen = "<alpha=#FF>";
         /// <summary>照合している名を白くする TextMeshPro のタグ</summary>
         public const string Lit = "<color=#FFFFFF>", Unlit = "</color>";
         /// <summary>利用者の行の見出し。端末を使っている主人公のこと</summary>
@@ -152,6 +154,18 @@ namespace HalfAware
             if (names != null)
                 foreach (var name in names) line.Append(RowDrain.Open).Append(name).Append(RowDrain.Close);
             return line;
+        }
+
+        /// <summary>
+        /// 場面 4 の行き止まりのリストの行の後ろに小さく出す字（<see cref="Choice.Note"/>）。頭に印（<see cref="Been"/>）の場所を取り、
+        /// もう頭を借りた人（been）には印を出す。pending はその人の記憶でまだ照合していない人の数で、1人以上なら印の後ろに「未照合　N人」。
+        /// 頭を借りていない行は見えない印で場所を埋めて、「未照合」の頭を行の間で揃える。出す物が無ければ空
+        /// </summary>
+        public static string RowNote(int pending, bool been)
+        {
+            var waiting = Waiting(pending);
+            if (waiting.Length == 0) return been ? Been : "";
+            return (been ? Been : Unseen + Been + Seen) + "　" + waiting;
         }
 
         /// <summary>
