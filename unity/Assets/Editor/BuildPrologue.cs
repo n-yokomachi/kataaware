@@ -143,8 +143,6 @@ namespace HalfAware.EditorTools
                 if (PrologueBeats.At(at + 0.29f, out local) == PrologueCut.Hands)
                     put(Voice("Beside" + i, "Concrete" + (1 + (i + 2) % 4), PrologueCut.Called, at + 0.29f, PrologueCut.Called, at + 1.1f, 0.2f, 0f, 0f, false, 1.08f));
             }
-            // 広告の明るい音楽。光が替わる所で途中で切れる
-            put(Voice("Advert", "Music/PeachLight.ogg", PrologueCut.City, 0f, PrologueCut.Turned, 0f, 0.25f, 1f, 0f));
             // 光が替わる
             put(Voice("Turned", "SignalCut", PrologueCut.Turned, 0f, PrologueCut.Burned, 0f, 0.75f));
             put(Voice("Still", "RoomTone", PrologueCut.Turned, 0.4f, PrologueCut.Stopped, 2.2f, 0.15f, 0.4f, 0.4f, true));

@@ -266,7 +266,7 @@ namespace HalfAware.Tests
         // ---- 場面 10 の曲 ------------------------------------------------------------
 
         [Test]
-        public void TheVillageMusicHushesAtTheDoorAndTheReunionMusicComesInAtTheTouch()
+        public void TheMusicStaysOutThroughTheTouch()
         {
             var clip = AudioClip.Create("TestReunion", 44100, 2, 44100, false);
             var village = AudioClip.Create("TestVillage", 44100, 2, 44100, false);
@@ -290,14 +290,14 @@ namespace HalfAware.Tests
                 Assert.AreEqual(MusicCue.None, MusicBed.Current, "戸が開いた所で村の曲が消え始める");
                 Assert.IsTrue(bed.Mix.Front.Fading);
                 Assert.AreEqual(2f, bed.Mix.Front.Left, 0.05f, "2 秒で絞る");
-                // 頬に触れた所で場面 10 の曲が入る
+                // 頬に触れても、場面 10 の曲はまだ入らない（二度目の記憶で顔の影が外れる所まで待つ）
                 d.Step(d.ReleaseAt, false);
                 ReadTheDoor(d);
                 d.Step(0.1f, false);
                 Assert.AreEqual(ReunionDirector.Beat.Touch, d.Current);
-                Assert.AreNotEqual(MusicCue.Reunion, MusicBed.Current, "手が届くまでは入らない");
                 d.Step(2.3f, false);
-                Assert.AreEqual(MusicCue.Reunion, MusicBed.Current);
+                Assert.AreEqual(MusicCue.None, MusicBed.Current);
+                Assert.AreNotEqual(MusicCue.Reunion, bed.Mix.Front.Cue);
             }
             finally
             {

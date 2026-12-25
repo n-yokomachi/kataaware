@@ -212,8 +212,6 @@ namespace HalfAware
         [SerializeField] float holdSeconds = 0.8f;
         [Tooltip("目を顔へ向ける秒（頬の段）")]
         [SerializeField] float touchLookSeconds = 0.8f;
-        [Tooltip("触れた所で場面 10 の曲を入れる秒（小さく、ゆっくり）")]
-        [SerializeField] float musicIn = 4f;
 
         [Header("モンタージュ")]
         [Tooltip("(a) 場面 1 でモニターに映った自分。前もってゲームの見え方で撮った 320×180")]
@@ -251,7 +249,6 @@ namespace HalfAware
         bool steppedOut;
         /// <summary>立ち止まった片割れの前の独白を送り終えたか</summary>
         bool doorRead;
-        bool touched;
         bool prompting;
         /// <summary>独白のページ。出していなければ -1</summary>
         int page = -1;
@@ -603,7 +600,6 @@ namespace HalfAware
             doorOpened = false;
             steppedOut = false;
             doorRead = false;
-            touched = false;
             attending = false;
             page = -1;
             frame = -1;
@@ -642,7 +638,7 @@ namespace HalfAware
             leftEye = null;
             rightEye = null;
             stopAt = StopPoint();
-            // 場面 10 の曲は頬に触れた所で入る。ここでは何も頼まない（村の曲のまま。戸が開く所で絞る）
+            // 場面 10 の曲は、二度目の記憶で女性の顔の影が外れる所（FamilyDirector）で入る。ここでは先に読むだけにする
             MusicBed.Warm(MusicCue.Reunion);
         }
 
@@ -870,7 +866,7 @@ namespace HalfAware
             touchTo = new Vector3(eye.x, touchFrom.y, eye.z) + away * touchApart;
         }
 
-        /// <summary>もう半歩寄って、手を頬へ伸ばす。触れた所で場面 10 の曲を入れ、触れたまま少し置いてモンタージュへ</summary>
+        /// <summary>もう半歩寄って、手を頬へ伸ばす。触れたまま少し置いてモンタージュへ。曲はまだ入れない</summary>
         void Touch()
         {
             var r = reachSeconds > 0f ? Mathf.Clamp01((beatClock - stepInSeconds) / reachSeconds) : (beatClock >= stepInSeconds ? 1f : 0f);
@@ -882,11 +878,6 @@ namespace HalfAware
                 var look = TowardEye(at);
                 if (look.sqrMagnitude > 1e-6f) twin.transform.rotation = Quaternion.Euler(0f, Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg, 0f);
                 twin.Pose(CheekPose, Gaze.Ease(r));
-            }
-            if (!touched && r >= 1f)
-            {
-                touched = true;
-                MusicBed.Play(MusicCue.Reunion, musicIn);
             }
             if (beatClock >= stepInSeconds + reachSeconds + holdSeconds)
             {
