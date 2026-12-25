@@ -11,20 +11,29 @@ namespace HalfAware
     /// 端末が列の順に、列が尽きれば一覧から無作為に選ぶ。端末は一度潜った人を飛ばすが、
     /// プレイヤーは板で戻ってよい。
     ///
-    /// `切断` は初め四割の大きさで押せず、**新しい人の頭へ移るたびに**大きくなって、
-    /// threshold 人で `潜る` と同じ大きさになり、そこから押せる。
-    /// 一度潜った人へ戻っても大きさは変わらない
+    /// `切断` は初め四割の大きさで押せず、**利用者と照合した人が増えるたびに**大きくなって、
+    /// goal 人で `潜る` と同じ大きさになり、そこから押せる（<see cref="Collated"/>）。
+    /// 主人公は誰かの記憶に自分の姿を探して潜っている。まだ照合していない人が多く居る記憶を選ぶと、少ない人数で帰る口が開く。
+    /// 人を渡っただけでは大きくならない
     /// </summary>
     public sealed class DiveChain
     {
         /// <summary>`切断` の初めの大きさ。`潜る` を 1 として</summary>
         public const float CutStart = 0.4f;
 
+        /// <summary>
+        /// `切断` が押せるようになる、照合した人の数の既定。板の「未照合」の多い人を選び続けると 5〜7 つ、
+        /// 少ない人を選び続けても 6〜7 つの記憶で届く数（DiveRosterRouteTests）
+        /// </summary>
+        public const int Goal = 9;
+
         readonly int count;
         readonly int[] listed;
-        readonly int threshold;
+        readonly int goal;
+        readonly int span;
         readonly System.Random random;
         readonly HashSet<int> visited = new HashSet<int>();
+        int opened = -1;
 
         public int Current { get; private set; }
 
@@ -32,70 +41,141 @@ namespace HalfAware
         /// これまでに頭を借りた人の数。最初の一人を 0 として数える。
         ///
         /// **同じ人へ戻っても増えない。** 一度見た記憶をもう一度流し直しているだけなので、
-        /// 渡り歩いた距離にはならない。増える作りにしていたが、同じ相手を往復するだけで
-        /// 目が利かなくなり `切断` が育つのはおかしいと差し戻された
+        /// 渡り歩いた距離にはならない。同じ相手を往復するだけでは目は疲れない
         /// </summary>
         public int Hops { get { return visited.Count - 1; } }
 
-        /// <summary>first は最初に頭を借りる人の番号。一覧に無い番号（負も）なら列の一番上から始める</summary>
-        public DiveChain(int count, int[] listed, int threshold, System.Random random, int first = -1)
+        /// <summary>利用者と照合した人の数（<see cref="Collated"/>）</summary>
+        public int People { get; private set; }
+
+        /// <summary>`切断` が押せるようになる、照合した人の数</summary>
+        public int Target { get { return goal; } }
+
+        /// <summary>`切断` が押せるようになった時の <see cref="Hops"/>。まだ押せなければ -1</summary>
+        public int Opened { get { return opened; } }
+
+        /// <summary>
+        /// first は最初に頭を借りる人の番号。一覧に無い番号（負も）なら列の一番上から始める。
+        /// span は `切断` が押せるようになってから目の疲れが出きるまでに渡る人数（<see cref="Past"/>）。goal は `切断` が押せるようになる、照合した人の数
+        /// </summary>
+        public DiveChain(int count, int[] listed, int span, System.Random random, int first = -1, int goal = Goal)
         {
             this.count = count;
             this.listed = listed;
-            this.threshold = Mathf.Max(1, threshold);
+            this.span = Mathf.Max(1, span);
+            this.goal = Mathf.Max(1, goal);
             this.random = random;
             Current = first >= 0 && first < count ? first : listed.Length > 0 ? listed[0] : 0;
             visited.Add(Current);
         }
 
-        public bool CanCut { get { return Hops >= threshold; } }
+        public bool CanCut { get { return People >= goal; } }
 
         /// <summary>i 番の人の頭をもう借りたか。いま借りている人も含む</summary>
         public bool Visited(int i) { return visited.Contains(i); }
 
-        public float CutSize { get { return Mathf.Lerp(CutStart, 1f, Mathf.Clamp01((float)Hops / threshold)); } }
+        public float CutSize { get { return Mathf.Lerp(CutStart, 1f, Mathf.Clamp01((float)People / goal)); } }
+
+        /// <summary>
+        /// 利用者と照合した人が people 人になった。減らす事は無い。goal 人に届いた時の <see cref="Hops"/> を覚える（<see cref="Opened"/>）。
+        /// at は、もう届いていた道筋を辿り直す時に渡す、届いた時の Hops（セーブから戻す時）。負なら今の Hops
+        /// </summary>
+        public void Collated(int people, int at = -1)
+        {
+            People = Mathf.Max(People, people);
+            if (opened < 0 && CanCut) opened = at >= 0 ? Mathf.Min(at, Hops) : Hops;
+        }
+
+        /// <summary>`切断` が押せるようになってから、さらに渡った人数。まだ押せなければ 0。場面 5 の明けの眩暈へ渡す</summary>
+        public int Beyond { get { return opened < 0 ? 0 : Hops - opened; } }
 
         /// <summary>
         /// `切断` が押せるようになってから、さらにどれだけ渡ったか。0 から 1。
         ///
-        /// **目の疲れはここからしか出さない。** `切断` が育つのに合わせて疲れも上げていたが、
-        /// 三度続けて「まだ早い」と差し戻された。threshold 人に届くまでは素のままで、
-        /// そこから先、もう threshold 人ぶん渡るあいだで 0 から 1 へ上がる。
+        /// **目の疲れはここからしか出さない。** 押せるようになるまでは素のままで、
+        /// そこから先、もう span 人ぶん渡るあいだで 0 から 1 へ上がる。早くから出すと記憶の中の物が見えない。
         /// 帰る口が開いてもなお潜り続けたぶんだけ目が利かなくなる、という形
         /// </summary>
-        public float Past { get { return Mathf.Clamp01((float)(Hops - threshold) / threshold); } }
+        public float Past { get { return Mathf.Clamp01((float)Beyond / span); } }
 
         /// <summary>
-        /// from 番の記憶から、まだ頭を借りていない人へ辿り着けるか。links[i] は i 番の記憶に見える人の飛び先。
-        /// もう頭を借りた人の記憶を通った先も数える
+        /// 照合を終えた記憶 matched に居た人。links[i] は i 番の記憶に見える人の飛び先。同じ人は1回だけ数える。
+        /// 一覧に居ない飛び先は数えない（右上の並びに名が出ない人）
         /// </summary>
-        public static bool ReachesNew(int from, int[][] links, ICollection<int> visited)
+        public static HashSet<int> Checked(int[][] links, IEnumerable<int> matched)
         {
-            var seen = new HashSet<int> { from };
+            var people = new HashSet<int>();
+            if (links == null || matched == null) return people;
+            foreach (var m in matched)
+            {
+                if (m < 0 || m >= links.Length || links[m] == null) continue;
+                foreach (var who in links[m])
+                    if (who >= 0 && who < links.Length) people.Add(who);
+            }
+            return people;
+        }
+
+        /// <summary>memory 番の記憶に居る人のうち、まだ照合していない人（people に無い人）の数。板の「未照合　N人」と同じ数</summary>
+        public static int Fresh(int memory, int[][] links, ICollection<int> people)
+        {
+            if (links == null || memory < 0 || memory >= links.Length || links[memory] == null) return 0;
+            var n = 0;
+            foreach (var who in links[memory])
+                if (who >= 0 && who < links.Length && !people.Contains(who)) n++;
+            return n;
+        }
+
+        /// <summary>
+        /// from 番の記憶から見える人を辿って、まだ照合していない人の居る記憶へ着くまでに渡る人数。
+        /// from 番の記憶そのものに居れば 0。着けなければ -1。people はもう照合した人（<see cref="Checked"/>）
+        /// </summary>
+        public static int ToFresh(int from, int[][] links, ICollection<int> people)
+        {
+            if (links == null || from < 0 || from >= links.Length) return -1;
+            var hops = new Dictionary<int, int> { { from, 0 } };
             var next = new Queue<int>();
             next.Enqueue(from);
             while (next.Count > 0)
             {
                 var at = next.Dequeue();
-                if (at < 0 || at >= links.Length || links[at] == null) continue;
+                if (Fresh(at, links, people) > 0) return hops[at];
+                if (links[at] == null) continue;
                 foreach (var to in links[at])
                 {
-                    if (to < 0 || to >= links.Length || !seen.Add(to)) continue;
-                    if (!visited.Contains(to)) return true;
+                    if (to < 0 || to >= links.Length || hops.ContainsKey(to)) continue;
+                    hops[to] = hops[at] + 1;
                     next.Enqueue(to);
                 }
             }
-            return false;
+            return -1;
         }
 
         /// <summary>
-        /// 行き止まりか。`切断` がまだ押せず、今の記憶から新しい人へ辿り着けない。
-        /// 場面 3 のリストで台所や教室の人を選んで始めると、見える人を辿るだけでは `切断` の人数に届かない。
-        /// この時は場面 3 と同じリストを開いて選び直す（DiveDirector）
+        /// from の記憶のうち、まだ照合していない人の居る記憶までがいちばん近い物の、from での位置（<see cref="ToFresh"/>）。
+        /// 同じ近さなら前の物。どれからも着けなければ -1
         /// </summary>
-        public bool Stranded(int[][] links)
+        public static int Nearest(IList<int> from, int[][] links, ICollection<int> people)
         {
-            return !CanCut && !ReachesNew(Current, links, visited);
+            var best = -1;
+            var near = -1;
+            for (var i = 0; from != null && i < from.Count; i++)
+            {
+                var far = ToFresh(from[i], links, people);
+                if (far < 0 || (near >= 0 && far >= near)) continue;
+                best = i;
+                near = far;
+            }
+            return best;
+        }
+
+        /// <summary>
+        /// 行き止まりか。`切断` がまだ押せず、今の記憶から見える人を辿っても、まだ照合していない人の居る記憶へ着けない。
+        /// 場面 3 のリストで電車・台所・教室の人を選んで始めると、見える人を辿るだけでは `切断` の人数に届かない。
+        /// この時は場面 3 と同じリストを開いて選び直す（DiveDirector）。people はもう照合した人（<see cref="Checked"/>）
+        /// </summary>
+        public bool Stranded(int[][] links, ICollection<int> people)
+        {
+            return !CanCut && ToFresh(Current, links, people) < 0;
         }
 
         /// <summary>板で選んだ先へ</summary>

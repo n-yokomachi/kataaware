@@ -138,21 +138,22 @@ namespace HalfAware.Tests
         [Test]
         public void DiveSwitchesToTheLateCueExactlyWhenCutOpensAndNeverGoesBack()
         {
-            const int cutAfter = 8;
-            var chain = new DiveChain(16, new[] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 }, cutAfter, new System.Random(1));
+            var chain = new DiveChain(16, new[] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 }, 8, new System.Random(1));
             Assert.AreEqual(MusicCue.Dive, DiveDirector.Music(chain.CanCut), "最初の記憶は前半の曲");
             var warmedAt = -1;
-            for (var i = 1; i <= 10; i++)
+            for (var people = 1; people <= 12; people++)
             {
+                if (warmedAt < 0 && DiveDirector.Readies(chain.People, chain.Target)) warmedAt = chain.People;
                 var before = DiveDirector.Music(chain.CanCut);
-                if (warmedAt < 0 && DiveDirector.Readies(chain.CanCut, chain.Hops, cutAfter)) warmedAt = chain.Hops;
-                chain.Hop(i);
+                chain.Hop(people);
+                Assert.AreEqual(before, DiveDirector.Music(chain.CanCut), "人を渡っただけでは曲は替わらない: " + chain.Hops);
+                chain.Collated(people);
                 var after = DiveDirector.Music(chain.CanCut);
-                if (chain.Hops < cutAfter) Assert.AreEqual(MusicCue.Dive, after, "押せるようになるまでは前半のまま: " + chain.Hops);
-                else Assert.AreEqual(MusicCue.DiveLate, after, "押せるようになった記憶から Parkside: " + chain.Hops);
-                if (chain.Hops == cutAfter) Assert.AreEqual(MusicCue.Dive, before, "渡るのはこの一度");
+                if (people < DiveChain.Goal) Assert.AreEqual(MusicCue.Dive, after, "押せるようになるまでは前半のまま: " + people);
+                else Assert.AreEqual(MusicCue.DiveLate, after, "押せるようになった照合から Parkside: " + people);
+                if (people == DiveChain.Goal) Assert.AreEqual(MusicCue.Dive, before, "替わるのはこの一度");
             }
-            Assert.AreEqual(cutAfter - 1, warmedAt, "押せるようになる一つ手前で Parkside を読み始める");
+            Assert.AreEqual(DiveChain.Goal - DiveDirector.MostInAMemory, warmedAt, "次の記憶の照合で押せるようになるかも知れない所で Parkside を読み始める");
             chain.Hop(0);
             Assert.AreEqual(MusicCue.DiveLate, DiveDirector.Music(chain.CanCut), "前に潜った人へ戻っても前半へは戻らない");
         }
