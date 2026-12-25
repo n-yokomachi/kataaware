@@ -137,14 +137,14 @@ namespace HalfAware
         [SerializeField] float claspHold = 1.1f;
         [SerializeField] float handHold = 1.9f;
         [Tooltip("終わりに片割れの顔へ寄せる画角（度）と、寄せる秒と、寄せきってから黒へ落とし始めるまで")]
-        [SerializeField] float closeView = 34f;
+        [SerializeField] float closeView = 31f;
         [SerializeField] float closeSeconds = 2.6f;
         [SerializeField] float closeHold = 1.0f;
 
         [Header("片割れの口と表情")]
         [SerializeField] float mouthOpen = 5f;
         [Tooltip("満面の笑み（JoyMood）で開ける口。度")]
-        [SerializeField] float joyOpen = 2f;
+        [SerializeField] float joyOpen = 5f;
         [Tooltip("一字あたりの口の秒と、一ページの上限")]
         [SerializeField] float perLetter = 0.1f;
         [SerializeField] float talkMost = 4.5f;
@@ -1202,7 +1202,8 @@ namespace HalfAware
             // 差し出された右手を、主人公の左手が取る
             Lean(0f, 0f);
             Drop(twinLeft, 0.7f);
-            Want(JoyMood, 0.7f);
+            // ここから終わりまで笑ったまま。弱めると、広い画角では口の形が画素に残らず、真顔に見える
+            Want(JoyMood, 1f);
             LookFace(0.8f);
             yield return Wait(0.5f);
             // 半歩下がって膝を曲げ、座った主人公と目の高さを合わせて手を差し出す。近くに立ったままだと、手と顔が縦に離れて同じ画に入らない。
@@ -1228,7 +1229,6 @@ namespace HalfAware
             Reach(twinLeft, Cover(palm, give), 0.8f);
             yield return Wait(claspHold);
             // 片割れが寄りながらつないだ手を引き上げ、手と片割れの顔を一緒に見る
-            Want(JoyMood, 1f);
             var raised = new Vector3(-0.2f, 1.06f, 0.48f);
             Run(Steps(ChairFrame(new Vector3(-0.40f, 0f, 0.86f)), 1.2f));
             var lead = new Vector3(0.3f, -0.4f, -0.87f);
@@ -1574,7 +1574,7 @@ namespace HalfAware
 
         // ---- 口と表情 ---------------------------------------------------------------
 
-        /// <summary>片割れの満面の笑み。目を細めて口角を大きく上げる。行きたいと聞いた所と、手を取る所で使う</summary>
+        /// <summary>片割れの満面の笑み。目を細めて口角を大きく上げ、上の歯を見せる。行きたいと聞いた所と、手を取る所で使う</summary>
         public const int JoyMood = GardenMemoryDirector.SmileMood + 1;
 
         const int Moods = JoyMood + 1;
@@ -1619,14 +1619,15 @@ namespace HalfAware
             bow = Mathf.MoveTowards(bow, bowGoal, 10f * dt);
             twin.Lean(roll, bow);
             twin.Eyes(1f);
-            var open = Mathf.Max(mouthOpen * gasp, joyOpen * Gaze.Ease(moods[JoyMood]));
+            var open = mouthOpen * gasp;
             if (talkClock < talk)
             {
                 talkClock += dt;
                 var tick = Mathf.Floor(talkClock * PersonMotion.Fps);
                 open = Mathf.Max(open, mouthOpen * Mathf.Abs(Mathf.Sin(tick / (PersonMotion.Fps * talk) * Mathf.PI * beats)));
             }
-            twin.Jaw(open);
+            // 満面の笑みの口は、上唇を下げる形（SpeakMood）を重ねない。重ねると、見せたい上の歯が隠れる
+            twin.Jaw(Mathf.Max(open, joyOpen * Gaze.Ease(moods[JoyMood])));
             twin.Mood(ReunionDirector.SpeakMood, Mathf.Clamp01(Mathf.Max(open, twin.TalkOpen) / Mathf.Max(0.1f, mouthOpen)));
         }
 
@@ -1888,6 +1889,23 @@ namespace HalfAware
             stretch = Mathf.Clamp(stretch, 0f, StretchMost);
         }
 
+        /// <summary>
+        /// 腰を落とした分だけ、起こす顔の角。度。<see cref="PersonMotion"/> は腰を落とす前の高さから主の目へ顔を向けるので、
+        /// そのままだと顔も目の玉も主の胸の辺りへ伏せて、笑っていても眠そうに見える
+        /// </summary>
+        float Sunk(Animator an)
+        {
+            var head = an.GetBoneTransform(HumanBodyBones.Head);
+            if (head == null) return 0f;
+            var to = player.Eye.position - head.position;
+            var far = Mathf.Max(0.3f, Flat(to).magnitude);
+            var above = EyeAbove - to.y;
+            return (Mathf.Atan2(above + sink, far) - Mathf.Atan2(above, far)) * Mathf.Rad2Deg;
+        }
+
+        /// <summary>頭のボーンから目までの高さ。m</summary>
+        const float EyeAbove = 0.09f;
+
         /// <summary>前かがみで下を向いた顔を、首と頭で半分ずつ degrees 度だけ起こす</summary>
         void Level(Animator an, float degrees)
         {
@@ -1945,6 +1963,7 @@ namespace HalfAware
                     Level(an, Mathf.Min(bow, LevelMost));
                     var hips = an.GetBoneTransform(HumanBodyBones.Hips);
                     if (hips != null) hips.position += Vector3.down * (sink + KneeDrop * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(KneeFrom, KneeTo, bow)));
+                    if (sink > 0f) Level(an, Sunk(an));
                     // 腰を下げた分は膝で受ける。掛けないと、足が床へ沈んで滑る
                     twin.Reground();
                     // 何も持たない腕は、傾けた背に付いて後ろへ跳ねずに真下へ下がる
