@@ -106,6 +106,9 @@ namespace HalfAware
         [Tooltip("耳鳴りの大きさ。押せるようになる手前と、押せるようになってから")]
         [SerializeField] float ringNear = 0.025f;
         [SerializeField] float ringOn = 0.055f;
+        [Tooltip("「切断」が押せるようになった所で鳴らす音の高さと大きさ。渡る音を高くして鳴らす。大きさは渡る音に掛ける割合")]
+        [SerializeField] float openPitch = 1.5f;
+        [SerializeField] float openVolume = 0.7f;
         [Tooltip("渡る時に角の白い膜を濃くする割合と秒")]
         [SerializeField] float hopHaze = 1.5f;
         [SerializeField] float hopHazeSeconds = 0.2f;
@@ -175,7 +178,7 @@ namespace HalfAware
         Choice relist;
         readonly ChoicePointer pointer = new ChoicePointer();
         /// <summary>環境音と耳鳴りと渡る音の音源。場面に一つずつ、初めて要る時に作る</summary>
-        AudioSource ambience, ring, blip;
+        AudioSource ambience, ring, blip, chime;
         Take take;
         Transform place;
         /// <summary>電車の揺れ（<see cref="Lurch"/>）が始まった時計の値と、出きった時の角。度。揺れていなければ角は 0</summary>
@@ -223,6 +226,12 @@ namespace HalfAware
         int line = -1;
         /// <summary>一行目を下げたか。秒が過ぎたときと、会話を始めたときに下げる</summary>
         bool hushed;
+        /// <summary>`切断` が押せるようになった所から、右上の照合した人の数を点滅させる秒の残り（<see cref="Flare"/>）</summary>
+        float flare;
+        /// <summary>板の `切断` を点滅させる秒の残り</summary>
+        float flash;
+        /// <summary>押せるようになった `切断` を、まだ板で点滅させていない</summary>
+        bool unflashed;
         /// <summary>動作確認から入れた E。次の一歩で一度だけ使う</summary>
         bool pending;
         /// <summary>目と相手のあいだを測る光線の当たり。毎フレーム作らない</summary>
@@ -440,6 +449,7 @@ namespace HalfAware
             Voice();
             Lull(dt);
             Clarify(dt);
+            Flare(dt);
             // 照合の途中で渡る所。利用者の行の「中断」を見せ終えてから渡る。その間の E は受けない
             if (breaking >= 0f)
             {
@@ -1339,10 +1349,15 @@ namespace HalfAware
             return null;
         }
 
-        /// <summary>利用者の行のいちばん後ろに出す、照合した人の数（<see cref="DivePeople.Tally"/>）</summary>
+        /// <summary>
+        /// 利用者の行のいちばん後ろに出す、照合した人の数（<see cref="DivePeople.Tally"/>）。
+        /// `切断` が押せるようになった所の点滅の間は白くする（<see cref="Flare"/>）
+        /// </summary>
         string Tally()
         {
-            return chain != null ? DivePeople.Tally(chain.People, chain.Target, chain.CanCut) : null;
+            if (chain == null) return null;
+            var tally = DivePeople.Tally(chain.People, chain.Target, chain.CanCut);
+            return Flaring(flare) ? DivePeople.Lit + tally + DivePeople.Unlit : tally;
         }
 
         /// <summary>いまの記憶で板が出る人の中でもう頭を借りた人（<see cref="DivePeople.Has"/>）</summary>
@@ -1414,6 +1429,52 @@ namespace HalfAware
         }
 
         /// <summary>
+        /// `切断` が押せるようになった所の音。渡る音（ジャックの金属の当たり）を高くして小さく鳴らす。
+        /// 渡る音とは別の音源で鳴らすので、渡る音の高さは変わらない
+        /// </summary>
+        void Chime()
+        {
+            if (!Application.isPlaying || hopSound == null) return;
+            if (chime == null) chime = Source("Chime", false);
+            chime.pitch = openPitch;
+            chime.PlayOneShot(hopSound, hopVolume * openVolume);
+        }
+
+        /// <summary>`切断` が押せるようになった所で字を点滅させる秒と、点いて消える一回りの秒</summary>
+        public const float FlareSeconds = 1.2f, FlarePeriod = 0.4f;
+
+        /// <summary>点滅の残りが left 秒の時に点いているか。点いた所から始まり、一回りの前の半分で点く</summary>
+        public static bool Flaring(float left)
+        {
+            return left > 0f && Mathf.Repeat(FlareSeconds - left, FlarePeriod) < FlarePeriod * 0.5f;
+        }
+
+        /// <summary>
+        /// `切断` が押せるようになった瞬間を見せる。右上の照合した人の数を <see cref="FlareSeconds"/> 秒のあいだ白く点滅させる。
+        /// 板の二行目の `切断` も同じだけ点滅させる。板が出ていなければ、次に出た時に点滅させる。
+        /// `切断` は照合のたびに少しずつ大きくなるので、大きさだけでは押せるようになった事に気づかない
+        /// </summary>
+        void Flare(float dt)
+        {
+            if (flare > 0f)
+            {
+                var lit = Flaring(flare);
+                flare = Mathf.Max(0f, flare - dt);
+                if (Flaring(flare) != lit) Roll();
+            }
+            if (panel == null) return;
+            if (unflashed && panel.Showing && panel.Ready && !panel.IsLocked)
+            {
+                unflashed = false;
+                flash = FlareSeconds;
+            }
+            // 板が出ていない間は進めない。目を外した間に点滅が済んでしまわない
+            if (flash <= 0f || !panel.Showing) return;
+            flash = Mathf.Max(0f, flash - dt);
+            panel.Flash(Flaring(flash));
+        }
+
+        /// <summary>
         /// 照合を終えた記憶が増えた所。照合した人の数を数え直して `切断` の大きさへ渡す（<see cref="DiveChain.Collated"/>）。
         /// この照合で `切断` が押せるようになったら、曲と耳鳴りがその場で後半へ替わる（<see cref="Tune"/>、<see cref="Hear"/>）。
         /// 照合が増える先がもう無ければ、板の案内はリストになる（<see cref="DiveChain.Stranded"/>）
@@ -1422,7 +1483,14 @@ namespace HalfAware
         {
             if (chain == null) return;
             var people = Counted();
-            chain.Collated(people.Count);
+            var shut = !chain.CanCut;
+            chain.Settle(people.Count);
+            if (shut && chain.CanCut)
+            {
+                flare = FlareSeconds;
+                unflashed = true;
+                Chime();
+            }
             stranded = chain.Stranded(links, people);
             Tune();
             Hear();
