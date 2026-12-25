@@ -1632,7 +1632,7 @@ namespace HalfAware
             var eye = head.position + body.up * (EyeAbove * body.lossyScale.y);
             var rest = AnglesOf(head.rotation * headAim);
             // 上体をひねった分だけ、首を回せる範囲も回る
-            var turned = new Vector2(twisted, 0f);
+            var turned = new Vector2(twisted + turnedBack, 0f);
             var want = GazeAt(AnglesOf(gaze.position - eye) - turned, rest - turned, gazeUp, gazeUpRelease) + turned - rest;
             // 一度きりの動きは首と頭も動かす。向けた分は戻しておく
             if (act != null) want = Vector2.zero;

@@ -443,5 +443,34 @@ namespace HalfAware.Tests
                 Object.DestroyImmediate(go);
             }
         }
+
+        // 出ていく人は体の向きと足をそのままに、頭を 65 度まで振り返らせて、戻し切る
+        [Test]
+        public void ALeaverLooksBackWithoutTurningTheBody()
+        {
+            var go = new GameObject(Who);
+            var rig = Stander(go);
+            try
+            {
+                var head = Head(rig);
+                var foot = rig.animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+                var was = head.rotation;
+                var stood = foot.position;
+                var yaw = rig.motion.Body.eulerAngles.y;
+                rig.motion.TurnBack = 65f;
+                for (var i = 0; i < 8; i++) OneTick(rig);
+                Assert.That(Quaternion.Angle(head.rotation, was), Is.EqualTo(65f).Within(3f));
+                Assert.That(Mathf.DeltaAngle(rig.motion.Body.eulerAngles.y, yaw), Is.EqualTo(0f).Within(0.1f), "体が回った");
+                Assert.That(Vector3.Distance(foot.position, stood), Is.LessThan(0.01f), "足が動いた");
+                rig.motion.TurnBack = 0f;
+                for (var i = 0; i < 8; i++) OneTick(rig);
+                Assert.That(Quaternion.Angle(head.rotation, was), Is.LessThan(3f), "戻らない");
+            }
+            finally
+            {
+                rig.Dispose();
+                Object.DestroyImmediate(go);
+            }
+        }
     }
 }

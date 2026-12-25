@@ -10,6 +10,7 @@ namespace HalfAware.EditorTools
         static void Jolts(Transform takes, DiveRoster roster)
         {
             if (takes.childCount < 12) return;
+            Leavers(takes);
             // エミリーの記憶。プリヤ「わっ」は八行目
             var take = takes.GetChild(4);
             casting = roster[4];
@@ -21,6 +22,29 @@ namespace HalfAware.EditorTools
             Jolted(senior, 4, 5f, 0f);
             OfferLeft(senior, 5, 7, 0.95f, new Vector3(0.02f, -0.18f, 0.60f));
             UnposeFigures(take);
+        }
+
+        /// <summary>
+        /// 背を向けて出ていく人が、自分の行で主を一度振り返る。ハンナの記憶のメイ「いってきます！」、
+        /// リンダの記憶のマーク「鞄に入ってる」とダニエル「いってきます」
+        /// </summary>
+        static void Leavers(Transform takes)
+        {
+            // メイは行が出てから 0.35 秒で駆け出すので、背を向けきってから振り返る
+            Leaver(takes.GetChild(1).Find("Daughter"), 14, 0.9f);
+            var kitchen = takes.GetChild(6);
+            Leaver(kitchen.Find("Husband"), 15, 0.15f);
+            Leaver(kitchen.Find("Son"), 16, 0.15f);
+        }
+
+        static void Leaver(Transform who, int cue, float at)
+        {
+            var go = new GameObject(who.name + "LooksBack").transform;
+            go.SetParent(who.parent, false);
+            var so = new SerializedObject(go.gameObject.AddComponent<LooksBack>());
+            so.FindProperty("who").objectReferenceValue = who.GetComponent<PersonMotion>();
+            so.ApplyModifiedPropertiesWithoutUndo();
+            AddGesture(go, cue, at, 0.01f, 0f, -1, false, 0f);
         }
 
         static void Jolted(Transform who, int cue, float lean, float step)
