@@ -16,11 +16,14 @@ namespace HalfAware
     /// 筋のまま画面を横切らせない。粒の全部を同じ揺れで動かすと、太い紐がうねって画面を何度も横切って見えた。
     /// 上へ行くほど粒ごとにばらばらの向きへ散らし（<see cref="WispScatter"/>）、揃って動く揺れは小さくする（<see cref="WispSway"/>）。
     /// 流れはゆっくり揺らいで向きと強さが少しずつ変わる（<see cref="Draft"/>）。わざと顔の前に留めはしない。
+    /// 指先が速く動いた時は、出る煙の量を変えずに通った長さへ引き伸ばすので、動いた跡は薄くなる（<see cref="Dilute"/>）。
+    /// 時間だけで粒を出すと、手を上げ下ろしした跡（場面 7）に粒が点々と並んで見えた。
     ///
     /// **吐く息は一度に出さず、吐いている間だけ口から前へ吹き出す**（<see cref="Blow"/>）。
     /// 一度に出すと、目の前に丸い玉が浮いたまま十秒ほど残り、後ろの画面が読めなかった。
     /// モニターを済ませたら、出す数と粒の大きさを <see cref="Fade"/> の秒で細くして止める（ふっと消さない。出ていた粒は寿命まで流れて、顔と文字がはっきり見えてくる）
     /// </summary>
+    [DefaultExecutionOrder(45)]
     public sealed class SmokePuffs : MonoBehaviour
     {
         [SerializeField] ParticleSystem puffs;
@@ -32,6 +35,8 @@ namespace HalfAware
         /// 昇る速さ。m/秒。火を出た所は速く、ほどけた所は遅い。細い所では粒ごとの差を付けない（後の粒が前の粒に追い付くと、固まって間が空く）
         /// </summary>
         const float WispRise = 0.24f, WispRiseSlow = 0.10f;
+        /// <summary>指先が動いた長さに対して足す粒の数。毎 m。止まって昇っている時と同じ間隔で並ぶ</summary>
+        const float WispAlong = WispRate / WispRise;
         /// <summary>粒の寿命。秒</summary>
         const float WispLife = 6f;
         /// <summary>
@@ -89,6 +94,7 @@ namespace HalfAware
         /// <summary>細くしている煙と、細くし始めた時の出す数と粒の大きさ（二つの定数の間）。止めたら戻す</summary>
         ParticleSystem[] fading = new ParticleSystem[0];
         float[] baseRate = new float[0];
+        float[] baseAlong = new float[0];
         float[] baseSizeMin = new float[0];
         float[] baseSizeMax = new float[0];
         /// <summary>吸い終えた後の一筋。初めて要る時に作る</summary>
@@ -97,6 +103,11 @@ namespace HalfAware
         Transform wispAnchor;
         /// <summary>吸い終えた後の一筋を立てているか（口元の煙から替わった後）</summary>
         bool afterOn;
+        /// <summary>前のこまの、一筋の出どころ。<see cref="tracked"/> が立っている間だけ使える</summary>
+        Vector3 tipWas;
+        bool tracked;
+        /// <summary>指先の速さで薄めた割合。1 が止まっている時</summary>
+        float spread = 1f;
 
         /// <summary>今このとき煙を出しているか。動作確認から読む</summary>
         public bool Emitting { get { return until > 0f && (lingering || fadeStart >= 0f || Time.time < until); } }
@@ -174,12 +185,14 @@ namespace HalfAware
             fadeSeconds = Mathf.Max(0f, seconds);
             fading = afterOn ? new[] { wisp } : new[] { puffs };
             baseRate = new float[fading.Length];
+            baseAlong = new float[fading.Length];
             baseSizeMin = new float[fading.Length];
             baseSizeMax = new float[fading.Length];
             for (var i = 0; i < fading.Length; i++)
             {
                 if (fading[i] == null) continue;
                 baseRate[i] = fading[i].emission.rateOverTimeMultiplier;
+                baseAlong[i] = fading[i].emission.rateOverDistanceMultiplier;
                 baseSizeMin[i] = fading[i].main.startSize.constantMin;
                 baseSizeMax[i] = fading[i].main.startSize.constantMax;
             }
@@ -206,6 +219,7 @@ namespace HalfAware
             }
             w.Play();
             afterOn = true;
+            tracked = false;
         }
 
         /// <summary>
@@ -232,10 +246,19 @@ namespace HalfAware
             return Mathf.Lerp(0.2f, 1.25f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.28f, 0.68f, slow * 0.65f + quick * 0.35f)));
         }
 
-        /// <summary>これから出る粒の濃さを、時刻 t の燃え方に合わせる</summary>
+        /// <summary>
+        /// 指先が speed（m/秒）で動いている時の、粒の濃さの倍率。止まっていれば 1。
+        /// 火から出る煙の量は手の速さで変わらないので、昇る速さに手の速さが加わって長く伸びた分だけ薄くなる
+        /// </summary>
+        public static float Dilute(float speed)
+        {
+            return WispRise / (WispRise + Mathf.Max(0f, speed));
+        }
+
+        /// <summary>これから出る粒の濃さを、時刻 t の燃え方と指先の速さに合わせる</summary>
         void Shade(float t)
         {
-            var a = WispAlpha * Pulse(t);
+            var a = WispAlpha * Pulse(t) * spread;
             var main = wisp.main;
             main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.90f, 0.89f, 0.87f, a), new Color(0.84f, 0.83f, 0.81f, a * 0.9f));
         }
@@ -272,10 +295,11 @@ namespace HalfAware
             // 大きさは昇りきった所の太さで持ち、その割合の曲線を掛ける
             var widest = WispWide[WispWide.Length - 1];
             main.startSize = new ParticleSystem.MinMaxCurve(widest * 0.94f, widest * 1.06f);
-            main.maxParticles = 600;
+            main.maxParticles = 900;
 
             var emission = ps.emission;
             emission.rateOverTime = WispRate;
+            emission.rateOverDistance = WispAlong;
 
             // 一点から出す
             var shape = ps.shape;
@@ -546,6 +570,7 @@ namespace HalfAware
                     if (ps == null) continue;
                     var emission = ps.emission;
                     emission.rateOverTimeMultiplier = baseRate[i];
+                    emission.rateOverDistanceMultiplier = baseAlong[i];
                     var main = ps.main;
                     main.startSize = new ParticleSystem.MinMaxCurve(baseSizeMin[i], baseSizeMax[i]);
                 }
@@ -567,6 +592,7 @@ namespace HalfAware
                     if (ps == null) continue;
                     var emission = ps.emission;
                     emission.rateOverTimeMultiplier = baseRate[i] * thin;
+                    emission.rateOverDistanceMultiplier = baseAlong[i] * thin;
                     var main = ps.main;
                     main.startSize = new ParticleSystem.MinMaxCurve(baseSizeMin[i] * k, baseSizeMax[i] * k);
                 }
@@ -579,6 +605,17 @@ namespace HalfAware
             if (afterOn) Breeze(Time.time);
             if (until < 0f || lingering || Time.time < until) return;
             Cancel();
+        }
+
+        /// <summary>腕と手が決まった後（<see cref="SmokeArm"/> より後）に指先の速さを測り、このこまに出る粒の濃さを決める</summary>
+        void LateUpdate()
+        {
+            if (!afterOn || wisp == null || Time.deltaTime <= 0f) return;
+            var at = wisp.transform.position;
+            spread = tracked ? Dilute((at - tipWas).magnitude / Time.deltaTime) : 1f;
+            tipWas = at;
+            tracked = true;
+            Shade(Time.time);
         }
     }
 }
