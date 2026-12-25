@@ -15,9 +15,9 @@ namespace HalfAware
     public sealed class SightPins : MonoBehaviour
     {
         /// <summary>ピンの大きさ。HUD の単位（高さ 720）。3D のピンの見かけの高さに揃える</summary>
-        static readonly Vector2 Size = new Vector2(28f, 46f);
+        public static readonly Vector2 Size = new Vector2(28f, 46f);
         /// <summary>ピンの先を、指す所から離す長さと、揺らす幅と速さ</summary>
-        const float Lift = 8f, Bob = 5f, BobSpeed = 2.2f;
+        public const float Lift = 8f, Bob = 5f, BobSpeed = 2.2f;
         /// <summary>画面の端に出す時の、真ん中から端までに対する割合。字幕の無い間だけ出すので下は空いている</summary>
         public static readonly Vector2 Edge = new Vector2(0.93f, 0.88f);
 
@@ -30,10 +30,16 @@ namespace HalfAware
 
         RawImage[] pins = new RawImage[0];
 
-        /// <summary>HUD の下に作る。角の白い膜より上、字幕と暗転の層より下に置く</summary>
+        /// <summary>HUD の下に作る</summary>
         public static SightPins Make(Transform hud)
         {
-            var go = new GameObject("SightPins", typeof(RectTransform));
+            return Layer(hud, "SightPins").gameObject.AddComponent<SightPins>();
+        }
+
+        /// <summary>ピンを載せる層を HUD の下に作る。画面いっぱいで、角の白い膜より上、字幕と暗転の層より下に置く</summary>
+        public static RectTransform Layer(Transform hud, string name)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
             go.layer = hud.gameObject.layer;
             var rect = (RectTransform)go.transform;
             rect.SetParent(hud, false);
@@ -42,7 +48,7 @@ namespace HalfAware
             rect.offsetMin = rect.offsetMax = Vector2.zero;
             var haze = hud.GetComponentInChildren<ScreenHaze>(true);
             rect.SetSiblingIndex(haze != null && haze.transform.parent == hud ? haze.transform.GetSiblingIndex() + 1 : 0);
-            return go.AddComponent<SightPins>();
+            return rect;
         }
 
         /// <summary>まだ読んでいない所のピンを出す。案内を出している所 aimed には重ねない</summary>
@@ -58,11 +64,16 @@ namespace HalfAware
                 if (!on) continue;
                 Vector2 tip;
                 var at = Place(turn * sights[i].Direction, lens.fieldOfView, lens.aspect, out tip);
-                var rect = pins[i].rectTransform;
-                rect.anchorMin = rect.anchorMax = at * 0.5f + new Vector2(0.5f, 0.5f);
-                rect.anchoredPosition = -tip * (Lift + Bob * (1f + Mathf.Sin(Time.time * BobSpeed + i)));
-                rect.localRotation = Quaternion.Euler(0f, 0f, Vector2.SignedAngle(Vector2.down, tip));
+                Stand(pins[i].rectTransform, at, tip, Lift + Bob * (1f + Mathf.Sin(Time.time * BobSpeed + i)));
             }
+        }
+
+        /// <summary>ピンの絵を画面の上の所 at（真ん中が 0、端が ±1）に、先を tip へ向けて置く。先は指す所から lift だけ離す</summary>
+        public static void Stand(RectTransform pin, Vector2 at, Vector2 tip, float lift)
+        {
+            pin.anchorMin = pin.anchorMax = at * 0.5f + new Vector2(0.5f, 0.5f);
+            pin.anchoredPosition = -tip * lift;
+            pin.localRotation = Quaternion.Euler(0f, 0f, Vector2.SignedAngle(Vector2.down, tip));
         }
 
         public void Hide()
@@ -79,16 +90,20 @@ namespace HalfAware
             tip = Vector2.down;
             var tall = Mathf.Tan(fov * 0.5f * Mathf.Deg2Rad);
             var flat = new Vector2(local.x / (tall * aspect), local.y / tall);
-            if (local.z > 1e-3f)
-            {
-                var at = flat / local.z;
-                if (Mathf.Abs(at.x) <= Edge.x && Mathf.Abs(at.y) <= Edge.y) return at;
-            }
+            if (Within(local, fov, aspect)) return flat / local.z;
             if (flat.sqrMagnitude < 1e-8f) flat = Vector2.down;
             var out1 = Mathf.Max(Mathf.Abs(flat.x) / Edge.x, Mathf.Abs(flat.y) / Edge.y);
             var rim = flat / out1;
             tip = new Vector2(rim.x * aspect, rim.y).normalized;
             return rim;
+        }
+
+        /// <summary>目から見た向き local が画面の内（<see cref="Edge"/> の枠の内）にあるか。内ならピンはその所の上に立つ</summary>
+        public static bool Within(Vector3 local, float fov, float aspect)
+        {
+            if (local.z <= 1e-3f) return false;
+            var tall = Mathf.Tan(fov * 0.5f * Mathf.Deg2Rad);
+            return Mathf.Abs(local.x / (tall * aspect)) <= Edge.x * local.z && Mathf.Abs(local.y / tall) <= Edge.y * local.z;
         }
 
         void Fill(int n)
@@ -100,34 +115,37 @@ namespace HalfAware
                 else DestroyImmediate(p.gameObject);
             }
             pins = new RawImage[n];
-            for (var i = 0; i < n; i++)
-            {
-                var go = new GameObject("Pin", typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage));
-                go.layer = gameObject.layer;
-                go.transform.SetParent(transform, false);
-                var pin = go.GetComponent<RawImage>();
-                pin.texture = Shape();
-                pin.raycastTarget = false;
-                pin.rectTransform.pivot = new Vector2(0.5f, 0f);
-                pin.rectTransform.sizeDelta = Size;
-                pin.enabled = false;
-                pins[i] = pin;
-            }
+            if (shape == null) shape = Draw("SightPin", Ink, Dark);
+            for (var i = 0; i < n; i++) pins[i] = Pin(transform, shape);
         }
 
-        /// <summary>丸い頭に穴が開き、下が尖った形。外との境の1画素は縁の色にする</summary>
-        static Texture2D Shape()
+        /// <summary>ピン1本の絵を layer の下に作る。先が下の縁の真ん中に来る。出すまでは消しておく</summary>
+        public static RawImage Pin(Transform layer, Texture2D shape)
         {
-            if (shape != null) return shape;
-            shape = new Texture2D(Wide, High, TextureFormat.RGBA32, false)
+            var go = new GameObject("Pin", typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage));
+            go.layer = layer.gameObject.layer;
+            go.transform.SetParent(layer, false);
+            var pin = go.GetComponent<RawImage>();
+            pin.texture = shape;
+            pin.raycastTarget = false;
+            pin.rectTransform.pivot = new Vector2(0.5f, 0f);
+            pin.rectTransform.sizeDelta = Size;
+            pin.enabled = false;
+            return pin;
+        }
+
+        /// <summary>ピンの形を ink と dark で描いたテクスチャ。丸い頭に穴が開き、下が尖った形。外との境の1画素は dark にする</summary>
+        public static Texture2D Draw(string name, Color ink, Color dark)
+        {
+            var drawn = new Texture2D(Wide, High, TextureFormat.RGBA32, false)
             {
-                name = "SightPin", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Point, hideFlags = HideFlags.HideAndDontSave
+                name = name, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Point, hideFlags = HideFlags.HideAndDontSave
             };
             for (var y = 0; y < High; y++)
                 for (var x = 0; x < Wide; x++)
-                    shape.SetPixel(x, y, Paint(x, y));
-            shape.Apply(false, true);
-            return shape;
+                    drawn.SetPixel(x, y, Paint(x, y, ink, dark));
+            drawn.Apply(false, true);
+            return drawn;
         }
 
         static readonly Vector2 Mid = new Vector2(Wide * 0.5f, High - Wide * 0.5f);
@@ -144,10 +162,16 @@ namespace HalfAware
         /// <summary>形の画素 (x, y) の色。ピンの外は透明、外と隣り合う画素と頭の穴は <see cref="Dark"/>、ほかは <see cref="Ink"/></summary>
         public static Color Paint(int x, int y)
         {
+            return Paint(x, y, Ink, Dark);
+        }
+
+        /// <summary>形の画素 (x, y) の色。ピンの外は透明、外と隣り合う画素と頭の穴は dark、ほかは ink</summary>
+        public static Color Paint(int x, int y, Color ink, Color dark)
+        {
             if (!Inside(x, y)) return Color.clear;
             var rim = !Inside(x - 1, y) || !Inside(x + 1, y) || !Inside(x, y - 1) || !Inside(x, y + 1);
             var hole = (new Vector2(x + 0.5f, y + 0.5f) - Mid).magnitude <= 3f;
-            return rim || hole ? Dark : Ink;
+            return rim || hole ? dark : ink;
         }
     }
 }
