@@ -6,7 +6,7 @@ Mesh:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: Male_Adult_20_Look_Near
+  m_Name: Male_Adult_20_Look
   serializedVersion: 12
   m_SubMeshes:
   - serializedVersion: 2

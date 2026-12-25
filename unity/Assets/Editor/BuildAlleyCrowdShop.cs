@@ -12,8 +12,8 @@ namespace HalfAware.EditorTools
     /// </summary>
     public static partial class BuildAlleyCrowd
     {
-        /// <summary>歩いて近づく店の人と、離れて見る店の人のポリゴン数</summary>
-        const int ShopNear = 1300, ShopFar = 420;
+        /// <summary>店の人のポリゴン数。700 より減らすと上着と襟が破れて見えるので、離れて見る店にも同じ形を使う</summary>
+        const int ShopTriangles = 1300;
 
         [MenuItem("HalfAware/Shops/Bake the shop people")]
         public static void BakeShopPeople()
@@ -33,15 +33,11 @@ namespace HalfAware.EditorTools
                 for (var p = 0; p < poses.Length; p++)
                 {
                     var full = Posed(who, poses[p], CrowdIdle.Kind.None, null);
-                    foreach (var near in new[] { true, false })
-                    {
-                        if (!near && !ShopInside.Thins(i)) continue;
-                        var name = who.Name + "_" + ShopInside.Poses[p] + (near ? "_Near" : "_Far");
-                        var thin = Simplify(full, slots, who, near ? ShopNear : ShopFar, false, name);
-                        RocketboxJacket.SaveMesh(Together(thin, slots, who, i, name), ShopInside.PeopleFolder + name + ".asset");
-                        Object.DestroyImmediate(thin);
-                        baked++;
-                    }
+                    var name = who.Name + "_" + ShopInside.Poses[p];
+                    var thin = Simplify(full, slots, who, ShopTriangles, false, name);
+                    RocketboxJacket.SaveMesh(Together(thin, slots, who, i, name), ShopInside.PeopleFolder + name + ".asset");
+                    Object.DestroyImmediate(thin);
+                    baked++;
                     Object.DestroyImmediate(full);
                 }
             }

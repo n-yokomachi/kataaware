@@ -28,9 +28,6 @@ namespace HalfAware.EditorTools
         };
         internal static readonly string[] Poses = { "Keep", "Look" };
 
-        /// <summary>遠い段の形を持つ人か。女性は髪と襟が崩れて頭がとがるので、離れた店でも近い段の形を使う</summary>
-        internal static bool Thins(int who) { return !People[who].Contains("Female"); }
-
         /// <summary>人の絵の升。part は 0 が体、1 が頭、2 が髪の房</summary>
         internal static Rect Face(int who, int part)
         {
@@ -394,7 +391,7 @@ namespace HalfAware.EditorTools
         /// <summary>人を一人。yaw は 0 で奥を向く（見る人に背を向ける）、180 で通りを向く。pose は <see cref="Poses"/></summary>
         void Person(int who, int pose, float x, float z, float yaw)
         {
-            var path = PeopleFolder + People[who] + "_" + Poses[pose] + (far > 0 && Thins(who) ? "_Far" : "_Near") + ".asset";
+            var path = PeopleFolder + People[who] + "_" + Poses[pose] + ".asset";
             Mesh m;
             if (!loaded.TryGetValue(path, out m) || m == null) loaded[path] = m = AssetDatabase.LoadAssetAtPath<Mesh>(path);
             if (m == null)
@@ -626,11 +623,12 @@ namespace HalfAware.EditorTools
             // 横の竿。左の壁に沿わせる
             if (d > 1.9f) Within(new Vector3(0.36f, 0f, d - 0.75f), 90f, () => Rail(0f, d - 1.45f, 0f, f + 1.45f));
             // 真ん中の卓
-            var tz = d * 0.40f;
+            // 奥行きの浅い店では卓を手前へ寄せ、店の人が奥の服に重ならない隙間を残す
+            var tz = Mathf.Min(d * 0.40f, d - 1.22f);
             Counter(s * 0.42f, s - 0.35f, tz, 0.72f, 0.60f, Cell.Plank, DeepWood, Wood);
             for (var x = s * 0.42f + 0.22f; x < s - 0.45f; x += 0.37f) Folded(new Vector3(x, f + 0.77f, tz + F(-0.1f, 0.1f)), 1 + rng.Next(4));
             Person(Who(0), 1, s * 0.34f, d * 0.52f, F(-30f, 30f));
-            if (s > 3f) Person(Who(1), 0, s * 0.74f, tz + 0.62f, 180f + F(-20f, 20f));
+            if (s > 3f) Person(Who(1), 0, s * 0.74f, Mathf.Min(tz + 0.62f, d - 0.76f), 180f + F(-20f, 20f));
         }
 
         void Bar()
