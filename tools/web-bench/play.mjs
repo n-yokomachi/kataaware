@@ -1,7 +1,7 @@
 // 計測用の書き出し（WebBuild.Bench）を Chrome で開き、自動で通しプレイする（Scripts/Bench/AutoPlay.cs と WebPlay.cs）。
 //   node play.mjs --build <書き出しの場所> --out <保存の場所> [--play Title] [--stop Connect] [--cut 7] [--size 1920x1080] [--kbps 8000] [--timeout 5400] [--stuck 600] [--shaders shaders.bin] [--headed 1] [--chrome <path>]
 // --play 始める場面（SceneMenu の一覧の名。Title なら頭から）／--stop この場面へ入ったら終わる／--cut 渡る人数／--kbps 0 で録画をしない
-// --stuck 場面・段・字幕・案内・対象がどれも替わらない秒がこれを超えたら、進まないとみなして終わる
+// --stuck その場面でまだ出ていない段・字幕・案内・対象が出ない秒がこれを超えたら、進まないとみなして終わる（同じ案内が点滅しても進んだ事にしない）
 // --shaders <file> 通しプレイで使ったシェーダーの組も加えた shaders.bin を書き出す（run.mjs の --shaders で作った物を先にビルドへ入れておく）
 // --headed 1 で窓を出す。窓を出しても出さなくても、本物のカーソルは掴まない（lock.js）。音は鳴らさず録画にだけ入れる。
 // 保存する物: play.log（操作と字幕とエラー）、play.md（場面ごとの速さと止まったフレーム。場面が終わるたびに書き直す）、<順番_場面>.webm、<番号_場面_きっかけ>.jpg、sheet-<番号>.jpg（絵の一覧）
@@ -90,6 +90,7 @@ const finished = new Promise((done) => (finish = done));
 let clicked = 0;
 let last = Date.now();
 let moved = Date.now();
+const seen = new Set();
 page.on("console", (m) => {
   // Unity のログは終わりに改行が付く
   const text = m.text().trimEnd();
@@ -99,7 +100,12 @@ page.on("console", (m) => {
     last = Date.now();
     const what = text.slice(7);
     // 引っかかった時の「!!」と、数秒ごとの位置の行は、進んだ事に数えない
-    if (/\] (== scene|段 |字幕 |案内 |記憶 |狙う )/.test(what)) moved = Date.now();
+    const step = /\] ((== scene|段 |字幕 |案内 |記憶 |狙う ).*)/.exec(what);
+    if (step) {
+      if (step[2] === "== scene") seen.clear();
+      if (!seen.has(step[1])) moved = Date.now();
+      seen.add(step[1]);
+    }
     if (what === "click") {
       // 続けて頼まれても、一度押したら掛かるのを待つ
       if (Date.now() - clicked < 2000) return;
