@@ -65,7 +65,7 @@ namespace HalfAware
             Kneel,
             /// <summary>体ごと倒れる。a.x = 前へ倒れる角（負で後ろ）、a.z = 横へ倒れる角（度）</summary>
             Fall,
-            /// <summary>痛みで震える。a.x = 度</summary>
+            /// <summary>痛みで強ばる。短い間を置いて肩が上がり、背が縮む。a.x = 強さ（度）</summary>
             Tremble,
             /// <summary>口を開けて叫ぶ。a.x = 顎の開き（度）</summary>
             Cry,
@@ -239,7 +239,14 @@ namespace HalfAware
             Clips(t, far);
             Find();
             // 手は、背と首と体の向きが決まってから届かせる。先に届かせると、後の傾きで狙いから離れる
-            for (var i = 0; i < part.acts.Length; i++) if (!Handles(part.acts[i].kind)) Do(part.acts[i], acting);
+            // 体ごとの向き、背の傾き、首と膝の順に決める。傾きは一度に合わせて、腰と背へ分ける
+            for (var i = 0; i < part.acts.Length; i++) if (Whole(part.acts[i].kind)) Do(part.acts[i], acting);
+            var tense = 0f;
+            for (var i = 0; i < part.acts.Length; i++)
+                if (part.acts[i].kind == Kind.Tremble) tense += part.acts[i].a.x * Weight(part.acts[i], acting) * Spasm(acting, part.lag);
+            Bend(acting, tense * SpasmLean);
+            Shrug(tense * SpasmShrug, tense * SpasmHead);
+            for (var i = 0; i < part.acts.Length; i++) if (!Handles(part.acts[i].kind) && !Whole(part.acts[i].kind)) Do(part.acts[i], acting);
             for (var i = 0; i < part.acts.Length; i++) if (Handles(part.acts[i].kind)) Do(part.acts[i], acting);
             if (part.grounded) Ground();
             Glow(acting);
@@ -340,9 +347,6 @@ namespace HalfAware
             if (w <= 1e-4f) return;
             switch (act.kind)
             {
-                case Kind.Lean:
-                    ArmReach.Lean(rig.animator, transform, act.a.x, act.a.y, act.a.z, w);
-                    break;
                 case Kind.Head:
                     Nod(act.a.x * w, act.a.y * w, act.a.z * w);
                     break;
@@ -367,9 +371,6 @@ namespace HalfAware
                     if (act.a.x > 0f)
                         foreach (var foot in new[] { Bone(HumanBodyBones.LeftFoot), Bone(HumanBodyBones.RightFoot) })
                             if (foot != null && foot.childCount > 0) Point(foot, foot.GetChild(0), -rig.body.up + rig.body.forward * 0.15f, w * Mathf.Clamp01(act.a.x / 80f));
-                    break;
-                case Kind.Tremble:
-                    Tremble(act.a.x * w, t);
                     break;
                 case Kind.Cry:
                     // 叫びは息のたびに開きが替わる
@@ -507,14 +508,145 @@ namespace HalfAware
             bone.rotation = Quaternion.Slerp(bone.rotation, goal, w);
         }
 
-        void Tremble(float degrees, float t)
+        // ---- 背の傾き ------------------------------------------------------
+
+        /// <summary>胸で反る・横へ倒す角と、ひねる角の限り。度。これに近づくほど、残りを骨盤が受け持つ</summary>
+        const float ChestBend = 30f, ChestTwist = 26f;
+
+        /// <summary>傾きのしぐさが胸を回した分（世界の向き）。胸に付いて動く手の狙いに掛ける</summary>
+        Quaternion tilt = Quaternion.identity;
+
+        static bool Whole(Kind kind) { return kind == Kind.Fall || kind == Kind.Turn; }
+
+        /// <summary>
+        /// 傾きのしぐさを合わせて、腰と背へ分けて掛ける。forward は足す前かがみ（度）。
+        /// この模型の腿は背のボーンの子なので、背を回すと脚が付いて来て、足が床を滑る。腿は傾ける前の所と向きへ戻す
+        /// </summary>
+        void Bend(float t, float forward)
         {
-            // こまごとに決まった揺れ。乱数は使わない
-            var k = Mathf.RoundToInt(t * PrologueBeats.Fps);
-            var x = Mathf.Sin(k * 2.4f + part.lag * 9f);
-            var y = Mathf.Sin(k * 3.7f + part.lag * 5f);
-            ArmReach.Lean(rig.animator, transform, x * degrees, y * degrees * 0.7f, x * y * degrees, 1f);
-            Nod(y * degrees, x * degrees * 0.6f, 0f);
+            var sum = new Vector3(0f, forward, 0f);
+            var folded = 0f;
+            for (var i = 0; i < part.acts.Length; i++)
+            {
+                var act = part.acts[i];
+                if (act.kind == Kind.Lean) sum += act.a * Weight(act, t);
+                else if (act.kind == Kind.Kneel || act.kind == Kind.Fall) folded = Mathf.Max(folded, Weight(act, t));
+            }
+            tilt = Quaternion.identity;
+            if (sum.sqrMagnitude < 1e-6f) return;
+            var left = Bone(HumanBodyBones.LeftUpperLeg);
+            var right = Bone(HumanBodyBones.RightUpperLeg);
+            var hips = Bone(HumanBodyBones.Hips);
+            if (left == null || right == null || hips == null) return;
+            Vector3 leftAt = left.position, rightAt = right.position;
+            Quaternion leftTurn = left.rotation, rightTurn = right.rotation;
+
+            // 前かがみの股関節と胸への分け方は、ほかの場面の人と同じにする。反る時は胸だけで反る
+            float hinge = 0f, back = sum.y;
+            if (sum.y > 0f) HipHinge.Split(sum.y, out hinge, out back);
+            var onChest = new Vector3(Within(sum.x, ChestBend), Within(back, ChestBend), Within(sum.z, ChestTwist));
+            // 骨盤は股の付け根を軸に倒す
+            var pivot = (leftAt + rightAt) * 0.5f;
+            var fold = Tilted(sum - onChest);
+            hips.rotation = fold * hips.rotation;
+            hips.position += pivot - (left.position + right.position) * 0.5f;
+            var curl = Tilted(onChest * 0.5f);
+            foreach (var bone in new[] { HumanBodyBones.Chest, HumanBodyBones.UpperChest })
+            {
+                var t0 = Bone(bone);
+                if (t0 != null) t0.rotation = curl * t0.rotation;
+            }
+            tilt = curl * curl * fold;
+            left.SetPositionAndRotation(leftAt, leftTurn);
+            right.SetPositionAndRotation(rightAt, rightTurn);
+
+            var standing = (1f - folded) * (1f - Mathf.Clamp01(Mathf.Abs(Travelled(part.pace, t + 0.1f) - Travelled(part.pace, t - 0.1f)) / 0.06f));
+            if (standing > 1e-3f && !rig.mirrored) Balance(hips, HipHinge.BackMost * Mathf.Sin(sum.y * Mathf.Deg2Rad) * standing);
+        }
+
+        /// <summary>x = 右へ倒す、y = 前へ倒す、z = ひねる角（度）を、置き場の軸で回す向きにする</summary>
+        Quaternion Tilted(Vector3 angles)
+        {
+            return Quaternion.AngleAxis(angles.y, transform.right) * Quaternion.AngleAxis(-angles.x, transform.forward) * Quaternion.AngleAxis(angles.z, transform.up);
+        }
+
+        /// <summary>limit へなだらかに頭打ちになる角。小さい角はそのまま通す</summary>
+        static float Within(float angle, float limit)
+        {
+            var u = angle / limit;
+            return angle / Mathf.Pow(1f + u * u * u * u, 0.25f);
+        }
+
+        /// <summary>足を床に残したまま、腰を back m だけ後ろへ引く</summary>
+        void Balance(Transform hips, float back)
+        {
+            var legs = new[] { HumanBodyBones.LeftUpperLeg, HumanBodyBones.RightUpperLeg };
+            var feet = new Vector3[2];
+            var turns = new Quaternion[2];
+            var drop = 0f;
+            for (var i = 0; i < 2; i++)
+            {
+                Transform a = Bone(legs[i]), b = Bone(legs[i] + 2), c = Bone(legs[i] + 4);
+                if (a == null || b == null || c == null) return;
+                feet[i] = c.position;
+                turns[i] = c.rotation;
+                var far = a.position - transform.forward * back - c.position;
+                var reach = (Vector3.Distance(a.position, b.position) + Vector3.Distance(b.position, c.position)) * 0.998f;
+                var flat = far.x * far.x + far.z * far.z;
+                drop = Mathf.Max(drop, far.y - Mathf.Sqrt(Mathf.Max(0f, reach * reach - flat)));
+            }
+            hips.position -= transform.forward * back + Vector3.up * drop;
+            for (var i = 0; i < 2; i++)
+            {
+                Transform a = Bone(legs[i]), b = Bone(legs[i] + 2), c = Bone(legs[i] + 4);
+                ArmReach.Solve(a, b, c, feet[i], b.position + transform.forward * 0.6f, 1f, turns[i]);
+            }
+        }
+
+        // ---- 強ばり --------------------------------------------------------
+
+        /// <summary>強さ 1 度あたりの、背の前かがみ・肩の上がり・頭の引き。度</summary>
+        const float SpasmLean = 1.8f, SpasmShrug = 3.6f, SpasmHead = -1.6f;
+
+        /// <summary>
+        /// 強ばりの入り具合。0〜1。0.75〜1.05 秒ごとに、2 こまで入って 4〜5 こまで抜ける。
+        /// こまごとに向きの替わる揺れを背に掛けると、体に芯が無く見える
+        /// </summary>
+        public static float Spasm(float t, float seed)
+        {
+            // どの人も同じ秒に縮まないよう、数え始めを人ごとにずらす
+            var from = -4f - Mathf.Repeat(seed * 5.3f, 1f) * 0.8f;
+            for (var i = 0; i < 64; i++)
+            {
+                var span = 0.75f + 0.3f * Mathf.Repeat(Mathf.Sin(i * 12.9898f + seed * 78.233f) * 43758.547f, 1f);
+                if (t >= from + span) { from += span; continue; }
+                var since = Mathf.Max(0f, t - from);
+                var into = Mathf.SmoothStep(0f, 1f, since / (2f / PrologueBeats.Fps));
+                return into * (1f - Mathf.SmoothStep(0f, 1f, (since - 2f / PrologueBeats.Fps) / (4.5f / PrologueBeats.Fps)));
+            }
+            return 0f;
+        }
+
+        /// <summary>肩を up 度だけ上げ、頭を down 度だけ下げる（負で引く）</summary>
+        void Shrug(float up, float down)
+        {
+            if (up <= 1e-3f) return;
+            Raise(true, up);
+            Raise(false, up);
+            Nod(down, 0f, 0f);
+        }
+
+        /// <summary>片方の鎖骨を up 度だけ上げる。腕の向きは変えない。left はボーンの名の左右</summary>
+        void Raise(bool left, float up)
+        {
+            var shoulder = Bone(left ? HumanBodyBones.LeftShoulder : HumanBodyBones.RightShoulder);
+            var arm = Bone(left ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
+            if (shoulder == null || arm == null) return;
+            var turn = arm.rotation;
+            var axis = Vector3.Cross(arm.position - shoulder.position, rig.body.up);
+            if (axis.sqrMagnitude < 1e-8f) return;
+            shoulder.rotation = Quaternion.AngleAxis(up, axis) * shoulder.rotation;
+            arm.rotation = turn;
         }
 
         void Ground()

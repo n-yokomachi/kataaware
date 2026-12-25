@@ -640,14 +640,14 @@ namespace HalfAware.EditorTools
                 var side = (float)list[i][5];
                 var down = (float)list[i][6];
                 if (side != 0f || down != 0f) Do(a, A(StagedActor.Kind.Head, -1f, 0f, V(down, side, 0f), 1f, stop + 1f, 0.15f));
-                Do(a, A(StagedActor.Kind.Lean, stop, 0.14f, V((late - 0.5f) * 14f, i % 3 == 0 ? 16f : -11f, (late - 0.5f) * 20f)));
-                Do(a, A(StagedActor.Kind.Head, stop, 0.12f, V(i % 2 == 0 ? 20f : -18f, (late - 0.5f) * 30f, (late - 0.5f) * 16f)));
-                if (i == 0) Do(a, A(StagedActor.Kind.Nape, turn + 1.2f, 0.4f));
-                else if (i % 4 != 3) Do(a, A(StagedActor.Kind.Nape, stop + 0.12f + late * 0.2f, 0.2f, default(Vector3), 1f, 0f, 0f, i % 3 == 2));
+                Do(a, A(StagedActor.Kind.Lean, stop, 0.36f, V((late - 0.5f) * 14f, i % 3 == 0 ? 16f : -11f, (late - 0.5f) * 20f)));
+                Do(a, A(StagedActor.Kind.Head, stop, 0.3f, V(i % 2 == 0 ? 20f : -18f, (late - 0.5f) * 30f, (late - 0.5f) * 16f)));
+                if (i == 0) Do(a, A(StagedActor.Kind.Nape, turn + 1.18f, 0.5f));
+                else if (i % 4 != 3) Do(a, A(StagedActor.Kind.Nape, stop + 0.08f + late * 0.2f, 0.5f, default(Vector3), 1f, 0f, 0f, i % 3 == 2));
                 else
                 {
                     // 自分より先に、隣で崩れる人を見る
-                    var look = A(StagedActor.Kind.Watch, stop + 0.15f, 0.25f, V(i % 8 == 3 ? -1.2f : 1.2f, 1.4f, 0.4f));
+                    var look = A(StagedActor.Kind.Watch, stop + 0.12f, 0.38f, V(i % 8 == 3 ? -1.2f : 1.2f, 1.4f, 0.4f));
                     look.space = a.transform;
                     Do(a, look);
                 }
@@ -809,17 +809,20 @@ namespace HalfAware.EditorTools
             return a;
         }
 
-        /// <summary>膝をついたまま、痛みの波で体を折っては起こし、左右へよじる。波の長さと向きは一つずつ変える</summary>
+        /// <summary>
+        /// 膝をついたまま、腰から折って丸まり、前後に小さく揺れる。カットの中で一度だけ、背を反らせて頭が上がる。
+        /// 揺れの長さは人ごと（side）と一つごとに変える
+        /// </summary>
         static StagedActor Writhe(StagedActor a, float from, float side)
         {
-            var span = new[] { 0.62f, 0.50f, 0.74f, 0.55f, 0.66f, 0.52f };
+            var span = side > 0f ? new[] { 1.45f, 0.95f, 1.65f, 1.3f } : new[] { 1.25f, 0.9f, 1.7f, 1.5f };
             var at = from;
             for (var i = 0; i < span.Length; i++)
             {
                 var o = i % 2 == 0 ? side : -side;
-                var up = i % 3 == 1;
-                Do(a, A(StagedActor.Kind.Lean, at, span[i] * 0.45f, V(11f * o, up ? -20f : 14f, 13f * o), 1f, span[i] * 0.1f, span[i] * 0.6f));
-                Do(a, A(StagedActor.Kind.Head, at + 0.05f, span[i] * 0.4f, V(up ? -24f : 16f, 14f * o, 8f * o), 1f, span[i] * 0.1f, span[i] * 0.55f));
+                var up = i == 1;
+                Do(a, A(StagedActor.Kind.Lean, at, span[i] * 0.45f, up ? V(3f * o, -18f, 5f * o) : V(4f * o, 8f, 6f * o), 1f, span[i] * 0.05f, span[i] * 0.5f));
+                Do(a, A(StagedActor.Kind.Head, at + 0.05f, span[i] * 0.42f, up ? V(-22f, 8f * o, 4f * o) : V(8f, 5f * o, 3f * o), 1f, span[i] * 0.05f, span[i] * 0.5f));
                 at += span[i];
             }
             return a;
@@ -866,7 +869,7 @@ namespace HalfAware.EditorTools
 
         static StagedActor Back(StagedActor a, float at, float hold, Vector3 look)
         {
-            return Do(a, A(StagedActor.Kind.Watch, at, 0.25f, look, 1f, hold, 0.25f));
+            return Do(a, A(StagedActor.Kind.Watch, at - 0.08f, 0.42f, look, 1f, Mathf.Max(0.05f, hold - 0.1f), 0.42f));
         }
 
         static PrologueShot StoppedCut(Transform root, Stage s)
@@ -882,7 +885,7 @@ namespace HalfAware.EditorTools
             stagger.Script.pace = new[] { P(0f, 1.05f), P(0.7f, 0.9f), P(1.25f, 0f) };
             stagger.Script.steps = new[] { S(Walk, 0.3f), S(Idle, 0.2f, 1.0f, 0.3f) };
             Do(stagger, A(StagedActor.Kind.Lean, -1f, 0f, V(-10f, 14f, 6f), 1f, 1.35f, 0.3f));
-            Do(stagger, A(StagedActor.Kind.Lean, 0.35f, 0.3f, V(22f, 6f, -10f), 1f, 0.1f, 0.35f));
+            Do(stagger, A(StagedActor.Kind.Lean, 0.3f, 0.4f, V(14f, 6f, -10f), 1f, 0.05f, 0.4f));
             Writhe(stagger, 1.8f, -1f);
             Sufferer(c, "Business_Female_01", 0.6f, 7.4f, 190f);
             Lying(c, "Male_Adult_13", -0.75f, 3.4f, 70f, false);
@@ -994,14 +997,14 @@ namespace HalfAware.EditorTools
                 {
                     a.Script.pace = new[] { P(0f, 0f), P(late[i], 0f), P(late[i] + 0.4f, w.w) };
                     a.Script.steps = new[] { S(Idle, r), S(Gait(a.Model, w.w, r), r, late[i], 0.25f) };
-                    Do(a, A(StagedActor.Kind.Lean, -1f, 0f, V(0f, -6f, r < 0.5f ? 34f : -34f), 1f, 0.9f + late[i], 0.35f));
+                    Do(a, A(StagedActor.Kind.Lean, -1f, 0f, V(0f, -6f, r < 0.5f ? 34f : -34f), 1f, 0.8f + late[i], 0.6f));
                     Back(a, -0.6f, 0.45f + late[i], V(r < 0.5f ? 9f : -9f, 6f, 16f));
                 }
                 Do(a, Cry(r * 0.8f, 0.25f, 7f + Mathf.Repeat(r * 5.3f, 1f) * 11f));
                 if (i == 3) Do(a, A(StagedActor.Kind.Nape, -1f, 0f));
                 else if (i == 1 || i == 6 || i == 9 || i == 11) Back(a, 0.2f + r * 1.4f, 0.7f, cloud);
                 // 主人公や隣の人と肩が当たってよろける
-                if (i == 4 || i == 8) Do(a, A(StagedActor.Kind.Lean, w.z - 0.05f, 0.12f, V(w.y < 0f ? -12f : 12f, 4f, w.y < 0f ? 18f : -18f), 1f, 0.1f, 0.35f));
+                if (i == 4 || i == 8) Do(a, A(StagedActor.Kind.Lean, w.z - 0.08f, 0.2f, V(w.y < 0f ? -12f : 12f, 4f, w.y < 0f ? 18f : -18f), 1f, 0.1f, 0.35f));
             }
             var down = Kneeler(c, "Female_Adult_02", -1.5f, 3.6f, 200f, -2f);
             Back(down, 0.6f, 1.2f, cloud);
@@ -1116,7 +1119,7 @@ namespace HalfAware.EditorTools
             Do(me, A(StagedActor.Kind.Lean, 0.2f, 0.35f, V(0f, 0f, 14f), 1f, 0.15f, 0.3f));
             Do(me, A(StagedActor.Kind.Head, 0.7f, 0.35f, V(0f, 32f, 0f), 1f, 0.15f, 0.35f));
             Do(me, A(StagedActor.Kind.Lean, 0.7f, 0.35f, V(0f, 0f, -14f), 1f, 0.1f, 0.35f));
-            Do(me, A(StagedActor.Kind.Lean, 0.95f, 0.12f, V(8f, 4f, 10f), 1f, 0.1f, 0.3f));
+            Do(me, A(StagedActor.Kind.Lean, 0.95f, 0.2f, V(8f, 4f, 10f), 1f, 0.05f, 0.35f));
             Do(me, A(StagedActor.Kind.Head, 1.6f, 0.8f, V(-28f, -4f, 0f)));
             Do(me, A(StagedActor.Kind.Lean, 2.2f, 0.6f, V(3f, -14f, 0f)));
             Do(me, Hand(false, me.transform, V(0.2f, 1.62f, 0.26f), V(-0.8f, 0.6f, 0f), V(0f, 0.3f, 1f), V(1f, -0.4f, 0.2f), 0.3f, 0.2f, 2.5f, 0.35f));
@@ -1300,9 +1303,9 @@ namespace HalfAware.EditorTools
             Do(her, A(StagedActor.Kind.Lean, -1f, 0f, V(0f, 8f, 0f), 1f, 2.6f, 0.3f));
             Do(her, A(StagedActor.Kind.Watch, 0.2f, 0.4f, V(-9f, 1.5f, 18f), 1f, 0.8f, 0.4f));
             // 呼ぶ時は体ごと前へ折れる
-            Do(her, A(StagedActor.Kind.Lean, 1.95f, 0.25f, V(0f, 16f, 0f), 1f, 0.55f, 0.35f));
-            Do(her, A(StagedActor.Kind.Lean, 3.05f, 0.35f, V(0f, 6f, 34f), 1f, 0.75f, 0.3f));
-            Do(her, A(StagedActor.Kind.Watch, 3.0f, 0.35f, V(-9f, 1.8f, 11f), 1f, 0.8f, 0.3f));
+            Do(her, A(StagedActor.Kind.Lean, 1.85f, 0.45f, V(0f, 16f, 0f), 1f, 0.45f, 0.45f));
+            Do(her, A(StagedActor.Kind.Lean, 2.95f, 0.6f, V(0f, 6f, 34f), 1f, 0.5f, 0.6f));
+            Do(her, A(StagedActor.Kind.Watch, 2.9f, 0.5f, V(-9f, 1.8f, 11f), 1f, 0.7f, 0.5f));
             foreach (var left in new[] { true, false })
             {
                 var side = left ? -1f : 1f;
