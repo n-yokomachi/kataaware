@@ -76,14 +76,16 @@ namespace HalfAware.EditorTools
             if (at >= 0 && at + 1 < args.Length) System.IO.File.WriteAllText(args[at + 1], log);
         }
 
-        /// <summary>置いてある庭の女性に表情のボーンを繋いで保存する（村を全部組み直した時は <see cref="Woman"/> が繋ぐ）</summary>
+        /// <summary>置いてある庭の女性に表情のボーンとスカートの布（<see cref="LongSkirt"/>）を繋いで保存する（村を全部組み直した時は <see cref="Woman"/> が繋ぐ）</summary>
         static string SmileInTheGarden()
         {
             var note = new StringBuilder();
             var garden = Object.FindFirstObjectByType<GardenMemoryDirector>(FindObjectsInactive.Include);
             var motion = garden != null ? garden.WomanMotion : null;
             if (motion == null) return "庭の女性が無い";
-            FaceRig(motion, motion.GetComponentInChildren<Animator>(true), note);
+            var her = motion.GetComponentInChildren<Animator>(true);
+            FaceRig(motion, her, note);
+            if (her.GetComponent<LongSkirt>() == null) her.gameObject.AddComponent<LongSkirt>();
             var scene = UnityEditor.SceneManagement.EditorSceneManager.GetActiveScene();
             UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
             UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene);

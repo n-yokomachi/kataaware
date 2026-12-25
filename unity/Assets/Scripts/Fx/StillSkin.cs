@@ -94,6 +94,9 @@ namespace HalfAware
         static void Enter(Scene scene, LoadSceneMode mode)
         {
             var all = new List<SkinnedMeshRenderer>();
+            // 長いスカートは布のボーンを加えるので、姿勢を見るボーンを数える前に組んでおく
+            foreach (var root in scene.GetRootGameObjects())
+                foreach (var skirt in root.GetComponentsInChildren<LongSkirt>(true)) skirt.Rig();
             foreach (var root in scene.GetRootGameObjects())
                 foreach (var skin in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
                     // 切ってある物は、焼き直す元（CrowdIdle）と映り込みの写しなので、触らない

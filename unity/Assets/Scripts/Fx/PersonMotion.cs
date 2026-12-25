@@ -1001,7 +1001,12 @@ namespace HalfAware
             {
                 // 立ちと歩きの替わり目で、上体も一こまでは替えない
                 FindBones();
-                if (blend > blendFor) Capture(StepShort);
+                if (blend > blendFor)
+                {
+                    Capture(StepShort);
+                    // このこまから混ぜ始める。0 のままだと、このこまだけ新しい形がそのまま出て、次のこまで元の形へ戻る
+                    blend = n;
+                }
                 if (stood) Depart();
             }
             footTicks += n;
