@@ -6,14 +6,13 @@ namespace HalfAware
 {
     /// <summary>
     /// エンディング（シナリオ設計 13 節）。場面 10 の最後の独白の後の暗転から入り、片割れを助手席に乗せて走る。
-    /// 景色は帯（<see cref="EndingBand"/>）に分け、曲の秒で暗転を挟まずに切り替える（村の近くの森の朝から、湖沿いの夜まで）。
+    /// 景色は帯（<see cref="EndingBand"/>）に分け、明けてからの秒で暗転を挟まずに切り替える（村の近くの森の朝から、湖沿いの夜まで）。
     /// 1. 黒のまま、イグニッションの音
-    /// 2. 黒から明けるのと同時に、走行音と曲「HALF AWARE」を鳴らし始める。曲は初め車のオーディオから流れているような版（車の版）。
-    ///    明けて 5 秒で、目が助手席の片割れの体へ一度向き（顔は映さない）、前へ戻る
-    /// 3. 曲のドロップの前の溜めで、走行音を消し、車の版から素の版へ入れ替える（同じ頭から切り出した二つを、同じ時刻に鳴らしている）
-    /// 4. ドロップからクレジットが縦に流れ、曲の尾と一緒にフェードアウトして、タイトルの画面へ戻る
+    /// 2. 黒から明けるのと同時に走行音を鳴らし始める。明けて 5 秒で、目が助手席の片割れの体へ一度向き（顔は映さない）、前へ戻る
+    /// 3. 目が戻ると景色が替わり始め、クレジットが縦に流れる
+    /// 4. 最後の行が止まってから、走行音と一緒にフェードアウトして、タイトルの画面へ戻る
     ///
-    /// 段取りの秒は <see cref="EndingBeats"/>。明けてから後は曲の再生の位置（素の版の <see cref="AudioSource.time"/>）で数え、曲とずれない。
+    /// 段取りの秒は <see cref="EndingBeats"/>。曲には合わせず、明け始めてからの秒（<see cref="Ride"/>）で数える。
     /// 歩きはさせない。見回しは、マウスとゲームパッドの右スティックで、限り（<see cref="EndingView"/>）の内だけさせる。
     /// 片割れの体へ一度向いて戻る間は見回しを封じ、戻った先は既定の向き（<see cref="EndingView.front"/>）。
     /// 見回しの速さはほかの場面と同じ（<see cref="PlayerController.LookTurn"/>。マウスは度／画素、スティックは度／秒）。PlayerController の見回しは使わない（限りがこの場面だけの形なので、
@@ -30,7 +29,7 @@ namespace HalfAware
 
         [Header("走る")]
         [SerializeField] DriveWorld world;
-        [Tooltip("景色の帯。DriveWorld の沿道の帯と同じ並び。入る曲の秒・走り・空と光を持つ。組み立て（BuildEndingLand.Route）が書く")]
+        [Tooltip("景色の帯。DriveWorld の沿道の帯と同じ並び。入る秒・走り・空と光を持つ。組み立てが書く")]
         [SerializeField] EndingBand[] bands = new EndingBand[0];
         [Tooltip("帯ごとの動かない遠景（月・星・遠くの丘や村）。帯と同じ並び。無い帯は空")]
         [SerializeField] GameObject[] backdrops = new GameObject[0];
@@ -60,16 +59,8 @@ namespace HalfAware
         [Header("音")]
         [SerializeField] AudioSource ignition;
         [SerializeField] AudioSource road;
-        [Tooltip("車の版（HalfAwareCar.ogg）")]
-        [SerializeField] AudioSource songCar;
-        [Tooltip("素の版（HalfAware.ogg）。この再生の位置を曲の時計にする")]
-        [SerializeField] AudioSource songOpen;
         [SerializeField, Range(0f, 1f)] float ignitionVolume = 0.85f;
         [SerializeField, Range(0f, 1f)] float roadVolume = 0.45f;
-        [SerializeField, Range(0f, 1f)] float carVolume = 0.9f;
-        [SerializeField, Range(0f, 1f)] float openVolume = 0.85f;
-        [Tooltip("曲の展開を待つ上限。秒。過ぎたら読めた物だけで始める（Web で展開が遅れた時に、黒のまま止まらないように）")]
-        [SerializeField] float loadWait = 8f;
 
         [Header("画面")]
         [Tooltip("粗い画面で描く Canvas（クレジットの見出しと名前の行、黒）")]
@@ -83,12 +74,11 @@ namespace HalfAware
         [SerializeField] string nextScene = SaveFlow.TitleScene;
 
         float clock;
-        float song = -1f;
+        float ride = -1f;
         bool ignited;
         bool started;
         bool paused;
         bool leaving;
-        float waited;
         int band = -1;
         InputAction look;
         /// <summary>見回しの向き（度）。片割れへ向いている間は動かさない</summary>
@@ -103,8 +93,8 @@ namespace HalfAware
         /// <summary>段取りの秒</summary>
         public EndingBeats Beats { get { return beats; } }
 
-        /// <summary>いまの曲の秒。曲を鳴らし始める前は負</summary>
-        public float Song { get { return song; } }
+        /// <summary>明け始めてからの秒。明ける前は負</summary>
+        public float Ride { get { return ride; } }
 
         /// <summary>いま出している景色の帯の番号</summary>
         public int Band { get { return band; } }
@@ -156,15 +146,13 @@ namespace HalfAware
             // 黒のあいだから走らせておく。明けた時にはもう走っている
             if (world != null) world.Rolling = Application.isPlaying;
             band = -1;
-            foreach (var s in new[] { songCar, songOpen })
-                if (s != null && s.clip != null && s.clip.loadState == AudioDataLoadState.Unloaded) s.clip.LoadAudioData();
             if (Application.isPlaying && lensCanvas != null) UiLens.Adopt(lensCanvas, 0);
             Apply(-1f);
         }
 
         void Start()
         {
-            // 場面 10 の曲が残っていれば、ここで止める。この場面の曲は自前の口で鳴らす
+            // 場面 10 の曲が残っていれば、ここで止める。この場面に曲は無い
             if (Application.isPlaying) MusicBed.Stop();
         }
 
@@ -183,16 +171,12 @@ namespace HalfAware
                     ignition.Play();
                 }
             }
-            if (!started && clock >= beats.OpenAt)
-            {
-                waited += Time.deltaTime;
-                if (Ready() || waited >= loadWait) Begin();
-            }
-            if (started) song = Heard();
+            if (started) ride += Time.deltaTime;
+            else if (clock >= beats.OpenAt) Begin();
             if (started) Steer();
-            Apply(started ? song : -1f);
-            Sound(started ? song : -1f);
-            if (started && beats.Finished(song))
+            Apply(ride);
+            Sound(ride);
+            if (started && beats.Finished(ride))
             {
                 leaving = true;
                 if (!SaveFlow.ToTitle()) UnityEngine.SceneManagement.SceneManager.LoadScene(nextScene);
@@ -208,7 +192,7 @@ namespace HalfAware
             if (open)
             {
                 held.Clear();
-                foreach (var s in new[] { ignition, road, songCar, songOpen })
+                foreach (var s in new[] { ignition, road })
                 {
                     if (s == null || !s.isPlaying) continue;
                     s.Pause();
@@ -233,36 +217,16 @@ namespace HalfAware
             looking = Turned(looking, new Vector2(d.x, -d.y));
         }
 
-        /// <summary>二つの版とも展開が済んだか</summary>
-        bool Ready()
-        {
-            foreach (var s in new[] { songCar, songOpen })
-                if (s != null && s.clip != null && s.clip.loadState != AudioDataLoadState.Loaded) return false;
-            return true;
-        }
-
-        /// <summary>明ける。曲の二つの版を同じフレームに頭から鳴らし、走行音を鳴らす</summary>
+        /// <summary>明ける。走行音を鳴らし始める</summary>
         void Begin()
         {
             started = true;
-            song = 0f;
-            if (songCar != null && songCar.clip != null) { songCar.volume = carVolume; songCar.Play(); }
-            if (songOpen != null && songOpen.clip != null) { songOpen.volume = 0f; songOpen.Play(); }
+            ride = 0f;
             if (road != null && road.clip != null) { road.volume = roadVolume; road.Play(); }
         }
 
         /// <summary>
-        /// 曲の秒。素の版が鳴っていればその再生の位置、鳴っていなければ（読めなかった・鳴り終えた）フレームの秒を足す。
-        /// 戻ることはない
-        /// </summary>
-        float Heard()
-        {
-            var next = songOpen != null && songOpen.clip != null && songOpen.isPlaying ? songOpen.time : song + Time.deltaTime;
-            return Mathf.Max(song, next);
-        }
-
-        /// <summary>
-        /// 曲の秒 at の見え方を当てる（黒の濃さ・目の向き・クレジット）。at が負なら黒のまま前を向く。
+        /// 明けてからの秒 at の見え方を当てる（黒の濃さ・目の向き・クレジット）。at が負なら黒のまま前を向く。
         /// エディタで撮る時にも呼ぶ（再生していなければ、目は Player を置き直して書く）
         /// </summary>
         public void Apply(float at)
@@ -353,7 +317,7 @@ namespace HalfAware
             }
         }
 
-        /// <summary>曲の秒 at の音の大きさ</summary>
+        /// <summary>明けてからの秒 at の音の大きさ</summary>
         void Sound(float at)
         {
             if (ignition != null && ignition.isPlaying && at >= 0f)
@@ -363,13 +327,6 @@ namespace HalfAware
                 if (tail <= 0f) ignition.Stop();
             }
             if (at < 0f) return;
-            var open = beats.Open(at);
-            if (songOpen != null) songOpen.volume = openVolume * open;
-            if (songCar != null && songCar.isPlaying)
-            {
-                songCar.volume = carVolume * (1f - open);
-                if (open >= 1f) songCar.Stop();
-            }
             if (road != null && road.isPlaying)
             {
                 var r = beats.Road(at);

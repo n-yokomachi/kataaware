@@ -13,8 +13,8 @@ namespace HalfAware.EditorTools
     /// 帯ごとに沿道の入れ物（Roadsides/BandN）を持ち、道もその中に置く（帯ごとに路面が違う）。環の枚数も帯ごと（見晴らしの良い帯ほど前を長く）。
     /// 遠景（月・星・遠くの丘や村）は環に乗せず、動かない入れ物（Backdrops/BandN）に置く。遠い物ほど動かないので、そのままで正しく見える。
     ///
-    /// **帯の並び・入る曲の秒・走り・空と光は <see cref="Route"/> の一か所。** 帯を外すなら行を消して組み直す（前の帯がそのぶん長くなる）。
-    /// 入る秒は曲の区切り（make-ambience.sh の 10 節で調べた波形。低音の抜けた溜めの後の頭の打ち）に合わせてある。
+    /// **帯の並び・走り・空と光は <see cref="Route"/> の一か所。** 入る秒は <see cref="EndingBeats.BandFrom"/> が帯の数から決める。
+    /// 帯を外すなら行を消して組み直す（残りの帯が同じ長さに分け直される）。
     ///
     /// 描く回数をおさえるため、単色の物（地面・岩・石垣・幹・羊・泡）は一枚の色見本の絵（<see cref="Swatch"/>）を貼った一つのマテリアルに焼く。
     /// 区切りあたりの描く回数は、路面・色見本・札（花と葉）と、海や湖や麦の帯ではその面の三つか四つ
@@ -36,8 +36,6 @@ namespace HalfAware.EditorTools
         {
             public string name;
             public Scene scene;
-            /// <summary>この帯へ替わる曲の秒</summary>
-            public float from;
             public float speed;
             public float rough;
             /// <summary>環の区切りの枚数。前は <c>slices × 20 - 70</c> m まで敷く</summary>
@@ -122,20 +120,19 @@ namespace HalfAware.EditorTools
         };
 
         /// <summary>
-        /// 帯の並び。**秒は曲の区切り。** ドロップ（36.0）・76.95（溜めの後の頭）・104.45（短い溜めの後）・128.85（静かな段へ）・
-        /// 159.45（溜めの後の頭）・183.6（刻みの抜ける終わりの段）。最後の湖はフェードアウトまで。
+        /// 帯の並び。一つ目は目が片割れへ向いて戻るまで、二つ目からはクレジットと一緒に 8 秒ずつ。最後の湖は黒になりきるまで。
         /// 3〜5（ヒース・麦畑・石垣）はどれを外しても流れが通る。
         /// **時刻ごとの空（上の MorningForest ほか）より後に置く。** 静的な値は書いた順に決まるので、前に置くと空がどれも 0 のまま入る
         /// </summary>
         public static readonly Leg[] Route =
         {
-            new Leg { name = "村の近くの森（朝）", scene = Scene.Forest, from = 0f, speed = 9f, rough = 2.5f, slices = 9, sky = MorningForest },
-            new Leg { name = "海辺の崖の道（昼前）", scene = Scene.Coast, from = 36.0f, speed = 11f, rough = 2.0f, slices = 12, cloud = 260f, sky = LateMorningCoast },
-            new Leg { name = "ヒースの荒野（昼）", scene = Scene.Moor, from = 76.95f, speed = 11f, rough = 2.5f, slices = 12, cloud = 300f, sky = NoonMoor },
-            new Leg { name = "麦畑の丘の一本道（昼過ぎ）", scene = Scene.Wheat, from = 104.45f, speed = 11f, rough = 3.0f, slices = 12, cloud = 260f, sky = AfternoonWheat },
-            new Leg { name = "石垣と羊の丘（夕方前）", scene = Scene.Pasture, from = 128.85f, speed = 10f, rough = 2.5f, slices = 12, cloud = 200f, sky = LateAfternoonPasture },
-            new Leg { name = "ブナの並木（夕暮れ）", scene = Scene.Beech, from = 159.45f, speed = 10f, rough = 1.0f, slices = 9, sky = DuskBeech },
-            new Leg { name = "湖沿いの道（夜）", scene = Scene.Lake, from = 183.6f, speed = 9f, rough = 1.0f, slices = 12, sky = NightLake },
+            new Leg { name = "村の近くの森（朝）", scene = Scene.Forest, speed = 9f, rough = 2.5f, slices = 9, sky = MorningForest },
+            new Leg { name = "海辺の崖の道（昼前）", scene = Scene.Coast, speed = 11f, rough = 2.0f, slices = 12, cloud = 260f, sky = LateMorningCoast },
+            new Leg { name = "ヒースの荒野（昼）", scene = Scene.Moor, speed = 11f, rough = 2.5f, slices = 12, cloud = 300f, sky = NoonMoor },
+            new Leg { name = "麦畑の丘の一本道（昼過ぎ）", scene = Scene.Wheat, speed = 11f, rough = 3.0f, slices = 12, cloud = 260f, sky = AfternoonWheat },
+            new Leg { name = "石垣と羊の丘（夕方前）", scene = Scene.Pasture, speed = 10f, rough = 2.5f, slices = 12, cloud = 200f, sky = LateAfternoonPasture },
+            new Leg { name = "ブナの並木（夕暮れ）", scene = Scene.Beech, speed = 10f, rough = 1.0f, slices = 9, sky = DuskBeech },
+            new Leg { name = "湖沿いの道（夜）", scene = Scene.Lake, speed = 9f, rough = 1.0f, slices = 12, sky = NightLake },
         };
 
         // ---- 組み立て --------------------------------------------------------------------
@@ -178,8 +175,8 @@ namespace HalfAware.EditorTools
                 Backdrop(leg.scene, back, stats);
                 band.gameObject.SetActive(b == 0);
                 back.gameObject.SetActive(b == 0);
-                note.AppendFormat("帯 {0} {1}: 曲の {2:0.00} 秒から、区切り {3} 枚（前 {4:0} m）、札 {5}・三角 {6}（区切りあたり 札 {7:0}・三角 {8:0}）、描く回数 {9}（区切りあたり {10:0.0}）、遠景の三角 {11}・描く回数 {12}",
-                    b + 1, leg.name, leg.from, leg.slices, leg.slices * TileLength + Behind, stats.cards, stats.tris,
+                note.AppendFormat("帯 {0} {1}: 明けて {2:0.00} 秒から、区切り {3} 枚（前 {4:0} m）、札 {5}・三角 {6}（区切りあたり 札 {7:0}・三角 {8:0}）、描く回数 {9}（区切りあたり {10:0.0}）、遠景の三角 {11}・描く回数 {12}",
+                    b + 1, leg.name, new EndingBeats().BandFrom(b, Route.Length), leg.slices, leg.slices * TileLength + Behind, stats.cards, stats.tris,
                     stats.cards / (float)leg.slices, stats.tris / (float)leg.slices, stats.calls, stats.calls / (float)leg.slices, stats.far, stats.farCalls).AppendLine();
             }
         }

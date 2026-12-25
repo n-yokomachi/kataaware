@@ -12,13 +12,13 @@ namespace HalfAware.EditorTools
 {
     /// <summary>
     /// エンディング（シナリオ設計 13 節）の場面 <c>Ending.unity</c> を組む。片割れを助手席に乗せて、村の近くの森の道を走り、
-    /// 曲「HALF AWARE」に乗せてクレジットが縦に流れる。
+    /// クレジットが縦に流れる。鳴るのは走行音だけで、曲は無い。
     ///
     /// - 車は場面 8 の車をそのまま組む（<see cref="BuildDrive.CarInto"/>）。変えるのはこの場面の写しだけで、
     ///   助手席を運転席と同じ高さへ下ろし（片割れの頭が天井を抜けないように）、助手席に置いてあったチップの束とログの写しを片づけ、
     ///   前照灯の照らしと雨を伏せる（<see cref="Cabin"/>）
     /// - 景色は帯（森・海辺の崖・ヒースの荒野・麦畑の丘・石垣の丘・ブナの並木・夜の湖）に分け、場面 8 と同じく区切りの環にして流す
-    ///   （<see cref="DriveWorld"/>）。帯の表と中身は <c>BuildEndingLand.cs</c>・<c>BuildEndingBands.cs</c>。曲の秒で暗転を挟まずに替わる
+    ///   （<see cref="DriveWorld"/>）。帯の表と中身は <c>BuildEndingLand.cs</c>・<c>BuildEndingBands.cs</c>。明けてからの秒で暗転を挟まずに替わる
     /// - 片割れは助手席に座らせ、座った形のまま一枚のメッシュに焼く（場面 6 の主と同じやり方。<c>BuildEndingTwin.cs</c>）
     /// - クレジットの本文は <c>docs/release/credits.md</c>（オーナーが添削する）。組むたびに読み直して場面へ並べる（<see cref="Credits"/>）
     ///
@@ -351,8 +351,6 @@ namespace HalfAware.EditorTools
             sound.transform.SetParent(player.transform, false);
             Voice(sound.transform, "Ignition", IgnitionSound, false, note);
             Voice(sound.transform, "Road", RoadSound, true, note);
-            Voice(sound.transform, "SongCar", EndingAudioImport.CarPath, false, note);
-            Voice(sound.transform, "SongOpen", EndingAudioImport.OpenPath, false, note);
             return walker;
         }
 
@@ -602,6 +600,7 @@ namespace HalfAware.EditorTools
             var dso = new SerializedObject(d);
             dso.FindProperty("world").objectReferenceValue = world;
             dso.FindProperty("sun").objectReferenceValue = sun;
+            var beats = new EndingBeats();
             var legs = dso.FindProperty("bands");
             legs.arraySize = BuildEndingLand.Route.Length;
             for (var i = 0; i < BuildEndingLand.Route.Length; i++)
@@ -609,7 +608,7 @@ namespace HalfAware.EditorTools
                 var leg = BuildEndingLand.Route[i];
                 var e = legs.GetArrayElementAtIndex(i);
                 e.FindPropertyRelative("name").stringValue = leg.name;
-                e.FindPropertyRelative("from").floatValue = leg.from;
+                e.FindPropertyRelative("from").floatValue = beats.BandFrom(i, BuildEndingLand.Route.Length);
                 e.FindPropertyRelative("speed").floatValue = leg.speed;
                 e.FindPropertyRelative("rough").floatValue = leg.rough;
                 BuildDriveSky(e.FindPropertyRelative("sky"), leg.sky);
@@ -640,8 +639,6 @@ namespace HalfAware.EditorTools
             var sound = player.transform.Find("Sound");
             dso.FindProperty("ignition").objectReferenceValue = Source(sound, "Ignition");
             dso.FindProperty("road").objectReferenceValue = Source(sound, "Road");
-            dso.FindProperty("songCar").objectReferenceValue = Source(sound, "SongCar");
-            dso.FindProperty("songOpen").objectReferenceValue = Source(sound, "SongOpen");
             dso.FindProperty("lensCanvas").objectReferenceValue = screen.GetComponent<Canvas>();
             var cover = screen.transform.Find("Cover");
             dso.FindProperty("cover").objectReferenceValue = cover != null ? cover.GetComponent<Image>() : null;
@@ -650,7 +647,6 @@ namespace HalfAware.EditorTools
             note.AppendFormat("目: 根 {0}、前 {1}、片割れ {2}（下へ {3:0.0} 度。限り {4}）、見回しの限り 右 {5}・左の止め {6}・上 {7}・下 {8}、片割れの点 {9}",
                 SeatAt.ToString("F3"), Front, twin, twin.y, TwinPitchMost, EndingView.Default.right, EndingView.Default.left, EndingView.Default.up, EndingView.Default.down, probe.Length).AppendLine();
             // 組み上がった場面の見え方: 明けて走っている所（黒は掛けない）
-            var beats = new EndingBeats();
             d.Apply(beats.openFade + 0.5f);
             BuildEndingLand.Clouded(sun, world).Shine();
             var c = cover != null ? cover.GetComponent<Image>() : null;

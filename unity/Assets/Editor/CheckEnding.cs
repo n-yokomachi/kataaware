@@ -13,17 +13,17 @@ namespace HalfAware.EditorTools
     /// エンディングを、再生せずにゲームと同じ見え方で撮る（960×540）。3D は場面の目のカメラで（1/3 の粗さと後処理ごと）、
     /// クレジットの見出しと名前の行と黒は粗い画面（UiLens）で、題と読みは画面の解像度で描いて重ねる。
     ///
-    /// 曲の秒を渡すと、段取り（<see cref="EndingDirector.Apply"/>）と道の流れ（走った距離）をその秒に合わせてから撮る。
+    /// 明けてからの秒を渡すと、段取り（<see cref="EndingDirector.Apply"/>）と道の流れ（走った距離）をその秒に合わせてから撮る。
     /// 撮る間に場面へ手を入れるので、撮り終えたら開き直して捨てる
     /// </summary>
     public static class CheckEnding
     {
-        /// <summary>撮る所。名と曲の秒</summary>
+        /// <summary>撮る所。名と、明けてからの秒</summary>
         public struct Take
         {
             public string name;
-            public float song;
-            public Take(string name, float song) { this.name = name; this.song = song; }
+            public float ride;
+            public Take(string name, float ride) { this.name = name; this.ride = ride; }
         }
 
         /// <summary>確かめに要る所。明けた所・片割れへ向いた所・クレジットの頭と途中と終わり</summary>
@@ -33,22 +33,21 @@ namespace HalfAware.EditorTools
             {
                 new Take("open", b.openFade + 0.5f),
                 new Take("glance", b.glanceAt + b.glanceTurn + b.glanceHold * 0.5f),
-                new Take("credits_head", b.creditsFrom + 22f),
+                new Take("credits_head", b.creditsFrom + 6f),
                 new Take("credits_mid", (b.creditsFrom + b.creditsTo) * 0.5f),
                 new Take("credits_end", b.creditsTo + 3f),
             };
         }
 
-        /// <summary>帯ごとに一枚。帯に入って 12 秒（短い帯は半ば）。クレジットも重なった、ゲームと同じ見え方</summary>
+        /// <summary>帯ごとに一枚。帯の半ば（一つ目は、目が片割れから前へ戻った後）。クレジットも重なった、ゲームと同じ見え方</summary>
         public static Take[] BandTakes(EndingBand[] bands, EndingBeats b)
         {
             var takes = new Take[bands.Length];
             for (var i = 0; i < bands.Length; i++)
             {
                 var end = i + 1 < bands.Length ? bands[i + 1].from : b.fadeOutFrom;
-                var t = bands[i].from + Mathf.Min(12f, (end - bands[i].from) * 0.5f);
-                if (i == 0) t = 20f;
-                takes[i] = new Take("band" + (i + 1), t);
+                var start = i == 0 ? b.GlanceEnd : bands[i].from;
+                takes[i] = new Take("band" + (i + 1), (start + end) * 0.5f);
             }
             return takes;
         }
@@ -105,10 +104,10 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>
-        /// 見回しの向きを替えて撮る。曲の秒 song の形で、names[i] の名で looks[i] の向きを一枚ずつ（向きは角度の限りに収まる）。
+        /// 見回しの向きを替えて撮る。明けてからの秒 ride の形で、names[i] の名で looks[i] の向きを一枚ずつ（向きは角度の限りに収まる）。
         /// looks に NaN の成分があれば、その向きは既定の向きから左（x が NaN）へ、片割れで止まるまで回した向きにする
         /// </summary>
-        public static string ShootViews(string dir, float song, string[] names, Vector2[] looks)
+        public static string ShootViews(string dir, float ride, string[] names, Vector2[] looks)
         {
             if (EditorApplication.isPlaying) return "再生中は撮らない";
             for (var i = 0; i < SceneManager.sceneCount; i++)
@@ -128,8 +127,8 @@ namespace HalfAware.EditorTools
                 Directory.CreateDirectory(dir);
                 for (var i = 0; i < names.Length; i++)
                 {
-                    Roll(world, Travelled(d, song));
-                    d.Apply(song);
+                    Roll(world, Travelled(d, ride));
+                    d.Apply(ride);
                     var want = looks[i];
                     if (float.IsNaN(want.x))
                     {
@@ -141,8 +140,8 @@ namespace HalfAware.EditorTools
                         want = at;
                     }
                     d.Looking = want;
-                    d.Apply(song);
-                    sb.AppendLine(names[i] + " " + d.Looking.ToString("F1") + ": " + Grab(Path.Combine(dir, "ending_" + names[i] + ".png"), () => d.Apply(song)));
+                    d.Apply(ride);
+                    sb.AppendLine(names[i] + " " + d.Looking.ToString("F1") + ": " + Grab(Path.Combine(dir, "ending_" + names[i] + ".png"), () => d.Apply(ride)));
                 }
             }
             catch (Exception e)
@@ -157,19 +156,19 @@ namespace HalfAware.EditorTools
             return sb.ToString().TrimEnd();
         }
 
-        /// <summary>曲の秒 song の形にして撮る</summary>
+        /// <summary>明けてからの秒 ride の形にして撮る</summary>
         static string One(EndingDirector d, Take t, string path)
         {
             var so = new SerializedObject(d);
             var world = (DriveWorld)so.FindProperty("world").objectReferenceValue;
-            Roll(world, Travelled(d, t.song));
-            d.Apply(t.song);
+            Roll(world, Travelled(d, t.ride));
+            d.Apply(t.ride);
             // クレジットの並びは列の高さから決まる。撮る Canvas に替えてから（1280×720 になってから）当て直す
-            return Grab(path, () => d.Apply(t.song));
+            return Grab(path, () => d.Apply(t.ride));
         }
 
-        /// <summary>曲の秒 song までに走った距離。黒のあいだから走っていて、帯ごとに速さが替わる</summary>
-        public static float Travelled(EndingDirector d, float song)
+        /// <summary>明けてからの秒 ride までに走った距離。黒のあいだから走っていて、帯ごとに速さが替わる</summary>
+        public static float Travelled(EndingDirector d, float ride)
         {
             var bands = d.Bands;
             var far = 0f;
@@ -178,8 +177,8 @@ namespace HalfAware.EditorTools
             {
                 var start = i == 0 ? from : bands[i].from;
                 var end = i + 1 < bands.Length ? bands[i + 1].from : float.MaxValue;
-                if (song <= start) break;
-                far += bands[i].speed * (Mathf.Min(song, end) - start);
+                if (ride <= start) break;
+                far += bands[i].speed * (Mathf.Min(ride, end) - start);
             }
             return far;
         }
