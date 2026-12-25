@@ -1648,6 +1648,7 @@ namespace HalfAware
         void Watch(float dt)
         {
             if (panel == null) return;
+            panel.KeepOff(CaptionBox(caption));
             // 板の二行目の左の字。行き止まりの間は「リストを見る」で、画面の下の案内（Guide）と同じ字になる
             panel.Offer(stranded ? ListLabel : HoloPanel.Dive);
             if (shown != null && (!OnScreen(shown) || !Offers(shown) || !Visible(shown))) Drop();
@@ -1676,6 +1677,24 @@ namespace HalfAware
             }
             panel.Grow(chain.CutSize);
             Guide();
+        }
+
+        /// <summary>
+        /// 右上の行の字が画面の上で占める四角。画面の割合。字が無ければ幅も高さも 0。
+        /// 板はここに掛けない（<see cref="HoloPanel.KeepOff"/>）。板が行に重なると、端末の緑どうしでどちらも読めない
+        /// </summary>
+        public static Rect CaptionBox(TMP_Text text)
+        {
+            if (text == null || string.IsNullOrEmpty(text.text) || text.canvas == null) return new Rect();
+            var bounds = text.textBounds;
+            if (bounds.size.x <= 0f || bounds.size.y <= 0f) return new Rect();
+            var root = (RectTransform)text.canvas.rootCanvas.transform;
+            var whole = root.rect;
+            if (whole.width <= 0f || whole.height <= 0f) return new Rect();
+            var min = root.InverseTransformPoint(text.transform.TransformPoint(bounds.min));
+            var max = root.InverseTransformPoint(text.transform.TransformPoint(bounds.max));
+            return Rect.MinMaxRect((min.x - whole.xMin) / whole.width, (min.y - whole.yMin) / whole.height,
+                (max.x - whole.xMin) / whole.width, (max.y - whole.yMin) / whole.height);
         }
 
         /// <summary>
