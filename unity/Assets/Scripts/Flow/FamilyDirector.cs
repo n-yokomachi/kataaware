@@ -155,8 +155,9 @@ namespace HalfAware
         [SerializeField] float perLetter = 0.1f;
         [SerializeField] float talkMost = 4.5f;
         [SerializeField] float moodSeconds = 0.7f;
-        [Tooltip("向き直る速さ。度/秒")]
-        [SerializeField] float turnRate = 190f;
+        [Tooltip("その場で向き直る時と角を曲がる時の、体の回る速さの上限（度/秒）と、回り始めと止まり際をならす秒。人の動きは 12 こまなので、144 度を超えると一こまに 12 度より大きく回って見える")]
+        [SerializeField] float turnMost = 140f;
+        [SerializeField] float turnEase = 0.12f;
 
         [Tooltip("座っている間に下を向ける限り。度")]
         [SerializeField] float seatPitchDown = 46f;
@@ -743,6 +744,7 @@ namespace HalfAware
             twin.transform.position = from;
             Face(Bearing((teaward.Length > 1 ? teaward[1] : trayStand) - from));
             twin.transform.rotation = Quaternion.Euler(0f, twinYaw, 0f);
+            spin = 0f;
             Shown(true);
             Watch(null);
             Want(GardenMemoryDirector.SmileMood, 0.8f);
@@ -1528,14 +1530,28 @@ namespace HalfAware
                 if (to.sqrMagnitude < 1e-6f) return;
                 want = Bearing(to);
             }
-            twin.transform.rotation = Quaternion.Euler(0f, Mathf.MoveTowardsAngle(twin.transform.eulerAngles.y, want, turnRate * dt), 0f);
+            Swing(want, dt);
         }
+
+        /// <summary>いま回っている速さ。度/秒</summary>
+        float spin;
+
+        /// <summary>片割れの体を yaw の方へ一フレーム分だけ回す。回り始めと止まり際はゆるめる</summary>
+        void Swing(float yaw, float dt)
+        {
+            if (dt <= 0f) return;
+            var now = Mathf.SmoothDampAngle(twin.transform.eulerAngles.y, yaw, ref spin, turnEase, turnMost, dt);
+            twin.transform.rotation = Quaternion.Euler(0f, now, 0f);
+        }
+
+        /// <summary>歩き出す前に、その場で行き先の方へ向き直っておく残り。度。これより大きくずれたまま歩き出すと、足が横へ滑る</summary>
+        const float TurnFirst = 40f;
 
         /// <summary>片割れの目を向ける先。null ならプレイヤーの目</summary>
         void Watch(Transform at) { twin.Watch(at != null ? at : player.Eye); }
 
         /// <summary>
-        /// 点を順に通って歩く。端で速さを上げ下げし、角は丸めて通る。体は進む向きへ向く
+        /// 点を順に通って歩く。端で速さを上げ下げし、角は丸めて通る。体は進む向きへ向く。後ろや横の点へは、その場で向き直ってから歩き出す
         /// </summary>
         IEnumerator Go(float speed, params Vector3[] points)
         {
@@ -1548,6 +1564,12 @@ namespace HalfAware
             var ramp = Mathf.Min(Ramp, length / speed);
             var total = length / speed + ramp;
             leading = true;
+            var first = Bearing(Flat(Along(path, Mathf.Min(length, 0.15f), length) - path[0]));
+            while (Mathf.Abs(Mathf.DeltaAngle(twin.transform.eulerAngles.y, first)) > TurnFirst)
+            {
+                Swing(first, delta);
+                yield return null;
+            }
             for (var t = 0f; t < total; t += delta)
             {
                 // 速さを台形に上げ下げした時の、進んだ長さ
@@ -1557,8 +1579,7 @@ namespace HalfAware
                 var at = Along(path, gone, length);
                 var ahead = Flat(Along(path, Mathf.Min(length, gone + 0.15f), length) - Along(path, Mathf.Max(0f, gone - 0.05f), length));
                 twin.transform.position = at;
-                if (ahead.sqrMagnitude > 1e-6f)
-                    twin.transform.rotation = Quaternion.Euler(0f, Mathf.MoveTowardsAngle(twin.transform.eulerAngles.y, Bearing(ahead), 300f * delta), 0f);
+                if (ahead.sqrMagnitude > 1e-6f) Swing(Bearing(ahead), delta);
                 yield return null;
             }
             twin.transform.position = path[path.Count - 1];
