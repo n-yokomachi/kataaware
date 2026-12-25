@@ -220,6 +220,8 @@ namespace HalfAware.EditorTools
             int w = Size.x, h = Size.y;
             var main = TitleShots.Main();
             if (main == null) return "カメラが無い";
+            // 再生していない時は通らないので、ここで外す（PairSpacing）
+            PairSpacing.Drop(TMPro.TMP_Settings.defaultFontAsset);
             var hud = GameObject.Find("Hud");
             var card = GameObject.Find("HudCard");
             GameObject eye = null, crispEye = null;

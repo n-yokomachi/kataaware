@@ -1,49 +1,44 @@
-using System.Collections.Generic;
 using NUnit.Framework;
+using TMPro;
+using UnityEngine;
 using UnityEngine.TextCore.LowLevel;
 
 namespace HalfAware.Tests
 {
-    /// <summary>フォントに無い字の間隔の補正を消す所（右上の行の「2156/03/02」で 0 と 3 が重なった件）</summary>
+    /// <summary>本文のフォントで字の組の間隔の補正を使わない（「2156/03/02」の 0 と 3 が重なった件）</summary>
     public class PairSpacingTests
     {
-        static GlyphPairAdjustmentRecord Pair(uint a, uint b, float advance)
+        /// <summary>ゲームのフォントのアセットには触らず、同じフォントから作った写しで調べる</summary>
+        static TMP_FontAsset Copy()
         {
-            var move = new GlyphValueRecord();
-            move.xAdvance = advance;
-            return new GlyphPairAdjustmentRecord(new GlyphAdjustmentRecord(a, move), new GlyphAdjustmentRecord(b, new GlyphValueRecord()));
+            var source = TMP_Settings.defaultFontAsset.sourceFontFile;
+            Assert.IsNotNull(source, "本文のフォントの元のファイルが無い");
+            return TMP_FontAsset.CreateFontAsset(source, 32, 4, GlyphRenderMode.SDFAA, 512, 512, AtlasPopulationMode.Dynamic, true);
         }
 
         [Test]
-        public void DigitsAndKanjiHaveNoPairs()
+        public void DropsThePairsAndStopsLoadingThem()
         {
-            foreach (var c in "0123456789年月日男女『』「」（）、。…―／▶") Assert.IsTrue(PairSpacing.Plain(c), c.ToString());
+            var font = Copy();
+            try
+            {
+                font.fontFeatureTable.glyphPairAdjustmentRecords.Add(new GlyphPairAdjustmentRecord(
+                    new GlyphAdjustmentRecord(17, new GlyphValueRecord(0f, 0f, -15.6f, 0f)),
+                    new GlyphAdjustmentRecord(20, new GlyphValueRecord())));
+                PairSpacing.Drop(font);
+                Assert.IsFalse(font.getFontFeatures);
+                Assert.AreEqual(0, font.fontFeatureTable.glyphPairAdjustmentRecords.Count);
+                string missing;
+                Assert.IsTrue(font.TryAddCharacters("2156/03/02 mocap", out missing), "補正を外しても字は読み込める");
+                Assert.AreEqual(0, font.fontFeatureTable.glyphPairAdjustmentRecords.Count);
+            }
+            finally { Object.DestroyImmediate(font); }
         }
 
         [Test]
-        public void KanaAndLatinKeepTheirs()
+        public void NothingToDropIsFine()
         {
-            foreach (var c in "アルベルトかたあはれAVTo/,.:—") Assert.IsFalse(PairSpacing.Plain(c), c.ToString());
-        }
-
-        [Test]
-        public void OnlyTheWrongPairsAreCleared()
-        {
-            var plain = new HashSet<uint> { 17 };
-            var pairs = new List<GlyphPairAdjustmentRecord> { Pair(17, 20, -15.6f), Pair(40, 17, -3f), Pair(17, 21, 0f) };
-            Assert.AreEqual(1, PairSpacing.Clear(pairs, plain, 0));
-            Assert.AreEqual(0f, pairs[0].firstAdjustmentRecord.glyphValueRecord.xAdvance);
-            Assert.AreEqual(17u, pairs[0].firstAdjustmentRecord.glyphIndex, "字の番号は残す。消すと次の読み込みで加え直される");
-            Assert.AreEqual(20u, pairs[0].secondAdjustmentRecord.glyphIndex);
-            Assert.AreEqual(-3f, pairs[1].firstAdjustmentRecord.glyphValueRecord.xAdvance, "数字が後ろに来る組は正しい補正なので触らない");
-        }
-
-        [Test]
-        public void PairsAlreadySeenAreLeftAlone()
-        {
-            var pairs = new List<GlyphPairAdjustmentRecord> { Pair(17, 20, -15.6f), Pair(17, 21, -4f) };
-            Assert.AreEqual(1, PairSpacing.Clear(pairs, new HashSet<uint> { 17 }, 1));
-            Assert.AreEqual(-15.6f, pairs[0].firstAdjustmentRecord.glyphValueRecord.xAdvance);
+            Assert.DoesNotThrow(() => PairSpacing.Drop(null));
         }
     }
 }
