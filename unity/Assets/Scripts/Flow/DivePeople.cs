@@ -109,12 +109,14 @@ namespace HalfAware
 
         /// <summary>
         /// 利用者の行に出す、これまでに利用者と照合した人の数。goal 人に届くまでは「照合　7/9人」、届いた時は「照合　9/9人」、越えたら数だけ「照合　12人」。
-        /// goal は `切断` が押せるようになる数（<see cref="DiveChain.Target"/>）。潜る相手を選ぶと進む数で、板の「<see cref="Unmatched"/>　N人」の多い人ほど大きく進む
+        /// goal は `切断` が押せるようになる数（<see cref="DiveChain.Target"/>）。潜る相手を選ぶと進む数で、板の「<see cref="Unmatched"/>　N人」の多い人ほど大きく進む。
+        /// open は goal 人に届く前に `切断` が押せるようになった時（<see cref="DiveChain.Settle"/>）。目指す数はもう要らないので数だけ「照合　8人」
         /// </summary>
-        public static string Tally(int people, int goal)
+        public static string Tally(int people, int goal, bool open = false)
         {
             people = people > 0 ? people : 0;
-            return Matching + "　" + (people > goal ? people.ToString() : people + "/" + goal) + "人";
+            var alone = people > goal || (open && people < goal);
+            return Matching + "　" + (alone ? people.ToString() : people + "/" + goal) + "人";
         }
 
         /// <summary>利用者の行に付ける照合の結果。nth は何回目に終えた照合か。0以下なら回数を付けない</summary>
