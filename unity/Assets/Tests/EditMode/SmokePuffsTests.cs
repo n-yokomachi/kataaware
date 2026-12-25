@@ -132,6 +132,68 @@ namespace HalfAware.Tests
         }
 
         [Test]
+        public void TheBreathIsThickestAtTheMouthAndThinsAsItSpreads()
+        {
+            var wide = 0f;
+            var ink = 2f;
+            for (var l = 0f; l <= 1.0001f; l += 0.05f)
+            {
+                Assert.GreaterOrEqual(SmokePuffs.BreathWidth(l), wide, "細くは戻らない");
+                Assert.LessOrEqual(SmokePuffs.BreathInk(l), ink, "濃くは戻らない");
+                wide = SmokePuffs.BreathWidth(l);
+                ink = SmokePuffs.BreathInk(l);
+                // 広がった所まで濃いと、湯気のかたまりに見える
+                if (wide > 0.12f) Assert.Less(ink, 0.25f, "広がった所が濃いまま");
+            }
+            Assert.AreEqual(0f, SmokePuffs.BreathInk(1f), 1e-4f, "消えきる");
+        }
+
+        [Test]
+        public void TheBreathGoesDownFromTheFace()
+        {
+            var way = SmokePuffs.BreathWay(Vector3.forward);
+            Assert.Less(way.y, -0.1f, "目の高さへ上がると、画面に映った目に掛かる");
+            Assert.Greater(way.z, 0.9f, "前へ出る");
+        }
+
+        [Test]
+        public void AShorterWispKeepsAsManyPuffsOverlapped()
+        {
+            var whole = new GameObject("Whole");
+            var half = new GameObject("Half");
+            try
+            {
+                var far = whole.AddComponent<SmokePuffs>().MakeWisp(whole.transform);
+                var puffs = half.AddComponent<SmokePuffs>();
+                puffs.Smolder(half.transform, false, 0.5f);
+                var near = puffs.MakeWisp(half.transform);
+                Assert.AreEqual(far.main.startLifetime.constantMax * 0.5f, near.main.startLifetime.constantMax, 1e-3f, "ほどけるまでが短くなる");
+                Assert.AreEqual(far.emission.rateOverTime.constant * far.main.startLifetime.constantMax,
+                    near.emission.rateOverTime.constant * near.main.startLifetime.constantMax, 1f, "重なる粒の数は同じ");
+                Assert.Less(near.emission.rateOverTime.constant * near.main.startLifetime.constantMax, near.main.maxParticles, "粒が足りなくなると筋が途切れる");
+            }
+            finally
+            {
+                Object.DestroyImmediate(whole);
+                Object.DestroyImmediate(half);
+            }
+        }
+
+        [Test]
+        public void TheWindowPullsUnevenly()
+        {
+            float lo = 9f, hi = 0f;
+            for (var t = 0f; t < 120f; t += 0.2f)
+            {
+                var g = SmokePuffs.Gust(t);
+                Assert.That(g, Is.InRange(0.49f, 1.51f));
+                lo = Mathf.Min(lo, g);
+                hi = Mathf.Max(hi, g);
+            }
+            Assert.Greater(hi - lo, 0.3f);
+        }
+
+        [Test]
         public void TheWispThickensAndThinsAsItBurns()
         {
             var least = float.MaxValue;

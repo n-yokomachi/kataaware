@@ -1071,14 +1071,16 @@ namespace HalfAware
             var drawn = SmokeBeats.DragAt(0, drags) + SmokeBeats.DragSeconds;
             while (cigarette.Smoking && Time.time - lit < drawn)
             {
+                // 火が移ったら、口元に広がる煙ではなく一筋を昇らせる。広がる煙は暗い車内では薄いもやにしか見えない
+                if (smoke != null && smoke.Emitting && !smoke.Wisping) smoke.Smolder(null, false, SmokeReach);
                 flow.Freeze(FreezeStep);
                 yield return null;
             }
 
             // 吸い終わったところで Cigarette を降ろす。ここから先はこちらで組む。
-            // Stop は煙も消すので、消えたぶんはすぐ焚き直す
+            // Stop は煙も止めるので、すぐ続きを出す。独白を読む速さはプレイヤー次第なので時刻では止めない（暗転のところで Dress が畳む）
             cigarette.Stop();
-            if (smoke != null) smoke.Begin(SmokeSeconds);
+            if (smoke != null) smoke.Smolder(null, false, SmokeReach);
 
             if (sound != null) { sound.WindowDown(); sound.Open(true); }
             Drift(true);
@@ -1093,12 +1095,8 @@ namespace HalfAware
             Speak();
         }
 
-        /// <summary>
-        /// 一服したあと煙を出し続ける長さ。秒。
-        /// 独白を読む速さはプレイヤー次第なので、余韻の長さから見ても余る値を置く。
-        /// 暗転のところで Dress が畳むので、長すぎて困ることは無い
-        /// </summary>
-        const float SmokeSeconds = 600f;
+        /// <summary>一筋がほどけるまでの長さの倍率（<see cref="SmokePuffs.Smolder"/>）。口元から目の高さまでの間でほどけて広がる</summary>
+        const float SmokeReach = 0.5f;
 
         /// <summary>今の景色の独白を積む</summary>
         void Speak()
@@ -1557,20 +1555,11 @@ namespace HalfAware
         /// </summary>
         void Drift(bool open)
         {
-            if (smoke == null) return;
-            var ps = smoke.GetComponent<ParticleSystem>();
-            if (ps == null) return;
-            var vel = ps.velocityOverLifetime;
-            vel.x = open
-                ? new ParticleSystem.MinMaxCurve(SmokeDriftLow, SmokeDriftHigh)
-                : new ParticleSystem.MinMaxCurve(-SmokeStill, SmokeStill);
+            if (smoke != null) smoke.Pull = open ? Vector3.right * SmokePull : Vector3.zero;
         }
 
-        /// <summary>窓を開けたあと煙が横へ流れる速さ。m/s</summary>
-        const float SmokeDriftLow = 0.10f;
-        const float SmokeDriftHigh = 0.26f;
-        /// <summary>閉め切った車内での漂い。m/s。BuildProps.BuildSmoke の既定と同じ</summary>
-        const float SmokeStill = 0.018f;
+        /// <summary>窓を開けたあと煙が窓の方へ引かれる強さ。m/秒²</summary>
+        const float SmokePull = 0.25f;
 
         /// <summary>
         /// 村の入口の無い道で、曲がりの繰り返しを終える時に最後の曲がりの終わりまでに残す距離。m。この距離だけ手前から農家を出し始める。
