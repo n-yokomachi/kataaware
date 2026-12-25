@@ -1062,7 +1062,7 @@ namespace HalfAware.EditorTools
             // 主人公の左手より画の右へ寄せる。真後ろへ離すと、伸ばした腕が目の線と重なって、畳んだ腕に見える
             // 手が抜けると振り向き、後ろ向きに押されながら、こちらへ手を伸ばす
             var her = Role(c, "Sister", new[] { V(-0.55f, 0f, 0.88f), V(-0.28f, 0f, 1.8f), V(-0.22f, 0f, 3.4f) }, -8f,
-                new[] { P(0f, 0f), P(split - 0.2f, 0f), P(split, 0.5f), P(split + 0.15f, 1.6f), P(1.6f, 1.15f), P(3f, 0.9f) }, S(Walk, 0.4f, 0f, 0.25f, -1f), S(Walk, 0.583f, split - 0.30f, 0.3f, -1f));
+                new[] { P(0f, 0f), P(split - 0.2f, 0f), P(split, 0.7f), P(split + 0.1f, 2.0f), P(1.4f, 1.3f), P(3f, 0.6f) }, S(Walk, 0.4f, 0f, 0.25f, -1f), S(Walk, 0.583f, split - 0.30f, 0.3f, -1f));
             her.Script.smooth = true;
             her.Script.turnFixed = true;
             // 二つ目の歩きは、向き直り終わりに右足が着いている所から始める。足は向き直りの間、片方ずつ床に残る
@@ -1074,23 +1074,19 @@ namespace HalfAware.EditorTools
             var hold = V(-0.30f, 1.08f, 0.50f);
             Do(me, Hand(true, me.transform, hold + V(0.02f, 0f, -0.03f), V(-0.45f, 0.05f, 1f), V(0.5f, 0.8f, 0f), V(-0.5f, -1f, 0f), 0.75f, 0.5f));
             // 指の曲げはクリップの形に重なる。歩きの軽く握った形から開くには負にする
-            // 抜けた瞬間に指が開き、そのまま先へ伸ばす。指を起こして甲を目へ向けると、開いた手に見える
-            Do(me, Hand(true, me.transform, V(-0.34f, 1.18f, 0.66f), V(-0.35f, 0.55f, 0.75f), V(0.1f, 0.75f, -0.65f), V(-0.5f, -1f, 0f), -0.35f, -0.3f, split, 0.12f));
-            Do(me, Hand(true, me.transform, V(-0.40f, 1.26f, 0.80f), V(-0.35f, 0.70f, 0.62f), V(0.1f, 0.65f, -0.75f), V(-0.5f, -1f, 0f), -0.40f, -0.35f, 1.35f, 0.3f));
+            // 抜けた瞬間は指だけが開いてその場に残り、姉妹の手だけが遠のく。追って伸ばすのは、間がはっきり開いてから。
+            // すぐに追わせると手がまた重なって、離れた所が読めない。指を起こして甲を目へ向けると、開いた手に見える
+            Do(me, Hand(true, me.transform, V(-0.31f, 1.10f, 0.49f), V(-0.35f, 0.45f, 0.8f), V(0.2f, 0.8f, -0.5f), V(-0.5f, -1f, 0f), -0.35f, -0.3f, split, 0.1f));
+            Do(me, Hand(true, me.transform, V(-0.36f, 1.20f, 0.68f), V(-0.35f, 0.65f, 0.67f), V(0.1f, 0.7f, -0.7f), V(-0.5f, -1f, 0f), -0.40f, -0.35f, split + 0.3f, 0.45f));
             Do(me, Hand(true, me.transform, V(-0.36f, 1.19f, 0.76f), V(-0.35f, 0.35f, 0.9f), V(0.1f, 0.9f, -0.4f), V(-0.5f, -1f, 0f), 0.10f, 0.05f, 2.4f, 0.4f));
-            // 間へ割り込んだ人の体に払われて、腕が一度引ける。伸ばしたままだと、その人の胴を突き抜ける
-            var struck = Hand(true, me.transform, V(-0.34f, 0.98f, 0.20f), V(-0.2f, 0.2f, 1f), V(0.3f, 0.9f, 0f), V(-0.6f, -1f, -0.3f), 0.1f, 0f, split - 0.02f, 0.06f);
-            struck.hold = 0.07f;
-            struck.fall = 0.12f;
-            Do(me, struck);
             Do(her, A(StagedActor.Kind.Lean, -1f, 0f, V(4f, 6f, 10f)));
             Do(her, A(StagedActor.Kind.Head, -1f, 0f, V(35f, 0f, 0f), 1f, split + 1f, 0.4f));
             Do(her, Hand(false, me.transform, hold, V(0.5f, -0.05f, -0.9f), V(-0.4f, 0.8f, 0f), V(0.3f, -1f, 0f), 0.8f, 0.5f));
-            // 抜けた手は、そのまま主人公の手を追って伸びる。狙いを主人公の手の少し先に留めておくと、
-            // 押し流されて届かなくなった後も、腕は肩からこちらへまっすぐ伸びたままになる
+            // 抜けた手は体に引かれて遠のき、そこからこちらへ伸びたまま流されていく。狙いは奥へ動かすだけにして、二度と主人公の手へ近づけない。
+            // 体より速く奥へ動かすと腕が畳まれて、腰に当てた手に見える
             Vector3 toMe = V(-0.05f, 0.25f, -1f), above = V(0f, 1f, 0.25f), wing = V(-0.8f, -0.6f, 0f);
-            Do(her, Opened(Hand(false, me.transform, V(-0.44f, 1.20f, 0.84f), toMe, above, wing, 0.10f, 0.05f, split, 0.5f)));
-            Do(her, Opened(Hand(false, me.transform, V(-0.46f, 1.24f, 0.80f), V(-0.12f, 0.75f, -0.66f), V(0f, 0.65f, 0.75f), wing, 0.06f, 0f, 1.45f, 0.45f)));
+            Do(her, Opened(Hand(false, me.transform, V(-0.37f, 1.22f, 0.92f), toMe, above, wing, 0.10f, 0.05f, split, 0.30f)));
+            Do(her, Opened(Hand(false, me.transform, V(-0.42f, 1.28f, 1.25f), V(-0.12f, 0.75f, -0.66f), V(0f, 0.65f, 0.75f), wing, 0.06f, 0f, split + 0.30f, 0.55f)));
             Do(her, A(StagedActor.Kind.Lean, split, 0.35f, V(-14f, 10f, 8f), 1f, 0.2f, 0.5f));
             // 肩ごと前へ出して手を伸ばす
             Do(her, A(StagedActor.Kind.Lean, split + 0.5f, 0.5f, V(0f, 16f, -14f)));
@@ -1108,15 +1104,15 @@ namespace HalfAware.EditorTools
             Do(between, Cry(-1f, 0f, 12f));
             var way = new[]
             {
-                new Vector4(0.95f, 0.3f, 3.5f, 12f), new Vector4(1.0f, 0.95f, 3.4f, 16f), new Vector4(0f, 0f, 4.4f, 14f), new Vector4(0.55f, 1.1f, 3.5f, 14f), new Vector4(-1.9f, 1.6f, 3.4f, 16f),
-                new Vector4(-2.7f, 2.2f, 3.6f, 12f), new Vector4(0.6f, 1.55f, 3.3f, 14f), new Vector4(0.8f, 2.5f, 3.5f, 15f), new Vector4(0.35f, 2.9f, 3.6f, 12f),
+                new Vector4(0.95f, 0.3f, 3.5f, 12f), new Vector4(1.0f, 0.95f, 3.4f, 16f), new Vector4(0f, 0f, 4.4f, 14f), new Vector4(0.55f, 1.3f, 3.5f, 14f), new Vector4(-1.9f, 1.6f, 3.4f, 16f),
+                new Vector4(-2.7f, 2.2f, 3.6f, 12f), new Vector4(0.6f, 1.65f, 3.3f, 14f), new Vector4(0.8f, 2.5f, 3.5f, 15f), new Vector4(0.35f, 2.9f, 3.6f, 12f),
             };
             for (var i = 0; i < who.Length; i++)
             {
                 var w = way[i];
-                // 三人目は姉妹と目の間を斜めに横切り、手が抜ける秒に、つないだ手の所を通る
+                // 三人目は手が抜ける秒に、姉妹の右の肩へぶつかって抜ける。つないだ手と目の間には入れない
                 var path = i == 2
-                    ? new[] { V(2.90f, 0f, 2.44f), V(-0.28f, 0f, 0.46f), V(-3.70f, 0f, -1.67f) }
+                    ? new[] { V(0.64f, 0f, 4.70f), V(0.08f, 0f, 1.0f), V(0.80f, 0f, -0.2f), V(1.0f, 0f, -6f) }
                     : new[] { V(w.x + 0.15f, 0f, 0.9f + w.y * w.z), V(w.x, 0f, 0.75f), V(w.x * 1.3f, 0f, -6f) };
                 var a = Runner(c, who[i], Mathf.Repeat(i * 0.618f, 1f), w.z, path, w.w);
                 if (i == 1 || i == 4 || i == 7) Back(a, w.y - 1f, 0.5f, V(0f, 9f, 30f));
