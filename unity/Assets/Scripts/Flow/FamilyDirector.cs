@@ -747,7 +747,7 @@ namespace HalfAware
             spin = 0f;
             Shown(true);
             Watch(null);
-            Want(GardenMemoryDirector.SmileMood, 0.8f);
+            Want(GardenMemoryDirector.SmileMood, 1f);
             row = Reunion.TeaRow;
             Row(RowType.NameLength(row));
             tray.gameObject.SetActive(true);
@@ -812,7 +812,7 @@ namespace HalfAware
                     Run(Bow(9f, 0.9f));
                 }
             });
-            Want(GardenMemoryDirector.SmileMood, 0.7f);
+            Want(GardenMemoryDirector.SmileMood, 1f);
             Drop(twinRight, 0.6f);
             Drop(twinLeft, 0.6f);
             Run(Bow(0f, 0.8f));
@@ -998,7 +998,7 @@ namespace HalfAware
             bend = 0f;
             Lean(0f, 0f);
             // 眉を寄せたまま笑う。笑いを重ねないと、心配している顔に見えた
-            Want(ReunionDirector.WellMood, 0.6f);
+            Want(ReunionDirector.WellMood, 0.35f);
             wants[GardenMemoryDirector.SmileMood] = 1f;
             Array.Copy(wants, moods, moods.Length);
             FaceEye();
@@ -1081,9 +1081,9 @@ namespace HalfAware
         /// <summary>「どうだった？」。手を重ねて、顔を覗き込む</summary>
         IEnumerator Asks()
         {
-            Want(ReunionDirector.NoticeMood, 0.45f);
-            wants[ReunionDirector.WellMood] = 0.4f;
-            wants[GardenMemoryDirector.SmileMood] = 0.7f;
+            Want(ReunionDirector.NoticeMood, 0.25f);
+            wants[ReunionDirector.WellMood] = 0.3f;
+            wants[GardenMemoryDirector.SmileMood] = 1f;
             Fold(1.06f, 0.8f);
             Run(Bow(15f, 0.9f));
             Lean(6f, 0f);
