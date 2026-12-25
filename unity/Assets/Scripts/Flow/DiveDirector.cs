@@ -1407,7 +1407,7 @@ namespace HalfAware
                 dropped.Remove(playing);
                 ConsoleLog.Reported(DivePeople.Matching, DivePeople.Report(matched.Count, seenNames));
                 Count();
-                // 出ている板の「未照合」の数も、いま照合した人の分だけ減る。行き止まりになったら「未照合　0人」が出る
+                // 出ている板の「未照合」の数も、いま照合した人の分だけ減る
                 if (panel != null && shown != null && Divable(shown)) panel.Note(Waiting(Target(shown)));
             }
             else if (match.At == before) return;
@@ -1530,12 +1530,12 @@ namespace HalfAware
 
         /// <summary>
         /// 一覧の target 番の人の板に出す「未照合　N人」。その人の記憶にいる人のうち、まだ照合していない人の数（<see cref="DiveChain.Fresh"/>）。
-        /// 0人なら空で、板は行ごと出さない。潜る相手を選ぶ手がかりになる。その記憶の照合を終えると、右上の照合した人の数がこの数だけ増える。
-        /// 行き止まりの間は0人でも出す。板からは先へ進めない理由になる
+        /// 潜る相手を選ぶ手がかりになる。その記憶の照合を終えると、右上の照合した人の数がこの数だけ増える。
+        /// 0人でも出す。行が無いと、増えないのか、まだ分からないのかを板から読めない
         /// </summary>
         string Waiting(int target)
         {
-            return DivePeople.Waiting(DiveChain.Fresh(target, links, Counted()), stranded);
+            return DivePeople.Waiting(DiveChain.Fresh(target, links, Counted()), true);
         }
 
         /// <summary>照合の結果が出た後の環境音。少し引いてからゆっくり戻す（<see cref="DiveMatch.Gain"/>）。会話の間もコンソールを開いている間も進める</summary>
