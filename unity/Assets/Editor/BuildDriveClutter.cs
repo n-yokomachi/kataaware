@@ -88,14 +88,14 @@ namespace HalfAware.EditorTools
             { 'I', new[] { 7, 2, 2, 2, 7 } }, { 'K', new[] { 5, 5, 6, 5, 5 } }, { 'L', new[] { 4, 4, 4, 4, 7 } }, { 'N', new[] { 7, 5, 5, 5, 5 } },
             { 'O', new[] { 7, 5, 5, 5, 7 } }, { 'P', new[] { 7, 5, 7, 4, 4 } }, { 'R', new[] { 7, 5, 6, 5, 5 } }, { 'S', new[] { 7, 4, 7, 1, 7 } },
             { 'T', new[] { 7, 2, 2, 2, 2 } }, { 'U', new[] { 5, 5, 5, 5, 7 } }, { 'V', new[] { 5, 5, 5, 5, 2 } }, { 'X', new[] { 5, 5, 2, 5, 5 } },
-            { 'M', new[] { 5, 7, 7, 5, 5 } }, { 'W', new[] { 5, 5, 7, 7, 5 } }, { 'Y', new[] { 5, 5, 2, 2, 2 } },
+            { 'M', new[] { 5, 7, 7, 5, 5 } }, { 'Y', new[] { 5, 5, 2, 2, 2 } },
             { '2', new[] { 7, 1, 7, 4, 7 } }, { '4', new[] { 5, 5, 7, 1, 1 } }, { '7', new[] { 7, 1, 1, 2, 2 } },
         };
 
         /// <summary>閉まっている店の前のネオンの板の字</summary>
-        static readonly string[] BoardWords = { "TAXI", "NEWS", "LOAN", "KEYS" };
+        static readonly string[] BoardWords = { "TAXI", "HIRE", "LOAN", "KEYS" };
         /// <summary>開いている店の前のネオンの板の字。並びは <see cref="ShopInside"/> の店の種類と同じ</summary>
-        static readonly string[] NeonWords = { "CHEF", "TECH", "PILL", "COAT", "BEER", "DELI", "WASH", "BOOK", "CAFE" };
+        static readonly string[] NeonWords = { "CHEF", "TECH", "PILL", "COAT", "BEER", "DELI", "SUDS", "BOOK", "CAFE" };
         /// <summary>店先の字。並びは <see cref="ShopInside"/> の店の種類と同じ</summary>
         static readonly string[] ShopWords = { "NIGHT CHEF", "RADIO REPAIR", "CHEMIST", "OLD COATS", "OPEN LATE", "CORNER SHOP", "LAUNDRY", "PAPER BOOKS", "TEA AND PIE" };
 
