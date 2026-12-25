@@ -21,7 +21,6 @@ namespace HalfAware.EditorTools
         /// <summary>who は twin か woman。forms は切り分けの形（all, noLife, noGaze, noTalk, noArms）。film は絵を撮る形</summary>
         public static string Go(string dir, string who, string forms, string film)
         {
-            EditorUtility.audioMasterMute = true;
             Directory.CreateDirectory(dir);
             var async = ShaderUtil.allowAsyncCompilation;
             ShaderUtil.allowAsyncCompilation = false;
@@ -48,7 +47,6 @@ namespace HalfAware.EditorTools
         /// <summary>場面 4 の歩く人を平らな台で、立つ・歩き出す・止まるを 2 回続けさせて書き出す。names は人の名。form は書き出す形の名</summary>
         public static string Stride(string dir, string names, string form)
         {
-            EditorUtility.audioMasterMute = true;
             Directory.CreateDirectory(dir);
             const BindingFlags any = BindingFlags.Static | BindingFlags.NonPublic;
             var d = (DiveDirector)typeof(MotionShots).GetMethod("OpenDive", any).Invoke(null, null);

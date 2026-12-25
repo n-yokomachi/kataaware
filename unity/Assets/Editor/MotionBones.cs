@@ -90,7 +90,6 @@ namespace HalfAware.EditorTools
         /// </summary>
         public static string Prologue(string dir, string cuts, string forms, string film, int sides)
         {
-            EditorUtility.audioMasterMute = true;
             Directory.CreateDirectory(dir);
             var log = new StringBuilder();
             var async = ShaderUtil.allowAsyncCompilation;
