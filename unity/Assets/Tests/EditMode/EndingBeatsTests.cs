@@ -77,6 +77,7 @@ namespace HalfAware.Tests
             Assert.AreEqual(1f, b.Roll(b.creditsTo), 1e-5f);
             Assert.AreEqual(1f, b.Roll(b.fadeOutFrom), 1e-5f, "最後の行で止まってからフェードアウト");
             Assert.Less(b.creditsTo, b.fadeOutFrom);
+            Assert.AreEqual(b.BandFrom(6, 7), b.creditsTo, 1e-3f, "最後の行は最後の景色と一緒に止まる");
             Assert.IsFalse(b.Rolling(b.fadeOutTo));
         }
 

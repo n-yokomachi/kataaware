@@ -39,9 +39,9 @@ namespace HalfAware
         public float glanceHold = 2.2f;
         [Tooltip("クレジットが画面の下の縁から入り始める秒。目が前へ戻った後。景色が一つ目から二つ目へ替わるのも同じ時")]
         public float creditsFrom = 10.5f;
-        [Tooltip("クレジットの最後の行が流す所の真ん中に着く秒。そこで止まり、フェードアウトまで留まる。" +
-            "44 秒で 2,534 画素を流すので、一行は下の縁から上の縁まで約 12 秒で抜ける")]
-        public float creditsTo = 54.5f;
+        [Tooltip("クレジットの最後の行が流す所の真ん中に着く秒。最後の景色（夜の湖）が入るのと同じ時。そこで止まり、フェードアウトまで留まる。" +
+            "一行は下の縁から上の縁まで約 12 秒で抜ける")]
+        public float creditsTo = 50.5f;
         [Tooltip("フェードアウトを始める秒")]
         public float fadeOutFrom = 58.5f;
         [Tooltip("黒になりきる秒。走行音も一緒に消える")]
