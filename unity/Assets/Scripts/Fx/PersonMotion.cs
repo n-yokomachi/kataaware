@@ -1200,7 +1200,7 @@ namespace HalfAware
             if (body != null) Laden();
             for (var i = 0; i < feet.Length && i < ankles.Length; i++)
                 if (feet[i] != null && ankles[i] != null) feet[i].position = ankles[i].position;
-            if (living) { Steadying(); Jolting(); Twisting(); }
+            if (living) { Steadying(); Jolting(); Twisting(); Swinging(); }
             // 移り切った構えは先に置く。後から置くと、息も話す時の手も消えて、固まったまま話す
             if (Moved) ToShift(1f);
             if (living) Liven();
