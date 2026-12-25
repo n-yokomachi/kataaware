@@ -143,6 +143,9 @@ namespace HalfAware.EditorTools
                 if (up != null && up.Length == mesh.vertexCount) existing.SetUVs(1, new List<Vector2>(up));
                 else existing.SetUVs(1, new List<Vector2>());
                 existing.SetTriangles(mesh.triangles, 0);
+                // 頂点の色。写さないと、焼いた灯りが組み直しのたびに消えて白く飛ぶ
+                var paints = mesh.colors32;
+                if (paints != null && paints.Length == mesh.vertexCount) existing.SetColors(paints);
                 var normals = mesh.normals;
                 if (normals != null && normals.Length == mesh.vertexCount) existing.SetNormals(normals);
                 else existing.RecalculateNormals();

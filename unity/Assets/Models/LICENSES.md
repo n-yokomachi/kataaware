@@ -6,6 +6,7 @@
 | `quaternius/` | Quaternius Ultimate Modular Women（https://quaternius.com/packs/ultimatemodularwomen.html） | 下の注記を参照 |
 | `quaternius/` | Quaternius Ultimate Modular Men（https://quaternius.com/packs/ultimatemodularcharacters.html） | 下の注記を参照 |
 | `rocketbox/` | Microsoft Rocketbox Avatar Library（https://github.com/microsoft/Microsoft-Rocketbox） | MIT。下の注記を参照 |
+| `shops/` | `rocketbox/` の群衆の人8人を立たせてポリゴンを減らした、店の中の人の形。体と頭の絵は `Textures/ShopInside.png` へ縮めて並べた | MIT（Rocketbox と同じ） |
 | `generated/` | 自作。`Assets/Editor/ProcMesh.cs` で断面を張って作った物と、道具で組んだ物（椅子は `BuildChairShape.cs`、自室の家具は `FurnitureKit.cs`） | 本作の一部 |
 
 Kenney の素材は CC0 なので表示の義務は無いが、どこから来た物かを残すために記録する。

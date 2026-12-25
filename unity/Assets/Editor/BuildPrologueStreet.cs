@@ -48,7 +48,7 @@ namespace HalfAware.EditorTools
             var front = new Bank();
             var glass = new Bank();
             var lit = new Bank();
-            var shops = new Bank();
+            var inside = ShopInside.Fresh();
             var signs = new Bank();
             for (var side = -1; side <= 1; side += 2)
             {
@@ -57,7 +57,7 @@ namespace HalfAware.EditorTools
                 while (z < StreetTo)
                 {
                     var w = 7f + r() * 5f;
-                    House(walls[(n * 2 + (side > 0 ? 1 : 0)) % 3], trim, front, glass, lit, shops, signs, side, z, w, 12f + r() * 7f, r);
+                    House(walls[(n * 2 + (side > 0 ? 1 : 0)) % 3], trim, front, glass, lit, inside, signs, side, z, w, 12f + r() * 7f, r);
                     z += w;
                     n++;
                 }
@@ -70,9 +70,9 @@ namespace HalfAware.EditorTools
             var pane = Lit("PaneGlass", Hex(0x55626e), 0.6f, "AlleyShops");
             glass.Emit(street, "StreetGlass", pane, false, Generated);
             lit.Emit(s.powerOn.transform, "StreetLit", Bright("PaneLit", Hex(0xffe9c8), "AlleyShops"), false, Generated);
-            shops.Emit(s.powerOn.transform, "StreetShops", Bright("ShopLit", Hex(0xf2e6d4), "AlleyShops"), false, Generated);
+            inside.Emit(s.powerOn.transform, "StreetShops", InsideOn(), false, Generated);
             Twin(s.powerOn.transform, s.powerOff.transform, "StreetLit", Lit("PaneDead", Hex(0x232a33), 0.6f, "AlleyShops"));
-            Twin(s.powerOn.transform, s.powerOff.transform, "StreetShops", Lit("ShopDead", Hex(0x3a3d44), 0.6f, "AlleyShops"));
+            Twin(s.powerOn.transform, s.powerOff.transform, "StreetShops", InsideOff());
             signs.Emit(s.signs.transform, "StreetSigns", Lit("ShopSigns", Color.white, 0.2f, "Prologue/Signs"), false, Generated);
 
             Road(street);
@@ -97,6 +97,38 @@ namespace HalfAware.EditorTools
         {
             foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true))
                 GameObjectUtility.SetStaticEditorFlags(r.gameObject, StaticEditorFlags.BatchingStatic);
+        }
+
+        /// <summary>店の奥行き。m</summary>
+        const float ShopDeep = 1.7f;
+
+        /// <summary>点いている店の中と、停電した店の中と、雨の夜の路地の店の中</summary>
+        static Material InsideOn() { return ShopInside.Mat(Materials + "ShopInsideOn.mat", new Color(0.85f, 0.82f, 0.76f)); }
+        static Material InsideOff() { return ShopInside.Mat(Materials + "ShopInsideOff.mat", new Color(0.055f, 0.065f, 0.085f)); }
+        static Material InsideNight() { return ShopInside.Mat(Materials + "ShopInsideNight.mat", new Color(0.62f, 0.58f, 0.54f)); }
+
+        /// <summary>
+        /// x が一定の表を持つ建物の箱。店の硝子の所だけ表を抜く。抜けは (z0, z1, y0, y1)。
+        /// 奥（道と反対）の面と底は見えないので張らない
+        /// </summary>
+        static void Hollow(Bank b, int side, float x, float deep, float z0, float z1, float y0, float y1, List<Vector4> holes, bool ends = true)
+        {
+            var a = Mathf.Min(x, x + side * deep);
+            var e = Mathf.Max(x, x + side * deep);
+            b.FaceXHoles(x, z0, z1, y0, y1, -side, holes);
+            if (ends)
+            {
+                b.FaceZ(z1, a, e, y0, y1, 1);
+                b.FaceZ(z0, a, e, y0, y1, -1);
+            }
+            b.FaceY(y1, a, e, z0, z1, 1);
+        }
+
+        /// <summary>x が一定の表の、硝子の奥の部屋</summary>
+        static void Interior(Bank inside, int side, float x, float z0, float z1, float y0, float y1, int kind)
+        {
+            // 道から見て左の端
+            ShopInside.Draw(inside, new Vector3(x, 0f, side > 0 ? z1 : z0), new Vector3(side, 0f, 0f), z1 - z0, y0, 0.12f, y1 + 0.2f, ShopDeep, kind, 1, (int)(z0 * 17f) + kind);
         }
 
         /// <summary>AlleyShops のうち、店の中の升（上の 2 段の 8 つ）</summary>
@@ -137,7 +169,7 @@ namespace HalfAware.EditorTools
                 min, new Vector2(min.x, max.y), max, new Vector2(max.x, min.y));
         }
 
-        static void House(Bank wall, Bank trim, Bank front, Bank glass, Bank lit, Bank shops, Bank signs, int side, float z, float w, float h, System.Func<float> r)
+        static void House(Bank wall, Bank trim, Bank front, Bank glass, Bank lit, Bank inside, Bank signs, int side, float z, float w, float h, System.Func<float> r)
         {
             const float floor = 3.6f;
             var x = side * Half;
@@ -145,7 +177,7 @@ namespace HalfAware.EditorTools
             var mid = side * (Half + deep * 0.5f);
             wall.Box(new Vector3(mid, (floor + h) * 0.5f, z + w * 0.5f), new Vector3(deep, h - floor, w));
             // 店の階は濃い色の木の枠
-            front.Box(new Vector3(mid, floor * 0.5f, z + w * 0.5f), new Vector3(deep, floor, w));
+            var holes = new List<Vector4>();
             trim.Box(new Vector3(x - side * 0.12f, floor + 0.06f, z + w * 0.5f), new Vector3(0.5f, 0.22f, w));
             trim.Box(new Vector3(x - side * 0.12f, h - 0.2f, z + w * 0.5f), new Vector3(0.7f, 0.4f, w));
             // 階ごとの窓
@@ -170,14 +202,17 @@ namespace HalfAware.EditorTools
             {
                 var z0 = z + i * shop + 0.3f;
                 var z1 = z + (i + 1) * shop - 0.3f;
-                Shop((int)(r() * 7.99f), out min, out max);
-                PaneX(shops, x - side * 0.03f, side, z0, z1, 0.55f, 2.75f, min, max);
+                holes.Add(new Vector4(z0, z1, 0.55f, 2.75f));
+                Interior(inside, side, x, z0, z1, 0.55f, 2.75f, (int)(r() * 7.99f));
+                front.Box(new Vector3(x - side * 0.02f, 0.57f, (z0 + z1) * 0.5f), new Vector3(0.14f, 0.10f, z1 - z0));
+                for (var k = 1; k < 3; k++) front.Box(new Vector3(x - side * 0.02f, 1.65f, Mathf.Lerp(z0, z1, k / 3f)), new Vector3(0.08f, 2.2f, 0.07f));
                 var row = (int)(r() * 7.99f);
                 front.Box(new Vector3(x - side * 0.1f, 3.12f, (z0 + z1) * 0.5f), new Vector3(0.22f, 0.62f, z1 - z0 + 0.3f));
                 var wide = Mathf.Min(z1 - z0, 4.2f) * 0.5f;
                 var c = (z0 + z1) * 0.5f;
                 PaneX(signs, x - side * 0.23f, side, c - wide, c + wide, 2.86f, 3.38f, new Vector2(0f, 1f - (row + 1) / 8f + 0.004f), new Vector2(1f, 1f - row / 8f - 0.004f));
             }
+            Hollow(front, side, x, deep, z, z + w, 0f, floor, holes);
             // 雨樋
             trim.Box(new Vector3(x - side * 0.08f, h * 0.5f, z + 0.12f), new Vector3(0.12f, h, 0.12f));
         }
@@ -349,6 +384,13 @@ namespace HalfAware.EditorTools
 
         static Material Paint(string name, int rgb) { return Lit("Car" + name, Hex(rgb), 0.55f); }
 
+        /// <summary>路地の口の両脇の、大通りに向いた店の硝子。(x0, x1, y0, y1)</summary>
+        static List<Vector4> Mouths(int side)
+        {
+            var c = side * (AlleyHalf + 4f);
+            return new List<Vector4> { new Vector4(c - 3.5f, c - 0.3f, 0.5f, 2.7f), new Vector4(c + 0.3f, c + 3.5f, 0.5f, 2.7f) };
+        }
+
         // ---- 路地 ----------------------------------------------------------------------
 
         static void Alley(Transform root, Stage s, System.Func<float> r)
@@ -365,6 +407,7 @@ namespace HalfAware.EditorTools
             var glass = new Bank();
             var lit = new Bank();
             var shops = new Bank();
+            var inside = ShopInside.Fresh();
             var junk = new Bank();
             Vector2 min, max;
             for (var side = -1; side <= 1; side += 2)
@@ -377,7 +420,9 @@ namespace HalfAware.EditorTools
                     if (AlleyMouth - z - w < 3f) w = AlleyMouth - z;
                     var h = 9f + r() * 3.5f;
                     var x = side * AlleyHalf;
-                    (n++ % 2 == 0 ? brick : buff).Box(new Vector3(side * (AlleyHalf + 4f), h * 0.5f, z + w * 0.5f), new Vector3(8f, h, w));
+                    var wall = n++ % 2 == 0 ? brick : buff;
+                    var holes = new List<Vector4>();
+                    var last = z + w > AlleyMouth - 0.1f;
                     trim.Box(new Vector3(x, h - 0.15f, z + w * 0.5f), new Vector3(0.3f, 0.3f, w));
                     trim.Box(new Vector3(x, 3.3f, z + w * 0.5f), new Vector3(0.12f, 0.14f, w));
                     // 縦の管と、壁に付いた箱
@@ -399,11 +444,24 @@ namespace HalfAware.EditorTools
                         }
                         else
                         {
-                            door.Box(new Vector3(x, 1.6f, c), new Vector3(0.12f, 1.9f, 2.0f));
-                            Shop((int)(r() * 7.99f), out min, out max);
-                            PaneX(shops, x - side * 0.07f, side, c - 0.9f, c + 0.9f, 0.75f, 2.45f, min, max);
+                            var kind = (int)(r() * 7.99f);
+                            // 口の際の窓は、大通りに向いた店の部屋とぶつかるので閉めておく
+                            if (last && k == 1) door.Box(new Vector3(x, 1.6f, c), new Vector3(0.12f, 1.9f, 2.0f));
+                            else
+                            {
+                                foreach (var e in new[] { -0.95f, 0.95f }) door.Box(new Vector3(x, 1.6f, c + e), new Vector3(0.12f, 1.9f, 0.1f));
+                                foreach (var y in new[] { 0.70f, 2.50f }) door.Box(new Vector3(x, y, c), new Vector3(0.12f, 0.1f, 2.0f));
+                                door.Box(new Vector3(x, 1.6f, c), new Vector3(0.08f, 1.7f, 0.06f));
+                                holes.Add(new Vector4(c - 0.9f, c + 0.9f, 0.75f, 2.45f));
+                                Interior(inside, side, x, c - 0.9f, c + 0.9f, 0.75f, 2.45f, kind);
+                                Shop(kind, out min, out max);
+                                PaneX(shops, x - side * 0.07f, -side, c - 0.9f, c + 0.9f, 0.75f, 2.45f, min, max);
+                            }
                         }
                     }
+                    Hollow(wall, side, x, 8f, z, z + w, 0f, h, holes, !last);
+                    if (last)
+                        wall.FaceZHoles(z + w, side > 0 ? x : x - 8f, side > 0 ? x + 8f : x, 0f, h, 1, Mouths(side));
                     z += w;
                 }
             }
@@ -411,12 +469,14 @@ namespace HalfAware.EditorTools
             for (var side = -1; side <= 1; side += 2)
             {
                 var c = side * (AlleyHalf + 4f);
-                door.Box(new Vector3(c, 1.75f, AlleyMouth + 0.03f), new Vector3(7.7f, 3.5f, 0.1f));
+                door.FaceZHoles(AlleyMouth + 0.08f, c - 3.85f, c + 3.85f, 0f, 3.5f, 1, Mouths(side));
                 trim.Box(new Vector3(c, 3.62f, AlleyMouth + 0.12f), new Vector3(8f, 0.24f, 0.4f));
                 for (var i = -1; i <= 1; i += 2)
                 {
-                    Shop((int)(r() * 7.99f), out min, out max);
-                    PaneBack(shops, AlleyMouth + 0.1f, c + i * 1.9f - 1.6f, c + i * 1.9f + 1.6f, 0.5f, 2.7f, min, max);
+                    var kind = (int)(r() * 7.99f);
+                    var x0 = c + i * 1.9f - 1.6f;
+                    ShopInside.Draw(inside, new Vector3(x0 + 3.2f, 0f, AlleyMouth + 0.08f), Vector3.back, 3.2f, 0.5f, 0.12f, 2.9f, ShopDeep, kind, 1, i * 7 + side * 3 + 40);
+                    for (var k = 1; k < 3; k++) door.Box(new Vector3(x0 + k * 3.2f / 3f, 1.6f, AlleyMouth + 0.1f), new Vector3(0.07f, 2.2f, 0.08f));
                 }
                 for (var y = 4.6f; y < 9f; y += 3f)
                     for (var i = -1; i <= 1; i++)
@@ -450,7 +510,7 @@ namespace HalfAware.EditorTools
             var frontage = new Bank();
             const float back = 24f;
             far.FaceZ(back, -26f, 26f, 3.5f, 15f, -1);
-            frontage.FaceZ(back, -26f, 26f, 0f, 3.5f, -1);
+            var fronts = new List<Vector4>();
             for (var i = -9; i <= 9; i++)
             {
                 for (var y = 4.6f; y < 13f; y += 3.1f)
@@ -458,15 +518,24 @@ namespace HalfAware.EditorTools
                     Window((int)(r() * 7.99f), out min, out max);
                     PaneZ(r() < 0.35f ? lit : glass, back - 0.05f, i * 2.6f - 0.6f, i * 2.6f + 0.6f, y, y + 1.8f, min, max);
                 }
-                Shop((int)(r() * 7.99f), out min, out max);
-                if (i % 2 == 0) PaneZ(shops, back - 0.05f, i * 2.6f - 2.2f, i * 2.6f + 2.2f, 0.5f, 2.8f, min, max);
+                var across = (int)(r() * 7.99f);
+                Shop(across, out min, out max);
+                if (i % 2 != 0) continue;
+                var x0 = i * 2.6f - 2.2f;
+                PaneBack(shops, back - 0.05f, x0, x0 + 4.4f, 0.5f, 2.8f, min, max);
+                fronts.Add(new Vector4(x0, x0 + 4.4f, 0.5f, 2.8f));
+                ShopInside.Draw(inside, new Vector3(x0, 0f, back), Vector3.forward, 4.4f, 0.5f, 0.12f, 3.0f, ShopDeep, across, 1, i + 60);
+                for (var k = 1; k < 3; k++) frontage.Box(new Vector3(x0 + k * 4.4f / 3f, 1.65f, back - 0.02f), new Vector3(0.09f, 2.3f, 0.08f));
             }
+            frontage.FaceZHoles(back, -26f, 26f, 0f, 3.5f, -1, fronts);
             far.Emit(alley, "AlleyAcross", Lit("AlleyAcross", Hex(0xb08e7c), 0.1f, "CityBrickWall"), false, Generated);
             frontage.Emit(alley, "AlleyFrontage", Lit("Shopfront", Hex(0x25302f), 0.25f), false, Generated);
             lit.Emit(s.alleyNight.transform, "AlleyLit", Bright("PaneNight", Hex(0xb89a70), "AlleyShops"), false, Generated);
+            // 奥を向けた板。路地からは見えず、水たまりの映り込み（Wet）だけが拾う
             shops.Emit(s.alleyNight.transform, "AlleyShopsLit", Bright("ShopNight", Hex(0x9a8c80), "AlleyShops"), false, Generated);
             Twin(s.alleyNight.transform, s.alleyDusk.transform, "AlleyLit", Lit("PaneDead", Hex(0x232a33), 0.6f, "AlleyShops"));
-            Twin(s.alleyNight.transform, s.alleyDusk.transform, "AlleyShopsLit", Lit("ShopDead", Hex(0x3a3d44), 0.6f, "AlleyShops"));
+            inside.Emit(s.alleyNight.transform, "AlleyInside", InsideNight(), false, Generated);
+            Twin(s.alleyNight.transform, s.alleyDusk.transform, "AlleyInside", InsideOff());
 
             // 夜のネオン。6 年のあいだに付いた物なので、逃げ込んだ時には無い
             var night = s.alleyNight.transform;
