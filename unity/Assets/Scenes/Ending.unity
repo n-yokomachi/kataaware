@@ -46214,7 +46214,7 @@ SkinnedMeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a45e8a81d7324854e902b05843e3e7fc, type: 2}
+  - {fileID: 2100000, guid: c32ee5d6bdbb4935b7ef7ccdbc3e30d0, type: 2}
   - {fileID: 2100000, guid: 40ae74028129d934ea05669888925194, type: 2}
   - {fileID: 2100000, guid: 8da771bdd4bd9f144b698b697859f6c6, type: 2}
   - {fileID: 2100000, guid: 58807f922920f074ba280a8331724bd9, type: 2}
