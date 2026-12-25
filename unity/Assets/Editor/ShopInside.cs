@@ -28,6 +28,9 @@ namespace HalfAware.EditorTools
         };
         internal static readonly string[] Poses = { "Keep", "Look" };
 
+        /// <summary>遠い段の形を持つ人か。女性は髪と襟が崩れて頭がとがるので、離れた店でも近い段の形を使う</summary>
+        internal static bool Thins(int who) { return !People[who].Contains("Female"); }
+
         /// <summary>人の絵の升。part は 0 が体、1 が頭、2 が髪の房</summary>
         internal static Rect Face(int who, int part)
         {
@@ -109,9 +112,21 @@ namespace HalfAware.EditorTools
             shop.Light(from);
         }
 
+        /// <summary>張り出した窓枠の内側の面。外の灯りが当たらず真っ黒に見えるので、店の灯りを受けた色で張る</summary>
+        internal static void Reveal(Bank bank, Vector3 origin, Vector3 into, float span, float y0, float y1, float proud)
+        {
+            const float off = 0.012f;
+            var w = new ShopInside(bank, origin, into, span, y0, y0, y1, proud, 0, 0);
+            w.Colour(new Color(0.36f, 0.28f, 0.21f));
+            w.Panel(new Vector3(off, y0, -proud), Vector3.forward * proud, Vector3.up * (y1 - y0), Cell.Plank);
+            w.Panel(new Vector3(span - off, y0, 0f), Vector3.back * proud, Vector3.up * (y1 - y0), Cell.Plank);
+            w.Panel(new Vector3(0f, y0 + off, -proud), Vector3.right * span, Vector3.forward * proud, Cell.Plank);
+            w.Panel(new Vector3(0f, y1 - off, 0f), Vector3.right * span, Vector3.back * proud, Cell.Plank);
+        }
+
         // ---- 灯り ------------------------------------------------------------------------
 
-        static readonly Color Warm = new Color(1.00f, 0.72f, 0.44f);
+        static readonly Color Warm = new Color(1.00f, 0.80f, 0.56f);
         static readonly Color Cool = new Color(0.72f, 0.92f, 1.00f);
 
         /// <summary>灯りぜんたいの強さ。上げると暖色の店の壁が白く飛び、下げると奥の棚が沈む</summary>
@@ -258,6 +273,8 @@ namespace HalfAware.EditorTools
         {
             var uv = Uv(cell);
             var row = cell == Cell.Tins ? 0.25f : cell == Cell.Books || cell == Cell.Bowls || cell == Cell.Jars || cell == Cell.Fridge ? 0.333f : cell == Cell.Bottles ? 0.98f : 0.5f;
+            // 離れて見る店は箱を大きく取って面を減らすので、絵の二段を一度に貼って品を小さく見せる
+            if (far > 0 && row < 0.4f) row *= 2f;
             var high = uv.height * row;
             var wide = uv.width * Mathf.Clamp(size.x / Mathf.Max(0.05f, size.y) * row, 0.15f, 1f);
             var part = new Rect(uv.x + (uv.width - wide) * (float)rng.NextDouble(), uv.y + high * rng.Next(Mathf.Max(1, Mathf.FloorToInt(1f / row))), wide, high);
@@ -312,9 +329,17 @@ namespace HalfAware.EditorTools
                 Block(new Vector3(Mathf.Lerp(x0, x1, (i + 0.5f) / n), f + high + 0.02f, z), new Vector3((x1 - x0) / n, 0.05f, deep + 0.12f), Cell.Plain, top);
         }
 
+        /// <summary>台に沿って並ぶ丸椅子。立っている客（taken）の足元には置かない</summary>
+        void Stools(float from, float to, float step, float z, params float[] taken)
+        {
+            for (var x = from; x < to; x += step)
+                if (!System.Array.Exists(taken, t => Mathf.Abs(t - x) < 0.44f)) Stool(x, z);
+        }
+
         void Stool(float x, float z)
         {
-            Block(new Vector3(x, f + 0.62f, z), new Vector3(0.32f, 0.06f, 0.32f), Cell.Plain, new Color(0.45f, 0.12f, 0.10f));
+            Colour(new Color(0.42f, 0.17f, 0.13f));
+            Turned(new Vector3(x, f + 0.59f, z), new[] { new Vector2(0.15f, 0f), new Vector2(0.17f, 0.03f), new Vector2(0.15f, 0.06f), new Vector2(0.005f, 0.065f) }, far > 0 ? 6 : 9, Uv(Cell.Plain));
             Block(new Vector3(x, f + 0.30f, z), new Vector3(0.06f, 0.60f, 0.06f), Cell.Plain, Steel * 0.6f);
             Block(new Vector3(x, f + 0.03f, z), new Vector3(0.30f, 0.04f, 0.30f), Cell.Plain, Steel * 0.5f);
         }
@@ -369,7 +394,7 @@ namespace HalfAware.EditorTools
         /// <summary>人を一人。yaw は 0 で奥を向く（見る人に背を向ける）、180 で通りを向く。pose は <see cref="Poses"/></summary>
         void Person(int who, int pose, float x, float z, float yaw)
         {
-            var path = PeopleFolder + People[who] + "_" + Poses[pose] + (far > 0 ? "_Far" : "_Near") + ".asset";
+            var path = PeopleFolder + People[who] + "_" + Poses[pose] + (far > 0 && Thins(who) ? "_Far" : "_Near") + ".asset";
             Mesh m;
             if (!loaded.TryGetValue(path, out m) || m == null) loaded[path] = m = AssetDatabase.LoadAssetAtPath<Mesh>(path);
             if (m == null)
@@ -393,7 +418,7 @@ namespace HalfAware.EditorTools
         {
             seedWho = rng.Next(People.Length);
             var warm = kind == 0 || kind == 3 || kind == 4 || kind == 7;
-            ambient = warm ? new Color(0.34f, 0.25f, 0.19f) : new Color(0.27f, 0.31f, 0.33f);
+            ambient = warm ? new Color(0.33f, 0.27f, 0.21f) : new Color(0.27f, 0.31f, 0.33f);
             Shell(kind, warm);
             switch (kind)
             {
@@ -413,19 +438,40 @@ namespace HalfAware.EditorTools
         {
             var wall = new[]
             {
-                new Color(0.66f, 0.44f, 0.30f), new Color(0.42f, 0.46f, 0.50f), new Color(0.66f, 0.74f, 0.70f), new Color(0.66f, 0.50f, 0.42f),
-                new Color(0.50f, 0.30f, 0.24f), new Color(0.70f, 0.74f, 0.70f), new Color(0.72f, 0.82f, 0.86f), new Color(0.44f, 0.32f, 0.24f),
+                new Color(0.62f, 0.50f, 0.37f), new Color(0.42f, 0.46f, 0.50f), new Color(0.66f, 0.74f, 0.70f), new Color(0.66f, 0.50f, 0.42f),
+                new Color(0.42f, 0.35f, 0.29f), new Color(0.70f, 0.74f, 0.70f), new Color(0.72f, 0.82f, 0.86f), new Color(0.44f, 0.32f, 0.24f),
             }[kind];
             var clad = kind == 0 || kind == 4 || kind == 7 ? Cell.Plank : kind == 6 ? Cell.Tile : Cell.Plain;
             Colour(wall);
             Panel(new Vector3(0f, f, d), Vector3.right * s, Vector3.up * (c - f), clad);
             Panel(new Vector3(0f, f, 0f), Vector3.forward * d, Vector3.up * (c - f), clad);
             Panel(new Vector3(s, f, d), Vector3.back * d, Vector3.up * (c - f), clad);
+            // 腰板と見切り。横の壁を一枚の色のまま残さない
+            if (kind < 6)
+            {
+                const float dado = 0.95f;
+                Colour(wall * 0.55f);
+                Panel(new Vector3(0.012f, f, 0f), Vector3.forward * d, Vector3.up * dado, Cell.Plank);
+                Panel(new Vector3(s - 0.012f, f, d), Vector3.back * d, Vector3.up * dado, Cell.Plank);
+                Block(new Vector3(0.02f, f + dado, d * 0.5f), new Vector3(0.04f, 0.05f, d), Cell.Plain, wall * 0.8f);
+                Block(new Vector3(s - 0.02f, f + dado, d * 0.5f), new Vector3(0.04f, 0.05f, d), Cell.Plain, wall * 0.8f);
+            }
             Colour(warm ? new Color(0.50f, 0.36f, 0.26f) : new Color(0.62f, 0.64f, 0.62f));
             Panel(new Vector3(0f, f, 0f), Vector3.right * s, Vector3.forward * d, warm ? Cell.Plank : Cell.Tile);
             Colour(wall * 0.75f);
             Panel(new Vector3(0f, c, d), Vector3.right * s, Vector3.back * d, Cell.Plain);
-            if (kind != 7) Pictures();
+            if (kind == 2 || kind == 5) Sides(kind == 2 ? new[] { Cell.Jars, Cell.Tins } : new[] { Cell.Tins, Cell.Jars, Cell.Tins });
+            else if (kind != 7) Pictures();
+        }
+
+        /// <summary>両脇の壁の浅い棚。床までは下ろさず、腰板の上に掛ける</summary>
+        void Sides(Cell[] wares)
+        {
+            if (d < 1.5f || s < 2.4f) return;
+            var long1 = d - 1.15f;
+            var high = c - f - 1.35f;
+            Within(new Vector3(0.22f, 0f, 0.55f), -90f, () => Rack(new Vector3(0f, f + 1.0f, 0f), long1, high, 0.20f, far > 0 ? 2 : 3, White * 0.9f, wares, Plain1, 0.08f));
+            Within(new Vector3(s - 0.22f, 0f, 0.55f + long1), 90f, () => Rack(new Vector3(0f, f + 1.0f, 0f), long1, high, 0.20f, far > 0 ? 2 : 3, White * 0.9f, wares, Plain1, 0.08f));
         }
 
         /// <summary>両脇の壁の額と貼り紙。広い壁を一色のまま残さない</summary>
@@ -502,7 +548,7 @@ namespace HalfAware.EditorTools
                 Turned(new Vector3(x, f + 1.05f, bar + F(-0.08f, 0.10f)), new[] { new Vector2(0.05f, 0f), new Vector2(0.10f, 0.08f) }, 7, Uv(Cell.Plain));
             }
             Person(Who(0), 0, s * 0.42f, bar + 0.50f, 180f + F(-14f, 14f));
-            for (var x = 0.5f; x < s - 0.6f; x += 0.75f) Stool(x, bar - 0.48f);
+            Stools(0.5f, s - 0.6f, 0.75f, bar - 0.48f, s > 2.4f ? s * 0.76f : -9f, s > 4.2f ? s * 0.16f : -9f);
             if (s > 2.4f) Person(Who(1), 1, s * 0.76f, bar - 0.50f, F(-24f, 6f));
             if (s > 4.2f) Person(Who(2), 0, s * 0.16f, bar - 0.50f, F(20f, 50f));
         }
@@ -589,7 +635,7 @@ namespace HalfAware.EditorTools
 
         void Bar()
         {
-            var amber = new Color(1.0f, 0.62f, 0.32f);
+            var amber = new Color(1.0f, 0.75f, 0.48f);
             var bar = d * 0.52f;
             Pendants(bar - 0.10f, c - 0.62f, amber, 1.25f, 1.1f);
             // 裏から照らした瓶の棚
@@ -613,16 +659,19 @@ namespace HalfAware.EditorTools
                 for (var x = 0.18f; x < s - 0.15f; x += F(0.10f, 0.19f)) Bottle(new Vector3(x, y + 0.015f, d - 0.16f + F(-0.05f, 0.05f)), F(0.22f, 0.31f), Pick(Glass));
             }
             for (var x = 0.6f; x < s; x += 1.1f) lamps.Add(new Lamp { at = new Vector3(x, foot + 0.5f, d - 0.45f), hue = amber * 0.7f, reach = 0.6f });
-            Counter(0.05f, s - 0.05f, bar, 1.05f, 0.40f, Cell.Plank, new Color(0.50f, 0.26f, 0.17f), new Color(0.62f, 0.36f, 0.22f));
+            Counter(0.05f, s - 0.05f, bar, 1.05f, 0.40f, Cell.Plank, new Color(0.44f, 0.29f, 0.20f), new Color(0.60f, 0.42f, 0.28f));
             for (var x = 0.35f; x < s - 0.3f; x += F(0.4f, 0.9f))
             {
                 Colour(new Color(0.86f, 0.62f, 0.26f));
                 Turned(new Vector3(x, f + 1.10f, bar + F(-0.10f, 0.04f)), new[] { new Vector2(0.035f, 0f), new Vector2(0.045f, 0.14f), new Vector2(0.01f, 0.142f) }, 6, Uv(Cell.Plain));
             }
-            Person(Who(0) % 2 == 0 ? 1 : 4, 0, s * 0.50f, bar + 0.46f, 180f + F(-12f, 12f));
-            for (var x = 0.45f; x < s - 0.2f; x += 0.85f) Stool(x, bar - 0.50f);
-            if (s > 2.2f) Person(2, 1, s * 0.18f, bar - 0.46f, F(4f, 30f));
-            if (s > 3.4f) Person(6, 0, s * 0.84f, bar - 0.50f, F(-60f, -28f));
+            // 店の人は背広の二人のどちらか。客は店ごとに替える
+            var host = seedWho % 2 == 0 ? 1 : 4;
+            var guest = (host + 1 + seedWho % 3) % People.Length;
+            Person(host, 0, s * 0.50f, bar + 0.46f, 180f + F(-12f, 12f));
+            Stools(0.45f, s - 0.2f, 0.85f, bar - 0.50f, s > 2.2f ? s * 0.18f : -9f, s > 3.4f ? s * 0.84f : -9f);
+            if (s > 2.2f) Person(guest, 1, s * 0.18f, bar - 0.46f, F(4f, 30f));
+            if (s > 3.4f) Person((guest + 3) % People.Length, 0, s * 0.84f, bar - 0.50f, F(-60f, -28f));
         }
 
         void Grocery()

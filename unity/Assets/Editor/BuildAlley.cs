@@ -3002,6 +3002,7 @@ namespace HalfAware.EditorTools
             put(a1 + thick * 0.5f, (y0 + y1) * 0.5f, thick, y1 - y0 + thick * 2f);
             put((a0 + a1) * 0.5f, y0 - thick * 0.5f, a1 - a0, thick);
             put((a0 + a1) * 0.5f, y1 + thick * 0.5f, a1 - a0, thick);
+            Reveal(axis, plane, towards, a0, a1, y0, y1, proud);
         }
 
         /// <summary>x が一定の囲い壁。窓を彫り、樋と物干しを掛ける</summary>
@@ -3349,9 +3350,11 @@ namespace HalfAware.EditorTools
 
             // --- 南側。タヴァーン。迫持ちの口に硝子を入れ、灯りを点ける ---
             var sz = YardSouth;
+            var dx = YardWest + 7.4f;          // 入口の戸の芯
             for (var x = YardWest + 3.2f; x < LaneWest - 3f; x += 4.3f)
             {
-                stone.Box(new Vector3(x, 1.4f, sz + 0.24f), new Vector3(2.0f, 0.26f, 0.48f));
+                // 窓の台石。目の高さに置くと店の中を隠す
+                stone.Box(new Vector3(x, 0.40f, sz + 0.24f), new Vector3(2.0f, 0.26f, 0.48f));
                 stone.Box(new Vector3(x, 2.85f, sz + 0.26f), new Vector3(2.3f, 0.30f, 0.52f));
                 for (var i = -1; i <= 1; i += 2)
                     stone.Box(new Vector3(x + i * 1.05f, 1.45f, sz + 0.24f), new Vector3(0.28f, 2.9f, 0.48f));
@@ -3359,13 +3362,18 @@ namespace HalfAware.EditorTools
                 Behind(spare, 2, sz + 0.40f, 1, x - 0.78f, x + 0.78f, 0.55f, 2.7f, inside);
                 ShopRoom(2, sz, 1, x - 0.85f, x + 0.85f, 0.55f, 2.7f, YardDeep, 4);
                 Jambs(stone, 2, sz, 1, x - 0.85f, x + 0.85f, 0.55f, 2.7f);
+                if (Mathf.Abs(x - dx) < 0.5f) continue;   // 戸の入る口。桟は戸の側に付ける
                 for (var i = -1; i <= 1; i += 2)
                     metal.Box(new Vector3(x + i * 0.42f, 1.62f, sz + 0.36f), new Vector3(0.09f, 2.15f, 0.13f));
                 metal.Box(new Vector3(x, 1.62f, sz + 0.36f), new Vector3(1.7f, 0.09f, 0.13f));
             }
             // 入口。庇と、外に出した樽と卓
-            var dx = YardWest + 7.4f;
-            timber.Box(new Vector3(dx, 1.10f, sz + 0.30f), new Vector3(1.2f, 2.2f, 0.22f));
+            // 戸は框戸。下の三分の一だけ板で、上は硝子を通して店の中が見える
+            timber.Box(new Vector3(dx, 0.45f, sz + 0.30f), new Vector3(1.2f, 0.90f, 0.12f));
+            timber.Box(new Vector3(dx, 2.12f, sz + 0.30f), new Vector3(1.2f, 0.16f, 0.12f));
+            foreach (var e in new[] { -0.54f, 0.54f }) timber.Box(new Vector3(dx + e, 1.47f, sz + 0.30f), new Vector3(0.12f, 1.14f, 0.12f));
+            timber.Box(new Vector3(dx, 1.50f, sz + 0.30f), new Vector3(0.05f, 1.10f, 0.06f));
+            metal.Box(new Vector3(dx + 0.50f, 1.05f, sz + 0.40f), new Vector3(0.05f, 0.30f, 0.07f));
             timber.Box(new Vector3(dx, 2.55f, sz + 0.85f), new Vector3(2.2f, 0.10f, 1.3f),
                 Quaternion.Euler(6f, 0f, 0f));
             for (var i = -1; i <= 1; i += 2)

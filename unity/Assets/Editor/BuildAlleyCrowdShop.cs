@@ -20,6 +20,7 @@ namespace HalfAware.EditorTools
         {
             var dir = ShopInside.PeopleFolder.TrimEnd('/');
             if (!AssetDatabase.IsValidFolder(dir)) AssetDatabase.CreateFolder("Assets/Models", "shops");
+            var baked = 0;
             for (var i = 0; i < ShopInside.People.Length; i++)
             {
                 var who = FindMob(ShopInside.People[i]);
@@ -28,22 +29,24 @@ namespace HalfAware.EditorTools
                 var slots = new string[mats.Length];
                 for (var k = 0; k < slots.Length; k++) slots[k] = mats[k] != null ? mats[k].name : "";
                 // 台の奥の人は腕を組むか片脚に預け、客は台や棚へ体を向けて少し振り向く
-                var poses = new[] { i % 3 == 0 ? Pose.Crossed : i % 3 == 1 ? Pose.Rest : Pose.Turn, i % 2 == 0 ? Pose.Rest : Pose.Stand };
+                var poses = new[] { i % 3 == 0 ? Pose.Crossed : i % 3 == 1 ? Pose.Rest : Pose.Turn, i % 3 == 1 || i % 2 == 1 ? Pose.Stand : Pose.Rest };
                 for (var p = 0; p < poses.Length; p++)
                 {
                     var full = Posed(who, poses[p], CrowdIdle.Kind.None, null);
                     foreach (var near in new[] { true, false })
                     {
+                        if (!near && !ShopInside.Thins(i)) continue;
                         var name = who.Name + "_" + ShopInside.Poses[p] + (near ? "_Near" : "_Far");
                         var thin = Simplify(full, slots, who, near ? ShopNear : ShopFar, false, name);
                         RocketboxJacket.SaveMesh(Together(thin, slots, who, i, name), ShopInside.PeopleFolder + name + ".asset");
                         Object.DestroyImmediate(thin);
+                        baked++;
                     }
                     Object.DestroyImmediate(full);
                 }
             }
             AssetDatabase.SaveAssets();
-            Debug.Log("店の人を焼いた: " + ShopInside.People.Length * 4 + " 個");
+            Debug.Log("店の人を焼いた: " + baked + " 個");
         }
 
         /// <summary>面の組を一つにまとめ、uv を升へ移す。眼鏡のような組は落とす</summary>

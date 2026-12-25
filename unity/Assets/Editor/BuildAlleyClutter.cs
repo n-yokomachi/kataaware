@@ -328,6 +328,15 @@ namespace HalfAware.EditorTools
             ShopInside.Draw(insides, at, -n, a1 - a0, y0, RoomFloor, y1 + RoomOver, deep, kind, 0, kind * 97 + (int)(a0 * 13f));
         }
 
+        /// <summary>張り出した窓枠の内側（<see cref="ShopInside.Reveal"/>）。割り付けは <see cref="ShopRoom"/> と同じ</summary>
+        static void Reveal(int axis, float plane, int towards, float a0, float a1, float y0, float y1, float proud)
+        {
+            var n = axis == 0 ? new Vector3(towards, 0f, 0f) : new Vector3(0f, 0f, towards);
+            var right = Vector3.Cross(n, Vector3.up);
+            var left = (axis == 0 ? right.z : right.x) > 0f ? a0 : a1;
+            ShopInside.Reveal(insides, axis == 0 ? new Vector3(plane, 0f, left) : new Vector3(left, 0f, plane), -n, a1 - a0, y0, y1, proud);
+        }
+
         /// <summary>
         /// 店の明かりの板。部屋の奥を向けて張るので通りからは見えない。
         /// 路面の映り込み（<see cref="BuildAlleyWet"/>）がこの板を拾って、濡れた路面へ店の光を落とす

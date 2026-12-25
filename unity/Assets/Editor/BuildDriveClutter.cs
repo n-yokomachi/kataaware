@@ -65,8 +65,10 @@ namespace HalfAware.EditorTools
             for (var p = 1; p < 3; p++)
                 wall.Box(new Vector3(xIn + side * 0.09f, (y0 + top) * 0.5f, z0 + 0.8f + p * (run + 0.40f) - 0.20f), new Vector3(0.18f, top - y0, 0.40f));
             // 見る人から左の端。右手の列（side 1）は手前が右に来る
-            var left = side > 0f ? z1 - 0.8f : z0 + 0.8f;
-            ShopInside.Draw(c.Inside, new Vector3(xIn + side * 0.02f, 0f, left), new Vector3(side, 0f, 0f), z1 - z0 - 1.6f, y0, WalkY, top + 0.02f, ShopDeep - 0.04f, kind, 1, (int)(z0 * 7f) + kind);
+            // 柱の内側の面と箱の底に重ならないよう、部屋を四方で 2 cm 内へ控える
+            const float clear = 0.02f;
+            var left = side > 0f ? z1 - 0.8f - clear : z0 + 0.8f + clear;
+            ShopInside.Draw(c.Inside, new Vector3(xIn + side * 0.02f, 0f, left), new Vector3(side, 0f, 0f), z1 - z0 - 1.6f - clear * 2f, y0, WalkY, top - clear, ShopDeep - 0.04f, kind, 1, (int)(z0 * 7f) + kind);
         }
 
         /// <summary>店の硝子の桟。抜けの上の縁と、真ん中に一本</summary>
