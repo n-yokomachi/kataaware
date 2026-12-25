@@ -68,34 +68,35 @@ namespace HalfAware
         // ---- 吐く息（場面 1・5・7・8）。これも定数で持つ
         // 口元では細く濃く、進むほど広がって薄れる。広がった所まで濃いと、煙ではなく湯気のかたまりに見える。
         // 前へ出しながら下げ、目の高さより下を流す。上へ抜くと、画面に映った自分の目に掛かる
-        /// <summary>吐く息の粒を出す数。毎秒</summary>
-        const float BreathRate = 180f;
+        /// <summary>吐く息の粒を出す数。毎秒。少ない粒を濃く出すと、口元で粒の一つずつが見える</summary>
+        const float BreathRate = 250f;
         /// <summary>吐く音の長さのうち、煙が見えて出ている割合。終わりの細い息には煙が混じらない</summary>
         const float BreathShare = 0.57f;
         /// <summary>口を出る速さ。m/秒。<see cref="BreathSlow"/> 秒でおよそ三分の一まで落ちる</summary>
         const float BreathSpeed = 1.4f, BreathSlow = 0.6f;
         /// <summary>息の広がり。前へ進む速さに対する横の速さ（片側）</summary>
-        const float BreathCone = 0.13f;
+        const float BreathCone = 0.12f;
         /// <summary>前へ 1 進む間に下がる量</summary>
         const float BreathDown = 0.20f;
         /// <summary>上へ昇る強さ。m/秒²</summary>
         const float BreathLift = 0.012f;
         const float BreathLife = 4.6f;
-        const float BreathSway = 0.13f;
+        const float BreathSway = 0.11f;
         /// <summary><see cref="Pull"/> のうち息に掛かる割合。息は一筋より塊が大きく、流されにくい</summary>
         const float BreathPulled = 0.36f;
         /// <summary>口元の粒の濃さ。これに <see cref="BreathInk"/> を掛ける</summary>
-        const float BreathAlpha = 0.11f;
+        const float BreathAlpha = 0.075f;
         /// <summary>寿命の割合ごとの粒の太さ（m）と濃さ（1 が口元）</summary>
         static readonly float[] BreathAt = { 0f, 0.06f, 0.18f, 0.45f, 1f };
-        static readonly float[] BreathWide = { 0.035f, 0.055f, 0.12f, 0.26f, 0.50f };
+        static readonly float[] BreathWide = { 0.045f, 0.075f, 0.14f, 0.27f, 0.50f };
         static readonly float[] BreathInkAt = { 0f, 0.02f, 0.08f, 0.20f, 0.45f, 1f };
-        static readonly float[] BreathDense = { 1f, 1f, 0.55f, 0.20f, 0.06f, 0f };
+        static readonly float[] BreathDense = { 1f, 1f, 0.55f, 0.22f, 0.07f, 0f };
 
         /// <summary>吐く息の煙。初めて吐く時に作る</summary>
         ParticleSystem breath;
         /// <summary>吐き始めた時刻と、煙が出ている長さ。吐いていなければ始めた時刻は負</summary>
         float blowAt = -1f, blowFor;
+        Vector3 blowLean;
 
         float until = -1f;
         /// <summary>時刻が来ても止めずに立て続けるか</summary>
@@ -203,6 +204,9 @@ namespace HalfAware
         /// </summary>
         public Vector3 Pull { get; set; }
 
+        /// <summary>一筋と吐く息の濃さの倍率。後ろが明るく動く所（場面 8 の夜の道）で、筋が埋もれる時に上げる</summary>
+        public float Ink { get; set; } = 1f;
+
         /// <summary><see cref="Pull"/> が掛かりきるまでの秒</summary>
         const float PullEase = 1f;
 
@@ -295,7 +299,7 @@ namespace HalfAware
         void Shade(float t)
         {
             // 粒の数は reach に反比例して増やしてあるので、その分だけ 1 粒を薄くする
-            var a = WispAlpha * reach * Pulse(t) * spread;
+            var a = WispAlpha * reach * Ink * Pulse(t) * spread;
             var main = wisp.main;
             main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.90f, 0.89f, 0.87f, a), new Color(0.84f, 0.83f, 0.81f, a * 0.9f));
         }
@@ -486,14 +490,19 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// ひと息ぶんを吐き出す。seconds は吐く音の長さ。煙はその前の方の間だけ、口から前へ細く吹き出し、目の高さより下を進みながら、広がり、遅くなり、薄れて消える
+        /// ひと息ぶんを吐き出す。seconds は吐く音の長さ。煙はその前の方の間だけ、口から前へ細く吹き出し、目の高さより下を進みながら、広がり、遅くなり、薄れて消える。
+        /// lean は吐く向きの足し（世界の向き。1 が前へ出る分と同じ長さ）
         /// </summary>
-        public void Blow(float seconds = SmokeBeats.BlowSeconds)
+        public void Blow(float seconds = SmokeBeats.BlowSeconds, Vector3 lean = default)
         {
             if (puffs == null) return;
             if (breath == null) breath = MakeBreath();
             blowAt = Time.time;
             blowFor = Mathf.Max(0.1f, seconds * BreathShare);
+            blowLean = lean;
+            var a = BreathAlpha * Ink;
+            var main = breath.main;
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.82f, 0.81f, 0.78f, a * 0.75f), new Color(0.82f, 0.81f, 0.78f, a * 1.25f));
             Exhale();
             breath.Play();
         }
@@ -519,7 +528,7 @@ namespace HalfAware
             }
             // 出どころは上を向けてあるので、吐く向きは親（カメラ）の正面から取る
             var face = transform.parent != null ? transform.parent.forward : transform.forward;
-            breath.transform.SetPositionAndRotation(transform.position, Quaternion.LookRotation(BreathWay(face), Vector3.up));
+            breath.transform.SetPositionAndRotation(transform.position, Quaternion.LookRotation(BreathWay(face, blowLean), Vector3.up));
             var emission = breath.emission;
             emission.rateOverTime = BreathRate * Mathf.Lerp(1.35f, 0.65f, k);
         }
@@ -536,8 +545,7 @@ namespace HalfAware
             main.startLifetime = new ParticleSystem.MinMaxCurve(BreathLife * 0.85f, BreathLife * 1.1f);
             var widest = BreathWide[BreathWide.Length - 1];
             main.startSize = new ParticleSystem.MinMaxCurve(widest * 0.8f, widest * 1.15f);
-            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.82f, 0.81f, 0.78f, BreathAlpha * 0.75f), new Color(0.82f, 0.81f, 0.78f, BreathAlpha * 1.25f));
-            main.maxParticles = 700;
+            main.maxParticles = 1000;
 
             var shape = ps.shape;
             shape.enabled = true;
@@ -560,7 +568,7 @@ namespace HalfAware
             var noise = ps.noise;
             noise.enabled = true;
             noise.strength = new ParticleSystem.MinMaxCurve(BreathSway, AnimationCurve.EaseInOut(0f, 0f, 0.12f, 1f));
-            noise.frequency = 3f;
+            noise.frequency = 2.2f;
             noise.scrollSpeed = 0.3f;
             noise.damping = true;
             noise.octaveCount = 2;
@@ -585,8 +593,8 @@ namespace HalfAware
         /// <summary>寿命の割合 life（0〜1）の所の、吐く息の粒の濃さの割合。1 が口元</summary>
         public static float BreathInk(float life) { return Along(BreathInkAt, BreathDense, life); }
 
-        /// <summary>顔の正面 face に対して息を吐く向き。前へ出しながら下げる</summary>
-        public static Vector3 BreathWay(Vector3 face) { return (face + Vector3.down * BreathDown).normalized; }
+        /// <summary>顔の正面 face に対して息を吐く向き。前へ出しながら下げ、lean の向きへ寄せる</summary>
+        public static Vector3 BreathWay(Vector3 face, Vector3 lean = default) { return (face + Vector3.down * BreathDown + lean).normalized; }
 
         /// <summary>寿命の割合 life の所の、息の前へ出る速さ。m/秒</summary>
         static float Rush(float life) { return BreathSpeed * Mathf.Exp(-life * BreathLife / BreathSlow); }

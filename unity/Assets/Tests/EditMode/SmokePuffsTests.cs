@@ -154,6 +154,9 @@ namespace HalfAware.Tests
             var way = SmokePuffs.BreathWay(Vector3.forward);
             Assert.Less(way.y, -0.1f, "目の高さへ上がると、画面に映った目に掛かる");
             Assert.Greater(way.z, 0.9f, "前へ出る");
+            var aside = SmokePuffs.BreathWay(Vector3.forward, new Vector3(0.4f, 0.3f, 0f));
+            Assert.Greater(aside.x, 0.3f, "開いた窓の方へ寄せられる");
+            Assert.Greater(aside.y, 0f, "計器盤より上へ出せる");
         }
 
         [Test]
