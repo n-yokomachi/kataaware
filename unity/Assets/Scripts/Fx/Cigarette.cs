@@ -256,7 +256,7 @@ namespace HalfAware
             blowLength = SmokeHold.BlowLength(SmokeHold.DragLength(taken));
             if (blowVoice == null) blowVoice = Copy(voice);
             PlayFrom(blowVoice, blow);
-            if (puffs != null) puffs.Blow();
+            if (puffs != null) puffs.Blow(blowLength);
             var i = nextBlow;
             nextBlow++;
             if (Blew != null) Blew(i);

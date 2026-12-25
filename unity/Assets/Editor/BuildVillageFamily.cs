@@ -267,8 +267,8 @@ namespace HalfAware.EditorTools
 
         // ---- ケーブル ---------------------------------------------------------------------
 
-        /// <summary>ジャックを差し出す所と、ジャックの尻（ケーブルの出る側）の向き。椅子の足元から見た値。片割れは座った主人公の左前に立つ</summary>
-        static readonly Vector3 OfferAt = new Vector3(-0.2f, 0.97f, 0.55f);
+        /// <summary>ジャックを差し出す所と、ジャックの尻（ケーブルの出る側）の向き。椅子の足元から見た値。片割れは座った主人公の左前に立つ。真ん中へ寄せると、片割れの右腕が体の前を横切って肩が胸へ入り込む</summary>
+        static readonly Vector3 OfferAt = new Vector3(-0.32f, 1.0f, 0.51f);
         static readonly Vector3 OfferTail = new Vector3(-0.7f, 0.05f, 0.7f);
 
         /// <summary>

@@ -106,6 +106,32 @@ namespace HalfAware.Tests
         }
 
         [Test]
+        public void TheWispStaysAThinLineBeforeItComesApart()
+        {
+            Assert.Less(SmokePuffs.WispWidth(0f), 0.01f, "火の所は煙草より細い");
+            Assert.Less(SmokePuffs.WispWidth(0.18f), 0.012f, "ほどける前は細い筋のまま");
+            Assert.AreEqual(0f, SmokePuffs.Loose(0.18f), 1e-4f, "ほどける前は散らない");
+            Assert.AreEqual(1f, SmokePuffs.Loose(0.7f), 1e-4f);
+        }
+
+        [Test]
+        public void TheWispFadesAsItSpreads()
+        {
+            var wide = 0f;
+            var ink = 2f;
+            for (var l = 0f; l <= 1.0001f; l += 0.05f)
+            {
+                Assert.GreaterOrEqual(SmokePuffs.WispWidth(l), wide, "細くは戻らない");
+                Assert.LessOrEqual(SmokePuffs.WispInk(l), ink, "濃くは戻らない");
+                wide = SmokePuffs.WispWidth(l);
+                ink = SmokePuffs.WispInk(l);
+                // 太いまま濃いと、紐がうねって見える
+                if (wide > 0.05f) Assert.Less(ink, 0.2f, "広がった所が濃いまま");
+            }
+            Assert.AreEqual(0f, SmokePuffs.WispInk(1f), 1e-4f, "消えきる");
+        }
+
+        [Test]
         public void TheWispThickensAndThinsAsItBurns()
         {
             var least = float.MaxValue;
