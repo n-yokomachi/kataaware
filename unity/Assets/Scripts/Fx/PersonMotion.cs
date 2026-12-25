@@ -1651,10 +1651,19 @@ namespace HalfAware
             var aim = DirectionOf(rest + look);
             if (neck != null)
             {
-                var turn = Quaternion.FromToRotation(head.rotation * headAim, aim);
+                var turn = FaceTurn(head.rotation * headAim, aim, body.up);
                 neck.rotation = Quaternion.Slerp(Quaternion.identity, turn, NeckShare) * neck.rotation;
             }
-            head.rotation = Quaternion.FromToRotation(head.rotation * headAim, aim) * head.rotation;
+            head.rotation = FaceTurn(head.rotation * headAim, aim, body.up) * head.rotation;
+        }
+
+        /// <summary>
+        /// 顔を from から to へ向ける回し方。up まわりの横回しと上下とに分けて回す。
+        /// 二つの向きを最短の回り方で繋ぐと、下を向いた顔を横へ向けた時に頭が肩の方へ倒れる（30 度伏せた顔を横へ 45 度向けると 20 度ほど）
+        /// </summary>
+        public static Quaternion FaceTurn(Vector3 from, Vector3 to, Vector3 up)
+        {
+            return Quaternion.LookRotation(to, up) * Quaternion.Inverse(Quaternion.LookRotation(from, up));
         }
 
         /// <summary>
