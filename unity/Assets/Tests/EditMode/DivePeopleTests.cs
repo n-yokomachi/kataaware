@@ -151,6 +151,10 @@ namespace HalfAware.Tests
             Assert.AreEqual("照合　9/9人", DivePeople.Tally(9, 9), "届いた時はまだ分母を見せる");
             Assert.AreEqual("照合　12人", DivePeople.Tally(12, 9), "越えたら数だけ");
             Assert.AreEqual("照合　0/9人", DivePeople.Tally(-1, 9));
+            // 9人に届く前に切断が押せるようになった時は、目指す数を外して数だけにする
+            Assert.AreEqual("照合　8人", DivePeople.Tally(8, 9, true));
+            Assert.AreEqual("照合　9/9人", DivePeople.Tally(9, 9, true));
+            Assert.AreEqual("照合　12人", DivePeople.Tally(12, 9, true));
             Assert.AreEqual(User + "　照合　7/9人", DivePeople.UserLine(false, null, DivePeople.Tally(7, 9)));
             Assert.AreEqual(User + "　3回目　" + DivePeople.NoMatch + "　照合　7/9人", DivePeople.UserLine(false, DivePeople.Verdict(3), DivePeople.Tally(7, 9)));
             // カーソルは最後の開く鉤括弧の後ろに出す（TextCursor.AfterLast）

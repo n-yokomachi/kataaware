@@ -707,7 +707,7 @@ namespace HalfAware
             }
             ambience.volume = ambienceVolume * match.Gain;
             if (ring == null) ring = Source("Ring", true);
-            var level = chain != null ? RingLevel(chain.People, chain.Target, ringNear, ringOn) : 0f;
+            var level = chain != null ? RingLevel(chain.CanCut, chain.People, chain.Target, ringNear, ringOn) : 0f;
             ring.volume = level;
             if (level > 0f && ringSound != null && !ring.isPlaying) { ring.clip = ringSound; ring.Play(); }
             if (level <= 0f && ring.isPlaying) ring.Stop();
@@ -761,13 +761,10 @@ namespace HalfAware
             return canCut ? MusicCue.DiveLate : MusicCue.Dive;
         }
 
-        /// <summary>一つの記憶に居る人のいちばん多い数。次の照合で `切断` が押せるようになるかも知れない所（<see cref="Readies"/>）を決める</summary>
-        public const int MostInAMemory = 3;
-
         /// <summary>後半の曲を先に読んでおくか。まだ押せず、次の記憶の照合で押せるようになるかも知れない所。people は照合した人の数、goal は押せるようになる数</summary>
         public static bool Readies(int people, int goal)
         {
-            return people < goal && people + MostInAMemory >= goal;
+            return people < goal && people + DiveChain.Reach >= goal;
         }
 
         /// <summary>
@@ -930,11 +927,11 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// 耳鳴りの大きさ。「切断」が押せる手前（次の記憶の照合で押せるようになるかも知れない所、<see cref="Readies"/>）で near、押せるようになってから on、それより前は 0
+        /// 耳鳴りの大きさ。`切断` が押せるなら on（open）。押せる手前（次の記憶の照合で押せるようになるかも知れない所、<see cref="Readies"/>）で near、それより前は 0
         /// </summary>
-        public static float RingLevel(int people, int goal, float near, float on)
+        public static float RingLevel(bool open, int people, int goal, float near, float on)
         {
-            if (people >= goal) return on;
+            if (open) return on;
             return Readies(people, goal) ? near : 0f;
         }
 
@@ -1345,7 +1342,7 @@ namespace HalfAware
         /// <summary>利用者の行のいちばん後ろに出す、照合した人の数（<see cref="DivePeople.Tally"/>）</summary>
         string Tally()
         {
-            return chain != null ? DivePeople.Tally(chain.People, chain.Target) : null;
+            return chain != null ? DivePeople.Tally(chain.People, chain.Target, chain.CanCut) : null;
         }
 
         /// <summary>いまの記憶で板が出る人の中でもう頭を借りた人（<see cref="DivePeople.Has"/>）</summary>
@@ -2631,6 +2628,7 @@ namespace HalfAware
             Refill(dropped, m.dropped, roster.Count, matched);
             // `切断` の大きさは照合した人の数で、目の疲れと眩暈は押せるようになった時からの人数で戻る
             chain.Collated(Counted().Count, m.opened);
+            chain.Reopen(m.opened);
             Shut();
             turnDelay = 0f;
             Play(chain.Current, false);

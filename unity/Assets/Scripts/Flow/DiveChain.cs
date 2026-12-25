@@ -14,7 +14,8 @@ namespace HalfAware
     /// `切断` は初め四割の大きさで押せず、**利用者と照合した人が増えるたびに**大きくなって、
     /// goal 人で `潜る` と同じ大きさになり、そこから押せる（<see cref="Collated"/>）。
     /// 主人公は誰かの記憶に自分の姿を探して潜っている。まだ照合していない人が多く居る記憶を選ぶと、少ない人数で帰る口が開く。
-    /// 人を渡っただけでは大きくならない
+    /// 人を渡っただけでは大きくならない。
+    /// goal 人の手前まで来てから、照合しても人数の増えない記憶が続いた時も押せるようになる（<see cref="Settle"/>）
     /// </summary>
     public sealed class DiveChain
     {
@@ -27,6 +28,15 @@ namespace HalfAware
         /// </summary>
         public const int Goal = 9;
 
+        /// <summary>照合を終えても人数の増えない記憶がこの数だけ続いたら、goal 人に届かなくても `切断` が押せるようになる（<see cref="Settle"/>）</summary>
+        public const int Stall = 2;
+
+        /// <summary>
+        /// 一つの記憶に居る人のいちばん多い数。goal 人までこの人数の内に来ると、次の記憶の照合で届くかも知れない。
+        /// 増えない記憶を数えるのはそこから。それより手前で `切断` が押せるようになると、まだ照合していない人の多い内に帰る口が開く
+        /// </summary>
+        public const int Reach = 3;
+
         readonly int count;
         readonly int[] listed;
         readonly int goal;
@@ -34,6 +44,8 @@ namespace HalfAware
         readonly System.Random random;
         readonly HashSet<int> visited = new HashSet<int>();
         int opened = -1;
+        /// <summary>照合を終えても人数の増えなかった記憶が、いま続いている数</summary>
+        int stalled;
 
         public int Current { get; private set; }
 
@@ -69,12 +81,14 @@ namespace HalfAware
             visited.Add(Current);
         }
 
-        public bool CanCut { get { return People >= goal; } }
+        /// <summary>`切断` が押せるか。照合した人が goal 人に届いた後か、増えない記憶が続いた後（<see cref="Settle"/>）</summary>
+        public bool CanCut { get { return opened >= 0; } }
 
         /// <summary>i 番の人の頭をもう借りたか。いま借りている人も含む</summary>
         public bool Visited(int i) { return visited.Contains(i); }
 
-        public float CutSize { get { return Mathf.Lerp(CutStart, 1f, Mathf.Clamp01((float)People / goal)); } }
+        /// <summary>`切断` の大きさ。照合した人の数で育ち、押せるようになったら `潜る` と同じ大きさ</summary>
+        public float CutSize { get { return CanCut ? 1f : Mathf.Lerp(CutStart, 1f, Mathf.Clamp01((float)People / goal)); } }
 
         /// <summary>
         /// 利用者と照合した人が people 人になった。減らす事は無い。goal 人に届いた時の <see cref="Hops"/> を覚える（<see cref="Opened"/>）。
@@ -83,7 +97,30 @@ namespace HalfAware
         public void Collated(int people, int at = -1)
         {
             People = Mathf.Max(People, people);
-            if (opened < 0 && CanCut) opened = at >= 0 ? Mathf.Min(at, Hops) : Hops;
+            if (opened < 0 && People >= goal) opened = at >= 0 ? Mathf.Min(at, Hops) : Hops;
+        }
+
+        /// <summary>
+        /// セーブから戻す時に、`切断` が押せるようになっていた道筋を押せる形へ戻す。at はその時の Hops（<see cref="Opened"/>）。負なら何もしない。
+        /// goal 人に届く前に押せるようになっていた時（<see cref="Settle"/>）は、人数からは戻せない
+        /// </summary>
+        public void Reopen(int at)
+        {
+            if (at >= 0) opened = Mathf.Min(at, Hops);
+        }
+
+        /// <summary>
+        /// 記憶を一つ照合し終えた。people はその後の、利用者と照合した人の数（<see cref="Collated"/>）。
+        ///
+        /// **照合しても人数の増えない記憶が <see cref="Stall"/> つ続いたら、goal 人に届かなくても `切断` が押せるようになる。**
+        /// その記憶に居る人がみな、もう照合した人だった時。あと一人二人の所で、もう照合した人ばかりの記憶を渡り続けても帰る口が開く。
+        /// 数えるのは goal 人まで <see cref="Reach"/> 人の内に来てから。続いた数は、人数が増えると 0 へ戻る。セーブには入れない
+        /// </summary>
+        public void Settle(int people)
+        {
+            stalled = people > People ? 0 : stalled + 1;
+            Collated(people);
+            if (opened < 0 && People + Reach >= goal && stalled >= Stall) opened = Hops;
         }
 
         /// <summary>`切断` が押せるようになってから、さらに渡った人数。まだ押せなければ 0。場面 5 の明けの眩暈へ渡す</summary>
