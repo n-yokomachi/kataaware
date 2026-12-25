@@ -592,6 +592,9 @@ namespace HalfAware
             }
         }
 
+        /// <summary>瞼を下ろしておく割合。0 で開き、1 で閉じたまま。瞬きはこの上に重ねる。眠っている人のため（<see cref="Dozes"/>）</summary>
+        public float LidsDown { get; set; }
+
         /// <summary>今の瞬きの効き。0 で開いたまま、1 で閉じ切る。こまの頭でだけ変わる</summary>
         public float Blinking { get { return blinkWeight; } }
 
@@ -1262,11 +1265,11 @@ namespace HalfAware
             if (pose < 0 || poseWeight <= 0f || body == null || posed.Length == 0) return;
             var n = posed.Length;
             var frame = body.rotation;
+            if (poseFrom.Length != n) poseFrom = new Quaternion[n];
+            for (var i = 0; i < n; i++) if (posed[i] != null) poseFrom[i] = posed[i].rotation;
             for (var i = 0; i < n; i++)
             {
                 var k = pose * n + i;
-            if (poseFrom.Length != n) poseFrom = new Quaternion[n];
-            for (var i = 0; i < n; i++) if (posed[i] != null) poseFrom[i] = posed[i].rotation;
                 if (posed[i] == null || k >= poses.Length) continue;
                 var want = frame * poses[k];
                 posed[i].rotation = poseWeight >= 1f ? want : Quaternion.Slerp(poseFrom[i], want, poseWeight);
@@ -2270,7 +2273,7 @@ namespace HalfAware
                 if (!blinks) PlanBlink();
                 else if (blinkClock >= blinkHush) StartBlink(blinkTwice);
             }
-            blinkWeight = BlinkWeight(blinkClock - blinkStart, blinkShut);
+            blinkWeight = Mathf.Max(LidsDown, BlinkWeight(blinkClock - blinkStart, blinkShut));
         }
 
         /// <summary>このこまで瞬きを始め、次の予定を立てる。twice なら次はすぐ続けて瞬く</summary>

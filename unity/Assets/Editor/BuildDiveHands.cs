@@ -67,7 +67,7 @@ namespace HalfAware.EditorTools
             take = takes.GetChild(9);
             casting = roster[9];
             var husband = take.Find("Husband");
-            Rests(husband, GatePalm, Vector3.up, Vector3.forward);
+            Rests(husband, GateSide, Vector3.up, Vector3.forward, new Vector3(0.1f, -1f, -0.35f));
             Join(take, -1, take.Find("Granddaughter"), husband, false, 0, 0, new Vector3(0.25f, 0.84f, 0.20f), Vector2.zero, Vector3.zero, null, 26.6f);
             UnposeFigures(take);
 
@@ -75,10 +75,13 @@ namespace HalfAware.EditorTools
             take = takes.GetChild(10);
             casting = roster[10];
             // 主は背の低い子どもで、腰の高さの手は台詞の窓に隠れる。肩の近くの高さに掛ける
-            Rests(take.Find("Grandfather"), GatePalm + Vector3.up * 0.24f, Vector3.up, Vector3.forward);
+            Rests(take.Find("Grandfather"), GatePalm + new Vector3(-0.21f, 0.22f, 0f), Vector3.up, Vector3.forward, new Vector3(0.1f, -1f, -0.35f));
             UnposeFigures(take);
             Jolts(takes, roster);
         }
+
+        /// <summary>主が東の内から見る時の所。体に隠れない西寄りに付け、肘は園の内へ逃がす。肘を体の外へ出すと、前腕が柱の中を通る</summary>
+        static readonly Vector3 GateSide = new Vector3(-0.95f, 1.22f, GateZ - GatePost * 0.5f - 0.005f);
 
         /// <summary>門の西の柱の、園の内の面。手のひらを面の 5 mm 手前に付ける</summary>
         static readonly Vector3 GatePalm = new Vector3(-0.74f, 1.06f, GateZ - GatePost * 0.5f - 0.005f);
@@ -100,7 +103,7 @@ namespace HalfAware.EditorTools
         /// 手をつないだ相手が立ち入らない所。門へ上がる小径の東の生け垣（ParkHedge の二つ目）と、門の外の歩道。
         /// 生け垣には当たり判定が無く、門は開いているので、先回りの所に選ばれる
         /// </summary>
-        static readonly Rect[] Shuns = { Rect.MinMaxRect(1.5f, 3.2f, 2.4f, 8.7f), Rect.MinMaxRect(-12f, GateZ - 0.45f, 12f, GateZ + 8f) };
+        static readonly Rect[] Shuns = { Rect.MinMaxRect(1.5f, 3.2f, 2.4f, 8.7f), Rect.MinMaxRect(-12f, GateZ - 0.05f, 12f, GateZ + 8f) };
 
         /// <summary>手をつないだ相手が知っている行き先。次の会話の行き先（<see cref="Take.Stop"/>）と揃える</summary>
         static void Leads(Transform joined, Vector3 goal)
@@ -169,21 +172,28 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>右手を物の面に付けたまま立つ。palm は手のひらの所、fingers と into は指と手のひらの向き。どれも Take のローカル</summary>
-        static void Rests(Transform who, Vector3 palm, Vector3 fingers, Vector3 into)
+        static void Rests(Transform who, Vector3 palm, Vector3 fingers, Vector3 into, Vector3? elbow = null)
         {
             Person person;
             if (!CastOf(who.name, out person)) throw new System.InvalidOperationException("配役に無い: " + who.name);
             var turn = Quaternion.Inverse(who.localRotation);
             var at = turn * (palm - who.localPosition);
             var turns = new Quaternion[3];
+            var kept = new HandHold();
             WithFigure(person, (an, left) =>
             {
                 var size = HandInHand.SizeOf(an, !left);
-                var hold = new HandHold { fingers = turn * fingers, back = turn * -into, pole = new Vector3(0.6f, -1f, -0.3f), curl = 0.1f, grip = 0.1f, open = 1f };
+                var hold = new HandHold { fingers = turn * fingers, back = turn * -into, pole = elbow.HasValue ? turn * elbow.Value : new Vector3(0.6f, -1f, -0.3f), curl = 0.1f, grip = 0.1f, open = 1f };
                 hold.wrist = at - hold.fingers * (size * 0.85f) + hold.back * (size * 0.32f);
                 var guide = new HandGuide(an, true);
                 Debug.Log(string.Format("{0} の手が柱まで届かない長さ {1:0.000} m", who.name, guide.Short(hold)));
                 guide.Apply(hold, 1f);
+                // 手の頂点のうち面にいちばん近い所が、面のすぐ手前に来る深さへ合わせる
+                var push = turn * into;
+                hold.wrist += push * (Vector3.Dot(at, push) + 0.002f - Deepest(an, guide.Hand, push));
+                guide.Apply(hold, 1f);
+                kept = hold;
+                Debug.Log(string.Format("{0} の体と腕の頂点のうち、柱の中にある数 {1}", who.name, InGatePost(an, who)));
                 var back = Quaternion.Inverse(an.transform.rotation);
                 turns[0] = back * an.GetBoneTransform(left ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm).rotation;
                 turns[1] = back * an.GetBoneTransform(left ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm).rotation;
@@ -199,6 +209,52 @@ namespace HalfAware.EditorTools
             so = new SerializedObject(AddGesture(who, 0, -1f, 0.5f, 0f, 0, false, 0f));
             so.FindProperty("until").intValue = 99;
             so.ApplyModifiedPropertiesWithoutUndo();
+            // 体がひねっても手のひらが面から離れないよう、置かれた後に寄せ直す
+            var go = new GameObject("PalmRest").transform;
+            go.SetParent(who.parent, false);
+            so = new SerializedObject(go.gameObject.AddComponent<PalmRest>());
+            so.FindProperty("who").objectReferenceValue = who.GetComponent<PersonMotion>();
+            so.FindProperty("wrist").vector3Value = who.localPosition + who.localRotation * kept.wrist;
+            so.FindProperty("fingers").vector3Value = who.localRotation * kept.fingers;
+            so.FindProperty("back").vector3Value = who.localRotation * kept.back;
+            so.FindProperty("pole").vector3Value = who.localRotation * kept.pole;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            so = new SerializedObject(AddGesture(go, 0, -1f, 0.5f, 0f, -1, false, 0f));
+            so.FindProperty("until").intValue = 99;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>今の形の体の頂点のうち、門の西の柱と根元の石の中にある数</summary>
+        static int InGatePost(Animator an, Transform who)
+        {
+            var skin = BuildDiveCast.Body(an.gameObject);
+            var mesh = new Mesh();
+            skin.BakeMesh(mesh, true);
+            var n = 0;
+            foreach (var v in mesh.vertices)
+            {
+                var p = who.localPosition + who.localRotation * skin.transform.TransformPoint(v);
+                var half = GatePost * 0.5f + (p.y < 0.30f ? 0.04f : 0f);
+                if (Mathf.Abs(p.x - GatePostWest) < half && Mathf.Abs(p.z - GateZ) < half && p.y < 2.1f) n++;
+            }
+            Object.DestroyImmediate(mesh);
+            return n;
+        }
+
+        /// <summary>手（手首から 0.2 m の内）の頂点が、into の向きへいちばん出ている所</summary>
+        static float Deepest(Animator an, Transform hand, Vector3 into)
+        {
+            var skin = BuildDiveCast.Body(an.gameObject);
+            var mesh = new Mesh();
+            skin.BakeMesh(mesh, true);
+            var most = float.MinValue;
+            foreach (var v in mesh.vertices)
+            {
+                var p = skin.transform.TransformPoint(v);
+                if (Vector3.Distance(p, hand.position) < 0.2f) most = Mathf.Max(most, Vector3.Dot(p, into));
+            }
+            Object.DestroyImmediate(mesh);
+            return most;
         }
 
         static void Reaches(Handed handed, Gesture reach)

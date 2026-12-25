@@ -23,6 +23,13 @@ namespace HalfAware
         [Tooltip("手を出す仕草。あれば、合図の後に手を出しきってから替わる")]
         [SerializeField] Gesture reach;
 
+        [Tooltip("見せている間、この人の右手を握らせる。無ければ手はそのまま")]
+        [SerializeField] PersonMotion fist;
+
+        HandAim grip;
+        bool gripped;
+        bool shown;
+
         public int Cue { get { return cue; } }
         public bool Arrives { get { return arrives; } }
 
@@ -38,6 +45,34 @@ namespace HalfAware
             var given = spoken >= cue && (reach == null || reach.Reached);
             var on = given ? arrives : !arrives && spoken >= since;
             foreach (var r in GetComponentsInChildren<Renderer>(true)) r.enabled = on;
+            shown = on;
+            if (fist == null || fist.Arms != null) return;
+            fist.Arms = () =>
+            {
+                if (!shown) return;
+                if (!gripped) grip = Fingers(fist.GetComponentInChildren<Animator>(true));
+                gripped = true;
+                Close(grip);
+            };
+        }
+
+        /// <summary>今の手の向きのまま、右手の指を握り込んで親指を掛ける。組み立てが袋の口の所を測るのにも使う</summary>
+        public static void Fist(Animator an)
+        {
+            Close(Fingers(an));
+        }
+
+        static void Close(HandAim hand)
+        {
+            hand.Open(1f);
+            hand.Curl(1.25f, 0.5f, 1f);
+            hand.Wrap(new Vector3(0.25f, 0.8f, 0.55f), new Vector3(-0.75f, 0.45f, 0.3f), 1f);
+        }
+
+        /// <summary>見た目の右手。根の x を裏返した模型では、ボーンの名の左右が逆になる</summary>
+        static HandAim Fingers(Animator an)
+        {
+            return HandAim.Of(an, an.transform.lossyScale.x >= 0f, true);
         }
     }
 }

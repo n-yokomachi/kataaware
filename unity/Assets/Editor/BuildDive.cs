@@ -86,6 +86,7 @@ namespace HalfAware.EditorTools
             var takes = Takes(root, roster);
             HoldFeedBags(takes, roster);
             HandOver(takes, roster);
+            Gives(takes, roster);
             Panel(root);
             Wire(root, roster, places, takes);
             Register();
@@ -1095,7 +1096,7 @@ namespace HalfAware.EditorTools
         /// </summary>
         static readonly HashSet<string> InHand = new HashSet<string>
         {
-            "FeedPaper", "Paper", "Bottle", "Bag", "Stone", "Book", "Newsprint", "Plate"
+            "FeedPaper", "Paper", "Bottle", "Bag", "Stone", "Book", "Newsprint", "Plate", "Briefcase", "Spectacles", "Tuft"
         };
 
         /// <summary>手に持つ物が自分で光る強さ。地の色に掛ける。0.2 では、陰にある生成りの紙袋が、持つ人の白い上着より明るくなった</summary>
@@ -1154,8 +1155,8 @@ namespace HalfAware.EditorTools
                 case "Ground": col = new Color(0.150f, 0.163f, 0.122f); smooth = 0.04f; break;
                 case "Leaf": col = new Color(0.062f, 0.078f, 0.056f); smooth = 0.02f; break;
                 case "Board": col = new Color(0.082f, 0.112f, 0.092f); smooth = 0.10f; break;
-                // 餌の紙袋。晒していない明るい紙（記憶 10・11）
-                case "FeedPaper": col = new Color(0.860f, 0.770f, 0.600f); smooth = 0.06f; break;
+                // 餌の紙袋（記憶 10・11）。生成りの上着とも紺のスカートとも見分けられる、赤みのある紙
+                case "FeedPaper": col = new Color(0.700f, 0.400f, 0.170f); smooth = 0.06f; break;
                 // ランチの紙袋。茶色いクラフト紙（記憶 6・7・13）
                 case "Paper": col = new Color(0.360f, 0.268f, 0.165f); smooth = 0.06f; break;
                 // 記憶の相手が持つ小物（設計書 2026-12-14 の 3.2 節の 8）
@@ -1163,6 +1164,10 @@ namespace HalfAware.EditorTools
                 case "Bag": col = new Color(0.075f, 0.090f, 0.150f); smooth = 0.05f; break;
                 case "Stone": col = new Color(0.760f, 0.750f, 0.715f); smooth = 0.20f; break;
                 case "Book": col = new Color(0.230f, 0.075f, 0.065f); smooth = 0.10f; break;
+                // マークの鞄、エレナの眼鏡の枠、ダニエルの寝ぐせ
+                case "Briefcase": col = new Color(0.215f, 0.130f, 0.075f); smooth = 0.25f; break;
+                case "Spectacles": col = new Color(0.060f, 0.045f, 0.045f); smooth = 0.40f; break;
+                case "Tuft": col = new Color(0.270f, 0.155f, 0.095f); smooth = 0.12f; break;
                 case "Newsprint": col = new Color(0.330f, 0.325f, 0.305f); smooth = 0.04f; break;
                 case "Plate": col = new Color(0.520f, 0.520f, 0.505f); smooth = 0.55f; break;
                 case "Bird": col = new Color(0.235f, 0.238f, 0.248f); smooth = 0.06f; break;
