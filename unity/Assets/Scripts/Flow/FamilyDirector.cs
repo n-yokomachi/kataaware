@@ -550,8 +550,8 @@ namespace HalfAware
             LookFace(0.9f);
             Want(ReunionDirector.TouchMood, 0.8f);
             yield return Wait(1.0f);
-            // どこにも行かないで、と手のひらを主人公へ向ける
-            Reach(twinRight, Grip(Twin, new Vector3(0.13f, 1.14f, 0.38f), new Vector3(-0.1f, 0.85f, 0.5f), new Vector3(0.1f, 0.5f, -0.85f), RightElbow, 0.15f, 0.1f, 1f), 0.7f);
+            // どこにも行かないで、と手のひらを主人公へ向ける。胸の高さまで上げる。腰の高さだと、手首が 85 度反った上に、手が画面の下へ外れて見えない
+            Reach(twinRight, Grip(Twin, new Vector3(0.16f, 1.33f, 0.32f), new Vector3(-0.12f, 0.85f, 0.5f), new Vector3(0.1f, 0.5f, -0.85f), new Vector3(0.2f, -0.45f, -0.15f), 0.15f, 0.1f, 1f), 0.8f);
             yield return Read(Reunion.TeaLines);
             Drop(twinRight, 0.5f);
         }

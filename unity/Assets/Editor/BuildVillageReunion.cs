@@ -435,7 +435,7 @@ namespace HalfAware.EditorTools
         /// 口角は横へ 8 mm まで。13 mm 広げると、歯の届かない口の端が黒く残り、上唇の線が太く見えた。
         /// 上瞼は下げない。下げると眠そうに見えた。下瞼と頬を上げて目を細める。
         /// 口は演出が 5 度開ける（<see cref="FamilyDirector.JoyMood"/>）。上唇は真ん中も上げて歯の並びを端まで出し、下唇の真ん中は歯の下の縁に掛かるまで上げる。
-        /// 上唇の真ん中が低いと歯が両脇だけに出て欠けて見え、下唇が低いと歯の下に黒い隙間が空いた。下唇の真ん中 5.5 mm では、見下ろす角が2度増えただけで隙間が見えた
+        /// 上唇の真ん中が低いと歯が両脇だけに出て欠けて見え（7.5 mm では、寄った後の半秒ほど真ん中の歯の上が黒く欠けた）、下唇が低いと歯の下に黒い隙間が空いた。下唇の真ん中 5.5 mm では、見下ろす角が2度増えただけで隙間が見えた
         /// </summary>
         static readonly Vector2[,] Faces =
         {
@@ -448,7 +448,7 @@ namespace HalfAware.EditorTools
             { Vector2.zero, Vector2.zero, new Vector2(4f, 1.5f), new Vector2(7.5f, 6f), Vector2.zero, new Vector2(8f, 8.5f), new Vector2(14f, 8f) },
             { Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(3f, 2f), Vector2.zero, new Vector2(2.8f, 3f), new Vector2(10f, 3f) },
             { Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(4f, 3f), Vector2.zero, new Vector2(0f, 3.2f), new Vector2(5f, 6f) },
-            { Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(-2.5f, 0f), new Vector2(-0.5f, 0f), new Vector2(7.5f, 0f) },
+            { Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(-2.5f, 0f), new Vector2(-0.5f, 0f), new Vector2(9f, 0f) },
             { Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(-0.5f, 0f), new Vector2(6.5f, 0f) },
         };
 
