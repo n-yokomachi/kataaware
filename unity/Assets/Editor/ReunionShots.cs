@@ -388,7 +388,7 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>撮り始める、カット 8 の頭からの秒。つないだ手が何にも隠れずに見えるこまから始める</summary>
-        const float PartingFrom = 0.67f;
+        const float PartingFrom = 0.76f;
 
         /// <summary>場面の目を写したカメラで撮り、中の 320×180 を path に置く</summary>
         static string Shoot(Vector3 at, Quaternion turn, string path)
