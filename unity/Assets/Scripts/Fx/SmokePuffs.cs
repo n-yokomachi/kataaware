@@ -29,8 +29,11 @@ namespace HalfAware
         [SerializeField] ParticleSystem puffs;
 
         // ---- 吸い終えた後の一筋（場面 1。右手の指先から）。場面ファイルに持たせない（複数の担当が場面を保存し直すので、古い値が残らないよう定数にする）
-        /// <summary>一筋の粒を出す数。毎秒。細い所で隣の粒と重なり、切れ目の無い筋に見えるだけ出す</summary>
-        const float WispRate = 78f;
+        /// <summary>
+        /// 一筋の粒を出す数。毎秒。細い所で隣の粒と重なり、切れ目の無い筋に見えるだけ出す。
+        /// 口元へ上げた煙草の煙（場面 7）は目から 20 cm ほどに見えるので、78 では粒の間が 2 画素空いて点の連なりに見えた
+        /// </summary>
+        const float WispRate = 156f;
         /// <summary>
         /// 昇る速さ。m/秒。火を出た所は速く、ほどけた所は遅い。細い所では粒ごとの差を付けない（後の粒が前の粒に追い付くと、固まって間が空く）
         /// </summary>
@@ -54,7 +57,7 @@ namespace HalfAware
         /// <summary>粒が揃って動く横の揺れの強さ。大きくすると筋がうねる</summary>
         const float WispSway = 0.03f;
         /// <summary>粒の濃さ（不透明さ）。これに <see cref="Pulse"/> と <see cref="WispInk"/> を掛ける</summary>
-        const float WispAlpha = 0.34f;
+        const float WispAlpha = 0.175f;
         /// <summary>寿命の割合ごとの粒の太さ（m）と濃さ（1 が出た所）。三割までが細い筋で、そこから先は広がって薄れる</summary>
         static readonly float[] WispAt = { 0f, 0.15f, 0.30f, 0.50f, 0.75f, 1f };
         static readonly float[] WispWide = { 0.0065f, 0.008f, 0.019f, 0.085f, 0.17f, 0.25f };
@@ -295,7 +298,7 @@ namespace HalfAware
             // 大きさは昇りきった所の太さで持ち、その割合の曲線を掛ける
             var widest = WispWide[WispWide.Length - 1];
             main.startSize = new ParticleSystem.MinMaxCurve(widest * 0.94f, widest * 1.06f);
-            main.maxParticles = 900;
+            main.maxParticles = 1800;
 
             var emission = ps.emission;
             emission.rateOverTime = WispRate;
