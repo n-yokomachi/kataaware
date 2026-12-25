@@ -651,7 +651,7 @@ namespace HalfAware.EditorTools
                     look.space = a.transform;
                     Do(a, look);
                 }
-                if (i % 4 == 1) Do(a, A(StagedActor.Kind.Nape, stop + 0.2f, 0.22f, default(Vector3), 1f, 0f, 0f, i % 3 != 2));
+                if (i % 4 == 1) Do(a, A(StagedActor.Kind.Nape, stop + 0.16f, 0.5f, default(Vector3), 1f, 0f, 0f, i % 3 != 2));
                 Do(a, A(StagedActor.Kind.Tremble, stop + 0.1f, 0.1f, V(1.6f, 0f, 0f)));
             }
             c.Look(V(0f, 1.55f, -0.25f), V(0.05f, 1.50f, 4f), 62f, V(0f, 0f, 0.95f * turn));
@@ -750,8 +750,8 @@ namespace HalfAware.EditorTools
             Do(a, A(StagedActor.Kind.Kneel, 0.45f, 0.78f));
             Do(a, A(StagedActor.Kind.Head, 0.6f, 0.45f, V(24f, -6f, 8f)));
             Do(a, A(StagedActor.Kind.Tremble, 0f, 0.05f, V(2.2f, 0f, 0f)));
-            Do(a, A(StagedActor.Kind.Nape, 0f, 0.15f));
-            Do(a, A(StagedActor.Kind.Nape, 0.45f, 0.25f, default(Vector3), 1f, 0f, 0f, true));
+            Do(a, A(StagedActor.Kind.Nape, -0.2f, 0.5f));
+            Do(a, A(StagedActor.Kind.Nape, 0.35f, 0.5f, default(Vector3), 1f, 0f, 0f, true));
             a.Script.grounded = true;
             var others = new[] { "Female_Adult_09", "Male_Adult_02", "Business_Female_03" };
             for (var i = 0; i < others.Length; i++)
@@ -1310,7 +1310,7 @@ namespace HalfAware.EditorTools
             foreach (var left in new[] { true, false })
             {
                 var side = left ? -1f : 1f;
-                Do(her, new StagedActor.Act { kind = StagedActor.Kind.Reach, left = left, space = her.transform, a = V(0.11f * side, 1.47f, 0.24f), b = V(-0.4f * side, 1f, 0.15f), c = V(side, 0.2f, 0.35f), d = V(side, -0.8f, 0.2f), curl = 0.2f, grip = 0.1f, at = left ? 1.65f : 1.6f, rise = 0.3f, hold = 2.1f, fall = 0.35f, amount = 1f });
+                Do(her, new StagedActor.Act { kind = StagedActor.Kind.Reach, left = left, space = her.transform, a = V(0.11f * side, 1.47f, 0.24f), b = V(-0.4f * side, 1f, 0.15f), c = V(side, 0.2f, 0.35f), d = V(side, -0.8f, 0.2f), curl = 0.2f, grip = 0.1f, at = left ? 1.55f : 1.5f, rise = 0.46f, hold = 1.98f, fall = 0.48f, amount = 1f });
             }
             Do(her, Cry(1.9f, 0.15f, 16f, 0.8f, 0.2f));
             Do(her, Cry(3.1f, 0.15f, 16f, 0.7f, 0.2f));

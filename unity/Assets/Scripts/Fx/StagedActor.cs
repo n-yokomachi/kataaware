@@ -354,10 +354,10 @@ namespace HalfAware
                     Watch(Point(act, act.a), w);
                     break;
                 case Kind.Nape:
-                    Nape(act.left, w);
+                    Nape(act.left, Quick(act, t));
                     break;
                 case Kind.Shield:
-                    Shield(w);
+                    Shield(Quick(act, t));
                     break;
                 case Kind.Reach:
                     Reach(act.left, Point(act, act.a), Way(act, act.b), Way(act, act.c), Way(act, act.d), act.curl, act.grip, w, act.open, act.wrap, act.thumb, act.tip);
@@ -427,15 +427,48 @@ namespace HalfAware
             Nod(down * w, right * w, 0f);
         }
 
+        /// <summary>頭へ上げる手の重み。出だしを速く、着く前を遅くする。なりきった後と戻りは <see cref="Weight"/> と同じ</summary>
+        static float Quick(Act act, float t)
+        {
+            var u = act.rise > 0f ? (t - act.at) / act.rise : 1f;
+            return u < 1f ? Mathf.Clamp01(u) * (1.1f - 0.1f * Mathf.Clamp01(u)) * act.amount : Weight(act, t);
+        }
+
+        /// <summary>手をうなじへ上げる時にすくめる肩。度</summary>
+        const float NapeShrug = 9f;
+
         void Nape(bool left, float w)
         {
             var neck = Bone(HumanBodyBones.Neck);
             if (neck == null) return;
             var side = left ? -1f : 1f;
-            // 首の付け根の後ろへ手のひらを当て、肘は横の上へ開く
-            var at = neck.position + rig.body.rotation * new Vector3(side * 0.075f, 0.02f, -0.075f);
-            var pole = rig.body.rotation * new Vector3(side * 0.75f, 0.25f, 0.85f);
-            Reach(left, at, rig.body.rotation * new Vector3(-side, 0.35f, -0.15f), rig.body.rotation * new Vector3(0.1f * side, 0.15f, -1f), pole, 0.45f, 0.3f, w);
+            Raise(left != rig.mirrored, NapeShrug * w);
+            // 手首は首の横の後ろに来て、指が後ろへ回る。首は胸に付いて動くので、狙いも胸の傾きに付ける。肘は斜め横の上へ開く
+            var frame = tilt * rig.body.rotation;
+            var at = neck.position + frame * new Vector3(side * 0.085f, 0.055f, -0.085f);
+            at = Clear(left, at, frame * new Vector3(side * 0.35f, 0.75f, -0.5f));
+            Reach(left, at, frame * new Vector3(-side, 0.35f, -0.15f), frame * new Vector3(0.1f * side, 0.15f, -1f),
+                frame * new Vector3(side * 0.9f, 0.3f, 0.5f), 0.45f, 0.3f, w, roll: NapeRoll * side);
+        }
+
+        /// <summary>うなじへ当てた手のひねりの真ん中。度。手のひらを首へ向けるひねりは外回りで 80〜120 度になる。180 度の境で前腕が裏返らないよう、この角から左右 180 度の間で数える</summary>
+        const float NapeRoll = -100f;
+
+        /// <summary>肘を折りたためる限り。度。これより近い狙いは、腕が自分に重なる</summary>
+        const float Elbow = 138f;
+
+        /// <summary>肩に近すぎる狙い at を、肘が <see cref="Elbow"/> で届く所まで way の向きへ離す</summary>
+        Vector3 Clear(bool left, Vector3 at, Vector3 way)
+        {
+            Transform upper = Arm(HumanBodyBones.LeftUpperArm, left), lower = Arm(HumanBodyBones.LeftLowerArm, left), end = Arm(HumanBodyBones.LeftHand, left);
+            if (upper == null || lower == null || end == null) return at;
+            float u = Vector3.Distance(upper.position, lower.position), l = Vector3.Distance(lower.position, end.position);
+            var near2 = u * u + l * l + 2f * u * l * Mathf.Cos(Elbow * Mathf.Deg2Rad);
+            var gap = at - upper.position;
+            if (gap.sqrMagnitude >= near2) return at;
+            way.Normalize();
+            var k = Vector3.Dot(gap, way);
+            return at + way * (-k + Mathf.Sqrt(k * k + near2 - gap.sqrMagnitude));
         }
 
         void Shield(float w)
@@ -452,32 +485,57 @@ namespace HalfAware
         }
 
         void Reach(bool left, Vector3 at, Vector3 fingers, Vector3 back, Vector3 pole, float curl, float grip, float w,
-            float open = 0f, float wrap = 0f, Vector3 thumb = default(Vector3), Vector3 tip = default(Vector3))
+            float open = 0f, float wrap = 0f, Vector3 thumb = default(Vector3), Vector3 tip = default(Vector3), float roll = 0f)
         {
             var upper = Arm(HumanBodyBones.LeftUpperArm, left);
             var lower = Arm(HumanBodyBones.LeftLowerArm, left);
             var end = Arm(HumanBodyBones.LeftHand, left);
             if (upper == null || lower == null || end == null) return;
-            ArmReach.Solve(upper, lower, end, at, upper.position + pole, w);
             var hand = left ? leftHand : rightHand;
+            // 届いた形を先に解き、途中は肩・肘・手首の角を混ぜる。手の置き場を混ぜると、伸びた腕の肘の向きが定まらず一こまで跳ねる
+            Quaternion keepUpper = upper.localRotation, keepLower = lower.localRotation, keepEnd = end.localRotation;
+            ArmReach.Solve(upper, lower, end, at, upper.position + pole, 1f);
             var rest = Quaternion.Inverse(lower.rotation) * end.rotation;
-            hand.Turn(fingers, back, w);
-            Share(lower, end, rest);
+            hand.Turn(fingers, back, 1f);
+            if (!rig.mirrored) Ease(lower, end, fingers, back);
+            Share(lower, end, rest, rig.mirrored ? 0f : roll);
+            if (w < 1f)
+            {
+                upper.localRotation = Quaternion.Slerp(keepUpper, upper.localRotation, w);
+                lower.localRotation = Quaternion.Slerp(keepLower, lower.localRotation, w);
+                end.localRotation = Quaternion.Slerp(keepEnd, end.localRotation, w);
+            }
             hand.Open(w * open);
             hand.Curl(curl, grip, w);
             hand.Wrap(thumb, tip, w * wrap);
         }
 
+        /// <summary>手首を曲げられる限り。甲と手のひらの側、親指と小指の側。度</summary>
+        const float WristBend = 60f, WristSide = 25f;
+
+        /// <summary>前腕から見て手首が折れすぎる分だけ、手の向きを前腕の側へ戻す。手首の所は変えない</summary>
+        static void Ease(Transform lower, Transform end, Vector3 fingers, Vector3 back)
+        {
+            var arm = (end.position - lower.position).normalized;
+            fingers.Normalize();
+            var up = Vector3.ProjectOnPlane(back, fingers).normalized;
+            var side = Vector3.Cross(up, fingers);
+            var across = Mathf.Asin(Mathf.Clamp(Vector3.Dot(arm, side), -1f, 1f)) * Mathf.Rad2Deg;
+            var over = Mathf.Atan2(Vector3.Dot(arm, up), Vector3.Dot(arm, fingers)) * Mathf.Rad2Deg;
+            end.rotation = Quaternion.AngleAxis(across - Mathf.Clamp(across, -WristSide, WristSide), up)
+                * Quaternion.AngleAxis(Mathf.Clamp(over, -WristBend, WristBend) - over, side) * end.rotation;
+        }
+
         /// <summary>
         /// 手首のひねりを前腕へ分ける。手だけを回すと手首の皮が絞られ、前腕の差込口が手と別の向きに残る。
-        /// ひねりは、手を回す前の（クリップの）手首の形から数える
+        /// ひねりは、手を回す前の（クリップの）手首の形から、roll の左右 180 度の間で数える
         /// </summary>
-        static void Share(Transform lower, Transform end, Quaternion rest)
+        static void Share(Transform lower, Transform end, Quaternion rest, float roll)
         {
             var axis = lower.InverseTransformPoint(end.position).normalized;
             var turn = Quaternion.Inverse(lower.rotation) * end.rotation * Quaternion.Inverse(rest);
             var along = Vector3.Dot(new Vector3(turn.x, turn.y, turn.z), axis);
-            var angle = Mathf.DeltaAngle(0f, 2f * Mathf.Atan2(along, turn.w) * Mathf.Rad2Deg);
+            var angle = roll + Mathf.DeltaAngle(roll, 2f * Mathf.Atan2(along, turn.w) * Mathf.Rad2Deg);
             var hold = end.rotation;
             lower.rotation = lower.rotation * Quaternion.AngleAxis(angle * 0.65f, axis);
             end.rotation = hold;
