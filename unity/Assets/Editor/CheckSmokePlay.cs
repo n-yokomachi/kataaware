@@ -28,7 +28,6 @@ namespace HalfAware.EditorTools
             SessionState.SetString(Dir, dir);
             SessionState.SetString(Left, scenes);
             SessionState.SetInt(Film, film);
-            EditorUtility.audioMasterMute = true;
             Next();
             return "再生へ";
         }
@@ -62,7 +61,6 @@ namespace HalfAware.EditorTools
 
         static void Begin()
         {
-            EditorUtility.audioMasterMute = true;
             Time.captureFramerate = Fps;
             began = EditorApplication.timeSinceStartup;
             run = Run(SessionState.GetString(Dir, ""), SessionState.GetString(Left, "").Split(',')[0], SessionState.GetInt(Film, 0) > 0).GetEnumerator();
