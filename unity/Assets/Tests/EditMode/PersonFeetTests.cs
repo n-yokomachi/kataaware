@@ -154,6 +154,46 @@ namespace HalfAware.Tests
             });
         }
 
+        // 歩きから走りへ移る間、床に着いた足は前へ滑らない
+        [Test]
+        public void SpeedingUpToARunKeepsThePlantedFootStill()
+        {
+            With(go =>
+            {
+                var rig = Person(go);
+                var so = new SerializedObject(rig.motion);
+                so.FindProperty("run").objectReferenceValue = Load("Assets/Animation/Humanoid/Memory/Female_Run.anim");
+                so.ApplyModifiedPropertiesWithoutUndo();
+                rig.motion.Restart();
+                rig.motion.Late();
+                Slide(rig, 6, i => { });
+                var rest = new float[4];
+                for (var k = 0; k < 4; k++) rest[k] = rig.animator.GetBoneTransform(Soles[k]).position.y + 0.012f;
+                for (var wait = 8; wait < 20; wait += 3)
+                {
+                    var was = new Vector3[4];
+                    var speed = 1.2f;
+                    for (var i = 0; i < wait + 6; i++)
+                    {
+                        for (var k = 0; k < 4; k++) was[k] = rig.animator.GetBoneTransform(Soles[k]).position;
+                        if (i >= wait) speed = Mathf.Min(2.8f, speed + 0.4f);
+                        go.transform.position += Vector3.forward * (speed * PersonMotion.Tick);
+                        rig.motion.Step(PersonMotion.Tick);
+                        rig.motion.Late();
+                        if (i < wait) continue;
+                        for (var k = 0; k < 2; k++)
+                        {
+                            Vector3 foot = rig.animator.GetBoneTransform(Soles[k]).position, toe = rig.animator.GetBoneTransform(Soles[k + 2]).position;
+                            if (was[k].y > rest[k] || foot.y > rest[k] || was[k + 2].y > rest[k + 2] || toe.y > rest[k + 2]) continue;
+                            Assert.That(Mathf.Min(new Vector2(foot.x - was[k].x, foot.z - was[k].z).magnitude, new Vector2(toe.x - was[k + 2].x, toe.z - was[k + 2].z).magnitude), Is.LessThan(Most), "走り出しの " + (i - wait) + " こま目");
+                        }
+                    }
+                    for (var i = 0; i < 24; i++) { rig.motion.Step(PersonMotion.Tick); rig.motion.Late(); }
+                }
+                rig.Dispose();
+            });
+        }
+
         [Test]
         public void StartingAndStoppingKeepsAFootDown()
         {

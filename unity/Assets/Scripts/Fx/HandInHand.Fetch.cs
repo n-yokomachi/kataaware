@@ -198,24 +198,37 @@ namespace HalfAware
             partner.transform.SetPositionAndRotation(at, looks);
         }
 
-        /// <summary>居る所から to までの道に主の体が掛かるなら、主の脇の点を先に通る</summary>
-        Vector3 Past(Vector3 to, Vector3 foot)
+        /// <summary>
+        /// from から to への道が whom から clear m の内を通るなら、よける側（道の右が 1、左が -1）。通らなければ 0。
+        /// whom が道の右にいれば左を通る。right は道の右の向き
+        /// </summary>
+        public static float Skirting(Vector3 from, Vector3 to, Vector3 whom, float clear, out Vector3 right)
         {
-            var way = Flat(to - at);
+            right = Vector3.zero;
+            var way = Flat(to - from);
             var far = way.magnitude;
-            if (far < 0.05f) return to;
+            if (far < 0.05f) return 0f;
             way /= far;
-            var off = Flat(foot - at);
+            var off = Flat(whom - from);
             var along = Vector3.Dot(off, way);
-            if (along <= 0f || along >= far) return to;
-            var right = new Vector3(way.z, 0f, -way.x);
+            if (along <= 0f || along >= far) return 0f;
+            right = new Vector3(way.z, 0f, -way.x);
             var aslant = Vector3.Dot(off, right);
-            if (Mathf.Abs(aslant) >= Skirts[0] - 0.05f) return to;
-            // 主が道の右にいれば左を通る。塞がっていれば外側、それも塞がっていれば反対
-            var side = aslant >= 0f ? -1f : 1f;
+            if (Mathf.Abs(aslant) >= clear) return 0f;
+            return aslant >= 0f ? -1f : 1f;
+        }
+
+        /// <summary>居る所から to までの道に主の体が掛かるなら、主の脇の点を先に通る。wide は脇へ離れる長さで、渡さなければ <see cref="Skirts"/> の初め</summary>
+        Vector3 Past(Vector3 to, Vector3 foot, float wide = 0f)
+        {
+            var grow = wide > 0f ? wide / Skirts[0] : 1f;
+            Vector3 right;
+            var side = Skirting(at, to, foot, Skirts[0] * grow - 0.05f, out right);
+            if (side == 0f) return to;
+            // 塞がっていれば外側、それも塞がっていれば反対
             foreach (var aside in Skirts)
             {
-                var pass = foot + right * (side * aside);
+                var pass = foot + right * (side * aside * grow);
                 if (!Blocked(pass) && !Blocked(Vector3.Lerp(at, pass, 0.5f))) return pass;
             }
             return to;

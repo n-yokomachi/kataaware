@@ -16,14 +16,19 @@ namespace HalfAware
         [Header("もう一度見る（場面 10）")]
         [Tooltip("影が外れた時の、女性の色の明るさ（色に掛ける）")]
         [SerializeField, Range(0f, 1f)] float shadeLit = 0.95f;
-        [Tooltip("影が外れた時の、顔を照らす灯りの強さと広がり（度）と、置く所（顔から目の方へ、上へ。m）")]
-        [SerializeField] float litIntensity = 1.5f;
+        [Tooltip("影が外れた時の、顔を照らす灯りの強さと広がり（度）と、置く所（顔から見上げる目の方へ、上へ、画面の右へ。m）。目より高くから当てると、額だけが白く飛んで眼窩と口の中が黒く落ちる")]
+        [SerializeField] float litIntensity = 1.15f;
         [SerializeField] float litAngle = 62f;
         [SerializeField] float litAhead = 0.7f;
-        [SerializeField] float litAbove = 0.12f;
+        [SerializeField] float litAbove = 0.08f;
+        [SerializeField] float litAside = 0.12f;
+        [Tooltip("影が外れた時の、顔を照らす灯りの色。口元だけを照らす夕日の色のままだと、顔が橙の一色になって肌も髪も見分けられない")]
+        [SerializeField] Color litColor = new Color(1f, 0.80f, 0.62f);
+        [Tooltip("影が外れた女性の、ほほえんで開いた口。度")]
+        [SerializeField] float litOpen = 1f;
         [Tooltip("目の前に立った女性の板を、顔からどれだけ左へ離すか（目から見た角。度）と、板の大きさ")]
         [SerializeField] float boardAside = 25f;
-        [SerializeField] float boardSpan = 0.5f;
+        [SerializeField] float boardSpan = 0.45f;
         [Tooltip("前の晩に途切れた隔たりを越えた所で、細りきった音を戻すまでの秒と、戻す秒")]
         [SerializeField] float recallHold = 0.35f;
         [SerializeField] float recallBack = 1.0f;
@@ -40,7 +45,10 @@ namespace HalfAware
         float crossClock;
         ThinBeats crossing;
 
-        /// <summary>女性がほほえむ顔の番号（<see cref="PersonMotion.Mood"/>）。片割れの表情の並び（<see cref="ReunionDirector.SpeakMood"/> まで）の次</summary>
+        /// <summary>口元の灯りの、組み立てた時の色</summary>
+        Color mouthTint;
+
+        /// <summary>片割れと、影の外れた女性がほほえむ顔の番号（<see cref="PersonMotion.Mood"/>）。片割れの表情の並び（<see cref="ReunionDirector.SpeakMood"/> まで）の次</summary>
         public const int SmileMood = 5;
 
         /// <summary>
@@ -68,6 +76,9 @@ namespace HalfAware
         /// <summary>もう一度見ている女性の人の動き。表情を掛けるために読む</summary>
         public PersonMotion WomanMotion { get { return womanMotion; } }
 
+        /// <summary>もう一度見ている女性の顔の真ん中。目を向ける先に使う</summary>
+        public Vector3 WomanFace { get { return head != null ? head.position + Vector3.up * 0.07f : woman.transform.position + Vector3.up * 1.55f; } }
+
         /// <summary>顔の影の外れ具合（0〜1）</summary>
         public float Lit { get { return lit; } set { lit = Mathf.Clamp01(value); } }
 
@@ -91,6 +102,7 @@ namespace HalfAware
             crossed = false;
             crossClock = 0f;
             crossing = new ThinBeats(thinSeconds, recallHold, recallBack);
+            if (mouthLight != null) mouthTint = mouthLight.color;
             Open();
             Unattend();
         }
@@ -132,6 +144,8 @@ namespace HalfAware
                 crossClock += dt;
                 SetDuck(crossClock < crossing.End ? crossing.Level(crossClock) : 1f);
             }
+            // 影が外れるのに合わせてほほえむ。続けて同じ所に立つ片割れと同じ笑みにして、二人が同じ顔だと分かるようにする。
+            // 満面の笑み（FamilyDirector.JoyMood）は、見上げる目からだと前歯の数本だけが見え、口の両脇が黒く抜けた
             if (womanMotion != null) womanMotion.Mood(SmileMood, Gaze.Ease(lit));
             Board();
             Shadow();
@@ -162,13 +176,6 @@ namespace HalfAware
             noticeAt = Mathf.Max(garden, sprayAt + 1f);
         }
 
-        /// <summary>目を女性の顔へ向けて追う</summary>
-        public void RecallLook()
-        {
-            Attend();
-            if (player != null && head != null) player.Follow(head, Vector3.up * (0.07f - SeatedDrop), 1.2f);
-        }
-
         /// <summary>女性の板を出す。locked なら二行目に「防壁あり」、そうでなければ二行目は空</summary>
         public void RecallBoard(string row, bool locked)
         {
@@ -192,18 +199,19 @@ namespace HalfAware
         /// <summary>もう一度見ている間に、名を呼ぶ口が動いているか</summary>
         bool RecallSpeaking { get { return beat == Beat.Recall && callClock >= callWait && callClock < callWait + callSeconds; } }
 
-        /// <summary>影の外れた顔を照らす。口元の灯りを顔全体へ広げて、目の方の少し上から当てる</summary>
+        /// <summary>影の外れた顔を照らす。口元の灯りを顔全体へ広げて、見上げる目の少し上の脇から当てる</summary>
         void FaceLit(Vector3 eye, Vector3 top)
         {
             var toEye = eye - top;
-            toEye.y = 0f;
             toEye = toEye.sqrMagnitude > 1e-6f ? toEye.normalized : Vector3.forward;
+            var aside = Vector3.Cross(toEye, Vector3.up).normalized;
             var aim = Vector3.Lerp(MouthPoint(), top, lit);
-            var from = Vector3.Lerp(mouthLight.transform.position, top + toEye * litAhead + Vector3.up * litAbove, lit);
+            var from = Vector3.Lerp(mouthLight.transform.position, top + toEye * litAhead + Vector3.up * litAbove + aside * litAside, lit);
             mouthLight.transform.SetPositionAndRotation(from, Quaternion.LookRotation(aim - from));
             mouthLight.spotAngle = Mathf.Lerp(20f, litAngle, lit);
             mouthLight.innerSpotAngle = mouthLight.spotAngle * 0.5f;
             mouthLight.intensity = Mathf.Lerp(mouthLight.intensity, litIntensity, lit);
+            mouthLight.color = Color.Lerp(mouthTint, litColor, lit);
             mouthLight.enabled = true;
         }
 
@@ -223,6 +231,7 @@ namespace HalfAware
             if (noise != null) noise.Stop();
             SetDuck(1f);
             lit = 0f;
+            if (mouthLight != null) mouthLight.color = mouthTint;
             if (memory != null) memory.SetActive(false);
             if (hour != null) hour.Set(VillageHour.Hour.Morning);
             for (var i = 0; i < morningOnly.Length; i++)

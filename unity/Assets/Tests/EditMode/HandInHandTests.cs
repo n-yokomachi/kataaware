@@ -77,6 +77,18 @@ namespace HalfAware.Tests
         }
 
         // 主の目を渡されていない人は、主が歩けるようになったとみなさない
+        // 前へ 3 m 進む道の途中に主がいれば、主と反対の側へよける。離れているか、道の先や後ろにいるならよけない
+        [TestCase(0.2f, 1.5f, -1f)]
+        [TestCase(-0.2f, 1.5f, 1f)]
+        [TestCase(0.9f, 1.5f, 0f)]
+        [TestCase(0.2f, 3.5f, 0f)]
+        [TestCase(0.2f, -0.5f, 0f)]
+        public void SkirtsTheHostOnTheWay(float x, float z, float side)
+        {
+            Vector3 right;
+            Assert.AreEqual(side, HandInHand.Skirting(Vector3.zero, new Vector3(0f, 0f, 3f), new Vector3(x, 1.5f, z), 0.8f, out right));
+        }
+
         [Test]
         public void NobodyIsFreeWithoutEyes()
         {
