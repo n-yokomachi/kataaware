@@ -119,12 +119,16 @@ namespace HalfAware
         [Header("会話")]
         [Tooltip("一行目（名を呼ぶ声）を出しておく秒。送らずに消える。相手を探して振り向く間が要る")]
         [SerializeField] float firstSeconds = 9f;
-        [Tooltip("〔区切り〕の後の会話を始められる、主の足元から行き先（か相手）までの横の隔たり。m")]
+        [Tooltip("〔区切り〕の後の会話を始められる、主の足元から行き先までの横の隔たり。m。最初の会話を相手のそばで始める記憶では、相手までの隔たり")]
         [SerializeField] float reach = 1.6f;
         [Tooltip("行き先と主の足元の高さの差がこれを超えたら、横が近くても着いていない。m。階の違う真上と真下を分ける")]
         [SerializeField] float reachHigh = 1.2f;
-        [Tooltip("次の会話を始めないまま歩ける時間がこの秒だけ続いたら、会話が残っていても誰にでも板を出す")]
-        [SerializeField] float diveAfter = 30f;
+        [Tooltip("〔区切り〕の後の会話を、行き先まで歩かなくても始められる、主の足元から相手までの横の隔たり。m")]
+        [SerializeField] float beside = 3f;
+        [Tooltip("次の会話を始めないまま、次に話す所へ近づきもしない時間がこの秒だけ続いたら、会話が残っていても誰にでも板を出す")]
+        [SerializeField] float diveAfter = 15f;
+        [Tooltip("次に話す所へこれだけ近づくたびに、上の秒を数え直す。m")]
+        [SerializeField] float headway = 0.5f;
         [Tooltip("歩いて行く先のピンを立てる、床からの高さ。m")]
         [SerializeField] float stopPin = 0.9f;
         [Tooltip("人のピンを立てる、顔からの高さ。m")]
@@ -320,8 +324,10 @@ namespace HalfAware
         readonly System.Collections.Generic.List<DivePins.Spot> spots = new System.Collections.Generic.List<DivePins.Spot>();
         /// <summary>ピンを隠しておく残りの秒（<see cref="PinRest"/>）。照合の結果が出た所と、`切断` が押せるようになった所で入れる</summary>
         float pinRest;
-        /// <summary>次の会話を始めないまま歩けた秒（<see cref="diveAfter"/>）。会話を一つ済ませるたびに 0 へ戻す</summary>
+        /// <summary>次の会話を始めないまま、次に話す所へ近づきもせずに歩けた秒（<see cref="diveAfter"/>）。会話を一つ済ませるたびに 0 へ戻す</summary>
         float waited;
+        /// <summary>次に話す所へ、これまでにいちばん近づいた時の隔たり（<see cref="Come"/>）。m。会話を一つ済ませるたびに戻す</summary>
+        float nearest = float.MaxValue;
         /// <summary>会話を閉じてから歩けた秒（<see cref="afterTalk"/>）</summary>
         float rested;
         /// <summary>この記憶の人の名前。<see cref="Named"/> が初めて読んだ時に入れる。名前は読むたびに文字列が作られる</summary>
@@ -423,6 +429,7 @@ namespace HalfAware
 
         void OnDisable()
         {
+            if (pins != null) pins.Hide();
             if (body != null) body.Clear();
             if (daze != null) daze.Unfocus();
             if (player == null) return;
@@ -506,9 +513,11 @@ namespace HalfAware
             }
             Call();
             Come(dt);
+            var had = shown;
             Watch(dt);
             Collate(dt);
-            Choose(press);
+            // 板や `話す` が出たそのフレームの E は使わない。まだ画面に出ていない物を決めてしまう
+            Choose(press && shown == had);
             // ここで記憶を閉じない。会話を出し切っても、鍵打ちの秒を過ぎても、
             // 場所はそのまま続く。出る道は Choose の `潜る` と `切断` だけ
         }
@@ -594,6 +603,7 @@ namespace HalfAware
             breaking = -1f;
             unnamed = 0f;
             waited = 0f;
+            nearest = float.MaxValue;
             rested = afterTalk;
             names.Clear();
             Roll();
@@ -859,6 +869,7 @@ namespace HalfAware
             if (hud != null) hud.SetSubtitle(null);
             Unattend();
             Drop();
+            rested = 0f;
         }
 
         /// <summary>
@@ -1084,7 +1095,10 @@ namespace HalfAware
         /// **相手が歩いているあいだは始めない。** 降りてくる息子や戻ってくる孫、机の列を歩いてくる先生に、
         /// 着く前から話しかけられてしまう（設計書 7 節の「先生が机の列を歩いて近づいてから」）。
         /// **〔区切り〕の後の会話は、主が体を動かしてから次を話す所**（設計書 7 節）。三階まで駆け上がる、池の縁まで歩く、
-        /// 玄関で靴を履く。主の足元が行き先（<see cref="Take.Stop"/>）の近くに来るまで始めない。行き先が無ければ相手のそば。
+        /// 玄関で靴を履く。主の足元が行き先（<see cref="Take.Stop"/>）の近くに来るまで始めない。
+        /// **相手がすぐそば（<see cref="beside"/>）に居れば、行き先まで歩かなくても始められる。** 手をつないだ孫や目の前の祖母に
+        /// 目を留めても何も出ないと、話しかけられない理由が分からない（2026-12-25 の再生の評価）。歩く形が残るのは、相手が離れている会話だけ
+        /// （三階の母、机の列の先の生徒、階段の下の父）。
         /// **最初の会話を相手のそばまで歩いてからにする記憶**（<see cref="DiveEntry.approach"/>、記憶 8 のジョルジョは居間まで入ってから）も、
         /// 最初の会話は相手のそばに来るまで始めない
         /// </summary>
@@ -1096,27 +1110,46 @@ namespace HalfAware
             return came == done && !Walking(who);
         }
 
-        /// <summary>いま、次の会話の行き先に立っているか</summary>
+        /// <summary>いま、次の会話を始められる所に立っているか。行き先の近くか、相手のそば</summary>
         bool Reached(Transform who)
         {
-            var near = done == 0 && entry.approach;
-            if (!talks[done].Cut && !near) return true;
-            Vector3 goal;
-            if (!Bound(out goal)) goal = who.position;
+            var cut = talks[done].Cut;
+            if (!cut && !(done == 0 && entry.approach)) return true;
             var foot = player.transform.position;
-            var flat = new Vector2(foot.x - goal.x, foot.z - goal.z);
-            return flat.magnitude <= reach && Mathf.Abs(foot.y - goal.y) <= reachHigh;
+            Vector3 goal;
+            if (Bound(out goal) && Beside(foot, goal, reach, reachHigh)) return true;
+            return Beside(foot, who.position, cut ? beside : reach, reachHigh);
+        }
+
+        /// <summary>
+        /// 足元 foot が at から横に span m の内で、高さの差も high m の内か。
+        /// 高さも見るのは、階の違う真上と真下を分けるため（公営住宅の三階の母は、一階の主の真上に居ても、そばには居ない）
+        /// </summary>
+        public static bool Beside(Vector3 foot, Vector3 at, float span, float high)
+        {
+            var flat = new Vector2(foot.x - at.x, foot.z - at.z);
+            return flat.magnitude <= span && Mathf.Abs(foot.y - at.y) <= high;
         }
 
         /// <summary>
         /// 次の会話を始める所に主が着いたかを見直す（<see cref="Reached"/>）。一度着いた会話は、その後に離れても着いたままにする。
-        /// 次の会話を始めないまま歩けた秒も数える。長く続くと、会話が残っていても板が出る（<see cref="diveAfter"/>、<see cref="Divable"/>）
+        /// 次の会話を始めないまま歩けた秒も数える。長く続くと、会話が残っていても板が出る（<see cref="diveAfter"/>、<see cref="Divable"/>）。
+        /// **次に話す所へ近づいている間は数え直す。** 三階まで駆け上がる途中で板が出ると、会話を聞かずに渡れてしまう。
+        /// 板を出すのは、立ち止まっているか、別の方へ歩いている時だけ
         /// </summary>
         void Come(float dt)
         {
             if (DiveEntry.AllDone(talks, done)) return;
             waited += dt;
-            Arrived(Partner(done));
+            var who = Partner(done);
+            if (who == null) return;
+            Arrived(who);
+            Vector3 goal;
+            if (came == done || !Bound(out goal)) goal = who.position;
+            var far = Vector3.Distance(player.transform.position, goal);
+            if (far >= nearest - headway) return;
+            nearest = far;
+            waited = 0f;
         }
 
         /// <summary>
@@ -1729,7 +1762,7 @@ namespace HalfAware
         /// 話しているあいだ。E で一行ずつ送り、最後の行を送ったら会話を閉じる。
         ///
         /// **閉じたら目の留めを解く。** 閉じたその場で板を出すと、送りの E を重ねて押した
-        /// 指がそのまま `潜る` を決める。板は目を留め直して <see cref="watchSeconds"/> 待ってから出す
+        /// 指がそのまま `潜る` を決める。板も次の `話す` も、<see cref="afterTalk"/> 秒が過ぎて、目を留め直して <see cref="watchSeconds"/> 待ってから出す
         /// </summary>
         void Converse(bool press)
         {
@@ -1740,6 +1773,7 @@ namespace HalfAware
             skim.Clear();
             done++;
             waited = 0f;
+            nearest = float.MaxValue;
             rested = 0f;
             Quiet();
             if (DiveEntry.AllDone(talks, done) && chain != null) finished.Add(chain.Current);
@@ -1825,6 +1859,7 @@ namespace HalfAware
         /// 行き先まで歩かないと始まらない。ピンが無いと、誰を見ても何も出ない時に、待つのか歩くのかが分からない。
         /// 次の会話が行き先まで歩いてから始まる物で、まだ着いていなければ行き先に立てる（最初の会話を相手のそばで始める記憶では相手に立てる）。
         /// 着いていれば相手の頭の上に立て、相手がまだ歩いている間は薄くする。板か `話す` の案内を出している人には立てない。
+        /// 出ている板に重なるピンも出さない（<see cref="DivePins.Covered"/>）。
         /// 潜れる人には小さいピンを立てる。会話が残っている間は薄くして、次に話す所のピンだけを目立たせる
         /// （次の会話を始めないまま <see cref="diveAfter"/> 秒歩いた後は、濃くする）。会話を全部終えた後は、見える人のみなに立つ。
         ///
@@ -1844,6 +1879,8 @@ namespace HalfAware
             if (pins == null) pins = DivePins.Make(hud.transform);
             spots.Clear();
             var next = Partner(done);
+            // 会話を閉じたフレームは Come がまだ見直していない。着いているかを先に見直す
+            Arrived(next);
             // 次に話す所のピンを頭の上に立てた人。行き先に立てた時と、立てなかった時は null
             Transform led = null;
             Vector3 stop;
@@ -1862,7 +1899,7 @@ namespace HalfAware
                 if (who == null || who == shown || who == led || !who.gameObject.activeInHierarchy || !Divable(who)) continue;
                 spots.Add(new DivePins.Spot { at = Above(who), faint = early });
             }
-            pins.Show(lens, spots, CaptionBox(caption));
+            pins.Show(lens, spots, CaptionBox(caption), panel != null ? panel.Box : new Rect());
         }
 
         /// <summary>その人のピンの先が指す所。顔の少し上</summary>

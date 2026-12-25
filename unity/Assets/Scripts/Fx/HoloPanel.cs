@@ -447,6 +447,16 @@ namespace HalfAware
             return true;
         }
 
+        /// <summary>出ている板の画面の上の四角（<see cref="Board"/>）。画面の割合。出ていなければ幅も高さも 0</summary>
+        public Rect Box
+        {
+            get
+            {
+                Rect board;
+                return Showing && Board(out board) ? board : new Rect();
+            }
+        }
+
         /// <summary>
         /// つなぐ線の面を作る。地の板と同じマテリアルを色だけ替えて使い、同じ層で字より先に描く。
         /// 面は両側から見えるよう表と裏の両方を張る。シーンのファイルには残さない
