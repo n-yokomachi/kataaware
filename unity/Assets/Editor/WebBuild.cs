@@ -10,6 +10,7 @@ namespace HalfAware.EditorTools
 {
     /// <summary>
     /// ブラウザ版の書き出し。組み立ての一覧（EditorBuildSettings）に入っているシーンを、公開と同じリリースの設定で書き出す。
+    /// シーンのメッシュに欠けがあれば、始める前に止まる（<see cref="CheckSceneMeshes"/>）。
     ///
     /// コマンドラインからは <c>-batchmode -quit -executeMethod HalfAware.EditorTools.WebBuild.Release -haOut 出力先</c>。
     /// <see cref="Bench"/> は計測の道具（<c>WebBench</c>）を加えた書き出しで、公開には使わない。

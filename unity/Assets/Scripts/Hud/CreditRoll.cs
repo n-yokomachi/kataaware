@@ -31,7 +31,7 @@ namespace HalfAware
     /// どちらも字を最初に出す時に付ける（<see cref="Dress"/>）。シーンのファイルには入れない
     ///
     /// 並べるのは組み立て（BuildEnding）で、<see cref="Compose"/> が本文（<see cref="CreditsText"/>）から字を置く。
-    /// 流すのは EndingDirector で、曲の秒から出した割合を <see cref="Set"/> へ渡す
+    /// 流すのは EndingDirector で、明けてからの秒から出した割合を <see cref="Set"/> へ渡す
     /// </summary>
     public sealed class CreditRoll : MonoBehaviour
     {

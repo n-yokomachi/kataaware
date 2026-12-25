@@ -904,6 +904,8 @@ namespace HalfAware.EditorTools
             public readonly Bank Cool = new Bank { Texel = 0.5f };
             /// <summary>店の中と、絵の付いた窓（AlleyShops の絵）</summary>
             public readonly Bank Room = new Bank();
+            /// <summary>店の中の部屋（<see cref="ShopInside"/>）</summary>
+            public readonly Bank Inside = ShopInside.Fresh();
             /// <summary>歩道の荷と貼り紙（AlleyClutter の絵）</summary>
             public readonly Bank Junk = new Bank();
             /// <summary>店の窓と自動販売機からこぼれる光</summary>
@@ -968,10 +970,12 @@ namespace HalfAware.EditorTools
             CityDressing(banks);
             var junk = BuildAlley.JunkMat();
             var rooms = BuildAlley.ShopMat();
+            var inside = ShopInside.Mat(Materials + "ShopInside.mat", new Color(0.85f, 0.85f, 0.85f));
             for (var i = 0; i < slices.Length; i++)
             {
                 banks[i].Junk.Emit(slices[i], "CityJunk" + i, junk, false, Generated);
                 banks[i].Room.Emit(slices[i], "CityRoom" + i, rooms, false, Generated);
+                banks[i].Inside.Emit(slices[i], "CityInside" + i, inside, false, Generated);
                 CityLeaks(slices[i], banks[i].Leaks);
                 // 路肩の地面（GroundMesh の ±24）の外を塞ぐ。二列目から先はその外に建つので、
                 // 塞がないと建物の足元に空の色が抜けて、地平の手前に暗い帯が一本入る
@@ -1098,7 +1102,9 @@ namespace HalfAware.EditorTools
             var cap = row > 0 ? c.Deep : pick == 0 ? c.WallB : c.WallA;
             var cx = (x0 + x1) * 0.5f;
             var cz = (z0 + z1) * 0.5f;
-            wall.Box(new Vector3(cx, (high + CitySink) * 0.5f, cz), new Vector3(x1 - x0, high - CitySink, wide));
+            var open = row == 0 && shop && wide > ShopNarrow;
+            if (!open) wall.Box(new Vector3(cx, (high + CitySink) * 0.5f, cz), new Vector3(x1 - x0, high - CitySink, wide));
+            else HollowShell(c, wall, side, xIn, xOut, z0, z1, high, (int)(z0 * 3f + from) & 7);
             cap.Box(new Vector3(cx, high + CityCap * 0.5f, cz),
                 new Vector3(x1 - x0 + 0.44f, CityCap, wide + 0.44f));
 
@@ -1128,7 +1134,8 @@ namespace HalfAware.EditorTools
                 {
                     var b0 = z0 + 0.8f + p * (run + 0.40f);
                     glass.Add(new Vector4(b0, b0 + run, WalkY + 0.35f, head));
-                    if (shop) ShopPane(c, face, look, b0, b0 + run, WalkY + 0.35f, head, (int)(z0 * 3f + from) & 7, p);
+                    if (open) Mullion(c, xIn, side, b0, b0 + run, WalkY + 0.35f, head);
+                    else if (shop) ShopPane(c, face, look, b0, b0 + run, WalkY + 0.35f, head, (int)(z0 * 3f + from) & 7, p);
                     else ShutPane(c, shut, face, look, b0, b0 + run, WalkY + 0.10f, head);
                 }
                 if (shop && glass.Count > 0) c.Leaks.Add(BuildAlley.ShopLeak(new Vector3(xIn, 0f, cz), look, (int)(z0 * 3f + from) & 7, glass));
