@@ -136,6 +136,23 @@ namespace HalfAware
             return (row ?? "") + "\n" + people + "\n" + UserLine(at >= names.Length, result, tally);
         }
 
+        /// <summary>
+        /// `切断` を押した後に右上へ残す字。字の場所は <see cref="Caption"/> のまま動かさず、gone の段だけ字を見えなくする。
+        /// 1 なら名の並びと、利用者の行の後ろの字（result と tally）。2 なら記憶の主の行 row も見えなくして、「利用者　『　　』」だけが残る。
+        /// 0 なら <see cref="Caption"/> と同じ。人が居なければ利用者の行が無いので、2 で row も見えなくなる。
+        /// 色のタグは字を見せ直すので、見えなくする字からは白くするタグ（<see cref="Lit"/>）を外す
+        /// </summary>
+        public static string Parting(string row, string[] names, int known, int dived, string result, string tally, int gone)
+        {
+            if (gone <= 0) return Caption(row, names, known, dived, -1, result, tally);
+            var own = gone >= 2 ? Unseen + (row ?? "") + Seen : row ?? "";
+            var people = Line(names, known, dived);
+            if (people.Length == 0) return own;
+            var user = UserLine(false);
+            var tail = UserLine(false, result, tally).Substring(user.Length).Replace(Lit, "").Replace(Unlit, "");
+            return own + "\n" + Unseen + people + Seen + "\n" + user + Unseen + tail;
+        }
+
         /// <summary>コンソールのログに残す照合の結果。nth は何回目の照合か。names は照合した人の名</summary>
         public static string Report(int nth, string[] names)
         {
