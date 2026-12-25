@@ -54,6 +54,23 @@ namespace HalfAware.Tests
         }
 
         [Test]
+        public void TheArmNeverSwingsPastItsLimitsAndTheElbowBendsAhead()
+        {
+            var was = PersonMotion.SwingOf(-90f);
+            for (var a = -89f; a <= 90f; a += 1f)
+            {
+                var now = PersonMotion.SwingOf(a);
+                Assert.That(now, Is.GreaterThanOrEqualTo(was), "振りの順が入れ替わる");
+                Assert.That(now, Is.InRange(-PersonMotion.SwingBehind, PersonMotion.SwingAhead));
+                was = now;
+            }
+            Assert.AreEqual(6f, PersonMotion.SwingOf(6f), 1e-4f, "小さい振りは変えない");
+            Assert.That(PersonMotion.ElbowOf(2f, PersonMotion.SwingAhead), Is.InRange(15f, 30f));
+            Assert.That(PersonMotion.ElbowOf(60f, PersonMotion.SwingAhead), Is.InRange(15f, 30f));
+            Assert.AreEqual(2f, PersonMotion.ElbowOf(2f, -20f), 1e-4f, "後ろへ振った肘は変えない");
+        }
+
+        [Test]
         public void LeavesAnArmThatHangs()
         {
             var ahead = Pose(40f, 0f, 6f);

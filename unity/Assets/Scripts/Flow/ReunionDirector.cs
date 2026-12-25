@@ -866,6 +866,8 @@ namespace HalfAware
             var away = Flat(touchFrom - eye);
             away = away.sqrMagnitude > 1e-6f ? away.normalized : Vector3.forward;
             touchTo = new Vector3(eye.x, touchFrom.y, eye.z) + away * touchApart;
+            // 半歩は歩きではなく踏み替えで寄せる。歩きの前かがみが止まる時に起き、頭が目の前で行き過ぎて戻る
+            twin.KeepFacing = true;
         }
 
         /// <summary>もう半歩寄って、手を頬へ伸ばす。触れたまま少し置いてモンタージュへ。曲はまだ入れない</summary>
@@ -883,6 +885,7 @@ namespace HalfAware
             }
             if (beatClock >= stepInSeconds + reachSeconds + holdSeconds)
             {
+                if (twin != null) twin.KeepFacing = false;
                 beat = Beat.Montage;
                 beatClock = 0f;
                 page = -1;

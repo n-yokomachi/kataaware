@@ -81,6 +81,8 @@ namespace HalfAware
         public static readonly float[] Reaches = { 0.35f, 0.5f, 0.65f, 0.8f, 1f };
         /// <summary>一こまで向きを変える上限。度</summary>
         public const float TurnPerTick = 35f;
+        /// <summary>歩いている人が一こまに体を回す上限。度。曲がり角で向きが一こまで替わると、上体が板のように翻って見える</summary>
+        public const float WalkTurnPerTick = 22f;
         /// <summary>一フレームで進めるこまの上限。処理が詰まって何秒も飛んだときに、周期を何周も回さない</summary>
         const int MostTicks = 3;
 
@@ -1198,7 +1200,7 @@ namespace HalfAware
             if (body != null) Laden();
             for (var i = 0; i < feet.Length && i < ankles.Length; i++)
                 if (feet[i] != null && ankles[i] != null) feet[i].position = ankles[i].position;
-            if (living) { Steadying(); Jolting(); Twisting(); }
+            if (living) { Steadying(); Jolting(); Twisting(); Swinging(); }
             // 移り切った構えは先に置く。後から置くと、息も話す時の手も消えて、固まったまま話す
             if (Moved) ToShift(1f);
             if (living) Liven();
