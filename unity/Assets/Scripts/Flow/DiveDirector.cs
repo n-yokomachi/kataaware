@@ -86,6 +86,8 @@ namespace HalfAware
         [SerializeField] float watchSeconds = 0.25f;
         [Tooltip("会話を閉じてから、次の板や `話す` の案内が出るまでに空ける秒。送りの E を重ねて押した指が、次の物まで決めないようにする")]
         [SerializeField] float afterTalk = 0.5f;
+        [Tooltip("会話が残っている間、会話を閉じてから潜れる人の板が出るまでに空ける秒。話し終えた相手の板が、次に話す所のピンより先に目に入らないようにする")]
+        [SerializeField] float boardAfter = 2.5f;
         [Tooltip("画面の端からこれだけ外へ出るまでは板を消さない。画面の幅・高さに対する割合")]
         [SerializeField] float edgeMargin = 0.08f;
 
@@ -1838,7 +1840,8 @@ namespace HalfAware
         /// 話しているあいだ。E で一行ずつ送り、最後の行を送ったら会話を閉じる。
         ///
         /// **閉じたら目の留めを解く。** 閉じたその場で板を出すと、送りの E を重ねて押した
-        /// 指がそのまま `潜る` を決める。板も次の `話す` も、<see cref="afterTalk"/> 秒が過ぎて、目を留め直して <see cref="watchSeconds"/> 待ってから出す
+        /// 指がそのまま `潜る` を決める。板も次の `話す` も、<see cref="afterTalk"/> 秒が過ぎて、目を留め直して <see cref="watchSeconds"/> 待ってから出す。
+        /// 会話が残っている間の板は、<see cref="boardAfter"/> 秒が過ぎてから
         /// </summary>
         void Converse(bool press)
         {
@@ -1907,8 +1910,11 @@ namespace HalfAware
             if (who != aimed) { aimed = who; dwell = 0f; }
             else dwell += dt;
 
-            // 出すのも、別の人へ乗り換えるのも、同じだけ目を留めてから。会話を閉じた直後は afterTalk 秒が過ぎてから
-            var fresh = aimed != null && aimed != shown && dwell >= watchSeconds && rested >= afterTalk;
+            // 出すのも、別の人へ乗り換えるのも、同じだけ目を留めてから。会話を閉じた直後は afterTalk 秒が過ぎてから。
+            // 会話が残っている間の板は boardAfter 秒が過ぎてから。話し終えた相手は目の真ん中に居るので、すぐに板を出すと、
+            // 画面の端にある次に話す所のピンより板の方が目立つ
+            var rest = aimed != null && !Talkable(aimed) && !DiveEntry.AllDone(talks, done) ? Mathf.Max(afterTalk, boardAfter) : afterTalk;
+            var fresh = aimed != null && aimed != shown && dwell >= watchSeconds && rested >= rest;
             if (fresh)
             {
                 shown = aimed;
