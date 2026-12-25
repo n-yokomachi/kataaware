@@ -30,7 +30,36 @@ namespace HalfAware
             if (Vector3.Angle(lower.position - upper.position, down) > SeatUpperHang || fore < SeatForeLeast || fore > SeatForeMost) return false;
             if (Among(carriers, hand) || Among(ladenArms, upper)) return false;
             if (pose >= 0 && poseWeight > 0f && Among(posed, upper)) return false;
-            return shift <= 0f || !Among(shifted, upper);
+            return shift <= 0f || Moved || !Among(shifted, upper);
+        }
+
+        /// <summary>もう一つの構えへ移り切ってから、息と首の動きが戻るまでのこま</summary>
+        const float MovedTicks = 6f;
+        /// <summary>もう一つの構えへ移り切ったこま。<see cref="lifeClock"/> のこま</summary>
+        int movedAt;
+
+        /// <summary>もう一つの構えへ移り切っているか</summary>
+        bool Moved { get { return shift >= 1f && shifted.Length > 0 && body != null; } }
+
+        /// <summary>移り切った後に、息と首の動きを戻す割合。移っている間は構えの方が消していくので 1</summary>
+        float MovedShare
+        {
+            get
+            {
+                if (!Moved) return 1f;
+                movedAt = Mathf.Min(movedAt, lifeClock);
+                return Mathf.Clamp01((lifeClock - movedAt) / MovedTicks);
+            }
+        }
+
+        /// <summary>いま座っているか。立って始まり、後から椅子に掛けた人も含む</summary>
+        bool Sits
+        {
+            get
+            {
+                if (!Moved) return seated;
+                return lifeLegs.Length == 6 && Vector3.Angle(lifeLegs[1].position - lifeLegs[0].position, -body.up) > 45f;
+            }
         }
 
         /// <summary>座った人の身振り。載せた手を前腕ごと持ち上げ、手首を外へ返す。腕を下ろした向きへは回さないので、腿や肘掛けへ入らない</summary>

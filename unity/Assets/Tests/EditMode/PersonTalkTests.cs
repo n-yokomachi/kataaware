@@ -405,5 +405,43 @@ namespace HalfAware.Tests
                 Object.DestroyImmediate(go);
             }
         }
+
+        // 立っていた人が椅子に座り切った後も、胸は息で動き続ける。座った形を後から書くと、胸が一度も動かなくなる
+        [Test]
+        public void ThePersonKeepsBreathingAfterSittingDown()
+        {
+            var go = new GameObject(Who);
+            var rig = Stander(go);
+            try
+            {
+                var chest = rig.animator.GetBoneTransform(HumanBodyBones.Chest);
+                var so = new SerializedObject(rig.motion);
+                so.FindProperty("shifted").arraySize = 1;
+                so.FindProperty("shifted").GetArrayElementAtIndex(0).objectReferenceValue = chest;
+                so.FindProperty("shifts").arraySize = 1;
+                so.FindProperty("shifts").GetArrayElementAtIndex(0).quaternionValue = Quaternion.Inverse(rig.motion.Body.rotation) * chest.rotation;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                rig.motion.Life = 1f;
+                Begin(rig);
+                rig.motion.Shift(1f);
+                OneTick(rig);
+                var was = chest.rotation;
+                float most = 0f, jump = 0f;
+                for (var i = 0; i < 60; i++)
+                {
+                    var before = chest.rotation;
+                    OneTick(rig);
+                    most = Mathf.Max(most, Quaternion.Angle(chest.rotation, was));
+                    jump = Mathf.Max(jump, Quaternion.Angle(chest.rotation, before));
+                }
+                Assert.That(most, Is.GreaterThan(0.2f), "座った後に息が止まった");
+                Assert.That(jump, Is.LessThan(1f), "一こまで跳んだ");
+            }
+            finally
+            {
+                rig.Dispose();
+                Object.DestroyImmediate(go);
+            }
+        }
     }
 }
