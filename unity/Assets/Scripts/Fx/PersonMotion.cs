@@ -34,7 +34,8 @@ namespace HalfAware
     ///
     /// **相手をしている人は、首と頭を主の目へ向ける**（<see cref="Watch"/>）。体の向き（根の向き）は組み立てで
     /// 主の方へ向けてあるが、それだけでは、座った主を見下ろす先生も、子どもの主を見る大人も、顔は正面の上を向いたままだった。
-    /// 首と頭の上下と左右を、こまの頭ごとに <see cref="GazePerTick"/> ずつ主の目の方へ寄せる。
+    /// 首と頭の上下と左右を、こまの頭ごとに主の目の方へ寄せる。一こまに回す角は <see cref="GazePerTick"/> までで、
+    /// 出だしは少しずつ速め、止まり際は残りに合わせて緩める（<see cref="GazeStep"/>）。
     /// 首が折れて見えないよう、向ける角に上限（<see cref="GazeSide"/>・<see cref="GazeDown"/>・<see cref="GazeUp"/>）を置き、
     /// 主が真後ろや真上に近い所にいるときは見るのをやめて、姿勢の頭の向きへ戻す（<see cref="GazeAt"/>）
     ///
@@ -97,7 +98,11 @@ namespace HalfAware
         /// </summary>
         public const float GazeUpRelease = 35f;
         /// <summary>一こまで首と頭を回す上限。度</summary>
-        public const float GazePerTick = 20f;
+        public const float GazePerTick = 15f;
+        /// <summary>回し始めに、一こまごとに増やせる角。度。止まった顔が一こまで上限の速さになると、首が弾かれたように見える</summary>
+        public const float GazeGain = 7f;
+        /// <summary>止まり際に一こまで詰める割合と、それに足す角（度）。残りが小さいほど遅くなる</summary>
+        public const float GazeBrake = 0.45f, GazeCreep = 2f;
         /// <summary>首と頭のうち首が受け持つ割合。残りは頭</summary>
         public const float NeckShare = 0.4f;
         /// <summary>頭の骨から目の高さまで。m（模型の縮尺を掛けて使う）</summary>
@@ -135,8 +140,11 @@ namespace HalfAware
         public const int BlinkTwiceTicks = 4;
         /// <summary>表情の効きが変わってから、新しい瞬きを始めない秒</summary>
         public const float BlinkQuiet = 0.75f;
-        /// <summary>首と頭の向けが一こまでこれより大きく変わったら瞬く。度</summary>
-        public const float BlinkTurn = 12f;
+        /// <summary>
+        /// 首と頭の向けが一こまでこれより大きく変わったら瞬く。度。出だしを緩めた（<see cref="GazeStep"/>）ので、
+        /// 止まった顔を 20 度より大きく向け直す時の二こま目で超える
+        /// </summary>
+        public const float BlinkTurn = 8f;
         /// <summary>まだ瞬いていない時の、瞬きの始まりのこま</summary>
         const int NoBlink = -1000;
         /// <summary>
@@ -331,6 +339,8 @@ namespace HalfAware
         Vector2 look;
         /// <summary>次の上書きで首と頭を回してよい度</summary>
         float gazeBudget;
+        /// <summary>前のこまに首と頭を回した角。度</summary>
+        float gazePace;
         /// <summary>据えた形をどれだけ解いたか。0 で据えたまま、1 で動きのまま（letsGo）</summary>
         float letGo;
         /// <summary>据えた骨の、動きが置いた向き。解くあいだの混ぜに使う</summary>
@@ -706,6 +716,24 @@ namespace HalfAware
         {
             if (Mathf.Abs(target.x) > GazeSideRelease || target.y < -release) return rest;
             return new Vector2(Mathf.Clamp(target.x, -GazeSide, GazeSide), Mathf.Clamp(target.y, -up, GazeDown));
+        }
+
+        /// <summary>一こまに首と頭を回す角。gap は向ける先までの残り、last は前のこまに回した角（どちらも度）</summary>
+        public static float GazeStep(float gap, float last)
+        {
+            return Mathf.Max(0f, Mathf.Min(Mathf.Min(gap, GazePerTick), Mathf.Min(last + GazeGain, gap * GazeBrake + GazeCreep)));
+        }
+
+        /// <summary>
+        /// 向き from を to へ、up のまわりの横回しと上下だけで回す。一番短い回り方（FromToRotation）で回すと、
+        /// 下を向いた顔を横へ向けた時に、回した分だけ頭が横へ倒れる
+        /// </summary>
+        public static Quaternion LevelTurn(Vector3 from, Vector3 to, Vector3 up)
+        {
+            // up とほぼ平行な向きは、横の向きが決まらない
+            if (Vector3.Cross(from, up).sqrMagnitude < 1e-6f || Vector3.Cross(to, up).sqrMagnitude < 1e-6f)
+                return Quaternion.FromToRotation(from, to);
+            return Quaternion.LookRotation(to, up) * Quaternion.Inverse(Quaternion.LookRotation(from, up));
         }
 
         /// <summary>歩幅の度合いでの一周期の進み。段のあいだは直線で繋ぐ</summary>
@@ -1644,17 +1672,27 @@ namespace HalfAware
             if (act != null) want = Vector2.zero;
             want.x = Mathf.DeltaAngle(0f, want.x);
             var before = look;
-            look = Vector2.MoveTowards(look, want, budget);
+            if (span <= 0 || budget >= 360f)
+            {
+                // こまを進めない置き直しと、向け切る置き直し（gazeBudget 360）は、今までどおり一度に詰める。
+                // 向け切った時だけ速さを 0 へ戻す。回している途中の置き直し（Refresh）では、次のこまも今の速さから続ける
+                look = Vector2.MoveTowards(look, want, budget);
+                if (budget >= 360f) gazePace = 0f;
+            }
+            else
+                for (var i = 0; i < span; i++)
+                {
+                    gazePace = GazeStep((want - look).magnitude, gazePace);
+                    look = Vector2.MoveTowards(look, want, gazePace);
+                }
             // こまを進めない置き直し（起こした直後の向け切り、Refresh）では瞬かない
             if (span > 0) Glance((look - before).magnitude / span);
             if (look.sqrMagnitude < 1e-6f) return;
+            var face = head.rotation * headAim;
             var aim = DirectionOf(rest + look);
-            if (neck != null)
-            {
-                var turn = Quaternion.FromToRotation(head.rotation * headAim, aim);
-                neck.rotation = Quaternion.Slerp(Quaternion.identity, turn, NeckShare) * neck.rotation;
-            }
-            head.rotation = Quaternion.FromToRotation(head.rotation * headAim, aim) * head.rotation;
+            // 首は、向ける角のうち NeckShare だけを同じ回し方で受け持つ
+            if (neck != null) neck.rotation = LevelTurn(face, DirectionOf(rest + look * NeckShare), body.up) * neck.rotation;
+            head.rotation = LevelTurn(head.rotation * headAim, aim, body.up) * head.rotation;
         }
 
         /// <summary>

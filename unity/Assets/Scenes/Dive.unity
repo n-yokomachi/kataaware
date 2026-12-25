@@ -36199,8 +36199,8 @@ MonoBehaviour:
   - {fileID: 2010187515}
   - {fileID: 898801606}
   cutAfter: 6
-  watchAngle: 12
-  watchSeconds: 0.5
+  watchAngle: 20
+  watchSeconds: 0.25
   edgeMargin: 0.08
   placeSteps:
   - place: estate

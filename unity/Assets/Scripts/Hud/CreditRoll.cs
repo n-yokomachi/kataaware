@@ -169,8 +169,8 @@ namespace HalfAware
                 if (t == null) continue;
                 y += i < before.Count ? before[i] : 0f;
                 var sharp = crispContent != null && t.transform.parent == crispContent;
-                var w = sharp ? wc : wb;
                 t.text = CreditsText.Tie(t.text);
+                var w = Narrow(t, sharp ? wc : wb);
                 var size = t.text.Length > 0 ? t.GetPreferredValues(t.text, w, 0f) : new Vector2(0f, t.fontSize);
                 var high = size.y;
                 var rt = t.rectTransform;
@@ -194,6 +194,25 @@ namespace HalfAware
             lastCentre = last + lastHigh * 0.5f;
             if (content != null) Size(content, y);
             if (crispContent != null) Size(crispContent, y * ratio);
+        }
+
+        /// <summary>
+        /// 折り返す行を、段の数を増やさずにいちばん細くした幅。段の長さが揃い、最後の段に一語だけ残らない。
+        /// 折り返さない行は wide のまま
+        /// </summary>
+        static float Narrow(TMP_Text t, float wide)
+        {
+            if (t.text.Length == 0 || t.GetPreferredValues(t.text).x <= wide) return wide;
+            var high = t.GetPreferredValues(t.text, wide, 0f).y;
+            float from = wide * 0.5f, to = wide;
+            while (to - from > 2f)
+            {
+                var half = (from + to) * 0.5f;
+                var size = t.GetPreferredValues(t.text, half, 0f);
+                if (size.y > high + 0.5f || size.x > half + 0.5f) from = half;
+                else to = half;
+            }
+            return to;
         }
 
         static void Size(RectTransform c, float high)

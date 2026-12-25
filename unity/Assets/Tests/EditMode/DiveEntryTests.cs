@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using UnityEngine;
 
 namespace HalfAware.Tests
 {
@@ -132,6 +133,18 @@ namespace HalfAware.Tests
             Assert.That(DiveEntry.MayDive(talks, 1, "Neighbour"), Is.True);
             Assert.That(DiveEntry.MayDive(talks, 1, "Daughter"), Is.False);
             Assert.That(DiveEntry.MayDive(talks, 2, "Daughter"), Is.True);
+        }
+
+        // 次の会話を始められないまま長く過ぎた時は、会話が残っていても板が出る。その場で話せる相手だけは「話す」のまま
+        [Test]
+        public void AfterALongWaitTheBoardsComeOutWhileTalksAreLeft()
+        {
+            var talks = DiveEntry.Exchanges(Hanna());
+            Assert.That(DiveEntry.MayDive(talks, 0, "Daughter", true, true), Is.True);
+            Assert.That(DiveEntry.MayDive(talks, 0, "Mother", true, true), Is.True);
+            Assert.That(DiveEntry.MayDive(talks, 0, "Neighbour", true, true), Is.False, "話せる相手には「話す」が先");
+            Assert.That(DiveEntry.MayDive(talks, 0, "Neighbour", false, true), Is.True, "行き先まで歩く前なら、次の相手にも出す");
+            Assert.That(DiveEntry.MayDive(talks, 1, "Daughter", true, false), Is.False, "待つ前は今までどおり");
         }
 
         [Test]
@@ -367,6 +380,17 @@ namespace HalfAware.Tests
             Assert.That(DiveEntry.Speaker(seen, "鉤括弧の無い行"), Is.EqualTo(-1));
             Assert.That(DiveEntry.Speaker(seen, null), Is.EqualTo(-1));
             Assert.That(DiveEntry.Speaker(null, daughter + "「えーなにー？」"), Is.EqualTo(-1));
+        }
+
+        // 〔区切り〕の後の会話は、目から見えている相手が横に 3 m の内に居れば行き先まで歩かなくても話せる。階の違う真上や真下の相手は、そばに居ない
+        [Test]
+        public void ThePartnerOnAnotherFloorIsNotBeside()
+        {
+            var foot = new Vector3(2f, 0f, 1f);
+            Assert.IsTrue(DiveDirector.Beside(foot, new Vector3(4f, 0.1f, 3f), 3f, 1.2f), "横に 2.8 m");
+            Assert.IsFalse(DiveDirector.Beside(foot, new Vector3(4.4f, 0f, 3f), 3f, 1.2f), "横に 3.1 m");
+            Assert.IsFalse(DiveDirector.Beside(foot, new Vector3(2f, 5.6f, 1f), 3f, 1.2f), "真上の階");
+            Assert.IsTrue(DiveDirector.Beside(foot, new Vector3(2.5f, -1f, 1f), 3f, 1.2f), "階段の 1 m 下");
         }
     }
 }
