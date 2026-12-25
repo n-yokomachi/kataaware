@@ -930,8 +930,10 @@ namespace HalfAware.EditorTools
             for (var i = 0; i < banks.Length; i++) banks[i] = new CityBanks();
             // 種を決め打ちにして、組み直しても同じ街並みになるようにする
             var rnd = new System.Random(20260921);
+            CityShops.Clear();
             for (var s = 0; s < 2; s++)
             {
+                cityShops = 0;
                 var side = s == 0 ? -1f : 1f;
                 // 手前の列。街区の頭を看板より CityLead だけ手前へ出す
                 for (var k = 0; k < Mathf.RoundToInt(Span / CityBlock); k++)
@@ -1076,8 +1078,12 @@ namespace HalfAware.EditorTools
             var lit = 0.26f + (float)rnd.NextDouble() * 0.34f;
             var shop = row == 0 && rnd.NextDouble() < 0.55;
             var seed = rnd.Next();
+            var kind = shop ? CityShop(side) : -1;
+            if (shop) CityShops.Add(new CityLot { side = side, ring = ring, wide = wide, kind = kind });
+            // 店先のネオンの板（30 m ごと）が掛かる所。字はそこを避けて並べる
+            var neon = Mathf.Ceil((ring + 0.8f) / CityBlock) * CityBlock - ring;
             Put(banks, ring, (c, z) =>
-                Raise(c, new System.Random(seed), side, z, wide, from, deep, high, row, pick, lit, shop));
+                Raise(c, new System.Random(seed), side, z, wide, from, deep, high, row, pick, lit, kind, neon));
         }
 
         /// <summary>
@@ -1089,8 +1095,9 @@ namespace HalfAware.EditorTools
         /// 余裕は無い。壁の方を削らないのは、路地の口から裏が覗くため
         /// </summary>
         static void Raise(CityBanks c, System.Random rnd, float side, float z0, float wide,
-            float from, float deep, float high, int row, int pick, float lit, bool shop)
+            float from, float deep, float high, int row, int pick, float lit, int kind, float neon)
         {
+            var shop = kind >= 0;
             var z1 = z0 + wide;
             var xIn = Lane(from * side);
             var xOut = Lane((from + deep) * side);
@@ -1104,7 +1111,7 @@ namespace HalfAware.EditorTools
             var cz = (z0 + z1) * 0.5f;
             var open = row == 0 && shop && wide > ShopNarrow;
             if (!open) wall.Box(new Vector3(cx, (high + CitySink) * 0.5f, cz), new Vector3(x1 - x0, high - CitySink, wide));
-            else HollowShell(c, wall, side, xIn, xOut, z0, z1, high, (int)(z0 * 3f + from) & 7);
+            else HollowShell(c, wall, side, xIn, xOut, z0, z1, high, kind);
             cap.Box(new Vector3(cx, high + CityCap * 0.5f, cz),
                 new Vector3(x1 - x0 + 0.44f, CityCap, wide + 0.44f));
 
@@ -1128,18 +1135,34 @@ namespace HalfAware.EditorTools
                 var shut = new System.Random((int)(z0 * 13f) + 5);
                 var head = 2.75f;
                 var run = (wide - 1.6f - 0.8f) / 3f;
-                var pane = shop ? (rnd.NextDouble() < CityCool ? c.Cool : c.Warm) : c.Dark;
+                // 字と硝子の色は店の種類で決まる。上の階の並びを変えないよう、乱数だけは同じ数を引く
+                if (shop) rnd.NextDouble();
+                var pane = !shop ? c.Dark : CityCold(kind) ? c.Cool : c.Warm;
                 var glass = new List<Vector4>();
                 for (var p = 0; p < 3 && run > 0.4f; p++)
                 {
                     var b0 = z0 + 0.8f + p * (run + 0.40f);
                     glass.Add(new Vector4(b0, b0 + run, WalkY + 0.35f, head));
                     if (open) Mullion(c, xIn, side, b0, b0 + run, WalkY + 0.35f, head);
-                    else if (shop) ShopPane(c, face, look, b0, b0 + run, WalkY + 0.35f, head, (int)(z0 * 3f + from) & 7, p);
+                    else if (shop) ShopPane(c, face, look, b0, b0 + run, WalkY + 0.35f, head, CityFlat(kind), p);
                     else ShutPane(c, shut, face, look, b0, b0 + run, WalkY + 0.10f, head);
                 }
-                if (shop && glass.Count > 0) c.Leaks.Add(BuildAlley.ShopLeak(new Vector3(xIn, 0f, cz), look, (int)(z0 * 3f + from) & 7, glass));
-                if (shop) Lettering(pane, new System.Random((int)(z0 * 11f)), face - side * 0.012f, look, z0 + 0.8f, z1 - 0.8f, head + 0.20f, head + 0.56f);
+                if (shop && glass.Count > 0) c.Leaks.Add(BuildAlley.ShopLeak(new Vector3(xIn, 0f, cz), look, CityFlat(kind), glass));
+                if (shop)
+                {
+                    var t0 = z0 + 0.8f;
+                    var t1 = z1 - 0.8f;
+                    if (neon < wide)
+                    {
+                        // 板の前と後ろの、広い方へ寄せる
+                        var before = z0 + neon - NeonHalf;
+                        var after = z0 + neon + NeonHalf;
+                        if (t1 - after >= before - t0) t0 = after;
+                        else t1 = before;
+                    }
+                    // 上の端は、二階との境の帯（下の縁 3.22 m）より下に収める
+                    if (t1 - t0 > 2.4f) Lettering(pane, ShopWords[kind], face - side * 0.012f, look, t0, t1, head + 0.13f, head + 0.45f);
+                }
                 // 看板の地。**点いた硝子の帯をここで切る。**
                 // 店先を一階ぶんそのまま立ち上げると、隣り合う二軒が点いただけで
                 // 幅 20 m の光る板になり、店ではなく行燈に見える。
