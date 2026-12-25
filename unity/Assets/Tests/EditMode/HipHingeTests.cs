@@ -50,6 +50,17 @@ namespace HalfAware.Tests
         }
 
         [Test]
+        public void TheTiltReadsHowFarTheTrunkLeans()
+        {
+            var body = rig.animator.transform;
+            var before = HipHinge.Of(rig.animator, body);
+            before.Apply(rig.animator, 20f, 0f);
+            var gained = HipHinge.Of(rig.animator, body).Tilt - before.Tilt;
+            // 股関節で折る分は丸ごと、胸で丸める分は首までの間だけ傾く
+            Assert.That(gained, Is.InRange(20f * HipHinge.HipShare, 20.5f));
+        }
+
+        [Test]
         public void TheShoulderIsForetoldWithoutMovingTheBody()
         {
             var body = rig.animator.transform;

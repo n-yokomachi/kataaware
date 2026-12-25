@@ -789,7 +789,8 @@ namespace HalfAware
             row = Reunion.TeaRow;
             Row(RowType.NameLength(row));
             tray.gameObject.SetActive(true);
-            Carry(tray, Twin, new Vector3(0f, 0.98f, 0.33f), Quaternion.identity, 0f);
+            // 腕を伸ばさずに持てる、体に寄せた高さ。遠くに持つと、立ち止まるたびに体ごと前へ寄る
+            Carry(tray, Twin, new Vector3(0f, 1.03f, 0.28f), Quaternion.identity, 0f);
             Reach(twinRight, TrayGrip(1f), 0f);
             Reach(twinLeft, TrayGrip(-1f), 0f);
             // 盆を持つ間は、歩幅を詰めて肩を回さずに歩く
@@ -836,7 +837,7 @@ namespace HalfAware
             At = Part.Cable;
             LookFace(1.0f);
             yield return Wait(0.5f);
-            Fold(1.03f, 0.8f);
+            Fold(0.98f, 0.8f);
             yield return Wait(0.4f);
             yield return Read(Reunion.CableLines, i =>
             {
@@ -858,9 +859,9 @@ namespace HalfAware
 
             // 主人公がジャケットの内からケーブルを出して渡す
             var pocket = new Vector3(-0.02f, 1.0f, 0.16f);
-            var hand = new Vector3(-0.19f, 0.98f, 0.52f);
+            var hand = new Vector3(-0.19f, 1.05f, 0.55f);
             Reach(heroineLeft, Grip(Chair, pocket, new Vector3(0.8f, 0.1f, -0.2f), new Vector3(0f, 0.1f, 1f), new Vector3(-0.4f, -0.35f, 0f), 0.6f, 0.4f), 0.7f);
-            Look(() => Vector3.Lerp(ChairFrame(new Vector3(-0.2f, 0.98f, 0.6f)), stage.Face(), 0.4f), 0.9f);
+            Look(() => Vector3.Lerp(ChairFrame(new Vector3(-0.2f, 1.03f, 0.6f)), stage.Face(), 0.4f), 0.9f);
             yield return Wait(0.95f);
             coil.gameObject.SetActive(true);
             Carry(coil, Chair, pocket, Quaternion.Euler(70f, 0f, 0f), 0f);
@@ -868,12 +869,14 @@ namespace HalfAware
             Reach(heroineLeft, Grip(CoilFrame, new Vector3(0f, -0.018f, -0.03f), new Vector3(-0.35f, 0.1f, 0.9f), Vector3.down, new Vector3(-0.35f, -0.4f, -0.1f), 0.35f, 0.3f), 0.85f);
             yield return Wait(0.55f);
             Watch(coil);
+            // 受け取ってからもう片方を差し出すまで、浅く屈んだままでいる。一つ済むたびに背を起こすと、何度も前後に揺れる
+            Run(Bow(12f, 0.8f));
             Reach(twinRight, Grip(CoilFrame, new Vector3(0f, -0.02f, 0.045f), new Vector3(0.45f, 0f, -0.85f), Vector3.down, new Vector3(0.25f, -0.4f, -0.1f), 0.4f, 0.4f), 0.8f);
             yield return Wait(0.95f);
             Drop(heroineLeft, 0.8f);
 
             // 片割れが自分の左の手首へ片方を挿す
-            var wrist = Grip(Twin, new Vector3(-0.10f, 1.06f, 0.33f), new Vector3(0.45f, 0.12f, 0.8f), new Vector3(0f, -1f, 0.1f), new Vector3(-0.4f, -0.35f, -0.05f), 0.25f, 0.15f);
+            var wrist = Grip(Twin, new Vector3(0f, 1.10f, 0.33f), new Vector3(0.45f, 0.12f, 0.8f), new Vector3(0f, -1f, 0.1f), new Vector3(-0.4f, -0.35f, -0.05f), 0.25f, 0.15f);
             Reach(twinLeft, wrist, 0.8f);
             Carry(coil, Twin, new Vector3(0.09f, 1.12f, 0.27f), Quaternion.Euler(10f, 0f, 0f), 0.8f, 0.03f);
             Look(() => Vector3.Lerp(twinLeft.guide.Hand.position, stage.Face(), 0.42f), 0.9f);
@@ -1092,11 +1095,15 @@ namespace HalfAware
         /// <summary>片割れの肘を寄せる向き</summary>
         static readonly Vector3 RightElbow = new Vector3(0.3f, -0.4f, -0.1f), LeftElbow = new Vector3(-0.3f, -0.4f, -0.1f);
 
-        /// <summary>両手を体の前で重ねる。high は手のひらの高さ</summary>
+        /// <summary>
+        /// 両手を腹の前で重ねる。high は手のひらの高さ。
+        /// 肘は脇へ落とす。体から離して重ねて肘を張ると、腕が輪になって固まって見える
+        /// </summary>
         void Fold(float high, float seconds)
         {
-            Reach(twinLeft, Grip(Twin, new Vector3(0.0f, high, 0.18f), new Vector3(0.92f, -0.1f, 0.3f), new Vector3(-0.15f, 0.2f, 1f), LeftElbow, 0.3f, 0.2f, 1f), seconds);
-            Reach(twinRight, Grip(Twin, new Vector3(0.01f, high + 0.008f, 0.225f), new Vector3(-0.92f, -0.15f, 0.25f), new Vector3(0.15f, 0.25f, 1f), RightElbow, 0.5f, 0.3f, 1f), seconds);
+            var elbow = new Vector3(0.14f, -0.4f, -0.25f);
+            Reach(twinLeft, Grip(Twin, new Vector3(0.0f, high, 0.125f), new Vector3(0.92f, -0.1f, 0.3f), new Vector3(-0.15f, 0.2f, 1f), Vector3.Scale(elbow, new Vector3(-1f, 1f, 1f)), 0.3f, 0.2f, 1f), seconds);
+            Reach(twinRight, Grip(Twin, new Vector3(0.01f, high + 0.008f, 0.17f), new Vector3(-0.92f, -0.15f, 0.25f), new Vector3(0.15f, 0.25f, 1f), elbow, 0.5f, 0.3f, 1f), seconds);
         }
 
         /// <summary>右手を自分の胸に当てる</summary>
@@ -1124,7 +1131,7 @@ namespace HalfAware
             Want(ReunionDirector.NoticeMood, 0.25f);
             wants[ReunionDirector.WellMood] = 0.3f;
             wants[GardenMemoryDirector.SmileMood] = 1f;
-            Fold(1.06f, 0.8f);
+            Fold(1.00f, 0.8f);
             Run(Bow(15f, 0.9f));
             Lean(6f, 0f);
             yield break;
@@ -1154,7 +1161,7 @@ namespace HalfAware
             Drop(twinLeft, 0.6f);
             Reach(twinRight, Grip(Twin, new Vector3(0.34f, 1.14f, 0.30f), new Vector3(0.7f, 0.25f, 0.65f), new Vector3(0.35f, -0.9f, 0.1f), RightElbow, 0.2f, 0.1f, 1f), 0.7f);
             yield return Wait(2.4f);
-            Fold(1.04f, 0.8f);
+            Fold(0.98f, 0.8f);
             Lean(5f, 0f);
         }
 
@@ -1214,7 +1221,7 @@ namespace HalfAware
             Run(Over(1.2f, k => bend = StoopMost * k));
             Reach(twinRight, CupGrip(Twin), 1.2f);
             yield return Wait(1.55f);
-            Carry(cup, Twin, new Vector3(0.16f, 1.0f, 0.34f), Quaternion.identity, 1.0f, 0.04f);
+            Carry(cup, Twin, new Vector3(0.13f, 1.05f, 0.25f), Quaternion.identity, 1.0f, 0.04f);
             yield return Over(1.1f, k => bend = StoopMost * (1f - k));
             yield return Wait(0.2f);
             yield return Go(walkSpeed * 0.8f, faceStand);
@@ -1235,7 +1242,7 @@ namespace HalfAware
             Run(Over(0.7f, k => bend = 8f * (1f - k)));
             yield return Wait(0.5f);
             // 飲む間、片割れは手を重ねて見ている
-            Fold(1.03f, 0.9f);
+            Fold(0.98f, 0.9f);
             LookFace(0.9f);
             Carry(cup, Mouth, Vector3.zero, Quaternion.identity, 0.9f);
             Reach(heroineRight, SipGrip(), 0.9f);
@@ -1982,6 +1989,8 @@ namespace HalfAware
         float stretch;
         /// <summary>今の前かがみと、その速さ。度と度/秒。演出の角（<see cref="bend"/>）と <see cref="stretch"/> の大きい方へ、ゆるやかに追いつく</summary>
         float stoop, stoopSpeed;
+        /// <summary>前のこまの、かがむ前の背の傾き。度</summary>
+        float tiltWas;
         /// <summary>追いつくまでのおおよその秒と、速さの上限。度/秒。速いと、背がばねのように跳ねて見える</summary>
         const float StoopEase = 0.24f, StoopSpeed = 85f;
         /// <summary>要る角がこれより小さく減っただけなら、かがみを戻さない。立ったままの小さな揺れで背が前後しないように。度</summary>
@@ -2109,6 +2118,9 @@ namespace HalfAware
                 var an = twin.GetComponentInChildren<Animator>(true);
                 var body = Twin().rotation;
                 var hinge = HipHinge.Of(an, twin.Body);
+                // 立つ形と歩く形では、かがむ前の背の傾きが10度ほど違う。替わり目でその分を差し引かないと、屈んだまま歩き出すこまだけ深く折れる
+                if (stoop > 0f) stoop = Mathf.Clamp(stoop - (hinge.Tilt - tiltWas), 0f, BowMost);
+                tiltWas = hinge.Tilt;
                 Stretch(body, hinge);
                 stoop = Mathf.SmoothDamp(stoop, Mathf.Min(Mathf.Max(bend, stretch), BowMost), ref stoopSpeed, StoopEase, StoopSpeed, twinSpan * PersonMotion.Tick);
                 if (stoop < 0.05f && bend <= 0f && stretch <= 0f) stoop = stoopSpeed = 0f;

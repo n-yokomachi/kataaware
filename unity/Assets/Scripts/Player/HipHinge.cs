@@ -35,6 +35,16 @@ namespace HalfAware
             };
         }
 
+        /// <summary>かがむ前の背の傾き。股関節から首を結ぶ線が、真上から前へ倒れた角。度</summary>
+        public float Tilt
+        {
+            get
+            {
+                var up = neck - hinge;
+                return Mathf.Atan2(Vector3.Dot(up, forward), up.y) * Mathf.Rad2Deg;
+            }
+        }
+
         /// <summary>degrees の前かがみを、股関節と胸に分ける</summary>
         public static void Split(float degrees, out float hip, out float back)
         {
