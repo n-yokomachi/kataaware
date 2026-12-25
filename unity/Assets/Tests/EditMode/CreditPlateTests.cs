@@ -12,30 +12,13 @@ namespace HalfAware.Tests
         [Test]
         public void TheHaloAndTheBandAppearWhenFirstShown()
         {
-            var hud = Sheet("Hud");
-            var card = Sheet("HudCard");
+            GameObject hud, card;
+            RectTransform content;
+            var roll = Roll(out hud, out card, out content);
+            var look = Look();
+            var font = look.body;
             try
             {
-                var column = Panel(hud.transform, "Credits");
-                var content = Panel(column, "Content");
-                var crispColumn = Panel(card.transform, "Credits");
-                var crispContent = Panel(crispColumn, "Content");
-                var roll = hud.AddComponent<CreditRoll>();
-                var so = new SerializedObject(roll);
-                so.FindProperty("column").objectReferenceValue = column;
-                so.FindProperty("content").objectReferenceValue = content;
-                so.FindProperty("crispColumn").objectReferenceValue = crispColumn;
-                so.FindProperty("crispContent").objectReferenceValue = crispContent;
-                so.ApplyModifiedPropertiesWithoutUndo();
-                var font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/Fonts/ShipporiMincho-Regular SDF.asset");
-                Assert.IsNotNull(font);
-                var look = new CreditRoll.Look
-                {
-                    heading = font, body = font,
-                    titleSize = 46f, readingSize = 24f, headingSize = 23f, lineSize = 19f,
-                    gap = 46f, afterHeading = 10f, afterTitle = 10f, lineGap = 4f, margin = 26f,
-                    titleColor = Color.white, headingColor = Color.white, lineColor = Color.white,
-                };
                 roll.Compose(CreditsText.Parse("\n## HALF AWARE\nHALF\n\n## Created by\nyoko\n"), look);
                 roll.Set(0.5f, 1f, false);
                 Assert.IsNull(content.GetComponentInChildren<CreditPlate>(true), "字を伏せている間は作らない（組み立てが保存するシーンに入れない）");
@@ -74,6 +57,66 @@ namespace HalfAware.Tests
                 Object.DestroyImmediate(hud);
                 Object.DestroyImmediate(card);
             }
+        }
+
+        [Test]
+        public void AWrappedLineIsSplitEvenly()
+        {
+            GameObject hud, card;
+            RectTransform content;
+            var roll = Roll(out hud, out card, out content);
+            try
+            {
+                roll.Compose(CreditsText.Parse("\n## HALF AWARE\n\n## Sound Effects\nPixabay\nThe data used in this project was obtained\n"), Look());
+                TMP_Text shortLine = null, longLine = null;
+                foreach (var t in content.GetComponentsInChildren<TMP_Text>(true))
+                {
+                    if (t.text == "Pixabay") shortLine = t;
+                    if (t.text.StartsWith("The data")) longLine = t;
+                }
+                var wide = shortLine.rectTransform.sizeDelta.x;
+                var narrow = longLine.rectTransform.sizeDelta.x;
+                Assert.Greater(longLine.GetPreferredValues(longLine.text).x, wide, "列に収まらない行で確認する");
+                Assert.Less(narrow, wide * 0.9f, "最後の段に一語だけ残さない");
+                Assert.AreEqual(longLine.GetPreferredValues(longLine.text, wide, 0f).y, longLine.rectTransform.sizeDelta.y, 0.5f, "段の数は増やさない");
+            }
+            finally
+            {
+                Object.DestroyImmediate(hud);
+                Object.DestroyImmediate(card);
+            }
+        }
+
+        /// <summary>二つの Canvas と、その列へ流すクレジット</summary>
+        static CreditRoll Roll(out GameObject hud, out GameObject card, out RectTransform content)
+        {
+            hud = Sheet("Hud");
+            card = Sheet("HudCard");
+            var column = Panel(hud.transform, "Credits");
+            content = Panel(column, "Content");
+            var crispColumn = Panel(card.transform, "Credits");
+            var crispContent = Panel(crispColumn, "Content");
+            var roll = hud.AddComponent<CreditRoll>();
+            var so = new SerializedObject(roll);
+            so.FindProperty("column").objectReferenceValue = column;
+            so.FindProperty("content").objectReferenceValue = content;
+            so.FindProperty("crispColumn").objectReferenceValue = crispColumn;
+            so.FindProperty("crispContent").objectReferenceValue = crispContent;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return roll;
+        }
+
+        static CreditRoll.Look Look()
+        {
+            var font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/Fonts/ShipporiMincho-Regular SDF.asset");
+            Assert.IsNotNull(font);
+            return new CreditRoll.Look
+            {
+                heading = font, body = font,
+                titleSize = 46f, readingSize = 24f, headingSize = 23f, lineSize = 19f,
+                gap = 46f, afterHeading = 10f, afterTitle = 10f, lineGap = 4f, margin = 26f,
+                titleColor = Color.white, headingColor = Color.white, lineColor = Color.white,
+            };
         }
 
         static GameObject Sheet(string name)
