@@ -96,7 +96,7 @@ namespace HalfAware.Tests
             Assert.AreEqual(new Vector2(-1f, 0.2f), DivePins.Lower(new Vector2(-1f, 0.2f), new Rect()), "四角が無ければ何もしない");
         }
 
-        // 出ている板と案内の字に重なるピンは出さない。板のすぐ下に立つピンも、絵が板に掛かるので出さない
+        // 出ている板と案内の字に重なる潜れる人のピンは出さない。板のすぐ下に立つピンも、絵が板に掛かるので出さない
         [Test]
         public void APinOverTheBoardIsNotShown()
         {
@@ -111,12 +111,45 @@ namespace HalfAware.Tests
             var wide = new Rect(0.8f, 0.45f, 0.13f, 0.2f);
             Assert.IsTrue(DivePins.Covered(new Vector2(0.93f, 0f), Vector2.right, wide), "端のピンの絵が板へ伸びる");
             Assert.IsFalse(DivePins.Covered(new Vector2(0.93f, 0f), Vector2.down, wide), "同じ所でも、上へ伸びるピンなら板の右に外れる");
-            pins.Show(lens, new List<DivePins.Spot> { Ahead(true) }, new Rect(), new Rect(0.4f, 0.4f, 0.2f, 0.2f), new Rect());
+            pins.Show(lens, new List<DivePins.Spot> { Ahead(false) }, new Rect(), new Rect(0.4f, 0.4f, 0.2f, 0.2f), new Rect());
             Assert.IsFalse(pins.GetComponentsInChildren<RawImage>(true)[0].enabled, "板に重なるピンが出ている");
-            pins.Show(lens, new List<DivePins.Spot> { Ahead(true) }, new Rect(), new Rect(), new Rect(0.4f, 0.5f, 0.2f, 0.05f));
+            pins.Show(lens, new List<DivePins.Spot> { Ahead(false) }, new Rect(), new Rect(), new Rect(0.4f, 0.5f, 0.2f, 0.05f));
             Assert.IsFalse(pins.GetComponentsInChildren<RawImage>(true)[0].enabled, "案内の字に重なるピンが出ている");
-            pins.Show(lens, new List<DivePins.Spot> { Ahead(true) }, new Rect(), new Rect(), new Rect(0.4f, 0.3f, 0.2f, 0.05f));
+            pins.Show(lens, new List<DivePins.Spot> { Ahead(false) }, new Rect(), new Rect(), new Rect(0.4f, 0.3f, 0.2f, 0.05f));
             Assert.IsTrue(pins.GetComponentsInChildren<RawImage>(true)[0].enabled, "案内の字から離れたピンが消えている");
+        }
+
+        // 次に話す所のピンは、板や案内の字に重なっても消さない。消すと次に話す所を指す物が無くなる。板と字の上の縁のすぐ上へ上げる
+        [Test]
+        public void TheNextTalkPinIsRaisedClearOfTheBoardAndThePrompt()
+        {
+            var prompt = new Rect(0.3f, 0.42f, 0.4f, 0.05f);
+            var board = new Rect(0.4f, 0.45f, 0.2f, 0.25f);
+            var over = (prompt.yMax + DivePins.Gap) * 2f - 1f;
+            Assert.AreEqual(over, DivePins.Raise(new Vector2(0f, -0.1f), prompt).y, 1e-4f, "字の上の縁のすぐ上");
+            Assert.AreEqual(new Vector2(0f, 0.2f), DivePins.Raise(new Vector2(0f, 0.2f), prompt), "字に重ならないピンは動かさない");
+            Assert.AreEqual(new Vector2(0f, -0.1f), DivePins.Raise(new Vector2(0f, -0.1f), new Rect()), "四角が無ければ何もしない");
+            var high = new Rect(0.4f, 0.7f, 0.2f, 0.28f);
+            Assert.AreEqual(new Vector2(0f, 0.6f), DivePins.Raise(new Vector2(0f, 0.6f), high), "上げると画面の上へはみ出す時は動かさない");
+
+            // 真ん中の少し下。ピンの絵は上へ伸びて字に掛かる
+            var under = new DivePins.Spot { at = new Vector3(0f, -0.25f, 5f), lead = true };
+            pins.Show(lens, new List<DivePins.Spot> { under }, new Rect(), new Rect(), prompt);
+            var pin = pins.GetComponentsInChildren<RawImage>(true)[0];
+            Assert.IsTrue(pin.enabled, "案内の字に重なる次に話す所のピンが消えている");
+            Assert.AreEqual(prompt.yMax + DivePins.Gap, pin.rectTransform.anchorMin.y, 1e-3f, "字の上へ上がっていない");
+            Assert.AreEqual(0.5f, pin.rectTransform.anchorMin.x, 1e-3f, "横の所は変えない");
+
+            // 字の上へ上げた所が板に掛かるので、板の上まで上げる
+            pins.Show(lens, new List<DivePins.Spot> { under }, new Rect(), board, prompt);
+            Assert.IsTrue(pin.enabled, "板と字に重なる次に話す所のピンが消えている");
+            Assert.AreEqual(board.yMax + DivePins.Gap, pin.rectTransform.anchorMin.y, 1e-3f, "板の上へ上がっていない");
+
+            // 板の上へ上げた所が字に掛かる並び（板が字の下）でも、字の上まで上げる
+            var low = new Rect(0.4f, 0.3f, 0.2f, 0.11f);
+            pins.Show(lens, new List<DivePins.Spot> { new DivePins.Spot { at = new Vector3(0f, -1.1f, 5f), lead = true } }, new Rect(), low, prompt);
+            Assert.IsTrue(pin.enabled);
+            Assert.AreEqual(prompt.yMax + DivePins.Gap, pin.rectTransform.anchorMin.y, 1e-3f, "板の上から字の上へ上がっていない");
         }
 
         // 次に話す所のピンは大きく、潜れる人のピンは小さい。歩いてくる途中の相手のピンは薄い

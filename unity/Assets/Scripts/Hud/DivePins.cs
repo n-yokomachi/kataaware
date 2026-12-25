@@ -10,7 +10,8 @@ namespace HalfAware
     /// 次に話す所（相手の頭の上か、歩いて行く先）のピンは大きく、上下に揺れる。画面の外にある時も、その向きの画面の端に先を外へ向けて出す。
     /// 相手が歩いてくる途中でまだ話せない間は、薄くして揺らさない。
     /// 潜れる人のピンは小さく、揺れない。会話が残っている間は薄い。画面の端に出すのは、次に話す所が無くて、画面の内にピンが1本も無い時だけ。
-    /// 端に出すピンは、右上の行の字には掛けない。出ている板と画面の下の案内の字に重なるピンは出さない。
+    /// 端に出すピンは、右上の行の字には掛けない。出ている板と案内の字に重なるピンは、潜れる人のピンなら出さない。
+    /// 次に話す所のピンは消さずに、板と字の上へ上げる。
     /// HUD に描くので、壁の向こうの人や階の違う行き先にも立つ。実行時に作り、シーンのファイルには入れない
     /// </summary>
     public sealed class DivePins : MonoBehaviour
@@ -38,6 +39,8 @@ namespace HalfAware
         public static readonly Vector2 Clear = new Vector2(0.03f, 0.05f);
         /// <summary>ピンの絵の長さ。先の指す所から、浮かせる分と揺れを含めて絵の端まで。Dot</summary>
         public static readonly float Tall = SightPins.Size.y + SightPins.Lift + 2f * SightPins.Bob;
+        /// <summary>上げたピンの先を、板や案内の字の上の縁から離す幅。画面の高さに対する割合</summary>
+        public const float Gap = 0.005f;
         /// <summary>HUD の基準の大きさ。Dot</summary>
         static readonly Vector2 Dots = new Vector2(1280f, 720f);
 
@@ -90,10 +93,22 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// 目から見た向き local にあるピンを出すなら、画面の上の所 at と先の向き tip を返す。
-        /// 出さないのは、画面の外にあって端に出さないピン（rims が false）と、出ている板か案内の字に重なるピン（<see cref="Covered"/>）
+        /// 画面の内に立つピンの所 at（真ん中が 0、端が ±1）の絵が四角 box（画面の割合）に重なるなら、先が box の上の縁のすぐ上に来る所まで上げる。
+        /// 上げると絵が画面の上へはみ出す時は、元の所のまま。幅か高さが 0 なら何もしない
         /// </summary>
-        static bool Where(Camera lens, Vector3 local, bool rims, Rect keepOff, Rect board, Rect prompt, out Vector2 at, out Vector2 tip)
+        public static Vector2 Raise(Vector2 at, Rect box)
+        {
+            if (!Covered(at, Vector2.down, box)) return at;
+            var foot = box.yMax + Gap;
+            return foot + Tall / Dots.y > 1f ? at : new Vector2(at.x, foot * 2f - 1f);
+        }
+
+        /// <summary>
+        /// 目から見た向き local にあるピンを出すなら、画面の上の所 at と先の向き tip を返す。
+        /// 出さないのは、画面の外にあって端に出さないピン（rims が false）と、出ている板か案内の字に重なる潜れる人のピン（<see cref="Covered"/>）。
+        /// 次に話す所のピン（lead）は消さない。消すと、次に話す所を指す物が画面から無くなる。画面の内なら板と字の上へ上げる（<see cref="Raise"/>）
+        /// </summary>
+        static bool Where(Camera lens, Vector3 local, bool lead, bool rims, Rect keepOff, Rect board, Rect prompt, out Vector2 at, out Vector2 tip)
         {
             at = Vector2.zero;
             tip = Vector2.down;
@@ -101,12 +116,15 @@ namespace HalfAware
             if (!within && !rims) return false;
             at = SightPins.Place(local, lens.fieldOfView, lens.aspect, out tip);
             if (!within) at = Lower(at, keepOff);
-            return !Covered(at, tip, board) && !Covered(at, tip, prompt);
+            if (!lead) return !Covered(at, tip, board) && !Covered(at, tip, prompt);
+            // 字の上へ上げた所が板に掛かれば板の上へ、板の上へ上げた所が字に掛かれば字の上へ。上へしか動かさないので3回で両方から外れる
+            if (within) at = Raise(Raise(Raise(at, prompt), board), prompt);
+            return true;
         }
 
         /// <summary>
         /// spots の所にピンを出す。前に出していて今は無い所のピンは消す。
-        /// keepOff は右上の行の字の四角（<see cref="Lower"/>）、board と prompt は出ている板と画面の下の案内の字の四角（<see cref="Covered"/>）。無ければ幅 0 の四角
+        /// keepOff は右上の行の字の四角（<see cref="Lower"/>）、board と prompt は出ている板と案内の字の四角（<see cref="Covered"/>）。無ければ幅 0 の四角
         /// </summary>
         public void Show(Camera lens, IList<Spot> spots, Rect keepOff, Rect board, Rect prompt)
         {
@@ -126,7 +144,7 @@ namespace HalfAware
             {
                 var at = Vector2.zero;
                 var tip = Vector2.down;
-                var on = i < spots.Count && Where(lens, turn * (spots[i].at - eye), Rims(spots[i].lead, anyLead, anyWithin), keepOff, board, prompt, out at, out tip);
+                var on = i < spots.Count && Where(lens, turn * (spots[i].at - eye), spots[i].lead, Rims(spots[i].lead, anyLead, anyWithin), keepOff, board, prompt, out at, out tip);
                 pins[i].enabled = on;
                 if (!on) continue;
                 var spot = spots[i];
