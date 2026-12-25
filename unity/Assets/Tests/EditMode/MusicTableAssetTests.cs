@@ -35,28 +35,20 @@ namespace HalfAware.Tests
             return table;
         }
 
-        [TestCase(MusicCue.Dive, "MelancholicAmbient", 95.94f)]
-        [TestCase(MusicCue.DiveLate, "Parkside", 221.2f)]
-        [TestCase(MusicCue.Garden, "MellowAmbient", 89.2f)]
-        [TestCase(MusicCue.Notice, "Cinematic586317", 145.25f)]
-        [TestCase(MusicCue.Drive, "Remembrance", 32.73f)]
-        [TestCase(MusicCue.Village, "Ambient580528", 138.4f)]
-        [TestCase(MusicCue.Reunion, "Ambient578724", 106.75f)]
-        public void EachSceneHasItsTrack(MusicCue cue, string file, float seconds)
+        [Test]
+        public void OnlyTheReunionHasATrack()
         {
-            var track = Load().Find(cue);
-            Assert.IsNotNull(track, cue + " の曲が当たっていない");
-            Assert.AreEqual(file, track.clip.name);
-            Assert.IsTrue(track.loop, "どの曲も輪にしてある");
+            var table = Load();
+            foreach (MusicCue cue in System.Enum.GetValues(typeof(MusicCue)))
+                if (cue != MusicCue.Reunion) Assert.IsNull(table.Find(cue), cue + " には曲を流さない");
+
+            var track = table.Find(MusicCue.Reunion);
+            Assert.IsNotNull(track, "場面 10 の曲が当たっていない");
+            Assert.AreEqual("Ambient578724", track.clip.name);
+            Assert.IsTrue(track.loop, "輪にしてある");
             Assert.That(track.volume, Is.InRange(0.05f, 1f));
             // 長さは読み込む前に読む（Web では読み込みの途中だけ 0 と読める。エディタでは読める）
-            Assert.AreEqual(seconds, track.clip.length, 0.02f, "make-ambience.sh の 9 節の輪の長さ");
-        }
-
-        [Test]
-        public void TheEndingHasNoTrackYet()
-        {
-            Assert.IsNull(Load().Find(MusicCue.Ending), "エンディングの曲はまだ当てていない。当てたら、この確かめを曲の行へ移す");
+            Assert.AreEqual(106.75f, track.clip.length, 0.02f, "make-ambience.sh の 9 節の輪の長さ");
         }
 
         [Test]

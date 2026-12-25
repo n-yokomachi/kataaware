@@ -220,21 +220,12 @@ namespace HalfAware
             return all;
         }
 
-        /// <summary>エンディングの曲が使えるようになった秒と、黒が明けた秒をログに出す。どちらも場面へ入ってからの秒</summary>
+        /// <summary>エンディングの黒が明けた秒をログに出す。場面へ入ってからの秒</summary>
         static void Overture()
         {
-            foreach (var song in new[] { "songCar", "songOpen" })
-            {
-                if (tried.Contains(song)) continue;
-                var from = Get<AudioSource>(ending, song);
-                if (from == null || from.clip == null) { tried.Add(song); continue; }
-                if (from.clip.loadState == AudioDataLoadState.Unloaded || from.clip.loadState == AudioDataLoadState.Loading) continue;
-                tried.Add(song);
-                Log("曲の展開 " + song + " " + from.clip.loadState + " " + (Now - sceneAt).ToString("0.00") + "s");
-            }
             if (tried.Contains("overture") || !Get<bool>(ending, "started")) return;
             tried.Add("overture");
-            Log("明け " + (Now - sceneAt).ToString("0.00") + "s 曲を待った秒 " + Get<float>(ending, "waited").ToString("0.00"));
+            Log("明け " + (Now - sceneAt).ToString("0.00") + "s");
         }
 
         static void Observe()

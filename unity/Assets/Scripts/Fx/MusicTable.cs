@@ -5,7 +5,8 @@ namespace HalfAware
 {
     /// <summary>
     /// 場面ごとの BGM の呼び名。<see cref="MusicBed"/> にはこの名で頼む。どの曲を当てるかは <see cref="MusicTable"/> が持つ。
-    /// **番号はアセットに書かれる。** 並べ替えず、足す時は新しい番号で足す
+    /// **番号はアセットに書かれる。** 並べ替えず、足す時は新しい番号で足す。
+    /// **曲を当ててあるのは <see cref="Reunion"/> だけ。** ほかは曲の欄を空にしてあり、演出が頼んでも何も鳴らない（音楽の設計書 5 節）
     /// </summary>
     public enum MusicCue
     {
@@ -23,9 +24,9 @@ namespace HalfAware
         Drive = 5,
         /// <summary>場面 9。村のシーンに入ってから（場面 6 の夕方の庭では鳴らさない）</summary>
         Village = 6,
-        /// <summary>場面 10 の対面。卓の前で場面 10 に替わった所から、最後の独白の後の暗転まで</summary>
+        /// <summary>場面 10 の二度目の記憶で女性の顔の影が外れる所から、手を取った後の暗転まで</summary>
         Reunion = 7,
-        /// <summary>エンディング（クレジット）。まだ曲を当てていない</summary>
+        /// <summary>エンディング（クレジット）。曲は流さない</summary>
         Ending = 8,
     }
 
