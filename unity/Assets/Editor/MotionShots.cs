@@ -315,6 +315,7 @@ namespace HalfAware.EditorTools
             place(0f);
             who.Restart();
             who.Late();
+            LongSkirt.FollowAll(Dt);
             var folder = Path.Combine(dir, name);
             Directory.CreateDirectory(folder);
             var rows = new StringBuilder(Header());
@@ -328,6 +329,7 @@ namespace HalfAware.EditorTools
                 place(clock);
                 who.Step(Dt);
                 who.Late();
+                LongSkirt.FollowAll(Dt);
                 if (who.Ticks == seen) continue;
                 seen = who.Ticks;
                 if (clock < begin) continue;
@@ -827,6 +829,7 @@ namespace HalfAware.EditorTools
                 who.Watch(null);
                 who.Restart();
                 who.Late();
+                LongSkirt.FollowAll(Dt);
                 var folder = Path.Combine(dir, w[0]);
                 Directory.CreateDirectory(folder);
                 var rows = new StringBuilder(Header());
@@ -839,6 +842,7 @@ namespace HalfAware.EditorTools
                     if (!who.Acting) root.position += root.forward * (pace * Dt);
                     who.Step(Dt);
                     who.Late();
+                    LongSkirt.FollowAll(Dt);
                     if (who.Ticks == seen) continue;
                     seen = who.Ticks;
                     if (t < 1f) continue;
