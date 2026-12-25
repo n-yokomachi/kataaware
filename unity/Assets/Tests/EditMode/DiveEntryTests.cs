@@ -392,5 +392,24 @@ namespace HalfAware.Tests
             Assert.IsFalse(DiveDirector.Beside(foot, new Vector3(2f, 5.6f, 1f), 3f, 1.2f), "真上の階");
             Assert.IsTrue(DiveDirector.Beside(foot, new Vector3(2.5f, -1f, 1f), 3f, 1.2f), "階段の 1 m 下");
         }
+
+        // 次の会話の相手と同じ所に立つと、顔が目の真上か後ろへ回って `話す` が出ない。重なる所までは入れない
+        [Test]
+        public void TheHostIsMovedOutOfThePersonStandingThere()
+        {
+            var at = new Vector3(2f, 0f, 1f);
+            var radius = DiveDirector.StandRadius;
+            Assert.AreEqual(Vector3.zero, DiveDirector.Aside(new Vector3(2.5f, 0f, 1f), at, Vector3.right, radius, 1f), "離れている");
+            Assert.AreEqual(Vector3.zero, DiveDirector.Aside(new Vector3(2.1f, 0f, 1f), at, Vector3.right, 0f, 1f), "よけない人");
+            Assert.AreEqual(Vector3.zero, DiveDirector.Aside(new Vector3(2f, 2.8f, 1f), at, Vector3.right, radius, 1f), "真上の階");
+            var step = DiveDirector.Aside(new Vector3(2f, 0.05f, 1.1f), at, Vector3.right, radius, 1f);
+            Assert.AreEqual(0f, step.y, 1e-5f);
+            Assert.AreEqual(radius - 0.1f, step.z, 1e-4f, "離れる向きへ、重ならない所まで");
+            step = DiveDirector.Aside(new Vector3(2f, 0f, 1.1f), at, Vector3.right, radius, 0.04f);
+            Assert.AreEqual(0.04f, step.magnitude, 1e-5f, "1フレームに動かす分まで");
+            step = DiveDirector.Aside(at, at, Vector3.right, radius, 1f);
+            Assert.AreEqual(radius, step.x, 1e-4f, "ちょうど重なっていれば、その人の右手へ");
+            Assert.Less(DiveDirector.StandRadius, DiveDirector.YieldRadius, "立っている人には、歩いてくる人より近づける");
+        }
     }
 }
