@@ -817,12 +817,52 @@ namespace HalfAware
             Drop(twinRight, 0.5f);
             Drop(twinLeft, 0.5f);
             LookFace(0.9f);
-            yield return Over(1.1f, k => bend = StoopMost * (1f - k));
-            yield return Wait(0.2f);
-            yield return Go(walkSpeed * 0.8f, faceStand);
-            FaceEye();
+            yield return Rises();
             Watch(null);
+            yield return Sidle(faceStand, ToEye(faceStand));
+            FaceEye();
         }
+
+        /// <summary>卓へ屈めた身を起こしながら、隣の椅子の主人公の方へ体を開く。移る前に開いておかないと、横顔と背中の側を見せたまま近づいてくる</summary>
+        IEnumerator Rises()
+        {
+            Run(Over(1.1f, k => bend = StoopMost * (1f - k)));
+            yield return Wait(0.4f);
+            float from = twin.transform.eulerAngles.y, to = Mathf.LerpAngle(ToEye(faceStand), ToEye(trayStand), 0.35f);
+            yield return Over(0.8f, k => Face(Mathf.LerpAngle(from, to, k)));
+            yield return Wait(0.1f);
+        }
+
+        /// <summary>
+        /// すぐ隣の to まで横へ踏み替えて移りながら、体を goal の向きへ少しずつ回す。
+        /// 1 m も無い所を進む向きへ回って歩かせると、短い間に二度向きを変えて体が振られる
+        /// </summary>
+        IEnumerator Sidle(Vector3 to, float goal)
+        {
+            var from = twin.transform.position;
+            to.y = from.y;
+            var yaw = twin.transform.eulerAngles.y;
+            var seconds = Flat(to - from).magnitude / SidleSpeed;
+            leading = true;
+            twin.KeepFacing = true;
+            for (var t = 0f; t < seconds; t += delta)
+            {
+                var k = Steadily(t / seconds);
+                twin.transform.position = Vector3.Lerp(from, to, k);
+                Swing(Mathf.LerpAngle(yaw, goal, k), delta);
+                yield return null;
+            }
+            twin.transform.position = to;
+            Face(goal);
+            yield return Wait(2f * PersonMotion.Tick);
+            twin.KeepFacing = false;
+        }
+
+        /// <summary>横へ踏み替えて移る平均の速さ。m/秒</summary>
+        const float SidleSpeed = 0.48f;
+
+        /// <summary>at に立った片割れから見た、主人公の目の向き</summary>
+        float ToEye(Vector3 at) { return Bearing(Flat(player.Eye.position - at)); }
 
         Hold TrayGrip(float side)
         {
@@ -1217,22 +1257,20 @@ namespace HalfAware
             At = Part.Leave;
             // 盆のカップを取って戻り、主人公へ差し出す。合わせた手がほどけ始めてから歩き出す
             yield return Wait(0.35f);
-            var gone = Run(Go(walkSpeed, trayStand));
-            // 片割れが向き直って離れ始めてから、目を盆の方へ移す。先に移すと、まだ目の前にいる片割れの頭が画面の上で切れる
+            var gone = Run(Sidle(trayStand, Bearing(traySpot - trayStand)));
+            // 片割れが離れ始めてから、目を盆の方へ移す。先に移すと、まだ目の前にいる片割れの頭が画面の上で切れる
             yield return Wait(0.7f);
+            Watch(cup);
             Look(() => Vector3.Lerp(stage.Face(), cup.position, 0.4f), 1.0f);
             while (side.Contains(gone)) yield return null;
-            Face(Bearing(traySpot - trayStand));
-            Watch(cup);
             Run(Over(1.2f, k => bend = StoopMost * k));
             Reach(twinRight, CupGrip(Twin), 1.2f);
             yield return Wait(1.55f);
             Carry(cup, Twin, new Vector3(0.13f, 1.05f, 0.25f), Quaternion.identity, 1.0f, 0.04f);
-            yield return Over(1.1f, k => bend = StoopMost * (1f - k));
-            yield return Wait(0.2f);
-            yield return Go(walkSpeed * 0.8f, faceStand);
-            FaceEye();
+            yield return Rises();
             Watch(null);
+            yield return Sidle(faceStand, ToEye(faceStand));
+            FaceEye();
             // カップと顔が同じ画に入る高さへ差し出す
             Carry(cup, Chair, new Vector3(-0.17f, 1.0f, 0.53f), Quaternion.identity, 0.9f);
             Look(() => Vector3.Lerp(stage.Face(), cup.position, 0.5f), 0.9f);
@@ -1303,9 +1341,10 @@ namespace HalfAware
             yield return Wait(claspHold);
             // 片割れが寄りながらつないだ手を引き上げ、手と片割れの顔を一緒に見る
             Want(GardenMemoryDirector.SmileMood, 1f);
-            var raised = new Vector3(-0.26f, 1.05f, 0.42f);
+            // 手の向きは水平の近くに保つ。前腕が肘から上がるのに手を下へ向けたままだと、重ねた手が手首から垂れて見える
+            var raised = new Vector3(-0.26f, 1.03f, 0.43f);
             Run(Steps(ChairFrame(new Vector3(-0.40f, 0f, 0.86f)), 1.2f));
-            var lead = new Vector3(0.5f, -0.2f, -0.84f);
+            var lead = new Vector3(0.5f, -0.08f, -0.84f);
             Reach(twinRight, Held(raised, lead), 1.2f);
             Reach(twinLeft, Cover(raised, lead), 1.2f);
             Reach(heroineLeft, Clasp(raised, lead), 1.2f);
@@ -1437,7 +1476,7 @@ namespace HalfAware
             var up = -Vector3.ProjectOnPlane(PalmBack, give).normalized;
             var across = Vector3.Cross(up, give);
             if (across.x < 0f) across = -across;
-            return Grip(Chair, palm + up * 0.052f - give * 0.03f + across * 0.035f, -across * 0.75f + give * 0.65f, up, new Vector3(-0.2f, -0.45f, -0.15f), 0.4f, 0.25f, 1f);
+            return Grip(Chair, palm + up * 0.052f - give * 0.03f + across * 0.035f, -across * 0.75f + give * 0.65f, up, new Vector3(-0.4f, -0.35f, -0.2f), 0.4f, 0.25f, 1f);
         }
 
         /// <summary>
