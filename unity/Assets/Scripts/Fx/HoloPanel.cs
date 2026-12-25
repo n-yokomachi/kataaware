@@ -157,6 +157,30 @@ namespace HalfAware
             Learn();
             var r = pane != null ? pane.GetComponent<Renderer>() : null;
             if (r != null && r.sortingOrder != PaneOrder) r.sortingOrder = PaneOrder;
+            Thicken();
+        }
+
+        /// <summary>
+        /// 板の字の線を太くする量（TMP の _FaceDilate）。板は 3D の絵と同じ粗い画面に描くので、一文字が 10 画素ほどになり、
+        /// 元の線（0.7 画素）は背景に溶けて『』の片側や「未照合」が読みにくい。0.2 で線が 1 画素を少し超える。
+        /// 0.3 では「照」「潜」の中の隙間が埋まる
+        /// </summary>
+        const float Stroke = 0.2f;
+
+        Material thick;
+
+        /// <summary>
+        /// 字のマテリアルを、線の太い写しに替える。再生中だけ（エディタで場面に写しを書き残さない）。
+        /// 二枚目のアトラスの字を描く子の物にも、TMP がこの写しの値を引き継ぐ
+        /// </summary>
+        void Thicken()
+        {
+            if (thick != null || !Application.isPlaying || rowText == null || rowText.fontSharedMaterial == null) return;
+            thick = new Material(rowText.fontSharedMaterial) { name = "HoloText", hideFlags = HideFlags.DontSave };
+            if (thick.HasProperty(ShaderUtilities.ID_FaceDilate)) thick.SetFloat(ShaderUtilities.ID_FaceDilate, Stroke);
+            rowText.fontSharedMaterial = thick;
+            if (actionText != null) actionText.fontSharedMaterial = thick;
+            if (noteText != null) noteText.fontSharedMaterial = thick;
         }
 
         /// <summary>地の板の描く並び。字（0）より先</summary>
@@ -438,6 +462,7 @@ namespace HalfAware
 
         void OnDestroy()
         {
+            if (thick != null) Destroy(thick);
             if (cordMesh == null) return;
             if (Application.isPlaying) Destroy(cordMesh); else DestroyImmediate(cordMesh);
         }
