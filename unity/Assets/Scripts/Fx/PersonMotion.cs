@@ -708,6 +708,18 @@ namespace HalfAware
             return new Vector2(Mathf.Clamp(target.x, -GazeSide, GazeSide), Mathf.Clamp(target.y, -up, GazeDown));
         }
 
+        /// <summary>
+        /// 向き from を to へ、up のまわりの横回しと上下だけで回す。一番短い回り方（FromToRotation）で回すと、
+        /// 下を向いた顔を横へ向けた時に、回した分だけ頭が横へ倒れる
+        /// </summary>
+        public static Quaternion LevelTurn(Vector3 from, Vector3 to, Vector3 up)
+        {
+            // up とほぼ平行な向きは、横の向きが決まらない
+            if (Vector3.Cross(from, up).sqrMagnitude < 1e-6f || Vector3.Cross(to, up).sqrMagnitude < 1e-6f)
+                return Quaternion.FromToRotation(from, to);
+            return Quaternion.LookRotation(to, up) * Quaternion.Inverse(Quaternion.LookRotation(from, up));
+        }
+
         /// <summary>歩幅の度合いでの一周期の進み。段のあいだは直線で繋ぐ</summary>
         public static float StrideAt(float[] table, float at)
         {
@@ -1648,13 +1660,11 @@ namespace HalfAware
             // こまを進めない置き直し（起こした直後の向け切り、Refresh）では瞬かない
             if (span > 0) Glance((look - before).magnitude / span);
             if (look.sqrMagnitude < 1e-6f) return;
+            var face = head.rotation * headAim;
             var aim = DirectionOf(rest + look);
-            if (neck != null)
-            {
-                var turn = Quaternion.FromToRotation(head.rotation * headAim, aim);
-                neck.rotation = Quaternion.Slerp(Quaternion.identity, turn, NeckShare) * neck.rotation;
-            }
-            head.rotation = Quaternion.FromToRotation(head.rotation * headAim, aim) * head.rotation;
+            // 首は、向ける角のうち NeckShare だけを同じ回し方で受け持つ
+            if (neck != null) neck.rotation = LevelTurn(face, DirectionOf(rest + look * NeckShare), body.up) * neck.rotation;
+            head.rotation = LevelTurn(head.rotation * headAim, aim, body.up) * head.rotation;
         }
 
         /// <summary>
