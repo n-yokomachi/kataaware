@@ -1,6 +1,7 @@
 using System.Text;
 using UnityEditor;
 using UnityEngine;
+using HalfAware.EditorTools.Rocketbox;
 
 namespace HalfAware.EditorTools
 {
@@ -40,6 +41,12 @@ namespace HalfAware.EditorTools
         /// <summary>ハンドルが動く速さ。走った1mあたり。場面8（DriveDirector の wheelDriftRate）と同じ値</summary>
         const float DriverWheelDriftRate = 0.045f;
 
+        /// <summary>
+        /// 革の艶に掛ける値。1 は元の革（場面8など）と同じ。
+        /// 片割れを見る拍では左の袖が画面の端から端へ延びるので、元の艶のままでは、夕日の帯で袖に太い光の筋が通り、目が片割れより先に袖へ行く
+        /// </summary>
+        const float DriverGloss = 0.72f;
+
         /// <summary>主人公の体を運転席に座らせ、ハンドルを回す部品を繋ぐ。<see cref="DriveWorld"/> を使うので Wire の後に呼ぶ</summary>
         static void Driver(Transform root, Transform car, PlayerController rig, StringBuilder note)
         {
@@ -48,6 +55,7 @@ namespace HalfAware.EditorTools
             // 歩かないので、歩きの動きの部品は要らない
             var motion = her.GetComponent<BodyMotion>();
             if (motion != null) Object.DestroyImmediate(motion);
+            Matte(her, note);
             var an = her.GetComponent<Animator>();
             // Player の根は目の高さにある（目の高さは0）。体の根はその分だけ下げる
             her.transform.localPosition += Vector3.down * PlayerController.StandingEyeHeight;
@@ -86,6 +94,32 @@ namespace HalfAware.EditorTools
             so.FindProperty("drift").floatValue = DriverWheelDrift;
             so.FindProperty("driftRate").floatValue = DriverWheelDriftRate;
             so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>着ている革の艶を <see cref="DriverGloss"/> だけ抑える。元の革のマテリアルはほかの場面も使うので、写しだけを替える</summary>
+        static void Matte(GameObject her, StringBuilder note)
+        {
+            var leather = AssetDatabase.LoadAssetAtPath<Material>(RocketboxJacket.LeatherPath(BuildRocketboxProtagonist.Chosen));
+            if (leather == null) { note.AppendLine("ジャケットの革のマテリアルが無いので、袖の艶は元のまま"); return; }
+            var path = Materials + "DriverLeather.mat";
+            var matte = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (matte == null)
+            {
+                matte = new Material(leather);
+                AssetDatabase.CreateAsset(matte, path);
+            }
+            else matte.CopyPropertiesFromMaterial(leather);
+            matte.name = "DriverLeather";
+            matte.SetFloat("_Smoothness", leather.GetFloat("_Smoothness") * DriverGloss);
+            EditorUtility.SetDirty(matte);
+            foreach (var r in her.GetComponentsInChildren<Renderer>(true))
+            {
+                var mats = r.sharedMaterials;
+                var hit = false;
+                for (var i = 0; i < mats.Length; i++)
+                    if (mats[i] == leather) { mats[i] = matte; hit = true; }
+                if (hit) r.sharedMaterials = mats;
+            }
         }
     }
 }
