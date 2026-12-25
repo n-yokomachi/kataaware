@@ -15,7 +15,8 @@ namespace HalfAware
     /// goal 人で `潜る` と同じ大きさになり、そこから押せる（<see cref="Collated"/>）。
     /// 主人公は誰かの記憶に自分の姿を探して潜っている。まだ照合していない人が多く居る記憶を選ぶと、少ない人数で帰る口が開く。
     /// 人を渡っただけでは大きくならない。
-    /// goal 人の手前まで来てから、照合しても人数の増えない記憶が続いた時も押せるようになる（<see cref="Settle"/>）
+    /// goal 人の手前まで来てから、照合しても人数の増えない記憶が続いた時も押せるようになる（<see cref="Settle"/>）。
+    /// 照合がどれだけ進んでいなくても、<see cref="Most"/> 回渡れば押せるようになる（<see cref="Hop"/>）
     /// </summary>
     public sealed class DiveChain
     {
@@ -37,6 +38,12 @@ namespace HalfAware
         /// </summary>
         public const int Reach = 3;
 
+        /// <summary>
+        /// 渡った回数がこの数に届いたら、照合した人が goal 人に届かなくても `切断` が押せるようになる（<see cref="Hop"/>）。同じ人へ戻った分も数える。
+        /// 照合を待たずに渡り続ける遊び方では、照合した人が増えない。その遊び方でも場面 5 へ進める
+        /// </summary>
+        public const int Most = 10;
+
         readonly int count;
         readonly int[] listed;
         readonly int goal;
@@ -46,6 +53,8 @@ namespace HalfAware
         int opened = -1;
         /// <summary>照合を終えても人数の増えなかった記憶が、いま続いている数</summary>
         int stalled;
+        /// <summary>渡った回数。同じ人へ戻った分も数える</summary>
+        int moves;
 
         public int Current { get; private set; }
 
@@ -81,7 +90,7 @@ namespace HalfAware
             visited.Add(Current);
         }
 
-        /// <summary>`切断` が押せるか。照合した人が goal 人に届いた後か、増えない記憶が続いた後（<see cref="Settle"/>）</summary>
+        /// <summary>`切断` が押せるか。照合した人が goal 人に届いた後か、増えない記憶が続いた後（<see cref="Settle"/>）か、<see cref="Most"/> 回渡った後</summary>
         public bool CanCut { get { return opened >= 0; } }
 
         /// <summary>i 番の人の頭をもう借りたか。いま借りている人も含む</summary>
@@ -215,11 +224,13 @@ namespace HalfAware
             return !CanCut && ToFresh(Current, links, people) < 0;
         }
 
-        /// <summary>板で選んだ先へ</summary>
+        /// <summary>板で選んだ先へ。渡った回数が <see cref="Most"/> に届いたら `切断` が押せるようになる</summary>
         public void Hop(int target)
         {
             Current = Mathf.Clamp(target, 0, count - 1);
             visited.Add(Current);
+            moves++;
+            if (opened < 0 && moves >= Most) opened = Hops;
         }
 
         /// <summary>尽きたので端末が選ぶ</summary>

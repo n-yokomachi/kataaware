@@ -527,6 +527,9 @@ namespace HalfAware
             rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, low ? PromptLowY : promptY);
         }
 
+        /// <summary>いま出ている案内の字。出ていなければ null。字が画面の上で占める四角を測るのに使う（場面 4 のピンは案内の字に重ねない）</summary>
+        public TMP_Text PromptShown { get { return promptOn && !hidden ? promptText : null; } }
+
         void Prompted(string text)
         {
             promptOn = text != null;

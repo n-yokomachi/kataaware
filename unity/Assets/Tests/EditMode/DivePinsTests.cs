@@ -1,0 +1,185 @@
+using System.Collections.Generic;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace HalfAware.Tests
+{
+    /// <summary>場面 4 の、次に話す所と潜れる人に立てるピン（<see cref="DivePins"/>）</summary>
+    public sealed class DivePinsTests
+    {
+        GameObject root;
+        Camera lens;
+        DivePins pins;
+
+        [SetUp]
+        public void Make()
+        {
+            root = new GameObject("Hud", typeof(RectTransform), typeof(Canvas));
+            // 目は HUD の子にしない。Canvas は自分の位置と大きさを画面に合わせて書き換える
+            lens = new GameObject("Lens").AddComponent<Camera>();
+            lens.fieldOfView = 60f;
+            lens.aspect = 16f / 9f;
+            pins = DivePins.Make(root.transform);
+        }
+
+        [TearDown]
+        public void Clear()
+        {
+            Object.DestroyImmediate(root);
+            Object.DestroyImmediate(lens.gameObject);
+        }
+
+        RawImage[] Shown(params DivePins.Spot[] spots)
+        {
+            return Shown(new Rect(), spots);
+        }
+
+        RawImage[] Shown(Rect keepOff, params DivePins.Spot[] spots)
+        {
+            pins.Show(lens, new List<DivePins.Spot>(spots), keepOff, new Rect(), new Rect());
+            return pins.GetComponentsInChildren<RawImage>(true);
+        }
+
+        static DivePins.Spot Ahead(bool lead) { return new DivePins.Spot { at = new Vector3(0f, 0f, 5f), lead = lead }; }
+        static DivePins.Spot Behind(bool lead) { return new DivePins.Spot { at = new Vector3(1f, 0f, -5f), lead = lead }; }
+
+        // 次に話す所のピンは、後ろにあっても画面の端に出る。どちらへ向けばよいかがいつも分かる
+        [Test]
+        public void TheNextTalkShowsAtTheRimWhenItIsOffScreen()
+        {
+            var shown = Shown(Behind(true));
+            Assert.IsTrue(shown[0].enabled);
+            var at = shown[0].rectTransform.anchorMin;
+            Assert.That(at.x, Is.EqualTo(0.5f + SightPins.Edge.x * 0.5f).Within(1e-3f), "右の後ろなので右の端");
+        }
+
+        // 潜れる人のピンは、画面の内にピンが1本でもあれば端には出さない。端が潜れる人の数だけ埋まらない
+        [Test]
+        public void ADivablePersonOffScreenShowsOnlyWhenNoPinIsOnScreen()
+        {
+            var shown = Shown(Ahead(false), Behind(false));
+            Assert.IsTrue(shown[0].enabled);
+            Assert.IsFalse(shown[1].enabled, "画面の内にピンがあるのに、後ろの人のピンが端に出ている");
+            shown = Shown(Behind(false));
+            Assert.IsTrue(shown[0].enabled, "画面の内に1本も無い時は、後ろの人のピンを端に出す");
+            Assert.IsFalse(shown[1].enabled, "前の回のピンが残っている");
+        }
+
+        // 次に話す所がある間は、画面の外の潜れる人のピンを端に出さない。端で目立つのは次に話す所だけ
+        [Test]
+        public void WhileThereIsANextTalkOnlyItShowsAtTheRim()
+        {
+            var shown = Shown(Behind(true), new DivePins.Spot { at = new Vector3(-1f, 0f, -5f) });
+            Assert.IsTrue(shown[0].enabled);
+            Assert.IsFalse(shown[1].enabled, "次に話す所が端に出ているのに、後ろの潜れる人のピンも端に出ている");
+        }
+
+        // 端に出すピンは、右上の行の字の四角に掛かるなら、その下へ下げる。画面の内に立つピンは動かさない
+        [Test]
+        public void ARimPinIsLoweredBelowTheCaption()
+        {
+            var caption = new Rect(0.47f, 0.81f, 0.51f, 0.14f);
+            var under = caption.yMin - DivePins.Clear.y;
+            // 右上の外。端の枠の右上の角に出る所が、字の四角に掛かる
+            var shown = Shown(caption, new DivePins.Spot { at = new Vector3(8f, 4f, 1f), lead = true });
+            Assert.AreEqual(under, shown[0].rectTransform.anchorMin.y, 1e-3f, "字の下へ下がっていない");
+            Assert.Greater(shown[0].rectTransform.anchorMin.x, caption.xMin, "横の所は変えない");
+            // 左上の外。字の四角に掛からないので、端の枠の上のまま
+            shown = Shown(caption, new DivePins.Spot { at = new Vector3(-4f, 8f, 1f), lead = true });
+            Assert.AreEqual(0.5f + SightPins.Edge.y * 0.5f, shown[0].rectTransform.anchorMin.y, 1e-3f);
+            // 画面の内で字の四角の中に見える所。その所の上に立ったまま
+            var inside = new Vector3(0.5f, 0.42f, 1f);
+            Assert.IsTrue(SightPins.Within(inside, lens.fieldOfView, lens.aspect));
+            shown = Shown(caption, new DivePins.Spot { at = inside, lead = true });
+            Assert.Greater(shown[0].rectTransform.anchorMin.y, caption.yMin, "画面の内のピンまで下げている");
+            Assert.AreEqual(new Vector2(-1f, 0.2f), DivePins.Lower(new Vector2(-1f, 0.2f), new Rect()), "四角が無ければ何もしない");
+        }
+
+        // 出ている板と案内の字に重なる潜れる人のピンは出さない。板のすぐ下に立つピンも、絵が板に掛かるので出さない
+        [Test]
+        public void APinOverTheBoardIsNotShown()
+        {
+            var board = new Rect(0.55f, 0.5f, 0.2f, 0.2f);
+            Assert.IsTrue(DivePins.Covered(new Vector2(0.3f, 0.2f), Vector2.down, board), "板の中");
+            Assert.IsTrue(DivePins.Covered(new Vector2(0.3f, -0.1f), Vector2.down, board), "板のすぐ下。ピンの絵は上へ伸びる");
+            Assert.IsFalse(DivePins.Covered(new Vector2(0.3f, -0.3f), Vector2.down, board), "板から離れた下");
+            Assert.IsFalse(DivePins.Covered(new Vector2(0.3f, 0.5f), Vector2.down, board), "板の上の縁より上");
+            Assert.IsFalse(DivePins.Covered(new Vector2(-0.3f, 0.2f), Vector2.down, board), "板の左");
+            Assert.IsFalse(DivePins.Covered(new Vector2(0.3f, 0.2f), Vector2.down, new Rect()), "板が出ていない");
+            // 右の端のピンは先を右へ向け、絵は画面の内（左）へ伸びる。右の縁まで来ている板には、端のピンも重なる
+            var wide = new Rect(0.8f, 0.45f, 0.13f, 0.2f);
+            Assert.IsTrue(DivePins.Covered(new Vector2(0.93f, 0f), Vector2.right, wide), "端のピンの絵が板へ伸びる");
+            Assert.IsFalse(DivePins.Covered(new Vector2(0.93f, 0f), Vector2.down, wide), "同じ所でも、上へ伸びるピンなら板の右に外れる");
+            pins.Show(lens, new List<DivePins.Spot> { Ahead(false) }, new Rect(), new Rect(0.4f, 0.4f, 0.2f, 0.2f), new Rect());
+            Assert.IsFalse(pins.GetComponentsInChildren<RawImage>(true)[0].enabled, "板に重なるピンが出ている");
+            pins.Show(lens, new List<DivePins.Spot> { Ahead(false) }, new Rect(), new Rect(), new Rect(0.4f, 0.5f, 0.2f, 0.05f));
+            Assert.IsFalse(pins.GetComponentsInChildren<RawImage>(true)[0].enabled, "案内の字に重なるピンが出ている");
+            pins.Show(lens, new List<DivePins.Spot> { Ahead(false) }, new Rect(), new Rect(), new Rect(0.4f, 0.3f, 0.2f, 0.05f));
+            Assert.IsTrue(pins.GetComponentsInChildren<RawImage>(true)[0].enabled, "案内の字から離れたピンが消えている");
+        }
+
+        // 次に話す所のピンは、板や案内の字に重なっても消さない。消すと次に話す所を指す物が無くなる。板と字の上の縁のすぐ上へ上げる
+        [Test]
+        public void TheNextTalkPinIsRaisedClearOfTheBoardAndThePrompt()
+        {
+            var prompt = new Rect(0.3f, 0.42f, 0.4f, 0.05f);
+            var board = new Rect(0.4f, 0.45f, 0.2f, 0.25f);
+            var over = (prompt.yMax + DivePins.Gap) * 2f - 1f;
+            Assert.AreEqual(over, DivePins.Raise(new Vector2(0f, -0.1f), prompt).y, 1e-4f, "字の上の縁のすぐ上");
+            Assert.AreEqual(new Vector2(0f, 0.2f), DivePins.Raise(new Vector2(0f, 0.2f), prompt), "字に重ならないピンは動かさない");
+            Assert.AreEqual(new Vector2(0f, -0.1f), DivePins.Raise(new Vector2(0f, -0.1f), new Rect()), "四角が無ければ何もしない");
+            var high = new Rect(0.4f, 0.7f, 0.2f, 0.28f);
+            Assert.AreEqual(new Vector2(0f, 0.6f), DivePins.Raise(new Vector2(0f, 0.6f), high), "上げると画面の上へはみ出す時は動かさない");
+
+            // 真ん中の少し下。ピンの絵は上へ伸びて字に掛かる
+            var under = new DivePins.Spot { at = new Vector3(0f, -0.25f, 5f), lead = true };
+            pins.Show(lens, new List<DivePins.Spot> { under }, new Rect(), new Rect(), prompt);
+            var pin = pins.GetComponentsInChildren<RawImage>(true)[0];
+            Assert.IsTrue(pin.enabled, "案内の字に重なる次に話す所のピンが消えている");
+            Assert.AreEqual(prompt.yMax + DivePins.Gap, pin.rectTransform.anchorMin.y, 1e-3f, "字の上へ上がっていない");
+            Assert.AreEqual(0.5f, pin.rectTransform.anchorMin.x, 1e-3f, "横の所は変えない");
+
+            // 字の上へ上げた所が板に掛かるので、板の上まで上げる
+            pins.Show(lens, new List<DivePins.Spot> { under }, new Rect(), board, prompt);
+            Assert.IsTrue(pin.enabled, "板と字に重なる次に話す所のピンが消えている");
+            Assert.AreEqual(board.yMax + DivePins.Gap, pin.rectTransform.anchorMin.y, 1e-3f, "板の上へ上がっていない");
+
+            // 板の上へ上げた所が字に掛かる並び（板が字の下）でも、字の上まで上げる
+            var low = new Rect(0.4f, 0.3f, 0.2f, 0.11f);
+            pins.Show(lens, new List<DivePins.Spot> { new DivePins.Spot { at = new Vector3(0f, -1.1f, 5f), lead = true } }, new Rect(), low, prompt);
+            Assert.IsTrue(pin.enabled);
+            Assert.AreEqual(prompt.yMax + DivePins.Gap, pin.rectTransform.anchorMin.y, 1e-3f, "板の上から字の上へ上がっていない");
+        }
+
+        // 次に話す所のピンは大きく、潜れる人のピンは小さい。歩いてくる途中の相手のピンは薄い
+        [Test]
+        public void TheNextTalkIsLargerAndAWaitingOneIsFaint()
+        {
+            var waiting = Ahead(true);
+            waiting.faint = true;
+            var shown = Shown(waiting, new DivePins.Spot { at = new Vector3(1f, 0f, 5f) });
+            Assert.AreEqual(SightPins.Size.y, shown[0].rectTransform.sizeDelta.y, 1e-3f);
+            Assert.AreEqual(SightPins.Size.y * DivePins.Small, shown[1].rectTransform.sizeDelta.y, 1e-3f);
+            Assert.AreEqual(DivePins.Faint, shown[0].color.a, 1e-3f);
+            Assert.AreEqual(1f, shown[1].color.a, 1e-3f);
+            pins.Hide();
+            foreach (var pin in shown) Assert.IsFalse(pin.enabled);
+        }
+
+        // 画面の内かの判定は、ピンを置く所の計算と同じ枠で見る
+        [Test]
+        public void WithinAgreesWithWhereThePinIsPlaced()
+        {
+            Vector2 tip;
+            var inside = new Vector3(0.2f, -0.1f, 1f);
+            Assert.IsTrue(SightPins.Within(inside, 60f, 16f / 9f));
+            SightPins.Place(inside, 60f, 16f / 9f, out tip);
+            Assert.AreEqual(Vector2.down, tip);
+            var outside = new Vector3(3f, 0f, 1f);
+            Assert.IsFalse(SightPins.Within(outside, 60f, 16f / 9f));
+            Assert.AreEqual(SightPins.Edge.x, SightPins.Place(outside, 60f, 16f / 9f, out tip).x, 1e-4f);
+            Assert.IsFalse(SightPins.Within(new Vector3(0f, 0f, -1f), 60f, 16f / 9f), "目の後ろ");
+        }
+    }
+}

@@ -471,6 +471,16 @@ namespace HalfAware
             return true;
         }
 
+        /// <summary>出ている板の画面の上の四角（<see cref="Board"/>）。画面の割合。出ていなければ幅も高さも 0</summary>
+        public Rect Box
+        {
+            get
+            {
+                Rect board;
+                return Showing && Board(out board) ? board : new Rect();
+            }
+        }
+
         /// <summary>
         /// つなぐ線の面を作る。地の板と同じマテリアルを色だけ替えて使い、同じ層で字より先に描く。
         /// 面は両側から見えるよう表と裏の両方を張る。シーンのファイルには残さない
@@ -1061,7 +1071,18 @@ namespace HalfAware
         {
             var away = pos - eye.position;
             if (away.sqrMagnitude < 1e-6f) return transform.rotation;
-            return Quaternion.LookRotation(away.normalized, Vector3.up);
+            return Facing(away, eye.up);
+        }
+
+        /// <summary>
+        /// 目から板への向き away と目の上の向き up から、板の向きを決める。板の上は、目の上の向きに合わせる。
+        /// 世界の上に合わせると、見上げた時や見下ろした時に、画面の脇に出た板の行が画面の上で斜めになる
+        /// （子どもの記憶ですぐ脇の大人を見上げると、行が30度ほど傾いて画面の下の案内に重なった）。
+        /// 目の上の向きに合わせれば、板の縦は画面の上でいつも縦になる。目が水平な間は世界の上と同じ
+        /// </summary>
+        public static Quaternion Facing(Vector3 away, Vector3 up)
+        {
+            return Quaternion.LookRotation(away.normalized, up);
         }
 
         /// <summary>板の厚みの半分。面には厚みが無いので、測るときだけ持たせる</summary>
