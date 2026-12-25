@@ -192,6 +192,57 @@ namespace HalfAware.Tests
             Assert.AreEqual(TMPro.TextAlignmentOptions.Center, view.Card(0).GetComponentInChildren<TMPro.TMP_Text>().alignment);
         }
 
+        // 行は列の頭を揃えた表に組む。名の長さが違っても日時の頭が揃う。後ろの小さい字は表の右の同じ所から始まる
+        [Test]
+        public void TheBuiltRowsLineUpTheirColumnsAndTheirNotes()
+        {
+            canvasObject = new GameObject("ChoiceTestCanvas", typeof(RectTransform), typeof(Canvas));
+            canvasObject.hideFlags = HideFlags.HideAndDontSave;
+            canvasObject.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+            var view = ChoiceView.Build((RectTransform)canvasObject.transform);
+            var rows = new[] { "女　6　『メイ』　2156/03/02 07:14", "男　78　『アルベルト』　2156/03/02 15:47", "男　41　『リー』　2156/03/03 11:38" };
+            var choice = Choice.Rows("潜る", rows, new[] { "未照合　1人", "未照合　2人", "" });
+            view.Show(choice);
+            view.Visible = true;
+            string date = null;
+            float from = 0f, wide = 0f;
+            for (var i = 0; i < choice.Count; i++)
+            {
+                var card = view.Card(i);
+                var label = card.Find("Label").GetComponent<TMPro.TMP_Text>();
+                // 日時の前の <pos> が、どの行でも同じ
+                var at = label.text.LastIndexOf("<pos=", System.StringComparison.Ordinal);
+                Assert.GreaterOrEqual(at, 0, "列に組んでいない: " + label.text);
+                var shut = label.text.IndexOf('>', at);
+                var pos = label.text.Substring(at, shut - at + 1);
+                if (date == null) date = pos;
+                Assert.AreEqual(date, pos, "日時の頭が揃っていない: " + rows[i]);
+                StringAssert.EndsWith(rows[i].Substring(rows[i].LastIndexOf('　') + 1), label.text);
+                if (i == 0) wide = card.rect.width;
+                Assert.AreEqual(wide, card.rect.width, 0.01f, "札の幅は同じ");
+                var note = card.Find("Note");
+                if (choice.Note(i).Length == 0)
+                {
+                    Assert.IsTrue(note == null || !note.gameObject.activeSelf, "小さい字の無い行には出さない");
+                    continue;
+                }
+                Assert.IsNotNull(note);
+                var text = note.GetComponent<TMPro.TMP_Text>();
+                Assert.AreEqual(choice.Note(i), text.text);
+                Assert.Less(text.fontSize, label.fontSize, "行の字より小さい");
+                var left = ((RectTransform)note).offsetMin.x;
+                if (i == 0) from = left;
+                Assert.AreEqual(from, left, 0.01f, "小さい字の頭が揃っていない");
+                // 小さい字は行の字の右にあり、札の中に収まる
+                Assert.Greater(left, label.GetPreferredValues(label.text).x);
+                Assert.LessOrEqual(left + text.GetPreferredValues(text.text).x, card.rect.width + 0.01f);
+            }
+            // 横の並びに使い直すと小さい字は伏せる
+            view.Show(new Choice("チップを抜く"));
+            var kept = view.Card(0).Find("Note");
+            Assert.IsTrue(kept == null || !kept.gameObject.activeSelf);
+        }
+
         // ---- マウスの出入り ----------------------------------------------------
 
         [Test]

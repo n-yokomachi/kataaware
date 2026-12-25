@@ -10,7 +10,9 @@ namespace HalfAware
     ///
     /// - 問いを出し、その下に細い線を引く
     /// - 選ぶ物は、四隅の括弧で囲んだ札にして横に並べる。選んでいる札は薄い青緑で塗り、字と括弧を明るくする
-    /// - 行を選ぶ問い（<see cref="Choice.Stacked"/>）では、同じ幅の札を上から積み、字を左へ揃える
+    /// - 行を選ぶ問い（<see cref="Choice.Stacked"/>）では、同じ幅の札を上から積み、字を左へ揃える。行は列の頭を揃えた表に組み
+    ///   （<see cref="ListFormat.Compose(string,float,bool,System.Func{string,float})"/>。モニターのリストのページと同じ組み方）、
+    ///   行の後ろの小さい字（<see cref="Choice.Note"/>）は表の右に頭を揃えて置く
     /// - 問いと札を、半ば透ける暗い板で囲む。板にはコンソールと同じ青緑の細い枠と、左上と右下の鉤
     ///
     /// **見た目はここで組む。** シーンにもプレハブにも置かない。<see cref="HudView"/> が初めて二択を出すときに、
@@ -149,15 +151,25 @@ namespace HalfAware
             painted = -1;
             question.text = Ruby.Expand(choice.Question);
             while (cards.Count < choice.Count) cards.Add(MakeCard(cards.Count));
+            var rows = choice.Stacked ? Table(choice.Options, cards[0].label) : null;
             var widths = new float[choice.Count];
+            // 表の幅。後ろの小さい字は、どの行でもここから同じだけ空けて置く
+            var table = 0f;
             for (var i = 0; i < cards.Count; i++)
             {
                 var on = i < choice.Count;
                 if (cards[i].rect.gameObject.activeSelf != on) cards[i].rect.gameObject.SetActive(on);
                 if (!on) continue;
-                cards[i].label.text = Ruby.Expand(choice.Options[i]);
+                cards[i].label.text = rows != null ? rows[i] : Ruby.Expand(choice.Options[i]);
                 widths[i] = cards[i].label.GetPreferredValues(cards[i].label.text).x;
+                table = Mathf.Max(table, widths[i]);
+            }
+            for (var i = 0; i < choice.Count; i++)
+            {
+                var note = choice.Note(i);
                 cards[i].Align(choice.Stacked);
+                cards[i].Tag(note, table + ChoiceLayout.NoteGap);
+                if (note.Length > 0) widths[i] = table + ChoiceLayout.NoteGap + cards[i].note.GetPreferredValues(note).x;
             }
             var q = string.IsNullOrEmpty(question.text) ? 0f : question.GetPreferredValues(question.text).x;
             frame = ChoiceLayout.Lay(q, widths, choice.Stacked);
@@ -171,6 +183,20 @@ namespace HalfAware
         {
             painted = index;
             for (var i = 0; i < cards.Count; i++) cards[i].Paint(i == index);
+        }
+
+        /// <summary>
+        /// 縦に積む行を、列の頭を揃えた表に組む。行ごとの字を返す。列の幅は札の字で実際に測る（字の間を空けているので、数えた幅より広い）。
+        /// 組んだ行の数が合わなければ null（行をそのまま出す）
+        /// </summary>
+        static string[] Table(IReadOnlyList<string> rows, TMP_Text label)
+        {
+            var em = label.fontSize > 0f ? label.fontSize : ChoiceLayout.CardFont;
+            var composed = ListFormat.Compose(string.Join("\n", rows), ChoiceLayout.TableRoomEm, false, ListView.Measure(label, em));
+            var lines = composed.Split('\n');
+            if (lines.Length != rows.Count) return null;
+            for (var i = 0; i < lines.Length; i++) lines[i] = Ruby.Expand(lines[i]);
+            return lines;
         }
 
         /// <summary>
@@ -199,6 +225,8 @@ namespace HalfAware
             public Image fill;
             public Image[] brackets;
             public TMP_Text label;
+            /// <summary>行の後ろの小さい字。初めて要る時に作る</summary>
+            public TMP_Text note;
 
             /// <summary>縦に積む札は行の頭を揃えるので、字を左揃えにして札の中の余白だけ内へ入れる。横に並べる札は真ん中に置く</summary>
             public void Align(bool stacked)
@@ -209,10 +237,30 @@ namespace HalfAware
                 label.rectTransform.offsetMax = new Vector2(-inset, 0f);
             }
 
+            /// <summary>行の後ろの小さい字を text にする。空なら伏せる。from は札の字の左の縁から小さい字の頭まで</summary>
+            public void Tag(string text, float from)
+            {
+                var on = !string.IsNullOrEmpty(text);
+                if (!on && note == null) return;
+                if (note == null)
+                {
+                    note = Text(rect, "Note", ChoiceLayout.NoteFont, label.color);
+                    note.characterSpacing = ChoiceLayout.CardSpacing;
+                    note.alignment = TextAlignmentOptions.Left;
+                    Stretch(note.rectTransform);
+                }
+                if (note.gameObject.activeSelf != on) note.gameObject.SetActive(on);
+                if (!on) return;
+                note.text = text;
+                note.rectTransform.offsetMin = new Vector2(ChoiceLayout.CardInset + from, 0f);
+                note.rectTransform.offsetMax = Vector2.zero;
+            }
+
             public void Paint(bool on)
             {
                 fill.color = on ? Chosen : Clear;
                 label.color = on ? Color.white : Pale;
+                if (note != null) note.color = label.color;
                 for (var i = 0; i < brackets.Length; i++) brackets[i].color = on ? Accent : Bracket;
             }
         }

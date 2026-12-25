@@ -74,6 +74,20 @@ namespace HalfAware.Tests
             Assert.IsFalse(new Choice("問い", new[] { "一", "二" }).Stacked, "横に並べる問いは今のまま");
         }
 
+        // 行の後ろの小さい字は行の文と別に持つ。選んだ行の文（ログに残る）には入らない
+        [Test]
+        public void StackedRowsCarryASmallNoteApartFromTheRow()
+        {
+            var c = Choice.Rows("潜る", new[] { "一行目", "二行目", "三行目" }, new[] { "未照合　1人", null });
+            Assert.AreEqual("未照合　1人", c.Note(0));
+            Assert.AreEqual("", c.Note(1), "無い行は空");
+            Assert.AreEqual("", c.Note(2), "足りない分も空");
+            Assert.AreEqual("", c.Note(-1));
+            Assert.AreEqual("一行目", c.Label);
+            Assert.AreEqual("", Choice.Rows("潜る", new[] { "一行目" }).Note(0));
+            Assert.AreEqual("", new Choice("問い").Note(0), "横に並べる問いは持たない");
+        }
+
         [Test]
         public void EmptyOptionsFallBackToYesAndNo()
         {

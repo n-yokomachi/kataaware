@@ -221,6 +221,19 @@ namespace HalfAware
             tether = true;
         }
 
+        /// <summary>
+        /// 二行目の左の字を word にする。初めは <see cref="Dive"/>。場面 4 の行き止まりでは、潜る代わりにリストを開く事を板にも書く。
+        /// 次に呼ぶまで続く。板が出ていない間に呼んでもよい
+        /// </summary>
+        public void Offer(string word)
+        {
+            if (act == word) return;
+            act = word;
+            Paint();
+        }
+
+        string act = Dive;
+
         /// <summary>二行目の `切断` の大きさ。0.4 で灰色、1 で緑</summary>
         public void Grow(float size)
         {
@@ -479,13 +492,15 @@ namespace HalfAware
 
         /// <summary>
         /// 置いた後の詰め。人を避ける相手（<see cref="Avoid"/>）を渡されていれば、画面の上で相手とほかの人の体に掛からない所へ寄せる
-        /// （<see cref="ScreenFit"/>）。渡されていなければ、案内の帯を避けて画面の内へ詰めるだけ
+        /// （<see cref="ScreenFit"/>）。渡されていないか、相手の体が目の後ろまで来ていて測れなければ、案内の帯を避けて画面の内へ詰め、
+        /// 掛けない四角（<see cref="KeepOff"/>）の下へ下げる
         /// </summary>
         void Finish()
         {
             if (avoid != null && ScreenFit()) return;
             AvoidPrompt();
             KeepInView();
+            AvoidOff();
         }
 
         /// <summary>
@@ -620,17 +635,42 @@ namespace HalfAware
             return band.yMax + margin - board.yMin;
         }
 
+        /// <summary>
+        /// 板の画面の上の四角 board が band（と余白）に掛かっていれば、板を下へどれだけ下げれば band の下の縁（と余白）をくぐるか。画面の高さの割合。
+        /// 掛かっていないか、band の幅か高さが 0 なら 0
+        /// </summary>
+        public static float Drop(Rect board, Rect band, float margin)
+        {
+            if (band.width <= 0f || band.height <= 0f) return 0f;
+            if (board.xMax <= band.xMin - margin || board.xMin >= band.xMax + margin) return 0f;
+            if (board.yMax <= band.yMin - margin || board.yMin >= band.yMax + margin) return 0f;
+            return board.yMax - (band.yMin - margin);
+        }
+
         /// <summary>置いた板が案内の帯に掛かっていれば、目から見た上へ持ち上げる</summary>
         void AvoidPrompt()
         {
             Rect board;
             if (!Board(out board)) return;
             var lift = Lift(board, PromptBand, PromptMargin);
-            if (lift <= 0f) return;
-            // 画面の高さの割合を、板の所の深さでの長さへ
+            if (lift > 0f) Shift(new Vector2(0f, lift));
+        }
+
+        /// <summary>置いた板が掛けない四角（<see cref="KeepOff"/>）に掛かっていれば、目から見た下へ下げる。画面の下へ出るなら動かさない</summary>
+        void AvoidOff()
+        {
+            Rect board;
+            if (!Board(out board)) return;
+            var drop = Drop(board, off, PromptMargin);
+            if (drop > 0f && board.yMin - drop >= EdgeMargin) Shift(new Vector2(0f, -drop));
+        }
+
+        /// <summary>置いた板を、画面の割合 by だけ目から見た横と縦へ動かす。割合は板の所の深さでの長さへ直す</summary>
+        void Shift(Vector2 by)
+        {
             var depth = Vector3.Dot(transform.position - lens.transform.position, lens.transform.forward);
             var tall = 2f * depth * Mathf.Tan(lens.fieldOfView * 0.5f * Mathf.Deg2Rad);
-            transform.position += lens.transform.up * (lift * tall);
+            transform.position += lens.transform.right * (by.x * tall * lens.aspect) + lens.transform.up * (by.y * tall);
             transform.rotation = Facing(transform.position);
         }
 
@@ -670,12 +710,7 @@ namespace HalfAware
             Rect board;
             if (!Board(out board)) return;
             var shift = Inside(board, EdgeMargin);
-            if (shift == Vector2.zero) return;
-            var depth = Vector3.Dot(transform.position - lens.transform.position, lens.transform.forward);
-            var tall = 2f * depth * Mathf.Tan(lens.fieldOfView * 0.5f * Mathf.Deg2Rad);
-            var broad = tall * lens.aspect;
-            transform.position += lens.transform.right * (shift.x * broad) + lens.transform.up * (shift.y * tall);
-            transform.rotation = Facing(transform.position);
+            if (shift != Vector2.zero) Shift(shift);
         }
 
         // ---- 人の体を避ける ------------------------------------------------------------
@@ -695,6 +730,18 @@ namespace HalfAware
         {
             avoid = people;
             Backing(people != null ? DenseBacking : -1f);
+        }
+
+        /// <summary>板を掛けない四角。画面の割合。幅か高さが 0 なら無い</summary>
+        Rect off;
+
+        /// <summary>
+        /// 画面の上で板を掛けない四角を渡す（画面の割合）。場面 4 は右上の行の字の四角を渡す。板が行に重なると、端末の緑どうしでどちらも読めない。
+        /// 次に呼ぶまで続く。幅か高さが 0 の四角を渡すと外れる
+        /// </summary>
+        public void KeepOff(Rect band)
+        {
+            off = band;
         }
 
         /// <summary>
@@ -722,6 +769,9 @@ namespace HalfAware
         /// <summary>体と板のあいだの余白。画面の幅の割合</summary>
         public const float BodyGap = 0.012f;
 
+        /// <summary>板を掛けない四角（<see cref="KeepOff"/>）との重なりの重さ。相手の体（4）より重い。体に掛かった板は読めるが、字に掛かった板は読めない</summary>
+        public const float OffWeight = 6f;
+
         /// <summary>二つの四角の重なりの面積。画面の割合</summary>
         public static float Overlap(Rect a, Rect b)
         {
@@ -733,9 +783,10 @@ namespace HalfAware
         /// <summary>
         /// 相手の体の四角 host のまわりで、大きさ size の板を置く四角を選ぶ。prefer が正なら右を先に、負なら左を先に試し、上と下が続く。
         /// どの案も画面の内へ詰めてから、相手（重さ 4）・ほかの人（重さ 2）・案内の帯（重さ 1）との重なりで比べ、いちばん少ない物を返す。
-        /// y は横に置く時の板の真ん中の高さ（肩の脇）
+        /// y は横に置く時の板の真ん中の高さ（肩の脇）。
+        /// off は板を掛けない四角（<see cref="KeepOff"/>）。掛かる案はその下へ下げてから比べる。下げられずに残った重なりは相手より重く数える（<see cref="OffWeight"/>）
         /// </summary>
-        public static Rect Choose(Rect host, Rect[] others, Vector2 size, float y, float prefer, out float cost)
+        public static Rect Choose(Rect host, Rect[] others, Vector2 size, float y, float prefer, out float cost, Rect off = default(Rect))
         {
             var g = BodyGap;
             var right = new Vector2(host.xMax + g + size.x * 0.5f, y);
@@ -769,7 +820,9 @@ namespace HalfAware
                 // 案内の帯に掛かれば、帯の上へ持ち上げる（AvoidPrompt と同じ）
                 var lift = Lift(r, PromptBand, PromptMargin);
                 if (lift > 0f && r.yMax + lift <= 1f - EdgeMargin) r.y += lift;
-                var k = Overlap(r, host) * 4f + Overlap(r, PromptBand);
+                var drop = Drop(r, off, PromptMargin);
+                if (drop > 0f && r.yMin - drop >= EdgeMargin) r.y -= drop;
+                var k = Overlap(r, host) * 4f + Overlap(r, PromptBand) + Overlap(r, off) * OffWeight;
                 if (others != null) foreach (var o in others) k += Overlap(r, o) * 2f;
                 if (k < cost - 1e-6f) { cost = k; best = r; }
                 if (cost <= 0f) break;
@@ -872,7 +925,7 @@ namespace HalfAware
             var size = new Vector2(wide * span / broad, high * span / tall);
             var now = lens.WorldToViewportPoint(transform.position);
             float cost;
-            var at = Choose(body, others.ToArray(), size, now.y, side, out cost);
+            var at = Choose(body, others.ToArray(), size, now.y, side, out cost, off);
             // 掛かりが残る体より手前へ引く。見かけの大きさは保つ
             if (cost > 0f)
             {
@@ -1037,7 +1090,7 @@ namespace HalfAware
             var cut = "<size=" + Mathf.RoundToInt(Mathf.Clamp01(size) * 100f) + "%>"
                 + (index == 1 ? Choice.Cursor : "") + Cut + "</size>";
             if (!Ready) cut = "<color=#" + ColorUtility.ToHtmlStringRGB(Dead) + ">" + cut + "</color>";
-            return (index == 0 ? Choice.Cursor : "") + Dive + "　　　" + cut;
+            return (index == 0 ? Choice.Cursor : "") + act + "　　　" + cut;
         }
     }
 }
