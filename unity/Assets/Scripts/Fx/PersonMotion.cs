@@ -81,6 +81,8 @@ namespace HalfAware
         public static readonly float[] Reaches = { 0.35f, 0.5f, 0.65f, 0.8f, 1f };
         /// <summary>一こまで向きを変える上限。度</summary>
         public const float TurnPerTick = 35f;
+        /// <summary>歩いている人が一こまに体を回す上限。度。曲がり角で向きが一こまで替わると、上体が板のように翻って見える</summary>
+        public const float WalkTurnPerTick = 22f;
         /// <summary>一フレームで進めるこまの上限。処理が詰まって何秒も飛んだときに、周期を何周も回さない</summary>
         const int MostTicks = 3;
 
