@@ -277,6 +277,7 @@ namespace HalfAware.EditorTools
                     twin.Late();
                 }
                 Together();
+                LongSkirt.FollowAll(Dt);
                 Physics.SyncTransforms();
                 Filming();
                 if (D.Current != last)

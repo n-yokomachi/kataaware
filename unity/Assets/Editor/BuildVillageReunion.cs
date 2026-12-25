@@ -323,6 +323,7 @@ namespace HalfAware.EditorTools
             her.transform.localPosition = new Vector3(0f, drop, 0f);
             motion.Still();
             FaceRig(motion, an, note);
+            her.AddComponent<LongSkirt>();
 
             // 顔を起こす灯り。片割れの顔の前（プレイヤーの側）の上から、顔のまわりだけを照らす。朝の日は東北東の低い所にあり、
             // テラスから寄ってくる片割れの顔（西を向く）は日の裏になる。

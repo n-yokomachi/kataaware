@@ -532,6 +532,7 @@ namespace HalfAware.EditorTools
                 D.Step(Dt, press);
                 played += Dt;
                 if (motion != null) { motion.Step(Dt); motion.Late(); }
+                LongSkirt.FollowAll(Dt);
                 foreach (var l in Object.FindObjectsByType<HoloPanel>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)) l.PlaceNow();
                 if (hose != null) hose.Refresh();
                 D.Mouth();
