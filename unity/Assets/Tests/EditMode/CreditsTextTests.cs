@@ -51,6 +51,15 @@ namespace HalfAware.Tests
         }
 
         [Test]
+        public void SeparatorsAndTheCopyrightMarkStayWithTheirNeighbours()
+        {
+            Assert.AreEqual("a\u00A0/ b\u00A0/ c", CreditsText.Tie("a / b / c"), "区切りの後ろだけで折り返す");
+            Assert.AreEqual("Kit (\u00A9\u00A02020 X)", CreditsText.Tie("Kit (\u00A9 2020 X)"));
+            Assert.AreEqual(CreditsText.Tie("a / b"), CreditsText.Tie(CreditsText.Tie("a / b")), "並べ直しても変わらない");
+            Assert.AreEqual("Made with Unity", CreditsText.Tie("Made with Unity"));
+        }
+
+        [Test]
         public void QuotesAndMarksStayAsWritten()
         {
             var rows = CreditsText.FromMarkdown(Sample);

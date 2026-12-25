@@ -16,11 +16,13 @@ namespace HalfAware
     public sealed class CreditPlate : MaskableGraphic
     {
         /// <summary>いちばん濃い所の濃さ。列の暗がり（<see cref="CreditRoll"/> の shadeAlpha）と重なる所には両方が掛かる</summary>
-        const float Depth = 0.4f;
+        const float Depth = 0.5f;
         /// <summary>帯の頭と尻が上下へ消えるまでの長さ。粗い画面の画素</summary>
         const float Reach = 48f;
-        /// <summary>帯の左右の縁が消えるまでの長さ。粗い画面の画素。名前の行の高さの2倍を超える</summary>
-        const float Side = 64f;
+        /// <summary>
+        /// 帯の左右の縁が消えるまでの長さ。粗い画面の画素。短いと、明るい空の前で列の左に縦の境が見える（64 で見えた）
+        /// </summary>
+        const float Side = 180f;
         /// <summary>字の左右に取る濃いままの余白。粗い画面の画素</summary>
         const float Pad = 8f;
         const int Wide = 32;
