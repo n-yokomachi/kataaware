@@ -84,6 +84,9 @@ namespace HalfAware
         static readonly Vector3 Below = new Vector3(0f, -0.35f, -0.25f);
         static readonly Collider[] near = new Collider[16];
 
+        [Tooltip("着いた主の脇を抜けて待つ所へ出る時に、主の目から離れる長さ。m")]
+        [SerializeField] float berth = 0.9f;
+
         bool begun, ended, wants, turned, pulls, arrived, waits;
         float was, link, pace, side, heading, still, away, along, pull, lead;
         Vector3 at, footWas, stride, wait;
@@ -327,7 +330,8 @@ namespace HalfAware
             if (waits && off.magnitude < WaitClose && off.sqrMagnitude > 1e-4f)
                 wait = Waiting(foot, Quaternion.LookRotation(off));
             // 一度待つ所に着いたら、下がる間も主の方を向いたまま足を踏み替える
-            Go(wait, foot, 0f, waits ? 0.9f : WaitPace, dt);
+            // 着いた主の脇を抜けて待つ所へ出る時は、顔の前を横切らないよう、目から離れて回る
+            Go(waits ? wait : Past(wait, foot + Flat(partner.Watched.position - foot), berth), foot, 0f, waits ? 0.9f : WaitPace, dt);
             waits |= Flat(wait - at).magnitude < WaitTurn;
             partner.KeepFacing = waits;
             var face = Flat(partner.Watched.position - at);
