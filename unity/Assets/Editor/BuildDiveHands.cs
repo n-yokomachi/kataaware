@@ -60,7 +60,7 @@ namespace HalfAware.EditorTools
             Reaches(given.GetComponent<Handed>(), gesture);
             Lets(gesture);
             // 会話が終わったらソフィアの脇へ来て手をつなぎ、カルラとの会話（十・十一行目）まで並んで歩く。石は上着へしまう
-            Join(take, 3, old, null, true, 9, 0, new Vector3(0.24f, 0.80f, 0.38f), new Vector2(0.50f, 0.10f), new Vector3(0.6f, 0f, 5.4f), given);
+            Join(take, 3, old, null, true, 9, 0, new Vector3(0.24f, 0.80f, 0.38f), new Vector2(0.60f, 0.32f), new Vector3(0.6f, 0f, 5.4f), given);
             UnposeFigures(take);
 
             // 記憶 10。門の柱に手を置いて振り返っているアルベルトの脇へ、ソフィアが着いた所で手をつなぐ
