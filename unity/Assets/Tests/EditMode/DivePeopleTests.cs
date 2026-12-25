@@ -86,6 +86,8 @@ namespace HalfAware.Tests
         {
             Assert.AreEqual("未照合　2人", DivePeople.Waiting(2));
             Assert.AreEqual("", DivePeople.Waiting(0), "残りが居ない板には行ごと出さない");
+            Assert.AreEqual("未照合　0人", DivePeople.Waiting(0, true), "行き止まりの板は、先に照合の増える所が無い事を0人で見せる");
+            Assert.AreEqual("未照合　2人", DivePeople.Waiting(2, true));
         }
 
         [Test]
