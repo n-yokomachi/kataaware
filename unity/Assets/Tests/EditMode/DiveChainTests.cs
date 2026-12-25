@@ -123,9 +123,31 @@ namespace HalfAware.Tests
         {
             var chain = Fresh();
             var size = chain.CutSize;
-            for (var i = 1; i < 12; i++) chain.Hop(i);
+            for (var i = 1; i < DiveChain.Most; i++) chain.Hop(i);
             Assert.AreEqual(size, chain.CutSize, 1e-4f);
             Assert.IsFalse(chain.CanCut);
+        }
+
+        // 照合が1人も進んでいなくても、決めた回数だけ渡れば切断が押せるようになる。同じ2人の間を行き来した分も数える
+        [Test]
+        public void TheCutOpensAfterEnoughHopsEvenWithNobodyCollated()
+        {
+            var chain = Fresh();
+            for (var i = 1; i < DiveChain.Most; i++) chain.Hop(i % 2 == 0 ? 4 : 9);
+            Assert.IsFalse(chain.CanCut, (DiveChain.Most - 1) + " 回で押せるようになっている");
+            chain.Hop(4);
+            Assert.IsTrue(chain.CanCut);
+            Assert.AreEqual(0, chain.People);
+            Assert.AreEqual(2, chain.Opened, "頭を借りた人の数で覚える");
+            Assert.AreEqual(0, chain.Beyond, "目の疲れは押せるようになった所から数える");
+            Assert.AreEqual(1f, chain.CutSize, 1e-4f);
+        }
+
+        // 照合しながら渡る歩き方は、どの始め方でも、渡った回数で開く前に照合した人の数で開く（DiveRosterRouteTests の 8 つより少ない記憶）
+        [Test]
+        public void TheHopLimitComesLaterThanAnyCarefulWalk()
+        {
+            Assert.That(DiveChain.Most, Is.GreaterThanOrEqualTo(8));
         }
 
         [Test]
@@ -209,14 +231,14 @@ namespace HalfAware.Tests
         {
             var chain = Fresh();
             Assert.AreEqual(0f, DiveDirector.Dizziness(chain, 0.8f), 1e-4f, "最初の一人から眩暈が出ている");
-            for (var i = 0; i < 10; i++)
+            for (var i = 0; i < DiveChain.Most - 1; i++)
             {
                 chain.Hop(i + 1);
                 Assert.AreEqual(0f, DiveDirector.Dizziness(chain, 0.8f), 1e-4f, chain.Hops + " 人目で眩暈が出ている。切断はまだ押せない");
             }
             chain.Collated(DiveChain.Goal);
             Assert.IsTrue(chain.CanCut);
-            Assert.AreEqual(10, chain.Opened);
+            Assert.AreEqual(DiveChain.Most - 1, chain.Opened);
             Assert.AreEqual(0f, DiveDirector.Dizziness(chain, 0.8f), 1e-4f, "押せるようになった瞬間はまだ出ない");
             chain.Hop(11);
             Assert.Greater(DiveDirector.Dizziness(chain, 0.8f), 0f, "押せるようになった後も眩暈が出ない");

@@ -250,6 +250,37 @@ namespace HalfAware.Tests
             Assert.That(DiveEntry.MayDive(talks, 2, "Mother"), Is.True);
         }
 
+        // どの記憶のどの進み具合でも、行き先に着いていれば話せる相手か潜れる人が居る。
+        // 行き先や相手を見つけられないまま待った後（DiveDirector の diveAfter）は、歩かなくても潜れる人が居る
+        [Test]
+        public void EveryMemoryAlwaysOffersSomeoneToTalkToOrToDive()
+        {
+            var roster = Load();
+            for (var i = 0; i < roster.Count; i++)
+            {
+                var entry = roster[i];
+                var talks = DiveEntry.Exchanges(entry.said);
+                Assert.That(entry.seen.Length, Is.GreaterThan(0), "記憶 " + i + " に見える人が居ない");
+                for (var done = 0; done <= talks.Length; done++)
+                    foreach (var here in new[] { true, false })
+                    {
+                        var now = false;
+                        var later = false;
+                        foreach (var seen in entry.seen)
+                        {
+                            now |= DiveEntry.MayDive(talks, done, seen.name, here, false) || (here && DiveEntry.CanTalk(talks, done, seen.name));
+                            later |= DiveEntry.MayDive(talks, done, seen.name, here, true);
+                        }
+                        var at = "記憶 " + i + " 会話 " + done + "/" + talks.Length + (here ? " 着いている" : " 歩く前");
+                        if (here) Assert.That(now, Is.True, at);
+                        Assert.That(later, Is.True, at + " 待った後");
+                    }
+                // 会話の相手は、みな板の出る人（見える人）の中に居る。居ないと、ピンも「話す」も出せない
+                foreach (var talk in talks)
+                    Assert.That(System.Array.Exists(entry.seen, s => s.name == talk.partner), Is.True, "記憶 " + i + " の相手 " + talk.partner);
+            }
+        }
+
         // ハンナは隣の老人と四行、次に娘と十行。娘は老人とのやりとりの終わり際
         // （五行目、ジョルジョ「おや。誰か上がってくるぞ」）が出たら階段を上がり始める（Mover の合図 5）。
         // 並びが入れ替わると、まだ上がってきていない娘に話しかけることになる
