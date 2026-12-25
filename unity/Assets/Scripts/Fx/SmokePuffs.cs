@@ -88,7 +88,7 @@ namespace HalfAware
         const float BreathAlpha = 0.075f;
         /// <summary>寿命の割合ごとの粒の太さ（m）と濃さ（1 が口元）</summary>
         static readonly float[] BreathAt = { 0f, 0.06f, 0.18f, 0.45f, 1f };
-        static readonly float[] BreathWide = { 0.045f, 0.075f, 0.14f, 0.27f, 0.50f };
+        static readonly float[] BreathWide = { 0.045f, 0.075f, 0.13f, 0.27f, 0.50f };
         static readonly float[] BreathInkAt = { 0f, 0.02f, 0.08f, 0.20f, 0.45f, 1f };
         static readonly float[] BreathDense = { 1f, 1f, 0.55f, 0.22f, 0.07f, 0f };
 
