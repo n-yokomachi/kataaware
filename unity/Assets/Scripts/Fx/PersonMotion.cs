@@ -1173,6 +1173,7 @@ namespace HalfAware
             if (living) Talk();
             if (!Moved) Shifting();
             Posed();
+            if (living) HeldTalk();
             AimPosed();
             // 首と頭は持ち物より先に回す（イヤホンは頭に付いてくる）
             Gaze();
@@ -2033,7 +2034,7 @@ namespace HalfAware
             pauseStart = NoBeat;
             pauseNext = talkClock + TalkGap(TalkPauseLeast, TalkPauseMost);
             beatNext = Mathf.Max(talkClock + TalkGap(TalkBeatLeast, TalkBeatMost), beatStart + NodDown + NodBack);
-            if (Roll(ref talkState) >= (seated ? SeatShare : HandShare)) handsTalk = false;
+            if (Roll(ref talkState) >= (Sits ? SeatShare : HandShare) && !Holds) handsTalk = false;
             handNext = Mathf.Max(talkClock + TalkGap(HandFirstLeast, HandFirstMost), handStart + HandUp + handHold + HandBack);
         }
 
@@ -2088,7 +2089,7 @@ namespace HalfAware
             var t = talkClock - handStart;
             if (t < 0 || t >= HandUp + handHold + HandBack || act != null || body == null) return;
             // 始まりのこまは手がまだ上がっていないので、素の姿勢で腕を選べる
-            if (handArm == -2) handArm = FreeArm();
+            if (handArm == -2) handArm = Holds ? HeldArms : FreeArm();
             if (handArm < 0) return;
             var w = Beat(t <= HandUp ? t : Mathf.Max(HandUp, t - handHold), HandUp, HandBack);
             var tap = Beat(t - HandUp, 1, 1);

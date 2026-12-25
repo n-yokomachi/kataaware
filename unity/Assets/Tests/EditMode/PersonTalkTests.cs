@@ -444,6 +444,58 @@ namespace HalfAware.Tests
             }
         }
 
+        // 腕の前へ離れた手ほど小さい角で同じだけ持ち上がり、近い手でも上限を超えない
+        [TestCase(0.25f, 6.9f)]
+        [TestCase(0.45f, 3.8f)]
+        [TestCase(0.05f, PersonMotion.HeldMost)]
+        [TestCase(-0.1f, PersonMotion.HeldMost)]
+        public void HeldHandsRiseByTheSameLength(float ahead, float degrees)
+        {
+            Assert.That(PersonMotion.HeldTurn(ahead), Is.EqualTo(degrees).Within(0.1f));
+        }
+
+        // 胸から上を据えて立つ人は、話すと組んだ手が 2〜4 cm 上がって戻り、話さなければ動かない
+        [Test]
+        public void AHeldTalkerLiftsBothHandsAndLowersThem()
+        {
+            var go = new GameObject(Who);
+            var rig = Stander(go);
+            try
+            {
+                var names = new[] { HumanBodyBones.Chest, HumanBodyBones.Head, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm };
+                var so = new SerializedObject(rig.motion);
+                so.FindProperty("head").objectReferenceValue = null;
+                so.FindProperty("posed").arraySize = so.FindProperty("poses").arraySize = names.Length;
+                var back = Quaternion.Inverse(rig.motion.Body.rotation);
+                for (var i = 0; i < names.Length; i++)
+                {
+                    var bone = rig.animator.GetBoneTransform(names[i]);
+                    // 前腕は水平に前へ出す
+                    var turn = i == 3 || i == 5 ? Quaternion.FromToRotation(rig.animator.GetBoneTransform(i == 3 ? HumanBodyBones.RightHand : HumanBodyBones.LeftHand).position - bone.position, rig.motion.Body.forward) : Quaternion.identity;
+                    so.FindProperty("posed").GetArrayElementAtIndex(i).objectReferenceValue = bone;
+                    so.FindProperty("poses").GetArrayElementAtIndex(i).quaternionValue = back * turn * bone.rotation;
+                }
+                so.ApplyModifiedPropertiesWithoutUndo();
+                Begin(rig);
+                rig.motion.Pose(0, 1f);
+                OneTick(rig);
+                var hand = rig.animator.GetBoneTransform(HumanBodyBones.RightHand);
+                var was = hand.position.y;
+                for (var i = 0; i < 40; i++) OneTick(rig);
+                Assert.That(hand.position.y, Is.EqualTo(was).Within(0.005f), "黙っているのに手が動いた");
+                rig.motion.Speak(5f);
+                var most = 0f;
+                for (var i = 0; i < 90; i++) { OneTick(rig); most = Mathf.Max(most, hand.position.y - was); }
+                Assert.That(most, Is.InRange(0.02f, 0.05f));
+                Assert.That(hand.position.y, Is.EqualTo(was).Within(0.005f), "手が戻らない");
+            }
+            finally
+            {
+                rig.Dispose();
+                Object.DestroyImmediate(go);
+            }
+        }
+
         // 出ていく人は体の向きと足をそのままに、頭を 65 度まで振り返らせて、戻し切る
         [Test]
         public void ALeaverLooksBackWithoutTurningTheBody()
