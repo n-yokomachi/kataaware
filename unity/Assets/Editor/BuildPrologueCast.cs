@@ -1059,7 +1059,7 @@ namespace HalfAware.EditorTools
         {
             var c = Begin(root, PrologueCut.Parted, V(0f, 0f, 3f), s.street, s.powerOff, s.signs, s.adOff, wreck);
             // 縞の人が姉妹の肩へ当たる秒と、つないだ手が抜ける秒。当たった直後に体が傾いて向きが変わり、その勢いで手が抜ける
-            const float hit = 0.60f, split = 0.85f;
+            const float hit = 0.52f, split = 0.85f;
             var me = Me(c, 0f, 0f);
             me.Script.steps = new[] { S(Walk, 0.3f) };
             // 人の流れは前のカットと同じく、こちらへ向かって来る。姉妹は奥へ押し流される。
@@ -1118,7 +1118,7 @@ namespace HalfAware.EditorTools
                 var w = way[i];
                 // 三人目は hit の秒に、姉妹の右の肩へぶつかって画の右へ抜ける。つないだ手と目の間には入れない
                 var path = i == 2
-                    ? new[] { V(0.25f, 0f, 3.57f), V(-0.14f, 0f, 0.96f), V(0.62f, 0f, 0.10f), V(1.0f, 0f, -6f) }
+                    ? new[] { V(0.20f, 0f, 3.22f), V(-0.14f, 0f, 0.96f), V(0.72f, 0f, 0.42f), V(1.1f, 0f, -6f) }
                     : new[] { V(w.x + 0.15f, 0f, 0.9f + w.y * w.z), V(w.x, 0f, 0.75f), V(w.x * 1.3f, 0f, -6f) };
                 var a = Runner(c, who[i], Mathf.Repeat(i * 0.618f, 1f), w.z, path, w.w);
                 if (i == 2) Do(a, A(StagedActor.Kind.Lean, hit, 0.1f, V(-10f, 6f, 20f), 1f, 0.05f, 0.35f));

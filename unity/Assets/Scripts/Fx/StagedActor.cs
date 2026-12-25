@@ -86,7 +86,7 @@ namespace HalfAware
             [Tooltip("曲げる前に、クリップの付けた指の曲がりと前のしぐさの曲げを伸ばす強さ。0 なら今の曲がりへ重ねる")] public float open;
             [Tooltip("親指を回して掛ける強さと、手から見た付け根の向きと先の向き（HandAim.Wrap）")] public float wrap;
             public Vector3 thumb, tip;
-            [Tooltip("前のしぐさから移る途中で、手の向きを体の外から見た向きで混ぜる。手のひらを見せたまま握りへ移る時に使う。前腕から見た角で混ぜると、途中で手首が垂れる")] public bool steady;
+            [Tooltip("手のひらを見せたまま近づき、着く間際に手を返して握る。手の向きは体の外から見た向きで混ぜる。前腕から見た角で混ぜると、途中で手首が垂れる")] public bool steady;
             [Tooltip("a から d を測る座標。空なら舞台の座標")] public Transform space;
         }
 
@@ -610,9 +610,11 @@ namespace HalfAware
                     upper.localRotation = Quaternion.Slerp(keepUpper, upper.localRotation, w);
                     lower.localRotation = Quaternion.Slerp(keepLower, lower.localRotation, w);
                 }
-                if (steady) end.rotation = Quaternion.Slerp(was, done, w);
+                if (steady) end.rotation = Quaternion.Slerp(was, done, w * w * w);
                 else end.localRotation = Quaternion.Slerp(keepEnd, full, w);
             }
+            // 腕より先に指を曲げると、宙で手がしおれて見える
+            if (steady) w = w * w * w;
             hand.Open(w * open);
             hand.Curl(curl, grip, w);
             hand.Wrap(thumb, tip, w * wrap);
