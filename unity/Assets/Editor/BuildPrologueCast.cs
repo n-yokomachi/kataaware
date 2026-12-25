@@ -1082,10 +1082,11 @@ namespace HalfAware.EditorTools
             Do(her, A(StagedActor.Kind.Lean, -1f, 0f, V(4f, 6f, 10f)));
             Do(her, A(StagedActor.Kind.Head, -1f, 0f, V(35f, 0f, 0f), 1f, split + 1f, 0.4f));
             Do(her, Hand(false, me.transform, hold, V(0.5f, -0.05f, -0.9f), V(-0.4f, 0.8f, 0f), V(0.3f, -1f, 0f), 0.8f, 0.5f));
-            // 抜けた手は体に引かれて遠のき、そこからこちらへ伸びたまま流されていく。狙いは奥へ動かすだけにして、二度と主人公の手へ近づけない
+            // 抜けた手は体に引かれて遠のき、そこからこちらへ伸びたまま流されていく。狙いは奥へ動かすだけにして、二度と主人公の手へ近づけない。
+            // 体より速く奥へ動かすと腕が畳まれて、腰に当てた手に見える
             Vector3 toMe = V(-0.05f, 0.25f, -1f), above = V(0f, 1f, 0.25f), wing = V(-0.8f, -0.6f, 0f);
-            Do(her, Opened(Hand(false, me.transform, V(-0.42f, 1.18f, 1.10f), toMe, above, wing, 0.10f, 0.05f, split, 0.22f)));
-            Do(her, Opened(Hand(false, me.transform, V(-0.44f, 1.28f, 1.75f), V(-0.12f, 0.75f, -0.66f), V(0f, 0.65f, 0.75f), wing, 0.06f, 0f, split + 0.22f, 0.6f)));
+            Do(her, Opened(Hand(false, me.transform, V(-0.37f, 1.22f, 0.92f), toMe, above, wing, 0.10f, 0.05f, split, 0.30f)));
+            Do(her, Opened(Hand(false, me.transform, V(-0.42f, 1.28f, 1.25f), V(-0.12f, 0.75f, -0.66f), V(0f, 0.65f, 0.75f), wing, 0.06f, 0f, split + 0.30f, 0.55f)));
             Do(her, A(StagedActor.Kind.Lean, split, 0.35f, V(-14f, 10f, 8f), 1f, 0.2f, 0.5f));
             // 肩ごと前へ出して手を伸ばす
             Do(her, A(StagedActor.Kind.Lean, split + 0.5f, 0.5f, V(0f, 16f, -14f)));
