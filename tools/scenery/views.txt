@@ -111,5 +111,4 @@ Prologue p_street 0 1.55 2 8 -2
 Alley alley_k_clothes 0.4 1.6 0.8 270 0
 Alley alley_k_chemist 0.4 1.6 8.0 270 0
 Alley alley_k_books 0.4 1.6 15.3 270 0
-Alley alley_k_bistro -29.3 1.6 32.5 270 0
 Alley alley_k_up 0 1.6 -4 350 2
