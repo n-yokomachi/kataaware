@@ -288,6 +288,8 @@ namespace HalfAware
         void Open()
         {
             rig.animator.applyRootMotion = false;
+            // 画面の外の人にも姿勢を書かせる。書かれないこまがあると、しぐさだけが前のこまの上に重なっていく
+            rig.animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             graph = PlayableGraph.Create(name + ".Staged");
             graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
             var output = AnimationPlayableOutput.Create(graph, "Motion", rig.animator);
