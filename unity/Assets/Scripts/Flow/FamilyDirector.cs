@@ -747,7 +747,7 @@ namespace HalfAware
             spin = 0f;
             Shown(true);
             Watch(null);
-            Want(GardenMemoryDirector.SmileMood, 0.8f);
+            Want(GardenMemoryDirector.SmileMood, 1f);
             row = Reunion.TeaRow;
             Row(RowType.NameLength(row));
             tray.gameObject.SetActive(true);
@@ -812,7 +812,7 @@ namespace HalfAware
                     Run(Bow(9f, 0.9f));
                 }
             });
-            Want(GardenMemoryDirector.SmileMood, 0.7f);
+            Want(GardenMemoryDirector.SmileMood, 1f);
             Drop(twinRight, 0.6f);
             Drop(twinLeft, 0.6f);
             Run(Bow(0f, 0.8f));
@@ -1083,7 +1083,7 @@ namespace HalfAware
         {
             Want(ReunionDirector.NoticeMood, 0.45f);
             wants[ReunionDirector.WellMood] = 0.4f;
-            wants[GardenMemoryDirector.SmileMood] = 0.7f;
+            wants[GardenMemoryDirector.SmileMood] = 0.9f;
             Fold(1.06f, 0.8f);
             Run(Bow(15f, 0.9f));
             Lean(6f, 0f);
