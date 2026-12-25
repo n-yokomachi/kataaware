@@ -1304,6 +1304,8 @@ namespace HalfAware
             yield return Wait(handHold);
             // 終わりに、笑っている片割れの顔だけを見る。首は傾けない（傾けると、上がった口の端が片方だけに見える）
             Look(() => stage.Face() + Vector3.down * 0.03f, closeSeconds * 0.7f);
+            // 屈んだ顔は主人公の目よりわずかに下を向く。そのまま上から見ると、笑った歯の下に黒い隙間が見える
+            Lean(0f, -ChinUp);
             // 広い画角のままだと顔が画面の中で小さく、笑った口と目が粗い画に残らない
             yield return Zoom(closeView, closeSeconds);
             yield return Wait(closeHold);
@@ -1347,6 +1349,9 @@ namespace HalfAware
 
         /// <summary>手を差し出す時に落とす腰。m。深く落とすと、背を立てたまま膝だけを折った中腰に見える。高さの差は主に前かがみで吸う</summary>
         const float KneeOffer = 0.07f;
+
+        /// <summary>最後に顔を寄せて見る間、片割れが顎を上げる角。度</summary>
+        const float ChinUp = 2f;
 
         /// <summary>片割れの顔へ目を上げてから、見回しを返す</summary>
         IEnumerator LooksUp()
