@@ -346,6 +346,40 @@ namespace HalfAware
         {
             Place();
             Join();
+            Mend();
+        }
+
+        /// <summary>字の形を作り直した後、次に作り直すまでに空ける秒。使っていない子の物のマテリアルが消えたままでも、毎フレームは作り直さない</summary>
+        const float MendEvery = 0.25f;
+
+        float mendAt;
+
+        /// <summary>
+        /// 字の一部を描く子の物（<c>TMP_SubMesh</c>）のマテリアルが消えていたら、その行の字の形を作り直す。
+        ///
+        /// フォントのアトラスの二枚目より後に入った字は、TextMeshPro が実行中に作るマテリアルで子の物が描く。
+        /// このマテリアルは同じフォントを使うほかの字（HUD の行、板のほかの行）と共有で、ほかの字が作り直された時に消される事がある。
+        /// 行の文は変わっていないので TextMeshPro は形を作り直さず、その字だけが板から抜けたままになる（『プリヤ』が『プ　　』になった）
+        /// </summary>
+        void Mend()
+        {
+            if (Time.unscaledTime < mendAt) return;
+            if (Mend(rowText) | Mend(actionText) | Mend(noteText)) mendAt = Time.unscaledTime + MendEvery;
+        }
+
+        /// <summary>text の子の物のマテリアルが消えていたら字の形を作り直して true</summary>
+        static bool Mend(TMP_Text text)
+        {
+            if (text == null || !text.isActiveAndEnabled) return false;
+            var t = text.transform;
+            for (var i = 0; i < t.childCount; i++)
+            {
+                var r = t.GetChild(i).GetComponent<Renderer>();
+                if (r == null || !r.enabled || r.sharedMaterial != null) continue;
+                text.ForceMeshUpdate(true, true);
+                return true;
+            }
+            return false;
         }
 
         /// <summary>いま置き直す。再生せずに撮るときに呼ぶ（LateUpdate が回らないので）</summary>
