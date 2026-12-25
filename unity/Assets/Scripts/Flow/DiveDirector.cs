@@ -676,33 +676,70 @@ namespace HalfAware
         public const float RiseAfter = 0.2f;
 
         /// <summary>歩いてくる人の足元と主の足元を、これより近づけない。m</summary>
-        const float YieldRadius = 0.55f;
+        public const float YieldRadius = 0.55f;
+
+        /// <summary>
+        /// 立ち止まっている次の会話の相手の足元と主の足元を、これより近づけない。m。
+        /// 手をつないで脇に並ぶ人（0.45 m から）と、手を差し出しに寄る人（0.7 m から）よりは内
+        /// </summary>
+        public const float StandRadius = 0.35f;
 
         /// <summary>よける速さ。m/秒</summary>
         const float YieldSpeed = 2.2f;
 
         /// <summary>
-        /// 歩いてくる人の行く手に主が立っていたら、主を横へよけさせる。
+        /// 人の立つ所と主の足元が近すぎる時に、主を離す。
+        ///
+        /// **歩いてくる人の行く手に主が立っていたら、主を横へよけさせる。**
         /// 人は当たりを持たないので、よけないと主の体の中で立ち止まり、顔が目の後ろへ回って `話す` が出ない（記憶 15 の夫は座る椅子が決まっている）。
+        /// **立ち止まっている次の会話の相手にも、重なる所までは入れない。** 相手と同じ所に立つと、顔が目の真上か後ろへ回って `話す` が出ず、
+        /// 次に話す所のピンも真上を指したままになる（ダニエルの記憶の母。2026-12-25 の再生の評価）。次の相手のほかの立っている人は通り抜けられる
+        /// （机の列のあいだの生徒）。手をつないで脇に並んでいる相手はよけない。会話と名を呼ぶ声の間も、立っている相手からは動かさない。
+        /// 背中が壁で離れられない時は、壁に沿って横へ出す。
         /// 座ったままの主は動かさない
         /// </summary>
         void Yield(float dt)
         {
             if (hull == null || !hull.enabled || take == null) return;
             if (entry.standHeight > 0f && rose < 0f) return;
+            var next = Talking || leading ? null : Partner(done);
             var people = take.People;
             for (var i = 0; i < people.Length; i++)
             {
                 var who = people[i];
-                if (who == null || !who.gameObject.activeInHierarchy || !Walking(who)) continue;
-                var away = player.transform.position - who.position;
-                if (Mathf.Abs(away.y) > 1f) continue;
-                away.y = 0f;
-                var gap = away.magnitude;
-                if (gap >= YieldRadius) continue;
-                if (gap < 1e-3f) away = who.right;
-                hull.Move(away.normalized * Mathf.Min(YieldRadius - gap, YieldSpeed * dt));
+                if (who == null || !who.gameObject.activeInHierarchy) continue;
+                var radius = Walking(who) ? YieldRadius : who == next && !Led(who) ? StandRadius : 0f;
+                var from = player.transform.position;
+                var step = Aside(from, who.position, who.right, radius, YieldSpeed * dt);
+                if (step == Vector3.zero) continue;
+                hull.Move(step);
+                // 背中が壁なら、離れる向きへは動けない。壁に沿って横へ出す
+                var moved = player.transform.position - from;
+                moved.y = 0f;
+                if (moved.magnitude < step.magnitude * 0.5f) hull.Move(Vector3.Cross(Vector3.up, step));
             }
+        }
+
+        /// <summary>主と手をつないで並んでいる人か。主の脇に付いて来るので、よけると並ぶ所が逃げる</summary>
+        static bool Led(Transform who)
+        {
+            var motion = who.GetComponent<PersonMotion>();
+            return motion != null && motion.Led;
+        }
+
+        /// <summary>
+        /// 足元 foot が、at に立つ人から横に radius m の内にある時に、離れる向きへ動かす分。most m までで、radius の外へは出さない。
+        /// 離れているか、高さが 1 m を超えて違う（階の違う真上と真下）なら動かさない。ちょうど重なっている時は、その人の右手 right へ出す
+        /// </summary>
+        public static Vector3 Aside(Vector3 foot, Vector3 at, Vector3 right, float radius, float most)
+        {
+            var away = foot - at;
+            if (radius <= 0f || Mathf.Abs(away.y) > 1f) return Vector3.zero;
+            away.y = 0f;
+            var gap = away.magnitude;
+            if (gap >= radius) return Vector3.zero;
+            if (gap < 1e-3f) { away = right; away.y = 0f; }
+            return away.normalized * Mathf.Min(radius - gap, most);
         }
 
         /// <summary>
