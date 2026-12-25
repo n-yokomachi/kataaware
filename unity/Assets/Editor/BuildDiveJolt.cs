@@ -20,7 +20,7 @@ namespace HalfAware.EditorTools
             casting = roster[11];
             var senior = take.Find("Senior");
             Jolted(senior, 4, 5f, 0f);
-            OfferLeft(senior, 5, 7, 0.95f, new Vector3(0.02f, -0.18f, 0.60f));
+            OfferLeft(senior, 5, 7, 0.95f, new Vector3(0.02f, 0.06f, 0.60f));
             UnposeFigures(take);
         }
 
@@ -86,7 +86,7 @@ namespace HalfAware.EditorTools
                 Transform upper = an.GetBoneTransform(bones[0]), lower = an.GetBoneTransform(bones[1]), hand = an.GetBoneTransform(bones[2]);
                 var arm = Vector3.Distance(upper.position, lower.position) + Vector3.Distance(lower.position, hand.position);
                 var shoulder = upper.position;
-                BodyPoser.Arm(an, left, shoulder + new Vector3(-wrist.x, wrist.y, wrist.z) * arm, shoulder + new Vector3(-0.25f, -0.9f, -0.2f), new Vector3(0.25f, 0f, 1f), Vector3.down);
+                BodyPoser.Arm(an, left, shoulder + new Vector3(-wrist.x, wrist.y, wrist.z) * arm, shoulder + new Vector3(-0.25f, -0.9f, -0.2f), new Vector3(0.25f, 0.2f, 1f), Vector3.down);
                 var back = Quaternion.Inverse(an.transform.rotation);
                 for (var i = 0; i < 3; i++) turns[i] = back * an.GetBoneTransform(bones[i]).rotation;
             });
