@@ -146,27 +146,6 @@ namespace HalfAware.Tests
             Assert.That(DiveEntry.MayDive(talks, 1, "Daughter", true, false), Is.False, "待つ前は今までどおり");
         }
 
-        // どの進み具合でも、待った後なら潜れる人が居る。行き先に着いていれば、待つ前でも話せる相手か潜れる人が居る
-        [Test]
-        public void ThereIsAlwaysSomeoneToTalkToOrToDive()
-        {
-            var talks = DiveEntry.Exchanges(Hanna());
-            var people = new[] { "Neighbour", "Daughter", "Mother" };
-            for (var done = 0; done <= talks.Length; done++)
-                foreach (var here in new[] { true, false })
-                {
-                    var now = false;
-                    var later = false;
-                    foreach (var who in people)
-                    {
-                        now |= DiveEntry.MayDive(talks, done, who, here, false) || (here && DiveEntry.CanTalk(talks, done, who));
-                        later |= DiveEntry.MayDive(talks, done, who, here, true);
-                    }
-                    if (here) Assert.That(now, Is.True, "会話 " + done + " 着いている");
-                    Assert.That(later, Is.True, "待った後の会話 " + done + " 着いている " + here);
-                }
-        }
-
         [Test]
         public void ATalkIsFinishedOnlyOnceItHasBeenHeardToTheEnd()
         {

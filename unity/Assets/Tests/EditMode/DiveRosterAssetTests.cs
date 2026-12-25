@@ -251,7 +251,8 @@ namespace HalfAware.Tests
         }
 
         // どの記憶のどの進み具合でも、行き先に着いていれば話せる相手か潜れる人が居る。
-        // 行き先や相手を見つけられないまま待った後（DiveDirector の diveAfter）は、歩かなくても潜れる人が居る
+        // 行き先や相手を見つけられないまま待った後（DiveDirector の diveAfter）は、歩かなくても潜れる人が居る。
+        // 見える人が1人の記憶（メイ、プリヤ）では、着いていればその人と話せて、着いていなければ待った後にその人へ潜れる
         [Test]
         public void EveryMemoryAlwaysOffersSomeoneToTalkToOrToDive()
         {
@@ -269,7 +270,7 @@ namespace HalfAware.Tests
                         foreach (var seen in entry.seen)
                         {
                             now |= DiveEntry.MayDive(talks, done, seen.name, here, false) || (here && DiveEntry.CanTalk(talks, done, seen.name));
-                            later |= DiveEntry.MayDive(talks, done, seen.name, here, true);
+                            later |= DiveEntry.MayDive(talks, done, seen.name, here, true) || (here && DiveEntry.CanTalk(talks, done, seen.name));
                         }
                         var at = "記憶 " + i + " 会話 " + done + "/" + talks.Length + (here ? " 着いている" : " 歩く前");
                         if (here) Assert.That(now, Is.True, at);

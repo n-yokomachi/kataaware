@@ -16,8 +16,8 @@ namespace HalfAware.Tests
         public void Make()
         {
             root = new GameObject("Hud", typeof(RectTransform), typeof(Canvas));
+            // 目は HUD の子にしない。Canvas は自分の位置と大きさを画面に合わせて書き換える
             lens = new GameObject("Lens").AddComponent<Camera>();
-            lens.transform.SetParent(root.transform, false);
             lens.fieldOfView = 60f;
             lens.aspect = 16f / 9f;
             pins = DivePins.Make(root.transform);
@@ -27,11 +27,17 @@ namespace HalfAware.Tests
         public void Clear()
         {
             Object.DestroyImmediate(root);
+            Object.DestroyImmediate(lens.gameObject);
         }
 
         RawImage[] Shown(params DivePins.Spot[] spots)
         {
-            pins.Show(lens, new List<DivePins.Spot>(spots));
+            return Shown(new Rect(), spots);
+        }
+
+        RawImage[] Shown(Rect keepOff, params DivePins.Spot[] spots)
+        {
+            pins.Show(lens, new List<DivePins.Spot>(spots), keepOff);
             return pins.GetComponentsInChildren<RawImage>(true);
         }
 
@@ -46,8 +52,6 @@ namespace HalfAware.Tests
             Assert.IsTrue(shown[0].enabled);
             var at = shown[0].rectTransform.anchorMin;
             Assert.That(at.x, Is.EqualTo(0.5f + SightPins.Edge.x * 0.5f).Within(1e-3f), "右の後ろなので右の端");
-            Assert.IsTrue(DivePins.Rims(true, true));
-            Assert.IsTrue(DivePins.Rims(true, false));
         }
 
         // 潜れる人のピンは、画面の内にピンが1本でもあれば端には出さない。端が潜れる人の数だけ埋まらない
@@ -62,12 +66,42 @@ namespace HalfAware.Tests
             Assert.IsFalse(shown[1].enabled, "前の回のピンが残っている");
         }
 
+        // 次に話す所がある間は、画面の外の潜れる人のピンを端に出さない。端で目立つのは次に話す所だけ
+        [Test]
+        public void WhileThereIsANextTalkOnlyItShowsAtTheRim()
+        {
+            var shown = Shown(Behind(true), new DivePins.Spot { at = new Vector3(-1f, 0f, -5f) });
+            Assert.IsTrue(shown[0].enabled);
+            Assert.IsFalse(shown[1].enabled, "次に話す所が端に出ているのに、後ろの潜れる人のピンも端に出ている");
+        }
+
+        // 端に出すピンは、右上の行の字の四角に掛かるなら、その下へ下げる。画面の内に立つピンは動かさない
+        [Test]
+        public void ARimPinIsLoweredBelowTheCaption()
+        {
+            var caption = new Rect(0.47f, 0.81f, 0.51f, 0.14f);
+            var under = caption.yMin - DivePins.Clear.y;
+            // 右上の外。端の枠の右上の角に出る所が、字の四角に掛かる
+            var shown = Shown(caption, new DivePins.Spot { at = new Vector3(8f, 4f, 1f), lead = true });
+            Assert.AreEqual(under, shown[0].rectTransform.anchorMin.y, 1e-3f, "字の下へ下がっていない");
+            Assert.Greater(shown[0].rectTransform.anchorMin.x, caption.xMin, "横の所は変えない");
+            // 左上の外。字の四角に掛からないので、端の枠の上のまま
+            shown = Shown(caption, new DivePins.Spot { at = new Vector3(-4f, 8f, 1f), lead = true });
+            Assert.AreEqual(0.5f + SightPins.Edge.y * 0.5f, shown[0].rectTransform.anchorMin.y, 1e-3f);
+            // 画面の内で字の四角の中に見える所。その所の上に立ったまま
+            var inside = new Vector3(0.5f, 0.42f, 1f);
+            Assert.IsTrue(SightPins.Within(inside, lens.fieldOfView, lens.aspect));
+            shown = Shown(caption, new DivePins.Spot { at = inside, lead = true });
+            Assert.Greater(shown[0].rectTransform.anchorMin.y, caption.yMin, "画面の内のピンまで下げている");
+            Assert.AreEqual(new Vector2(-1f, 0.2f), DivePins.Lower(new Vector2(-1f, 0.2f), new Rect()), "四角が無ければ何もしない");
+        }
+
         // 次に話す所のピンは大きく、潜れる人のピンは小さい。歩いてくる途中の相手のピンは薄い
         [Test]
         public void TheNextTalkIsLargerAndAWaitingOneIsFaint()
         {
             var waiting = Ahead(true);
-            waiting.waiting = true;
+            waiting.faint = true;
             var shown = Shown(waiting, new DivePins.Spot { at = new Vector3(1f, 0f, 5f) });
             Assert.AreEqual(SightPins.Size.y, shown[0].rectTransform.sizeDelta.y, 1e-3f);
             Assert.AreEqual(SightPins.Size.y * DivePins.Small, shown[1].rectTransform.sizeDelta.y, 1e-3f);

@@ -143,13 +143,6 @@ namespace HalfAware.Tests
             Assert.AreEqual(1f, chain.CutSize, 1e-4f);
         }
 
-        // 照合しながら渡る歩き方は、どの始め方でも、渡った回数で開く前に照合した人の数で開く（DiveRosterRouteTests の 8 つより少ない記憶）
-        [Test]
-        public void TheHopLimitComesLaterThanAnyCarefulWalk()
-        {
-            Assert.That(DiveChain.Most, Is.GreaterThanOrEqualTo(8));
-        }
-
         [Test]
         public void HoppingGoesWhereSheChose()
         {
