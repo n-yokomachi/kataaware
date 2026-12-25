@@ -243,6 +243,78 @@ namespace HalfAware.Tests
             Assert.IsTrue(kept == null || !kept.gameObject.activeSelf);
         }
 
+        // 見出しは線と行のあいだに1行入り、行の字と頭が揃う。見出しの無い問いの並びは変わらない
+        [Test]
+        public void TheHeadingSitsBetweenTheLineAndTheRows()
+        {
+            var widths = new[] { Label(21), Label(23), Label(25) };
+            var plain = ChoiceLayout.Lay(Label(2), widths, true);
+            var f = ChoiceLayout.Lay(Label(2), widths, true, Label(10));
+            Assert.AreEqual(0f, plain.heading.width, "見出しの無い問いには行を取らない");
+            Assert.Greater(f.heading.height, 0f);
+            Assert.LessOrEqual(f.heading.yMax, f.line.yMin, "見出しは線の下");
+            Assert.Greater(f.heading.yMin, f.cards[0].yMax, "見出しは一行目の上に離れて置く");
+            Assert.AreEqual(f.cards[0].xMin + ChoiceLayout.CardInset, f.heading.xMin, 1e-3f, "見出しの頭は行の字の頭に揃う");
+            Assert.AreEqual(plain.cards[0].width, f.cards[0].width, 1e-3f, "行より短い見出しでは札の幅は変わらない");
+            Assert.Greater(f.size.y, plain.size.y, "板は見出しの分だけ高い");
+            Assert.GreaterOrEqual(f.cards[2].yMin, -f.size.y * 0.5f, "一番下の行も板の中");
+            // 行より長い見出しは札の幅を広げて収める
+            var wide = ChoiceLayout.Lay(Label(2), widths, true, Label(30));
+            Assert.GreaterOrEqual(wide.heading.width, Label(30) - 1e-3f);
+            Assert.AreEqual(wide.cards[0].xMin + ChoiceLayout.CardInset, wide.heading.xMin, 1e-3f);
+            // 横に並べる問いは見出しを持たない
+            Assert.AreEqual(0f, ChoiceLayout.Lay(Label(6), new[] { Label(2), Label(3) }, false, Label(10)).heading.width);
+            // 6 行に見出しを入れても板は画面の中
+            var six = ChoiceLayout.Lay(Label(2), new[] { Label(21), Label(23), Label(25), Label(23), Label(22), Label(20) }, true, Label(14));
+            Assert.LessOrEqual(six.size.y * 0.5f + ChoiceLayout.Lift, 360f, "板の上の縁は画面の中");
+            Assert.GreaterOrEqual(six.cards[5].yMin, -six.size.y * 0.5f, "6 行目も板の中");
+            for (var i = 0; i < six.cards.Length; i++) Assert.AreEqual(i, ChoiceLayout.Hit(six, six.cards[i].center));
+            Assert.AreEqual(-1, ChoiceLayout.Hit(six, six.heading.center), "見出しは選べない");
+        }
+
+        // 場面 3 のリストの見出し。空の名にカーソルが付く。見出しの無い問いに使い直すと伏せる
+        [Test]
+        public void TheBuiltHeadingReadsAboveTheRowsWithACursor()
+        {
+            canvasObject = new GameObject("ChoiceTestCanvas", typeof(RectTransform), typeof(Canvas));
+            canvasObject.hideFlags = HideFlags.HideAndDontSave;
+            canvasObject.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+            var view = ChoiceView.Build((RectTransform)canvasObject.transform);
+            var rows = new[] { "女　6　『メイ』　2156/03/02 07:14", "男　78　『アルベルト』　2156/03/02 15:47" };
+            var heading = ConnectDirector.TargetHeading();
+            view.Visible = true;
+            view.Show(Choice.Rows("潜る", rows, null, heading));
+            var made = view.Root.Find("Heading");
+            Assert.IsNotNull(made, "見出しを作っていない");
+            Assert.IsTrue(made.gameObject.activeSelf);
+            var text = made.GetComponent<TMPro.TMP_Text>();
+            Assert.AreEqual(heading, text.text);
+            Assert.AreEqual(TMPro.TextAlignmentOptions.Left, text.alignment, "見出しは行の字と同じく左へ揃える");
+            Assert.Less(text.fontSize, view.Card(0).Find("Label").GetComponent<TMPro.TMP_Text>().fontSize, "行の字より小さい");
+            Assert.Greater(((RectTransform)made).anchoredPosition.y, view.Card(0).anchoredPosition.y, "一行目の上");
+            var cursor = made.GetComponentInChildren<TextCursor>(true);
+            Assert.IsNotNull(cursor, "空の名にカーソルが無い");
+            Assert.IsTrue(cursor.Shown);
+            // カーソルは空の名の開きの鉤括弧のすぐ後ろ
+            text.ForceMeshUpdate(true);
+            var info = text.textInfo;
+            int open = -1, close = -1;
+            for (var i = 0; i < info.characterCount; i++)
+            {
+                if (info.characterInfo[i].character == RowDrain.Open) open = i;
+                if (info.characterInfo[i].character == RowDrain.Close) close = i;
+            }
+            Assert.Greater(close, open);
+            var x = cursor.transform.localPosition.x;
+            Assert.Greater(x, info.characterInfo[open].xAdvance - 0.01f, "開きの鉤括弧より右");
+            Assert.Less(x, info.characterInfo[close].topRight.x, "閉じの鉤括弧より左");
+            // 見出しの無い問いに使い直すと伏せる
+            view.Show(Choice.Rows("潜る", rows));
+            Assert.IsFalse(made.gameObject.activeSelf, "見出しの無い問いに見出しが残っている");
+            view.Show(new Choice("チップを抜く"));
+            Assert.IsFalse(made.gameObject.activeSelf);
+        }
+
         // ---- マウスの出入り ----------------------------------------------------
 
         [Test]

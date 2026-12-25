@@ -177,7 +177,8 @@ namespace HalfAware.Tests
         }
 
         // 場面 3 のリストの 6 人のどこから始めても、選び方がどちらでも、切断が押せる所（照合した人が DiveChain.Goal 人）まで行ける。
-        // 見える人を辿るだけで足りない人から始めた時は、行き止まりでリストを開いて選び直す
+        // 見える人を辿るだけで足りない人から始めた時は、行き止まりでリストを開いて選び直す。
+        // 照合しながら渡る歩き方では、渡った回数（DiveChain.Most）で開くより前に、照合で開く
         [Test]
         public void FromAnyoneOnTheListTheCutComesWithinReach()
         {
@@ -190,6 +191,8 @@ namespace HalfAware.Tests
                     var lists = Walk(roster, first, most, out chain, out memories);
                     Assert.That(lists, Is.GreaterThanOrEqualTo(0),
                         first + " 番から始めると、切断が押せる " + DiveChain.Goal + " 人へ届かない（" + chain.People + " 人で止まる）");
+                    Assert.That(memories, Is.LessThanOrEqualTo(DiveChain.Most),
+                        first + " 番から始めると、照合で開く前に、渡った回数で切断が開く（" + chain.People + " 人）");
                 }
         }
 
@@ -307,6 +310,15 @@ namespace HalfAware.Tests
                 Assert.AreEqual(DiveChain.Fresh(at, links, none), DiveIds.ListedPeople[i], "板の「未照合」と同じ数え方。" + roster[at].row);
                 Assert.AreEqual(DivePeople.Waiting(DiveIds.ListedPeople[i]), notes[i]);
             }
+        }
+
+        // 場面 3 のリストの見出しは、場面 4 の最初の記憶に入った時の右上の利用者の行と同じ字。選んだ直後に同じ行がもう一度出る
+        [Test]
+        public void TheSceneThreeHeadingIsTheUserRowOfTheFirstMemory()
+        {
+            var chain = new DiveChain(Load().Count, DiveIds.Listed, Span, new System.Random(1), DiveIds.Listed[0]);
+            Assert.AreEqual(DivePeople.UserLine(false, null, DivePeople.Tally(chain.People, chain.Target, chain.CanCut)), ConnectDirector.TargetHeading());
+            Assert.AreEqual("利用者　『　　』　照合　0/9人", ConnectDirector.TargetHeading());
         }
 
         // 行き止まりのリストは、照合していない人の居る記憶へいちばん近い行を選んだ形で開く。E を続けて押しても、照合の増えない記憶へ戻らない

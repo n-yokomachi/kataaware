@@ -235,12 +235,17 @@ namespace HalfAware
         /// 会話を持たない人なら、その記憶の会話が全部済んだあと。
         ///
         /// **会話は一通り必ず流す。** 相手の話を聞き終える前に板を出すと、
-        /// 話の途中で他人の頭へ移れてしまう（設計書 7 節）
+        /// 話の途中で他人の頭へ移れてしまう（設計書 7 節）。
+        ///
+        /// **次の会話を始められないまま長く過ぎた時（waited）だけは、会話が残っていても誰にでも出す。**
+        /// 行き先や相手を見つけられない時に、どこへも進めないままにしない。この時も、主が次の会話を始める所に居て（here）
+        /// その相手と話せる間は、その相手には出さない。その人を見ると `話す` が出る
         /// </summary>
-        public static bool MayDive(Exchange[] talks, int done, string who)
+        public static bool MayDive(Exchange[] talks, int done, string who, bool here = true, bool waited = false)
         {
             if (string.IsNullOrEmpty(who)) return false;
-            return Partner(talks, who) ? Finished(talks, done, who) : AllDone(talks, done);
+            if (Partner(talks, who) ? Finished(talks, done, who) : AllDone(talks, done)) return true;
+            return waited && !(here && CanTalk(talks, done, who));
         }
     }
 }

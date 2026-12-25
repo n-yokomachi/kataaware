@@ -292,7 +292,7 @@ namespace HalfAware.Tests
             Assert.That(DiveDirector.RingLevel(true, 8, 9, 0.02f, 0.05f), Is.EqualTo(0.05f), "9人に届く前に押せるようになった時も一段上げる");
         }
 
-        // 板の小さい行は、数の字だけを一行目と同じ大きさにする
+        // 板の小さい行は、数の字だけを大きくする
         [Test]
         public void TheNoteOnTheBoardShowsItsNumberLarger()
         {
@@ -301,8 +301,9 @@ namespace HalfAware.Tests
             Assert.AreEqual(HoloPanel.NoteBig + "0" + HoloPanel.NoteBigEnd, HoloPanel.Enlarge("0"));
             Assert.AreEqual("未照合", HoloPanel.Enlarge("未照合"));
             Assert.AreEqual("", HoloPanel.Enlarge(null));
-            // 一行目の字の上限は 0.74
-            Assert.That(HoloPanel.NoteFont * 1.23f, Is.EqualTo(0.74f).Within(0.005f));
+            // 一行目の字の上限は 0.74。周りの字はそれより小さく、数はそれより大きい
+            Assert.That(HoloPanel.NoteFont, Is.LessThan(0.74f));
+            Assert.That(HoloPanel.NoteFont * 1.20f, Is.GreaterThan(0.74f));
         }
 
         // 切断が押せるようになった所の点滅は、点いた所から始まって3回点き、消えた所で終わる

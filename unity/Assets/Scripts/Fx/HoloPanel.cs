@@ -71,12 +71,12 @@ namespace HalfAware
         /// <summary>小さい行の字の箱の高さ。m。この分だけ板が縦に伸びて、一行目は上へ、二行目は下へ半分ずつ動く</summary>
         const float NoteHigh = 0.12f;
         /// <summary>
-        /// 小さい行の字の大きさ。一行目（0.74）より小さくして、その人の行と見分ける。粗い画面で漢字がつぶれない大きさにする。
-        /// 字が短い行なので自動では縮めない。行の中の数は一行目と同じ大きさにする（<see cref="Enlarge"/>）
+        /// 小さい行の字の大きさ。一行目（0.74）よりわずかに小さくする。0.60 では一文字が 9 画素になり、「合」の横棒が消えて「台」に見えた。
+        /// 字が短い行なので自動では縮めない。行の中の数は一行目より大きくする（<see cref="Enlarge"/>）
         /// </summary>
-        public const float NoteFont = 0.60f;
-        /// <summary>小さい行の中の数に掛ける TextMeshPro のタグ。一行目と同じ大きさ（0.74 ÷ <see cref="NoteFont"/>）</summary>
-        public const string NoteBig = "<size=123%>", NoteBigEnd = "</size>";
+        public const float NoteFont = 0.70f;
+        /// <summary>小さい行の中の数に掛ける TextMeshPro のタグ。周りの字より目立つ大きさ（0.84）</summary>
+        public const string NoteBig = "<size=120%>", NoteBigEnd = "</size>";
 
         /// <summary>
         /// 小さい行に出す形。note の中の数（半角の数字の並び）だけを <see cref="NoteBig"/> で挟む。
@@ -469,6 +469,16 @@ namespace HalfAware
             }
             board = Rect.MinMaxRect(min.x, min.y, max.x, max.y);
             return true;
+        }
+
+        /// <summary>出ている板の画面の上の四角（<see cref="Board"/>）。画面の割合。出ていなければ幅も高さも 0</summary>
+        public Rect Box
+        {
+            get
+            {
+                Rect board;
+                return Showing && Board(out board) ? board : new Rect();
+            }
         }
 
         /// <summary>
@@ -1061,7 +1071,18 @@ namespace HalfAware
         {
             var away = pos - eye.position;
             if (away.sqrMagnitude < 1e-6f) return transform.rotation;
-            return Quaternion.LookRotation(away.normalized, Vector3.up);
+            return Facing(away, eye.up);
+        }
+
+        /// <summary>
+        /// 目から板への向き away と目の上の向き up から、板の向きを決める。板の上は、目の上の向きに合わせる。
+        /// 世界の上に合わせると、見上げた時や見下ろした時に、画面の脇に出た板の行が画面の上で斜めになる
+        /// （子どもの記憶ですぐ脇の大人を見上げると、行が30度ほど傾いて画面の下の案内に重なった）。
+        /// 目の上の向きに合わせれば、板の縦は画面の上でいつも縦になる。目が水平な間は世界の上と同じ
+        /// </summary>
+        public static Quaternion Facing(Vector3 away, Vector3 up)
+        {
+            return Quaternion.LookRotation(away.normalized, up);
         }
 
         /// <summary>板の厚みの半分。面には厚みが無いので、測るときだけ持たせる</summary>

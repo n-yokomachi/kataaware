@@ -95,5 +95,28 @@ namespace HalfAware.Tests
             Assert.That(band.yMax, Is.LessThan(0.5f));
             Assert.That(band.yMin, Is.GreaterThan(0.35f));
         }
+
+        [Test]
+        public void TheBoardStaysUprightOnTheScreenWhenTheEyeLooksUp()
+        {
+            // 目を48度見上げて、板は画面の右上の脇にある
+            var eye = Quaternion.Euler(-48f, 30f, 0f);
+            var away = eye * new Vector3(0.45f, 0.25f, 1.2f);
+            var board = HoloPanel.Facing(away, eye * Vector3.up);
+            // 板の縦の向きを目から見た向きへ直すと、画面の上で横へずれない
+            System.Func<Vector3, float> across = p => { var v = Quaternion.Inverse(eye) * p; return v.x / v.z; };
+            var top = away + board * Vector3.up * 0.1f;
+            Assert.AreEqual(across(away), across(top), 1e-4f, "板の縦は画面の上で縦");
+            Assert.Greater(Vector3.Dot(board * Vector3.forward, away.normalized), 0.999f, "板は目から離れる向きを向く");
+
+            // 世界の上に合わせると、同じ所で板の縦が横へずれる
+            var leaning = Quaternion.LookRotation(away.normalized, Vector3.up);
+            Assert.Greater(Mathf.Abs(across(away + leaning * Vector3.up * 0.1f) - across(away)), 0.01f);
+
+            // 目が水平なら世界の上に合わせた時と同じ
+            var level = Quaternion.Euler(0f, 30f, 0f);
+            var ahead = level * new Vector3(0.45f, 0.25f, 1.2f);
+            Assert.Less(Quaternion.Angle(HoloPanel.Facing(ahead, level * Vector3.up), Quaternion.LookRotation(ahead.normalized, Vector3.up)), 0.01f);
+        }
     }
 }

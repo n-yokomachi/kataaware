@@ -9,6 +9,7 @@ namespace HalfAware
     /// 上から、問い・細い線・札の列の順に並べ、まわりを板で囲む。札は横に一列で、
     /// 板の幅は札の列（と問い）に合わせて伸びる。選ぶ物が三つ以上でも列が崩れない。
     /// 行を縦に並べる問い（<see cref="Choice.Stacked"/>）では、同じ幅の札を上から積み、板の高さが行の数だけ伸びる。
+    /// 見出し（<see cref="Choice.Heading"/>）があれば、線と札のあいだに1行入れる。
     ///
     /// **寸法は粗い画面（<see cref="UiLens"/>、既定の粗さ 0.75）の 1 画素 = <see cref="Dot"/> で決める。**
     /// コンソールと字幕と同じ決まりで、いちばん小さい字（問い）でも 11 Dot（粗い画面の中で縦 10 画素ほど）。
@@ -57,6 +58,10 @@ namespace HalfAware
         const int GapLeast = 14;
         /// <summary>縦に積む札のあいだ</summary>
         const int RowGap = 3;
+        /// <summary>見出しの行（<see cref="Choice.Heading"/>）の高さ。字は <see cref="NoteFont"/></summary>
+        const int HeadingRow = 14;
+        /// <summary>見出しから札まで</summary>
+        const int HeadingGap = 6;
         /// <summary>縦に積む札の、行の字と後ろの小さい字のあいだ</summary>
         public const float NoteGap = 12f * Dot;
         /// <summary>縦に積む札の行を列に組む時に使ってよい幅（em）。板の幅の上限から両脇の余白を引いた分</summary>
@@ -79,10 +84,10 @@ namespace HalfAware
         /// <summary>札の中の字の両脇。キャンバスの単位。縦に積む札は字を左へ揃えるので、見せる側がこの幅だけ内へ入れる</summary>
         public const float CardInset = CardPad * Dot;
 
-        /// <summary>行を縦に rows 個積んだ板の高さ。Dot の奇数倍に揃える</summary>
-        public static int StackedHeightDots(int rows)
+        /// <summary>行を縦に rows 個積んだ板の高さ。heading なら見出しの行の分だけ高い。Dot の奇数倍に揃える</summary>
+        public static int StackedHeightDots(int rows, bool heading = false)
         {
-            var h = HeightDots + Mathf.Max(0, rows - 1) * (CardRow + RowGap);
+            var h = HeightDots + Mathf.Max(0, rows - 1) * (CardRow + RowGap) + (heading ? HeadingRow + HeadingGap : 0);
             return h % 2 == 0 ? h + 1 : h;
         }
 
@@ -92,15 +97,18 @@ namespace HalfAware
             public Vector2 size;
             public Rect question;
             public Rect line;
+            /// <summary>見出しの行。行の字と頭が揃う。無ければ幅も高さも 0</summary>
+            public Rect heading;
             public Rect[] cards;
         }
 
         /// <summary>
         /// 問いの字の幅と、札の字の幅（どちらもキャンバスの単位）から並べる。
         /// 札の幅は字に合わせ、札の列を板の真ん中に置く。
-        /// stacked なら、いちばん長い字に合わせた同じ幅の札を上から積む
+        /// stacked なら、いちばん長い字に合わせた同じ幅の札を上から積む。
+        /// headingWidth は見出しの字の幅。0 より大きければ、線と札のあいだに見出しの行を取る（stacked の時だけ）
         /// </summary>
-        public static Frame Lay(float questionWidth, IReadOnlyList<float> labelWidths, bool stacked = false)
+        public static Frame Lay(float questionWidth, IReadOnlyList<float> labelWidths, bool stacked = false, float headingWidth = 0f)
         {
             var n = labelWidths != null ? labelWidths.Count : 0;
             var widths = new int[n];
@@ -113,6 +121,9 @@ namespace HalfAware
                 widest = Mathf.Max(widest, widths[i]);
             }
             var question = Dots(questionWidth);
+            // 見出しは行の字と頭を揃えるので、札の中の字と同じだけ両脇を空ける
+            var head = stacked ? Dots(headingWidth) : 0;
+            if (head > 0) widest = Mathf.Max(widest, head + CardPad * 2);
             // 札が多くて板が上限を超えるなら、隙間から詰める
             var gap = Gap;
             if (!stacked && n > 1 && sum + gap * (n - 1) + Side * 2 > Most)
@@ -120,7 +131,7 @@ namespace HalfAware
             var row = stacked ? widest : sum + (n > 1 ? gap * (n - 1) : 0);
             var w = Mathf.Max(Least, Mathf.Max(row, question) + Side * 2);
             if (w % 2 == 1) w++;
-            var h = stacked ? StackedHeightDots(n) : HeightDots;
+            var h = stacked ? StackedHeightDots(n, head > 0) : HeightDots;
 
             var f = new Frame();
             f.size = new Vector2(w, h) * Dot;
@@ -132,10 +143,17 @@ namespace HalfAware
             if (line % 2 == 1) line++;
             y -= LineGap + LineDots;
             f.line = Box(-line / 2, y, line, LineDots);
-            y -= CardsGap + CardRow;
             f.cards = new Rect[n];
             // 札の列は板の左の縁から整数の Dot だけ寄せる。列の幅が奇数でも札の縁が画素の境目に乗る
             var x = left + (w - row) / 2;
+            y -= CardsGap;
+            if (head > 0)
+            {
+                y -= HeadingRow;
+                f.heading = Box(x + CardPad, y, widest - CardPad * 2, HeadingRow);
+                y -= HeadingGap;
+            }
+            y -= CardRow;
             for (var i = 0; i < n; i++)
             {
                 f.cards[i] = Box(x, y, stacked ? widest : widths[i], CardRow);
