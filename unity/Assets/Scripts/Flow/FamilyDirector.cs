@@ -810,7 +810,11 @@ namespace HalfAware
             var turn = Quaternion.Euler(0f, Bearing(traySpot - trayStand), 0f);
             // 先に身を屈めきる手前まで屈めてから下ろす。同時に始めると、盆に手が置いていかれる
             Run(Over(1.3f, k => bend = StoopMost * k));
-            yield return Wait(0.75f);
+            // 屈みながら、下から支えた手を短い辺の外へ持ち替える
+            yield return Wait(0.4f);
+            Reach(twinRight, TrayLowered(1f), 1.2f);
+            Reach(twinLeft, TrayLowered(-1f), 1.2f);
+            yield return Wait(0.35f);
             Carry(tray, World, traySpot, turn, 1.2f, 0.03f);
             yield return Wait(1.4f);
             twin.Steady = 0f;
@@ -869,6 +873,16 @@ namespace HalfAware
             // 盆の両の短い辺の手前寄りを、開いた手のひらで下から支える。真ん中を持つと、卓の奥へ下ろす時に手が届かない
             return Grip(() => PoseOf(tray), new Vector3(side * 0.185f, -0.01f, -0.10f), new Vector3(-side * 0.35f, 0.1f, 1f), new Vector3(side * 0.5f, -1f, 0f),
                 new Vector3(side * 0.35f, -0.45f, -0.1f), 0.2f, 0.2f, 1f);
+        }
+
+        /// <summary>
+        /// 盆を卓へ下ろす手。短い辺を外から挟み、指を前腕の続きの向きへ下ろす。
+        /// 下から支えたまま下ろすと、手首が 90 度を超えて反り、腕を伸ばしきっても手が盆に届かない
+        /// </summary>
+        Hold TrayLowered(float side)
+        {
+            return Grip(() => PoseOf(tray), new Vector3(side * 0.207f, 0.06f, -0.09f), new Vector3(-side * 0.1f, -0.6f, 0.79f), new Vector3(side, 0.3f, 0f),
+                new Vector3(side * 0.28f, -0.25f, -0.42f), 0.3f, 0.2f, 1f);
         }
 
         // ---- ケーブル ---------------------------------------------------------------
