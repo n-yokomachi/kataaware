@@ -58,6 +58,62 @@ namespace HalfAware.Tests
             Assert.That(HandInHand.Fetches(nearest, now, lost), Is.EqualTo(fetches));
         }
 
+        /// <summary>公園の門（z 9.25 から外）と、小径の東の生け垣</summary>
+        static bool Shut(Vector3 p)
+        {
+            return p.z > 9.25f || p.x > 1.5f && p.x < 2.4f && p.z > 3.2f && p.z < 8.7f;
+        }
+
+        // 門へ歩き続ける主、生け垣沿いに歩く主、門の前で外を向いて止まった主の、どの前にも立てる所がある。
+        // 門の外と生け垣には立たず、主の目の絵に入る斜め前（30 度）までに収まる
+        [TestCase(0.25f, 5.5f)]
+        [TestCase(0.25f, 7.8f)]
+        [TestCase(1.2f, 4.6f)]
+        [TestCase(1.2f, 7.5f)]
+        [TestCase(0.25f, 8.3f)]
+        public void StandsInFrontOfTheHostNearTheGate(float x, float z)
+        {
+            foreach (var side in new[] { -1f, 1f })
+            {
+                Vector3 spot;
+                var foot = new Vector3(x, 0f, z);
+                Assert.That(HandInHand.Stands(foot, Vector3.forward, 1.7f, side, Shut, out spot), Is.True);
+                Assert.That(Shut(spot), Is.False);
+                Assert.That(Vector3.Distance(foot, spot), Is.InRange(0.69f, 1.71f));
+                Assert.That(Vector3.Angle(Vector3.forward, spot - foot), Is.LessThan(30.1f));
+            }
+        }
+
+        // 正面が塞がっていれば、いま居る側の斜め前を先に選ぶ。どこも塞がっていれば立てない
+        [Test]
+        public void StandsAsideWhenTheFrontIsBlocked()
+        {
+            Vector3 spot;
+            System.Func<Vector3, bool> front = p => Mathf.Abs(p.x) < 0.2f;
+            Assert.That(HandInHand.Stands(Vector3.zero, Vector3.forward, 1.7f, -1f, front, out spot), Is.True);
+            Assert.That(spot.x, Is.LessThan(-0.2f));
+            Assert.That(HandInHand.Stands(Vector3.zero, Vector3.forward, 1.7f, -1f, p => true, out spot), Is.False);
+        }
+
+        // 着いた後に 0.4 秒を越えて離れ続け、1.5 m より遠くなったら通り過ぎたとみなす
+        [TestCase(0.3f, 1.8f, false)]
+        [TestCase(0.5f, 1.2f, false)]
+        [TestCase(0.5f, 1.6f, true)]
+        public void AHostWhoWalksByIsFetched(float passed, float far, bool leaves)
+        {
+            Assert.That(HandInHand.WalksBy(passed, far), Is.EqualTo(leaves));
+        }
+
+        // 行き先の内を横切るだけの主は着いたとみなさない。立ち止まるか、行き先の近くへ向かって歩いていれば着いている
+        [TestCase(0f, 0f, 1.5f, 0f, true)]
+        [TestCase(0f, 1.4f, 1.4f, 0.3f, false)]
+        [TestCase(1.4f, 0f, 1.4f, 0.3f, true)]
+        [TestCase(-1.4f, 0f, 1.4f, 0.3f, false)]
+        public void AHostWhoCrossesByDoesNotSettle(float strideX, float strideZ, float wayX, float wayZ, bool settles)
+        {
+            Assert.That(HandInHand.Settles(new Vector3(strideX, 0f, strideZ), new Vector3(wayX, 0f, wayZ)), Is.EqualTo(settles));
+        }
+
         // 手招きは、上げて下ろし終えてから次を始める
         [Test]
         public void BeckoningRisesAndComesBackDown()

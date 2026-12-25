@@ -22,8 +22,26 @@ namespace HalfAware
         const float FrontOut = 1.7f;
         /// <summary>主の前で立ち止まる秒と、主が歩いてきてこれより近づいたら待たずに脇を抜ける長さ。初めの 0.4 秒は振り返るのに使う</summary>
         const float FrontSeconds = 2f, FrontClose = 1f;
+        /// <summary>主が歩いて近づいてきても、顔を見せるために前に居続ける秒と、それでも脇を抜ける長さ。秒と m</summary>
+        const float FrontLeast = 1.5f, FrontTouch = 0.6f;
+        /// <summary>立つ所を、主の足元からの長さの短い方へどこまで探すか。m</summary>
+        const float FrontNear = 0.7f;
+        /// <summary>正面が塞がっている時に、主の進む向きから左右へずらして探す角。度。初めの二つより外は目の端に掛かるので後に見る</summary>
+        static readonly float[] FrontAsides = { 0f, 30f, 60f };
+        /// <summary>回り込む途中でも、主の前のこの角と長さの内へ出たら、そこで振り返る。度と m</summary>
+        const float FrontTurn = 32f, FrontMeet = 1.35f;
+        /// <summary>着いた主が、行き先から離れる方へこの秒歩き続けて、これより遠くなったら、通り過ぎたとみなす。秒と m</summary>
+        const float ByMost = 0.4f, ByFar = 1.5f;
+        /// <summary>先に行って待つ間に、主の目がこの秒こちらを向かなければ、もう一度前へ回り込む</summary>
+        const float UnseenMost = 6f;
         /// <summary>主が歩き続けるか向きを変えたら、主を向いたまま前へ付いて下がる速さ。m/s。ずれがこの度の内で、離れが足りていれば動かない</summary>
-        const float FrontPace = 1.35f, FrontSlack = 12f;
+        const float FrontPace = 1.5f, FrontSlack = 12f;
+        /// <summary>主の前へ出てから振り返るまでの速さの上限と、振り返り始める時の速さの上限。走ったまま止まると、足が滑って見える。m/s</summary>
+        const float FrontSlow = 2.4f, FrontEnter = 1.6f;
+        /// <summary>行き先の近くとみなす長さ（着く長さの外へ）と、そこで違う方へ歩く間の秒の進み方。通り過ぎると主はすぐ園の外へ向かう。m</summary>
+        const float NearGoal = 1.5f, NearRate = 10f;
+        /// <summary>歩いている主の進む線が、行き先からこれより横へ外れていれば、着いたとはみなさない。m</summary>
+        public const float MissMost = 1f;
         /// <summary>立ち止まって主へ振り返る速さ。度/秒。根を少しずつ回すと、体と足の踏み替えが速く付いてくる</summary>
         const float FrontSpin = 330f;
         /// <summary>回り込む・先に行く時の速さの上限。m/s。子どもの走りの速さ</summary>
@@ -38,7 +56,7 @@ namespace HalfAware
         enum Fetch { None, Round, Front, Ahead, Wait }
 
         Fetch fetch;
-        float nearest = -1f, lost, fetchFor, beckon, spin;
+        float nearest = -1f, lost, fetchFor, beckon, spin, passed, unseen;
         Vector3 fetchTo;
         HandGuide waves;
         PersonMotion[] others = new PersonMotion[0];
@@ -62,7 +80,7 @@ namespace HalfAware
         {
             fetch = Fetch.None;
             nearest = -1f;
-            lost = fetchFor = beckon = 0f;
+            lost = fetchFor = beckon = passed = unseen = 0f;
         }
 
         void MeetOthers()
@@ -127,11 +145,38 @@ namespace HalfAware
             if (link >= 1f || nearest >= 0f) nearest = nearest < 0f ? far : Mathf.Min(nearest, far);
             var strolls = stride.magnitude > Strolls;
             if (nearest < 0f || strolls && Vector3.Angle(stride, way) < LostTurn) lost = 0f;
-            else lost += strolls ? dt * StrayRate : dt;
-            if (!Fetches(nearest, far, lost)) return;
+            else lost += strolls ? dt * (far < arrive + NearGoal ? NearRate : StrayRate) : dt;
+            if (Fetches(nearest, far, lost)) Round();
+        }
+
+        void Round()
+        {
             fetch = Fetch.Round;
-            fetchFor = 0f;
+            fetchFor = passed = unseen = 0f;
             pulls = false;
+            partner.KeepFacing = false;
+        }
+
+        /// <summary>行き先の内に入った主が、着いたとみなせるか。立ち止まるか、歩く線が行き先の近くを通る時だけ</summary>
+        public static bool Settles(Vector3 stride, Vector3 way)
+        {
+            stride.y = way.y = 0f;
+            if (stride.magnitude <= Strolls || way.magnitude < 0.5f) return true;
+            var on = stride.normalized;
+            return Vector3.Dot(on, way) > 0f && Vector3.ProjectOnPlane(way, on).magnitude < MissMost;
+        }
+
+        /// <summary>着いた後に行き先から離れる方へ歩いた秒 passed と、行き先までの長さ far から、通り過ぎたとみなすか</summary>
+        public static bool WalksBy(float passed, float far)
+        {
+            return passed > ByMost && far > ByFar;
+        }
+
+        /// <summary>着いた主が、行き先に止まらずに通り過ぎていくか。way は主から行き先</summary>
+        bool Leaves(Vector3 way, float dt)
+        {
+            passed = Astray(stride, way) ? passed + dt : 0f;
+            return WalksBy(passed, way.magnitude);
         }
 
         /// <summary>主が進む向き。立ち止まっていれば目の向き</summary>
@@ -141,12 +186,35 @@ namespace HalfAware
             return on.sqrMagnitude > 1e-6f ? on.normalized : Way * Vector3.forward;
         }
 
-        /// <summary>foot から way の方へ far m までで、立てるいちばん遠い所。どこも塞がっていれば今の所</summary>
+        /// <summary>
+        /// 主の足元 foot から進む向き way の前で、相手が立てる所。正面の遠い方から探し、塞がっていれば左右の斜め前、それも駄目なら近い所を見る。
+        /// side は先に見る側（右が 1、左が -1）。どこも塞がっていれば false
+        /// </summary>
+        public static bool Stands(Vector3 foot, Vector3 way, float far, float side, System.Func<Vector3, bool> blocked, out Vector3 spot)
+        {
+            foreach (var most in new[] { FrontAsides[1], FrontAsides[2] })
+                foreach (var close in new[] { false, true })
+                    foreach (var aside in FrontAsides)
+                    {
+                        if (aside > most || most > FrontAsides[1] && aside < most) continue;
+                        for (var turn = 1; turn >= (aside > 0f ? -1 : 1); turn -= 2)
+                            for (var length = far; length > FrontNear - 0.01f; length -= 0.25f)
+                            {
+                                if (length < FrontClose != close) continue;
+                                spot = foot + Quaternion.Euler(0f, aside * side * turn, 0f) * way * length;
+                                if (!blocked(spot)) return true;
+                            }
+                    }
+            spot = foot;
+            return false;
+        }
+
+        /// <summary>主の前の立つ所。どこも塞がっていれば今の所</summary>
         Vector3 Clear(Vector3 foot, Vector3 way, float far)
         {
-            for (var length = far; length > FrontClose; length -= 0.25f)
-                if (!Blocked(foot + way * length)) return foot + way * length;
-            return at;
+            Vector3 spot;
+            var right = new Vector3(way.z, 0f, -way.x);
+            return Stands(foot, way, far, Vector3.Dot(at - foot, right) < 0f ? -1f : 1f, Blocked, out spot) ? spot : at;
         }
 
         void Fetched(Vector3 foot, Vector3 end, float dt)
@@ -157,8 +225,13 @@ namespace HalfAware
             if (fetch == Fetch.Round)
             {
                 var front = Clear(foot, Onward(), FrontOut);
-                Go(Past(front, foot), foot, speed, DashPace, dt);
-                if (Flat(front - at).magnitude < 0.25f || fetchFor > 4f) { fetch = Fetch.Front; fetchFor = 0f; spin = partner.Body.eulerAngles.y; }
+                // 主の前の半分へ出たら、走りをゆるめる
+                var fore = Vector3.Dot(Flat(at - foot), Onward()) > 0.3f;
+                Go(Past(front, foot), foot, speed, fore ? FrontSlow : DashPace, dt);
+                // 主の前へ出たら、真ん前まで行き切る前に振り返る。歩き続ける主は待っていてくれない
+                var gap = Flat(at - foot);
+                var ahead = gap.magnitude > FrontMeet && Vector3.Angle(gap, Onward()) < FrontTurn;
+                if (ahead || Flat(front - at).magnitude < 0.25f || fetchFor > 4f) { fetch = Fetch.Front; fetchFor = 0f; spin = partner.Body.eulerAngles.y; pace = Mathf.Min(pace, FrontEnter); }
             }
             else if (fetch == Fetch.Front)
             {
@@ -166,7 +239,8 @@ namespace HalfAware
                 var apart = Flat(at - foot);
                 var close = apart.magnitude < FrontOut - 0.1f && speed > Strolls;
                 Go(close || Vector3.Angle(apart, Onward()) > FrontSlack ? Clear(foot, Onward(), Mathf.Max(apart.magnitude, FrontOut)) : at, foot, 0f, FrontPace, dt);
-                if (fetchFor > FrontSeconds || Flat(at - foot).magnitude < FrontClose)
+                var left = Flat(at - foot).magnitude;
+                if (fetchFor > FrontSeconds || left < (fetchFor > FrontLeast ? FrontClose : FrontTouch))
                 {
                     fetch = Fetch.Ahead;
                     partner.KeepFacing = false;
@@ -187,6 +261,8 @@ namespace HalfAware
                 // 途中で目が外れても、上げた手は下ろし終える
                 if (beckon > 0f || seen) beckon += dt;
                 if (beckon >= BeckonEvery) beckon = 0f;
+                unseen = seen ? 0f : unseen + dt;
+                if (unseen > UnseenMost) Round();
             }
             var face = Flat(partner.Watched.position - at);
             var looks = face.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(face) : Way;
@@ -243,7 +319,7 @@ namespace HalfAware
             var high = partner.HeadAt.y - at.y;
             waves.Apply(new HandHold
             {
-                wrist = at + way * new Vector3(0.16f, 0.86f, 0.17f) * high,
+                wrist = at + way * new Vector3(0.20f, 0.97f, 0.20f) * high,
                 fingers = way * new Vector3(0.05f, 1f, 0.15f).normalized,
                 back = way * Vector3.forward,
                 pole = way * new Vector3(0.6f, -1f, 0f),

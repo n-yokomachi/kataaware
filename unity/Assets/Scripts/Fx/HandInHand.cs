@@ -67,7 +67,8 @@ namespace HalfAware
         /// <summary>手を引く形へ移る・戻る秒</summary>
         const float PullSeconds = 0.5f;
         /// <summary>手を引く人の体の向き（行き先の方からの角）と、主を振り返るために上体をひねる角。度</summary>
-        const float PullTurn = 60f, PullTwist = 35f;
+        /// <remarks>60 度では主が体の 120 度後ろになり、ひねっても首の回る範囲を越えて横顔で止まった</remarks>
+        const float PullTurn = 110f, PullTwist = 35f;
         /// <summary>
         /// 着いた後に、主の足元から離れて待つ長さと、主がこれより近づいたら下がる長さ。m。
         /// 目は足元より 0.22 m 前にある。目から 1 m 余り離れれば、主が 25 度見下ろすだけで、背の低い子どもの顔が目の中央から 12 度の内に入る
@@ -87,6 +88,13 @@ namespace HalfAware
         [Tooltip("着いた主の脇を抜けて待つ所へ出る時に、主の目から離れる長さ。m")]
         [SerializeField] float berth = 0.9f;
 
+        /// <summary>会話が始まった時に、主の足元からこれより遠いか、目の向きからこの度を越えて外れていれば、前へ来る。来る所は足元から TalkOut。m と度</summary>
+        const float TalkFar = 1.8f, TalkAside = 40f, TalkOut = 1.25f;
+        /// <summary>これより近いと顔が画面の下へ外れるので、主を向いたまま TalkOut まで下がる。下がる速さは BackPace。m と m/s</summary>
+        const float TalkNear = 0.8f, BackPace = 0.9f;
+        bool backs;
+        Vector3 meetAt;
+        bool meets;
         bool begun, ended, wants, turned, pulls, arrived, waits;
         float was, link, pace, side, heading, still, away, along, pull, lead;
         Vector3 at, footWas, stride, wait;
@@ -138,7 +146,8 @@ namespace HalfAware
 
         public override void Clear()
         {
-            begun = ended = wants = turned = pulls = arrived = waits = false;
+            if (partner != null && begun) partner.KeepFacing = false;
+            begun = meets = backs = ended = wants = turned = pulls = arrived = waits = false;
             link = pace = still = away = along = pull = 0f;
             FreshFetch();
             if (partner != null) partner.LookBack = 0f;
@@ -246,7 +255,19 @@ namespace HalfAware
                 // 離した所に留まり、主の方を向く
                 partner.Led = false;
                 partner.LookBack = 0f;
-                if (waits || Fetching) { partner.KeepFacing = false; waits = false; }
+                if (!meets)
+                {
+                    meets = true;
+                    waits = false;
+                    // 離れた所や主の後ろに居たまま会話が始まったら、主の前へ来て向き合う
+                    var gap = Flat(at - Foot);
+                    backs = gap.magnitude < TalkNear && Vector3.Angle(gap, Flat(partner.Watched.forward)) <= TalkAside;
+                    partner.KeepFacing = backs;
+                    meetAt = backs || gap.magnitude > TalkFar || Vector3.Angle(gap, Flat(partner.Watched.forward)) > TalkAside
+                        ? Clear(Foot, Flat(partner.Watched.forward).normalized, TalkOut) : at;
+                    fetch = Fetch.None;
+                }
+                if (Flat(meetAt - at).magnitude > 0.03f) Go(Past(meetAt, Foot), Foot, 0f, backs ? BackPace : DashPace * 0.7f, dt);
                 partner.transform.position = at;
                 var face = Flat(partner.Watched.position - at);
                 if (face.sqrMagnitude > 1e-4f) partner.transform.rotation = Quaternion.LookRotation(face);
@@ -288,7 +309,9 @@ namespace HalfAware
             Go(post, foot, stride.magnitude, PaceMost, dt);
             // 手を引いて止まっている間は、体を行き先の側へ向けたまま主を振り返る
             var turns = pulls && stride.magnitude < Strolls;
-            partner.LookBack = turns && pull > 0.5f ? -PullTwist * side : 0f;
+            partner.LookBack = turns && pull > 0.2f ? -PullTwist * side : 0f;
+            // 引く間に半歩動いても、体を進む向きへ戻さない
+            partner.KeepFacing = turns;
             partner.transform.SetPositionAndRotation(at, turns ? Quaternion.Euler(0f, lead - PullTurn * side, 0f) : Way);
         }
 
@@ -301,7 +324,15 @@ namespace HalfAware
             var end = transform.parent.TransformPoint(goal);
             var way = Flat(end - foot);
             if (!arrived && way.sqrMagnitude > 1e-4f) lead = Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg;
-            if (!arrived && Reaches(foot, end, arrive))
+            // 着いたのに止まらずに通り過ぎていく主の前へは、回り込む
+            if (arrived && !Fetching && Leaves(way, dt))
+            {
+                arrived = waits = false;
+                partner.KeepFacing = false;
+                Round();
+            }
+            // 前へ回り込んで立ち止まるまでは、着いたとみなさない
+            if (!arrived && fetch != Fetch.Round && fetch != Fetch.Front && Reaches(foot, end, arrive) && Settles(stride, way))
             {
                 arrived = true;
                 pulls = false;
@@ -430,7 +461,11 @@ namespace HalfAware
 
         void Hold(HandGuide guide, float size, PersonMotion who, bool big, float facing)
         {
-            if (link <= 0f) return;
+            if (link <= 0f)
+            {
+                guide.Forget();
+                return;
+            }
             var way = other != null ? Quaternion.Euler(0f, other.transform.eulerAngles.y, 0f) : Facing;
             var palm = Meet();
             var hold = Clasp(palm, way, big, facing, size);
@@ -446,6 +481,31 @@ namespace HalfAware
                 hold.pole = Vector3.Slerp(hold.pole, Vector3.down, Eased);
             }
             guide.Apply(hold, Mathf.SmoothStep(0f, 1f, link));
+            Ease(guide);
+            guide.Calm(who.transform.rotation, UpperMost, LowerMost, HandMost);
+            // 腕が追いつく途中でも、折れの上限は越えさせない
+            Ease(guide);
+        }
+
+        /// <summary>つないだ腕が一こまに回れる角。上腕、前腕、手首。度</summary>
+        const float UpperMost = 25f, LowerMost = 28f, HandMost = 20f;
+        /// <summary>前腕に対して手が折れてよい角。度</summary>
+        const float WristMost = 45f;
+
+        /// <summary>
+        /// 手の折れを WristMost までに抑える。手の向きは主の歩く向きに合わせるので、相手の体が主の方へ回っていると、そのままでは手首が逆に折れる。
+        /// 主の腕は相手の手のひらに付いて行くので、手は離れない
+        /// </summary>
+        static void Ease(HandGuide guide)
+        {
+            var hand = guide.Hand;
+            if (hand == null || hand.parent == null) return;
+            Vector3 palm, fingers, back;
+            guide.Read(out palm, out fingers, out back);
+            var fore = (hand.position - hand.parent.position).normalized;
+            if (Vector3.Angle(fore, fingers) <= WristMost) return;
+            var to = Vector3.RotateTowards(fore, fingers, WristMost * Mathf.Deg2Rad, 0f);
+            hand.rotation = Quaternion.FromToRotation(fingers, to) * hand.rotation;
         }
 
         /// <summary>相手の今の手のひらの真ん中</summary>

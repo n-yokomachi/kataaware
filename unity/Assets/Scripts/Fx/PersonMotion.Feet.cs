@@ -737,7 +737,7 @@ namespace HalfAware
                 if (soles[i].how == Sole.Held)
                 {
                     // かかとから着いてつま先がまだ上がっているこまでは放さない
-                    if (!Grounded(i, soles[i].aim) && (soles[i].aim + soles[i].aimTurn * ToeArm(i)).y - body.position.y > RunToe * scale) Begin(i, Sole.Ease, StepShort);
+                    if (!Grounded(i, soles[i].aim) && (soles[i].aim + soles[i].aimTurn * ToeArm(i)).y - body.position.y > RunToe * scale) Begin(i, Sole.Free);
                 }
                 else if (runFor <= RunHolds && Grounded(i, soles[i].aim) && Grounded(i, soles[i].was)) Begin(i, Sole.Held);
             }
