@@ -38,8 +38,6 @@ namespace HalfAware
         /// 昇る速さ。m/秒。火を出た所は速く、ほどけた所は遅い。細い所では粒ごとの差を付けない（後の粒が前の粒に追い付くと、固まって間が空く）
         /// </summary>
         const float WispRise = 0.24f, WispRiseSlow = 0.10f;
-        /// <summary>指先が動いた長さに対して足す粒の数。毎 m。止まって昇っている時と同じ間隔で並ぶ</summary>
-        const float WispAlong = WispRate / WispRise;
         /// <summary>粒の寿命。秒</summary>
         const float WispLife = 6f;
         /// <summary>
@@ -62,8 +60,25 @@ namespace HalfAware
         static readonly float[] WispAt = { 0f, 0.15f, 0.30f, 0.50f, 0.75f, 1f };
         static readonly float[] WispWide = { 0.0065f, 0.008f, 0.019f, 0.085f, 0.17f, 0.25f };
         static readonly float[] WispDense = { 1f, 0.85f, 0.30f, 0.065f, 0.035f, 0f };
-        /// <summary>指先の骨から、煙草の火の所までの高さ。m</summary>
+        /// <summary>指先の骨から、煙草の火の所までの高さ。m。火の先（<see cref="TipName"/>）から出す時は足さない</summary>
         const float WispLift = 0.02f;
+        /// <summary>煙草の火の先に置く入れ物の名前。一筋をここから出すと、火の先にぴったり付く</summary>
+        public const string TipName = "Tip";
+
+        // ---- 目の近くで燃える煙草の一筋（場面 7 で口元へ上げた煙草と、場面 8 でくわえた煙草）
+        // 上の一筋は、ほどけるまでに 40 cm ほど昇る。目から 20 cm の所では、ほどける前の 3 画素の筋だけが画面に入り、暗い糸にしか見えない。
+        // 10 cm ほど昇る間に波打ってほどける短い一筋を別に持ち、煙草が目に近づくほどこちらへ替える
+        /// <summary>煙草の先から目までがこの長さ（m）より近ければ短い一筋だけ、遠ければ長い一筋だけにする。間は混ぜる</summary>
+        const float CloseFrom = 0.24f, CloseTo = 0.42f;
+        const float CloseRate = 260f;
+        const float CloseRise = 0.19f, CloseRiseSlow = 0.10f;
+        const float CloseLife = 2.1f;
+        const float CloseScatter = 0.018f;
+        const float CloseSway = 0.20f;
+        const float CloseAlpha = 0.20f;
+        /// <summary>寿命の割合（<see cref="WispAt"/>）ごとの粒の太さ（m）と濃さ</summary>
+        static readonly float[] CloseWide = { 0.012f, 0.017f, 0.030f, 0.055f, 0.085f, 0.11f };
+        static readonly float[] CloseDense = { 1f, 0.80f, 0.46f, 0.24f, 0.10f, 0f };
 
         // ---- 吐く息（場面 1・5・7・8）。これも定数で持つ
         // 口元では細く濃く、進むほど広がって薄れる。広がった所まで濃いと、煙ではなく湯気のかたまりに見える。
@@ -112,10 +127,12 @@ namespace HalfAware
         float[] baseSizeMax = new float[0];
         /// <summary>吸い終えた後の一筋。初めて要る時に作る</summary>
         ParticleSystem wisp;
-        /// <summary>一筋を出す所（右手の指先の骨）。無ければ口元から出す</summary>
+        /// <summary>煙草が目の近くにある時の短い一筋。<see cref="wispAnchor"/> がある時だけ作る</summary>
+        ParticleSystem close;
+        /// <summary>短い一筋へ替わった割合。0 が長い一筋だけ</summary>
+        float nearness;
+        /// <summary>一筋を出す所（煙草の火の先か、右手の指先の骨）。無ければ口元から出す</summary>
         Transform wispAnchor;
-        /// <summary>一筋がほどけるまでの長さの倍率。1 が場面 1 の長さ（<see cref="Smolder"/>）</summary>
-        float reach = 1f;
         /// <summary>今、一筋に掛かっている <see cref="Pull"/></summary>
         Vector3 pulled;
         /// <summary>吸い終えた後の一筋を立てているか（口元の煙から替わった後）</summary>
@@ -184,16 +201,13 @@ namespace HalfAware
         /// 吸い終えた後の、立ち続けている形で始める（場面 1 を思い出した時。煙草を吸い終えてモニターがまだの所）。
         /// 吐いた煙の塊も口元の煙も出さず、一筋と漂う煙を、もう漂っている形（寿命ひと回りぶん進めた形）から始める。
         ///
-        /// settled が false なら、煙は出どころから昇り始める。
-        /// reach はほどけるまでの長さの倍率。出どころが目に近い所（場面 8 の口元）では、1 のままだとほどける前の筋だけが画面を縦に抜けて、糸か傷に見える。
-        /// 細い筋から広がって薄れるまでが画面に入る長さへ縮める。濃さは変えない
+        /// settled が false なら、煙は出どころから昇り始める
         /// </summary>
-        public void Smolder(Transform anchor = null, bool settled = true, float reach = 1f)
+        public void Smolder(Transform anchor = null, bool settled = true)
         {
             Unfade();
             lingering = true;
             wispAnchor = anchor;
-            this.reach = Mathf.Max(0.1f, reach);
             until = Mathf.Max(0.001f, Time.time);
             StartAfter(settled);
         }
@@ -204,7 +218,7 @@ namespace HalfAware
         /// </summary>
         public Vector3 Pull { get; set; }
 
-        /// <summary>一筋と吐く息の濃さの倍率。後ろが明るく動く所（場面 8 の夜の道）で、筋が埋もれる時に上げる</summary>
+        /// <summary>吐く息の濃さの倍率。後ろが明るく動く所（場面 8 の夜の道）で、煙が埋もれる時に上げる</summary>
         public float Ink { get; set; } = 1f;
 
         /// <summary><see cref="Pull"/> が掛かりきるまでの秒</summary>
@@ -223,7 +237,7 @@ namespace HalfAware
             lingering = false;
             fadeStart = Time.time;
             fadeSeconds = Mathf.Max(0f, seconds);
-            fading = afterOn ? new[] { wisp } : new[] { puffs };
+            fading = !afterOn ? new[] { puffs } : close != null ? new[] { wisp, close } : new[] { wisp };
             baseRate = new float[fading.Length];
             baseAlong = new float[fading.Length];
             baseSizeMin = new float[fading.Length];
@@ -243,7 +257,9 @@ namespace HalfAware
         {
             if (afterOn) return;
             var w = MakeWisp(wispAnchor);
+            if (wispAnchor != null && close == null) close = MakeClose(wispAnchor);
             if (puffs != null) puffs.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+            nearness = Nearness();
             Breeze(Time.time);
             // 思い出した時は寿命ひと回りぶん進めて、流れている形から。吸い終えた時は出る所から少しずつ
             // 濃淡を付けるため、少しずつ時刻を進めて出す
@@ -258,6 +274,7 @@ namespace HalfAware
                 }
             }
             w.Play();
+            if (close != null) close.Play();
             afterOn = true;
             tracked = false;
         }
@@ -295,13 +312,34 @@ namespace HalfAware
             return WispRise / (WispRise + Mathf.Max(0f, speed));
         }
 
-        /// <summary>これから出る粒の濃さを、時刻 t の燃え方と指先の速さに合わせる</summary>
+        /// <summary>煙草の先から目までが distance（m）の時に、短い一筋へ替える割合。近いほど 1</summary>
+        public static float Nearness(float distance)
+        {
+            return 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(CloseFrom, CloseTo, distance));
+        }
+
+        /// <summary>今の煙草の先と目から見た <see cref="Nearness(float)"/>。目が見つからないか、煙草から出していなければ 0</summary>
+        float Nearness()
+        {
+            var eye = close != null ? Camera.main : null;
+            return eye != null ? Nearness(Vector3.Distance(close.transform.position, eye.transform.position)) : 0f;
+        }
+
+        /// <summary>これから出る粒の濃さを、時刻 t の燃え方と指先の速さと、目からの近さに合わせる</summary>
         void Shade(float t)
         {
-            // 粒の数は reach に反比例して増やしてあるので、その分だけ 1 粒を薄くする
-            var a = WispAlpha * reach * Ink * Pulse(t) * spread;
-            var main = wisp.main;
+            var burn = Pulse(t) * spread;
+            Shade(wisp, WispAlpha * burn * (1f - nearness));
+            if (close != null) Shade(close, CloseAlpha * burn * nearness);
+        }
+
+        static void Shade(ParticleSystem strand, float a)
+        {
+            var main = strand.main;
             main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.90f, 0.89f, 0.87f, a), new Color(0.84f, 0.83f, 0.81f, a * 0.9f));
+            // 見えない粒は出さない
+            var emission = strand.emission;
+            emission.enabled = a > 1e-3f;
         }
 
         /// <summary>
@@ -313,12 +351,17 @@ namespace HalfAware
             if (wisp == null) return;
             Shade(t);
             var d = Draft(t);
-            var along = Quaternion.AngleAxis(d.x, Vector3.up) * Body(new Vector3(-WispDraft.x, 0f, WispDraft.y), false) * d.y;
-            var force = wisp.forceOverLifetime;
-            var drawn = pulled * Gust(t);
-            force.x = along.x + drawn.x;
-            force.y = drawn.y;
-            force.z = along.z + drawn.z;
+            var along = Quaternion.AngleAxis(d.x, Vector3.up) * Body(new Vector3(-WispDraft.x, 0f, WispDraft.y), false) * d.y + pulled * Gust(t);
+            Push(wisp, along);
+            if (close != null) Push(close, along);
+        }
+
+        static void Push(ParticleSystem strand, Vector3 along)
+        {
+            var force = strand.forceOverLifetime;
+            force.x = along.x;
+            force.y = along.y;
+            force.z = along.z;
         }
 
         /// <summary>
@@ -330,21 +373,59 @@ namespace HalfAware
         public ParticleSystem MakeWisp(Transform anchor)
         {
             if (wisp != null) return wisp;
+            wisp = Strand("SmokeWisp", anchor, WispLife, WispRate, l => Rise(WispRise, WispRiseSlow, l), WispScatter, WispWide, WispDense);
+            // 揃って動く揺れは、出た所では無く、昇った所でもわずかに
+            var noise = wisp.noise;
+            noise.strength = new ParticleSystem.MinMaxCurve(WispSway, AnimationCurve.EaseInOut(0f, 0f, 0.6f, 1f));
+            noise.frequency = 1.6f;
+            noise.damping = true;
+            Breeze(Time.time);
+            return wisp;
+        }
+
+        /// <summary>
+        /// 長い一筋と短い一筋の両方を作り、目 eye からの近さで濃さを分ける。再生せずに撮るときに呼ぶ（撮った後に呼んだ側が消す）
+        /// </summary>
+        public ParticleSystem[] MakeStrands(Transform anchor, Vector3 eye)
+        {
+            MakeWisp(anchor);
+            if (close == null) close = MakeClose(anchor);
+            nearness = Nearness(Vector3.Distance(close.transform.position, eye));
+            Breeze(Time.time);
+            return new[] { wisp, close };
+        }
+
+        /// <summary>煙草が目の近くにある時の短い一筋を作る。出し方は <see cref="MakeWisp"/> と同じで、昇ってすぐ細かく波打ってほどける</summary>
+        ParticleSystem MakeClose(Transform anchor)
+        {
+            var ps = Strand("SmokeWispClose", anchor, CloseLife, CloseRate, l => Rise(CloseRise, CloseRiseSlow, l), CloseScatter, CloseWide, CloseDense);
+            var noise = ps.noise;
+            noise.strength = new ParticleSystem.MinMaxCurve(CloseSway, AnimationCurve.EaseInOut(0f, 0f, 0.6f, 1f));
+            noise.frequency = 6f;
+            noise.damping = false;
+            return ps;
+        }
+
+        /// <summary>
+        /// 一点から切れ目なく昇る煙の筋。life は粒の寿命（秒）、rate は出す数（毎秒）、rise は寿命の割合ごとの昇る速さ（m/秒）、
+        /// scatter はほどけた所で粒が散る速さ、wide と dense は <see cref="WispAt"/> ごとの太さ（m）と濃さ。揺れ（noise）は呼んだ側が決める
+        /// </summary>
+        ParticleSystem Strand(string name, Transform anchor, float life, float rate, System.Func<float, float> rise, float scatter, float[] wide, float[] dense)
+        {
             var at = anchor != null ? anchor : transform;
-            var ps = NewSystem("SmokeWisp", at, at.position + Vector3.up * WispLift);
+            var ps = NewSystem(name, at, at.name == TipName ? at.position : at.position + Vector3.up * WispLift);
 
             var main = ps.main;
-            var life = WispLife * reach;
             main.startLifetime = new ParticleSystem.MinMaxCurve(life * 0.97f, life * 1.03f);
             // 大きさは昇りきった所の太さで持ち、その割合の曲線を掛ける
-            var widest = WispWide[WispWide.Length - 1];
+            var widest = wide[wide.Length - 1];
             main.startSize = new ParticleSystem.MinMaxCurve(widest * 0.94f, widest * 1.06f);
             main.maxParticles = 1800;
 
             var emission = ps.emission;
-            // 短くほどける分だけ粒を増やし、広がった所でも同じ数が重なるようにする
-            emission.rateOverTime = WispRate / reach;
-            emission.rateOverDistance = WispAlong / reach;
+            emission.rateOverTime = rate;
+            // 指先が動いた長さにも、止まって昇っている時と同じ間隔で並べる
+            emission.rateOverDistance = rate / rise(0f);
 
             // 一点から出す
             var shape = ps.shape;
@@ -356,22 +437,18 @@ namespace HalfAware
             var velocity = ps.velocityOverLifetime;
             velocity.enabled = true;
             velocity.space = ParticleSystemSimulationSpace.World;
-            velocity.x = Between(l => -WispScatter * Loose(l), l => WispScatter * Loose(l));
-            velocity.y = Between(l => Rise(l) - WispScatter * 0.8f * Loose(l), l => Rise(l) + WispScatter * 0.8f * Loose(l));
-            velocity.z = Between(l => -WispScatter * Loose(l), l => WispScatter * Loose(l));
+            velocity.x = Between(l => -scatter * Loose(l), l => scatter * Loose(l));
+            velocity.y = Between(l => rise(l) - scatter * 0.8f * Loose(l), l => rise(l) + scatter * 0.8f * Loose(l));
+            velocity.z = Between(l => -scatter * Loose(l), l => scatter * Loose(l));
 
             // 空気の流れ。強さと向きは Breeze が毎こま決める
             var force = ps.forceOverLifetime;
             force.enabled = true;
             force.space = ParticleSystemSimulationSpace.World;
 
-            // 揃って動く揺れは、出た所では無く、昇った所でもわずかに
             var noise = ps.noise;
             noise.enabled = true;
-            noise.strength = new ParticleSystem.MinMaxCurve(WispSway, AnimationCurve.EaseInOut(0f, 0f, 0.6f, 1f));
-            noise.frequency = 1.6f / reach;
             noise.scrollSpeed = 0.35f;
-            noise.damping = true;
             noise.octaveCount = 2;
             noise.octaveMultiplier = 0.55f;
             noise.octaveScale = 2.3f;
@@ -379,17 +456,15 @@ namespace HalfAware
 
             var size = ps.sizeOverLifetime;
             size.enabled = true;
-            size.size = new ParticleSystem.MinMaxCurve(1f, Curve(l => WispWidth(l) / widest));
+            size.size = new ParticleSystem.MinMaxCurve(1f, Curve(l => Along(WispAt, wide, l) / widest));
 
             var color = ps.colorOverLifetime;
             color.enabled = true;
             var ink = new GradientAlphaKey[WispAt.Length + 1];
             ink[0] = new GradientAlphaKey(0f, 0f);
             ink[1] = new GradientAlphaKey(1f, 0.02f);
-            for (var i = 1; i < WispAt.Length; i++) ink[i + 1] = new GradientAlphaKey(WispDense[i], WispAt[i]);
+            for (var i = 1; i < WispAt.Length; i++) ink[i + 1] = new GradientAlphaKey(dense[i], WispAt[i]);
             color.color = new ParticleSystem.MinMaxGradient(Fades(ink));
-            wisp = ps;
-            Breeze(Time.time);
             return ps;
         }
 
@@ -431,8 +506,8 @@ namespace HalfAware
         /// <summary>寿命の割合 life（0〜1）の所の、一筋の粒の濃さの割合。1 が出た所</summary>
         public static float WispInk(float life) { return Along(WispAt, WispDense, life); }
 
-        /// <summary>寿命の割合 life（0〜1）の所の昇る速さ。m/秒</summary>
-        static float Rise(float life) { return Mathf.Lerp(WispRise, WispRiseSlow, Mathf.SmoothStep(0f, 1f, life / 0.55f)); }
+        /// <summary>寿命の割合 life（0〜1）の所の昇る速さ。出た所の quick から、ほどけた所の slow へ落ちる。m/秒</summary>
+        static float Rise(float quick, float slow, float life) { return Mathf.Lerp(quick, slow, Mathf.SmoothStep(0f, 1f, life / 0.55f)); }
 
         /// <summary>寿命の割合 life（0〜1）の所の、粒のほどけ具合。細い筋の間は 0、広がりきった所で 1</summary>
         public static float Loose(float life) { return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.18f, 0.68f, life)); }
@@ -614,6 +689,7 @@ namespace HalfAware
             Unfade();
             if (puffs != null) puffs.Stop(true, ParticleSystemStopBehavior.StopEmitting);
             if (wisp != null) wisp.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+            if (close != null) close.Stop(true, ParticleSystemStopBehavior.StopEmitting);
             if (breath != null) breath.Stop(true, ParticleSystemStopBehavior.StopEmitting);
             blowAt = -1f;
             afterOn = false;
@@ -667,7 +743,7 @@ namespace HalfAware
             Cancel();
         }
 
-        /// <summary>腕と手が決まった後（<see cref="SmokeArm"/> より後）に指先の速さを測り、このこまに出る粒の濃さを決める</summary>
+        /// <summary>腕と手が決まった後（<see cref="SmokeArm"/> より後）に指先の速さと目からの近さを測り、このこまに出る粒の濃さを決める</summary>
         void LateUpdate()
         {
             if (!afterOn || wisp == null || Time.deltaTime <= 0f) return;
@@ -675,6 +751,7 @@ namespace HalfAware
             spread = tracked ? Dilute((at - tipWas).magnitude / Time.deltaTime) : 1f;
             tipWas = at;
             tracked = true;
+            nearness = Nearness();
             Shade(Time.time);
         }
     }

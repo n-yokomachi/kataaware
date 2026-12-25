@@ -1210,6 +1210,12 @@ namespace HalfAware.EditorTools
             for (var i = 0; i < SmokeClips.Length; i += 2)
                 so.FindProperty(SmokeClips[i]).objectReferenceValue = Sound(SmokeClips[i + 1]);
             so.ApplyModifiedPropertiesWithoutUndo();
+
+            // くわえた煙草とジッポの火の光。煙草が画面に無いと、煙が車のどこから出ているのか分からない
+            var lips = HandCigarette.Lips(eye);
+            var lso = new SerializedObject(lips);
+            lso.FindProperty("flame").objectReferenceValue = LighterFlame(lips.transform, eye.TransformPoint(new Vector3(0.03f, -0.10f, 0.17f)));
+            lso.ApplyModifiedPropertiesWithoutUndo();
         }
 
         /// <summary>一服の素材。場面 1 と同じものを読む。出どころは Assets/Audio/LICENSES.md</summary>
@@ -1592,6 +1598,7 @@ namespace HalfAware.EditorTools
             dso.FindProperty("sound").objectReferenceValue = Object.FindFirstObjectByType<DriveSound>(FindObjectsInactive.Include);
             dso.FindProperty("cigarette").objectReferenceValue = Object.FindFirstObjectByType<Cigarette>(FindObjectsInactive.Include);
             dso.FindProperty("smoke").objectReferenceValue = Object.FindFirstObjectByType<SmokePuffs>(FindObjectsInactive.Include);
+            dso.FindProperty("lips").objectReferenceValue = Object.FindFirstObjectByType<LipCigarette>(FindObjectsInactive.Include);
             dso.FindProperty("carDoor").objectReferenceValue = Object.FindFirstObjectByType<CarDoor>(FindObjectsInactive.Include);
 
             // 小麦畑の農家。**区切りごとに 1 つある。** 帯の直下にまとめられない。

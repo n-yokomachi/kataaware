@@ -160,25 +160,36 @@ namespace HalfAware.Tests
         }
 
         [Test]
-        public void AShorterWispKeepsAsManyPuffsOverlapped()
+        public void ACigaretteNearTheEyeTakesTheShortStrand()
         {
-            var whole = new GameObject("Whole");
-            var half = new GameObject("Half");
+            Assert.AreEqual(1f, SmokePuffs.Nearness(0.19f), 1e-4f, "口元へ上げた煙草は短い一筋だけ");
+            Assert.AreEqual(0f, SmokePuffs.Nearness(0.55f), 1e-4f, "肘掛けに置いた手は長い一筋だけ");
+            Assert.That(SmokePuffs.Nearness(0.33f), Is.InRange(0.2f, 0.8f), "間は混ぜる");
+        }
+
+        [Test]
+        public void TheStrandsStartAtTheTipAndHaveEnoughPuffs()
+        {
+            var go = new GameObject("Puffs");
+            var tip = new GameObject(SmokePuffs.TipName);
             try
             {
-                var far = whole.AddComponent<SmokePuffs>().MakeWisp(whole.transform);
-                var puffs = half.AddComponent<SmokePuffs>();
-                puffs.Smolder(half.transform, false, 0.5f);
-                var near = puffs.MakeWisp(half.transform);
-                Assert.AreEqual(far.main.startLifetime.constantMax * 0.5f, near.main.startLifetime.constantMax, 1e-3f, "ほどけるまでが短くなる");
-                Assert.AreEqual(far.emission.rateOverTime.constant * far.main.startLifetime.constantMax,
-                    near.emission.rateOverTime.constant * near.main.startLifetime.constantMax, 1f, "重なる粒の数は同じ");
-                Assert.Less(near.emission.rateOverTime.constant * near.main.startLifetime.constantMax, near.main.maxParticles, "粒が足りなくなると筋が途切れる");
+                tip.transform.position = new Vector3(1f, 2f, 3f);
+                var strands = go.AddComponent<SmokePuffs>().MakeStrands(tip.transform, tip.transform.position + Vector3.back * 0.19f);
+                Assert.AreEqual(2, strands.Length);
+                foreach (var strand in strands)
+                {
+                    Assert.AreEqual(0f, Vector3.Distance(tip.transform.position, strand.transform.position), 1e-4f, "火の先から離れていると、煙草から出ていないように見える");
+                    Assert.Less(strand.emission.rateOverTime.constant * strand.main.startLifetime.constantMax, strand.main.maxParticles, "粒が足りなくなると筋が途切れる");
+                }
+                Assert.IsFalse(strands[0].emission.enabled, "目の近くでは長い一筋を出さない");
+                Assert.IsTrue(strands[1].emission.enabled);
+                Assert.Less(strands[1].main.startLifetime.constantMax, strands[0].main.startLifetime.constantMin, "短い一筋は早くほどける");
             }
             finally
             {
-                Object.DestroyImmediate(whole);
-                Object.DestroyImmediate(half);
+                Object.DestroyImmediate(go);
+                Object.DestroyImmediate(tip);
             }
         }
 

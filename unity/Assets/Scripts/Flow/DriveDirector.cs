@@ -70,6 +70,8 @@ namespace HalfAware
         [SerializeField] Cigarette cigarette;
         [Tooltip("煙。一服のあとも暗転まで出し続ける")]
         [SerializeField] SmokePuffs smoke;
+        [Tooltip("くわえた煙草。火の先だけが画面の下の縁に見える。暗転までくわえている")]
+        [SerializeField] LipCigarette lips;
         [Tooltip("何服吸うか")]
         [SerializeField] int drags = 1;
         [Tooltip("窓が下りきってから吐き始めるまで。秒")]
@@ -1067,13 +1069,25 @@ namespace HalfAware
             // 窓を下ろす音は 4.45 秒あるので、任せると窓の途中で吐いてしまう。
             // 順は「火を点ける → 吸う → 窓が下りる → 吐く」でなければならない
             if (smoke != null) smoke.Ink = SmokeInk;
+            if (lips != null) lips.Take();
             cigarette.Light(drags);
             var lit = Time.time;
+            bool struck = false, drawing = false;
             var drawn = SmokeBeats.DragAt(0, drags) + SmokeBeats.DragSeconds;
             while (cigarette.Smoking && Time.time - lit < drawn)
             {
-                // 火が移ったら、口元に広がる煙ではなく一筋を昇らせる。広がる煙は暗い車内では薄いもやにしか見えない
-                if (smoke != null && smoke.Emitting && !smoke.Wisping) smoke.Smolder(null, false, SmokeReach);
+                // 火が移ったら、口元に広がる煙ではなく、煙草の先から一筋を昇らせる。広がる煙は暗い車内では薄いもやにしか見えない
+                if (smoke != null && smoke.Emitting && !smoke.Wisping) smoke.Smolder(CigaretteTip, false);
+                if (!struck && Time.time - lit >= SmokeBeats.LitAt)
+                {
+                    struck = true;
+                    if (lips != null) lips.Strike(SmokeBeats.FlameSeconds);
+                }
+                if (!drawing && Time.time - lit >= SmokeBeats.DragAt(0, drags))
+                {
+                    drawing = true;
+                    if (lips != null) lips.Draw(SmokeBeats.DragSeconds);
+                }
                 flow.Freeze(FreezeStep);
                 yield return null;
             }
@@ -1081,7 +1095,7 @@ namespace HalfAware
             // 吸い終わったところで Cigarette を降ろす。ここから先はこちらで組む。
             // Stop は煙も止めるので、すぐ続きを出す。独白を読む速さはプレイヤー次第なので時刻では止めない（暗転のところで Dress が畳む）
             cigarette.Stop();
-            if (smoke != null) smoke.Smolder(null, false, SmokeReach);
+            if (smoke != null) smoke.Smolder(CigaretteTip, false);
 
             if (sound != null) { sound.WindowDown(); sound.Open(true); }
             Drift(true);
@@ -1096,9 +1110,10 @@ namespace HalfAware
             Speak();
         }
 
-        /// <summary>一筋がほどけるまでの長さの倍率（<see cref="SmokePuffs.Smolder"/>）。口元から目の高さまでの間でほどけて広がる</summary>
-        const float SmokeReach = 0.5f;
-        /// <summary>煙の濃さの倍率（<see cref="SmokePuffs.Ink"/>）。雨の筋と街灯の光が動く後ろでも筋が追える濃さ</summary>
+        /// <summary>煙を立てる所。くわえた煙草の火の先。煙草が無ければ null（口元から）</summary>
+        Transform CigaretteTip { get { return lips != null ? lips.Tip : null; } }
+
+        /// <summary>吐く息の濃さの倍率（<see cref="SmokePuffs.Ink"/>）。雨の筋と街灯の光が動く後ろでも煙が追える濃さ</summary>
         const float SmokeInk = 1.6f;
         /// <summary>
         /// 吐く向きの足し。開いた窓（右）へ寄せて、少し上げる。
@@ -1543,6 +1558,7 @@ namespace HalfAware
             if (aboard && sound != null) sound.Weather(At(which).rain);
             // 煙は景色を跨がない。黒のあいだに畳む
             if (smoke != null) smoke.Cancel();
+            if (lips != null) lips.PutAway();
             // 窓も景色を跨がない。開けたのは前の景色の中の話。
             // **寄せずにその場で戻す。** 寄せると、次の景色が窓の開いた音から始まって
             // 1.6 秒かけて閉まっていく
