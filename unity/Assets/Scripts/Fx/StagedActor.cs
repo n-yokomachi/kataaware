@@ -417,6 +417,8 @@ namespace HalfAware
                     Reach(act.left, Point(act, act.a), Way(act, act.b), Way(act, act.c), Way(act, act.d), act.curl, act.grip, w, act.open, act.wrap, act.thumb, act.tip);
                     break;
                 case Kind.Kneel:
+                    // カットの途中で膝をつく人は、立っている置き場から動かさない。頭からついている人は、膝をついた所が置き場
+                    if (act.at > 0f) rig.body.position += rig.body.forward * KneelAhead;
                     Kneel(Mathf.Clamp01((t - act.at) / Mathf.Max(0.01f, act.rise)));
                     break;
                 case Kind.Fall:
