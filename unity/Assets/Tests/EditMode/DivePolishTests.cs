@@ -285,10 +285,64 @@ namespace HalfAware.Tests
         [Test]
         public void TheRingStartsOneMemoryBeforeTheCut()
         {
-            Assert.That(DiveDirector.RingLevel(5, 9, 0.02f, 0.05f), Is.EqualTo(0f));
-            Assert.That(DiveDirector.RingLevel(6, 9, 0.02f, 0.05f), Is.EqualTo(0.02f));
-            Assert.That(DiveDirector.RingLevel(8, 9, 0.02f, 0.05f), Is.EqualTo(0.02f));
-            Assert.That(DiveDirector.RingLevel(9, 9, 0.02f, 0.05f), Is.EqualTo(0.05f));
+            Assert.That(DiveDirector.RingLevel(false, 5, 9, 0.02f, 0.05f), Is.EqualTo(0f));
+            Assert.That(DiveDirector.RingLevel(false, 6, 9, 0.02f, 0.05f), Is.EqualTo(0.02f));
+            Assert.That(DiveDirector.RingLevel(false, 8, 9, 0.02f, 0.05f), Is.EqualTo(0.02f));
+            Assert.That(DiveDirector.RingLevel(true, 9, 9, 0.02f, 0.05f), Is.EqualTo(0.05f));
+            Assert.That(DiveDirector.RingLevel(true, 8, 9, 0.02f, 0.05f), Is.EqualTo(0.05f), "9人に届く前に押せるようになった時も一段上げる");
+        }
+
+        // 板の小さい行は、数の字だけを一行目と同じ大きさにする
+        [Test]
+        public void TheNoteOnTheBoardShowsItsNumberLarger()
+        {
+            Assert.AreEqual("未照合　" + HoloPanel.NoteBig + "3" + HoloPanel.NoteBigEnd + "人", HoloPanel.Enlarge("未照合　3人"));
+            Assert.AreEqual("未照合　" + HoloPanel.NoteBig + "12" + HoloPanel.NoteBigEnd + "人", HoloPanel.Enlarge("未照合　12人"), "並んだ数字はまとめて挟む");
+            Assert.AreEqual(HoloPanel.NoteBig + "0" + HoloPanel.NoteBigEnd, HoloPanel.Enlarge("0"));
+            Assert.AreEqual("未照合", HoloPanel.Enlarge("未照合"));
+            Assert.AreEqual("", HoloPanel.Enlarge(null));
+            // 一行目の字の上限は 0.74
+            Assert.That(HoloPanel.NoteFont * 1.23f, Is.EqualTo(0.74f).Within(0.005f));
+        }
+
+        // 切断が押せるようになった所の点滅は、点いた所から始まって3回点き、消えた所で終わる
+        [Test]
+        public void TheOpenedCutBlinksThreeTimesAndEndsUnlit()
+        {
+            Assert.IsTrue(DiveDirector.Flaring(DiveDirector.FlareSeconds));
+            Assert.IsFalse(DiveDirector.Flaring(0f));
+            Assert.IsFalse(DiveDirector.Flaring(-1f));
+            var turns = 0;
+            var lit = false;
+            for (var left = DiveDirector.FlareSeconds; left > 0f; left -= 0.01f)
+            {
+                var now = DiveDirector.Flaring(left);
+                if (now && !lit) turns++;
+                lit = now;
+            }
+            Assert.AreEqual(3, turns);
+            Assert.IsFalse(lit);
+        }
+
+        // 板の「切断」は、押せる間だけ白くできる
+        [Test]
+        public void TheCutOnTheBoardTurnsWhiteOnlyWhileItCanBePressed()
+        {
+            var go = new GameObject("HoloPanel");
+            try
+            {
+                var panel = go.AddComponent<HoloPanel>();
+                panel.Flash(true);
+                StringAssert.DoesNotContain("#FFFFFF", panel.Action);
+                panel.Grow(1f);
+                StringAssert.Contains("<color=#FFFFFF>", panel.Action);
+                panel.Flash(false);
+                StringAssert.DoesNotContain("#FFFFFF", panel.Action);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
         }
     }
 }

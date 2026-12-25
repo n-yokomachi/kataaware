@@ -106,6 +106,9 @@ namespace HalfAware
         [Tooltip("耳鳴りの大きさ。押せるようになる手前と、押せるようになってから")]
         [SerializeField] float ringNear = 0.025f;
         [SerializeField] float ringOn = 0.055f;
+        [Tooltip("「切断」が押せるようになった所で鳴らす音の高さと大きさ。渡る音を高くして鳴らす。大きさは渡る音に掛ける割合")]
+        [SerializeField] float openPitch = 1.5f;
+        [SerializeField] float openVolume = 0.7f;
         [Tooltip("渡る時に角の白い膜を濃くする割合と秒")]
         [SerializeField] float hopHaze = 1.5f;
         [SerializeField] float hopHazeSeconds = 0.2f;
@@ -156,7 +159,11 @@ namespace HalfAware
         [SerializeField] float openSeconds = 0.6f;
         [Tooltip("記憶の頭から、名前を呼ぶ声が鳴るまでの秒数")]
         [SerializeField] float callAfter = 0.3f;
-        [Tooltip("切断してから自室が出るまで。秒。最後のこまが左右に割れる")]
+        [Tooltip("切断を押してから、右上の字を一段ずつ消す間。秒。名の並びと利用者の行の後ろの字、記憶の主の行の順に消える")]
+        [SerializeField] float partStep = 0.3f;
+        [Tooltip("黒の上に「利用者　『　　』」だけを残しておく秒。この後に自室を読む")]
+        [SerializeField] float partHold = 2.2f;
+        [Tooltip("切断を押した所で最後のこまが左右に割れきるまで。秒")]
         [SerializeField] float cutSeconds = 0.4f;
         [Tooltip("切断で読むシーン。空なら読まずに黒いまま止まる")]
         [SerializeField] string nextScene = "Rest";
@@ -175,7 +182,7 @@ namespace HalfAware
         Choice relist;
         readonly ChoicePointer pointer = new ChoicePointer();
         /// <summary>環境音と耳鳴りと渡る音の音源。場面に一つずつ、初めて要る時に作る</summary>
-        AudioSource ambience, ring, blip;
+        AudioSource ambience, ring, blip, chime;
         Take take;
         Transform place;
         /// <summary>電車の揺れ（<see cref="Lurch"/>）が始まった時計の値と、出きった時の角。度。揺れていなければ角は 0</summary>
@@ -223,6 +230,12 @@ namespace HalfAware
         int line = -1;
         /// <summary>一行目を下げたか。秒が過ぎたときと、会話を始めたときに下げる</summary>
         bool hushed;
+        /// <summary>`切断` が押せるようになった所から、右上の照合した人の数を点滅させる秒の残り（<see cref="Flare"/>）</summary>
+        float flare;
+        /// <summary>板の `切断` を点滅させる秒の残り</summary>
+        float flash;
+        /// <summary>押せるようになった `切断` を、まだ板で点滅させていない</summary>
+        bool unflashed;
         /// <summary>動作確認から入れた E。次の一歩で一度だけ使う</summary>
         bool pending;
         /// <summary>目と相手のあいだを測る光線の当たり。毎フレーム作らない</summary>
@@ -440,6 +453,7 @@ namespace HalfAware
             Voice();
             Lull(dt);
             Clarify(dt);
+            Flare(dt);
             // 照合の途中で渡る所。利用者の行の「中断」を見せ終えてから渡る。その間の E は受けない
             if (breaking >= 0f)
             {
@@ -707,7 +721,7 @@ namespace HalfAware
             }
             ambience.volume = ambienceVolume * match.Gain;
             if (ring == null) ring = Source("Ring", true);
-            var level = chain != null ? RingLevel(chain.People, chain.Target, ringNear, ringOn) : 0f;
+            var level = chain != null ? RingLevel(chain.CanCut, chain.People, chain.Target, ringNear, ringOn) : 0f;
             ring.volume = level;
             if (level > 0f && ringSound != null && !ring.isPlaying) { ring.clip = ringSound; ring.Play(); }
             if (level <= 0f && ring.isPlaying) ring.Stop();
@@ -761,13 +775,10 @@ namespace HalfAware
             return canCut ? MusicCue.DiveLate : MusicCue.Dive;
         }
 
-        /// <summary>一つの記憶に居る人のいちばん多い数。次の照合で `切断` が押せるようになるかも知れない所（<see cref="Readies"/>）を決める</summary>
-        public const int MostInAMemory = 3;
-
         /// <summary>後半の曲を先に読んでおくか。まだ押せず、次の記憶の照合で押せるようになるかも知れない所。people は照合した人の数、goal は押せるようになる数</summary>
         public static bool Readies(int people, int goal)
         {
-            return people < goal && people + MostInAMemory >= goal;
+            return people < goal && people + DiveChain.Reach >= goal;
         }
 
         /// <summary>
@@ -930,11 +941,11 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// 耳鳴りの大きさ。「切断」が押せる手前（次の記憶の照合で押せるようになるかも知れない所、<see cref="Readies"/>）で near、押せるようになってから on、それより前は 0
+        /// 耳鳴りの大きさ。`切断` が押せるなら on（open）。押せる手前（次の記憶の照合で押せるようになるかも知れない所、<see cref="Readies"/>）で near、それより前は 0
         /// </summary>
-        public static float RingLevel(int people, int goal, float near, float on)
+        public static float RingLevel(bool open, int people, int goal, float near, float on)
         {
-            if (people >= goal) return on;
+            if (open) return on;
             return Readies(people, goal) ? near : 0f;
         }
 
@@ -1342,10 +1353,15 @@ namespace HalfAware
             return null;
         }
 
-        /// <summary>利用者の行のいちばん後ろに出す、照合した人の数（<see cref="DivePeople.Tally"/>）</summary>
+        /// <summary>
+        /// 利用者の行のいちばん後ろに出す、照合した人の数（<see cref="DivePeople.Tally"/>）。
+        /// `切断` が押せるようになった所の点滅の間は白くする（<see cref="Flare"/>）
+        /// </summary>
         string Tally()
         {
-            return chain != null ? DivePeople.Tally(chain.People, chain.Target) : null;
+            if (chain == null) return null;
+            var tally = DivePeople.Tally(chain.People, chain.Target, chain.CanCut);
+            return Flaring(flare) ? DivePeople.Lit + tally + DivePeople.Unlit : tally;
         }
 
         /// <summary>いまの記憶で板が出る人の中でもう頭を借りた人（<see cref="DivePeople.Has"/>）</summary>
@@ -1363,11 +1379,17 @@ namespace HalfAware
         /// </summary>
         void Point()
         {
+            Point(!match.Told && breaking < 0f);
+        }
+
+        /// <summary>show なら利用者の行の空の名にカーソルを出し、そうでなければ消す。人の並びの無い記憶では出さない</summary>
+        void Point(bool show)
+        {
             if (!Application.isPlaying) return;
             var cursor = TextCursor.On(caption);
             if (cursor == null) return;
-            if (match.Told || breaking >= 0f || seenNames.Length == 0) cursor.Hide();
-            else cursor.AfterLast(RowDrain.Open);
+            if (show && seenNames.Length > 0) cursor.AfterLast(RowDrain.Open);
+            else cursor.Hide();
         }
 
         /// <summary>
@@ -1395,7 +1417,7 @@ namespace HalfAware
                 dropped.Remove(playing);
                 ConsoleLog.Reported(DivePeople.Matching, DivePeople.Report(matched.Count, seenNames));
                 Count();
-                // 出ている板の「未照合」の数も、いま照合した人の分だけ減る。行き止まりになったら「未照合　0人」が出る
+                // 出ている板の「未照合」の数も、いま照合した人の分だけ減る
                 if (panel != null && shown != null && Divable(shown)) panel.Note(Waiting(Target(shown)));
             }
             else if (match.At == before) return;
@@ -1417,6 +1439,52 @@ namespace HalfAware
         }
 
         /// <summary>
+        /// `切断` が押せるようになった所の音。渡る音（ジャックの金属の当たり）を高くして小さく鳴らす。
+        /// 渡る音とは別の音源で鳴らすので、渡る音の高さは変わらない
+        /// </summary>
+        void Chime()
+        {
+            if (!Application.isPlaying || hopSound == null) return;
+            if (chime == null) chime = Source("Chime", false);
+            chime.pitch = openPitch;
+            chime.PlayOneShot(hopSound, hopVolume * openVolume);
+        }
+
+        /// <summary>`切断` が押せるようになった所で字を点滅させる秒と、点いて消える一回りの秒</summary>
+        public const float FlareSeconds = 1.2f, FlarePeriod = 0.4f;
+
+        /// <summary>点滅の残りが left 秒の時に点いているか。点いた所から始まり、一回りの前の半分で点く</summary>
+        public static bool Flaring(float left)
+        {
+            return left > 0f && Mathf.Repeat(FlareSeconds - left, FlarePeriod) < FlarePeriod * 0.5f;
+        }
+
+        /// <summary>
+        /// `切断` が押せるようになった瞬間を見せる。右上の照合した人の数を <see cref="FlareSeconds"/> 秒のあいだ白く点滅させる。
+        /// 板の二行目の `切断` も同じだけ点滅させる。板が出ていなければ、次に出た時に点滅させる。
+        /// `切断` は照合のたびに少しずつ大きくなるので、大きさだけでは押せるようになった事に気づかない
+        /// </summary>
+        void Flare(float dt)
+        {
+            if (flare > 0f)
+            {
+                var lit = Flaring(flare);
+                flare = Mathf.Max(0f, flare - dt);
+                if (Flaring(flare) != lit) Roll();
+            }
+            if (panel == null) return;
+            if (unflashed && panel.Showing && panel.Ready && !panel.IsLocked)
+            {
+                unflashed = false;
+                flash = FlareSeconds;
+            }
+            // 板が出ていない間は進めない。目を外した間に点滅が済んでしまわない
+            if (flash <= 0f || !panel.Showing) return;
+            flash = Mathf.Max(0f, flash - dt);
+            panel.Flash(Flaring(flash));
+        }
+
+        /// <summary>
         /// 照合を終えた記憶が増えた所。照合した人の数を数え直して `切断` の大きさへ渡す（<see cref="DiveChain.Collated"/>）。
         /// この照合で `切断` が押せるようになったら、曲と耳鳴りがその場で後半へ替わる（<see cref="Tune"/>、<see cref="Hear"/>）。
         /// 照合が増える先がもう無ければ、板の案内はリストになる（<see cref="DiveChain.Stranded"/>）
@@ -1425,7 +1493,14 @@ namespace HalfAware
         {
             if (chain == null) return;
             var people = Counted();
-            chain.Collated(people.Count);
+            var shut = !chain.CanCut;
+            chain.Settle(people.Count);
+            if (shut && chain.CanCut)
+            {
+                flare = FlareSeconds;
+                unflashed = true;
+                Chime();
+            }
             stranded = chain.Stranded(links, people);
             Tune();
             Hear();
@@ -1465,12 +1540,12 @@ namespace HalfAware
 
         /// <summary>
         /// 一覧の target 番の人の板に出す「未照合　N人」。その人の記憶にいる人のうち、まだ照合していない人の数（<see cref="DiveChain.Fresh"/>）。
-        /// 0人なら空で、板は行ごと出さない。潜る相手を選ぶ手がかりになる。その記憶の照合を終えると、右上の照合した人の数がこの数だけ増える。
-        /// 行き止まりの間は0人でも出す。板からは先へ進めない理由になる
+        /// 潜る相手を選ぶ手がかりになる。その記憶の照合を終えると、右上の照合した人の数がこの数だけ増える。
+        /// 0人でも出す。行が無いと、増えないのか、まだ分からないのかを板から読めない
         /// </summary>
         string Waiting(int target)
         {
-            return DivePeople.Waiting(DiveChain.Fresh(target, links, Counted()), stranded);
+            return DivePeople.Waiting(DiveChain.Fresh(target, links, Counted()), true);
         }
 
         /// <summary>照合の結果が出た後の環境音。少し引いてからゆっくり戻す（<see cref="DiveMatch.Gain"/>）。会話の間もコンソールを開いている間も進める</summary>
@@ -2333,45 +2408,50 @@ namespace HalfAware
 
         // ---- 切断 ------------------------------------------------------------
 
-        /// <summary>ケーブルを抜く。`切断` が押せるようになってから渡った人数を場面 5 へ持ち越す（明けの眩暈の濃さになる）</summary>
+        /// <summary>
+        /// ケーブルを抜く。`切断` が押せるようになってから渡った人数を場面 5 へ持ち越す（明けの眩暈の濃さになる）。
+        /// 記憶の主の行は持ち越さない。主の行はここで消え、空の名を見せるのはこの終わりの一度だけにする
+        /// </summary>
         void Cut()
         {
             if (cutting) return;
             cutting = true;
+            // 右上に出ている結果の字を覚えておく。照合の途中で押すと、この後の中断で字が替わる
+            parted = Result();
             Abandon();
             DiveHandoff.Hops = chain.Beyond;
             DiveHandoff.FromDive = true;
             DiveHandoff.KeepMatches(matched.Count, MatchedNames());
-            // 右上の行も持ち越す。自室で字が抜けて消える（LingerRow）
-            if (caption != null) DiveHandoff.KeepRow(entry.row ?? "", caption.fontSize);
-            // 曲は裂け目で断つ。借りた頭から抜けた瞬間に、記憶の曲も途切れる（ごく短く消して、波形の段で弾けないようにする）
+            // 曲は押した所で切る。自室の曲は場面 5 が頭から流す
             MusicBed.FadeOut(MusicBed.Snap);
             StartCoroutine(Cutting());
         }
 
+        /// <summary>
+        /// 押した所で音と絵を断ち切り、黒の上に右上の字だけを残す。字は一段ずつ消えて「利用者　『　　』」だけになり（<see cref="Parting"/>）、
+        /// 音の無いまま <see cref="partHold"/> 秒置いてから場面 5 を読む
+        /// </summary>
         IEnumerator Cutting()
         {
             if (panel != null) panel.Hide();
             // 抜けるあいだは歩きも見回しも受け付けない。視線はもう主のものではない
             player.CanMove = false;
             player.CanLook = false;
-            // 断ち切る音は場面を読み替えても鳴り残る（場面 3 の潜る音と同じく、場面の外の音源で鳴らす）
-            Linger(cutSound, cutVolume);
-            if (ambience != null) ambience.Stop();
-            if (ring != null) ring.Stop();
             if (hud != null)
             {
                 hud.SetPrompt(null);
                 hud.SetSubtitle(null);
-                // **最後のこまを左右に割る**（設計書 3 節の「縦の筋が入って左右へ割れる」、2026-12-14 の 3.2 節の 10）。
-                // 案内と帯を下ろしたこまを撮り、真ん中の縦の筋から左右へ開く。割れ目の奥は黒
-                yield return new WaitForEndOfFrame();
-                Texture2D shot = null;
-                try { shot = ScreenCapture.CaptureScreenshotAsTexture(); }
-                catch (System.Exception e) { Debug.LogWarning("DiveDirector: 最後のこまを撮れなかった。暗転で代える " + e.Message, this); }
-                if (shot != null) yield return hud.Tear(shot, cutSeconds);
-                else yield return hud.FadeTo(1f, cutSeconds);
             }
+            // 断ち切る音は場面を読み替えても鳴り残る（場面 3 の潜る音と同じく、場面の外の音源で鳴らす）
+            Linger(cutSound, cutVolume);
+            if (ambience != null) ambience.Stop();
+            if (ring != null) ring.Stop();
+            if (body != null) body.Hush();
+            // **最後のこまを左右に割る**（設計書 3 節の「縦の筋が入って左右へ割れる」、2026-12-14 の 3.2 節の 10）。
+            // 案内と帯を下ろしたこまが、真ん中の縦の筋から左右へ開く。割れ目の奥は黒。右上の字は端末の字なので、割れずに黒の上へ残る
+            Point(false);
+            if (hud != null) StartCoroutine(hud.TearScreen(cutSeconds, caption));
+            yield return Parting();
             // 借りた体の色味とぼやけ、角の白い膜は、自室が出る前に落とす
             if (body != null) body.Clear();
             if (hud != null) hud.SetHaze(0f);
@@ -2382,6 +2462,27 @@ namespace HalfAware
                 yield break;
             }
             SceneManager.LoadScene(SceneExit.Target(nextScene));
+        }
+
+        /// <summary>`切断` を押した後に右上の字を消す段の数（<see cref="DivePeople.Parting"/>）</summary>
+        public const int PartSteps = 2;
+        /// <summary>`切断` を押した時に利用者の行に出ていた結果の字（<see cref="Result"/>）</summary>
+        string parted;
+
+        /// <summary>
+        /// `切断` を押した後の右上の字。<see cref="partStep"/> 秒ごとに一段ずつ消し（名の並びと利用者の行の後ろの字、記憶の主の行の順）、
+        /// 「利用者　『　　』」とカーソルだけを <see cref="partHold"/> 秒残す。名の無いまま抜けた事を、ほかの字も絵も音も無い画で見せる。
+        /// 消し終えた所でカーソルを出す。照合の結果が出てから消えていたカーソルが、名の空いたままの所へ戻る
+        /// </summary>
+        IEnumerator Parting()
+        {
+            for (var gone = 1; gone <= PartSteps; gone++)
+            {
+                yield return new WaitForSeconds(partStep);
+                if (caption != null) caption.text = DivePeople.Parting(entry.row, seenNames, known[playing], Dived(), parted, Tally(), gone);
+                Point(gone >= PartSteps);
+            }
+            yield return new WaitForSeconds(partHold);
         }
 
         // ---- 記憶する・思い出す（設計書 5 節） ------------------------------------
@@ -2631,6 +2732,7 @@ namespace HalfAware
             Refill(dropped, m.dropped, roster.Count, matched);
             // `切断` の大きさは照合した人の数で、目の疲れと眩暈は押せるようになった時からの人数で戻る
             chain.Collated(Counted().Count, m.opened);
+            chain.Reopen(m.opened);
             Shut();
             turnDelay = 0f;
             Play(chain.Current, false);

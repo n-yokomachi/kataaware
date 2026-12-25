@@ -159,6 +159,12 @@ namespace HalfAware
             blur.gaussianMaxRadius.Override(force * 1.5f);
         }
 
+        /// <summary>心音だけを止める。目の高さとぼやけと耳はそのまま。場面 4 の切断で、絵が残っている間に音だけを先に断つ</summary>
+        public void Hush()
+        {
+            Heart(false);
+        }
+
         /// <summary>疲れが 0 に近いときのぼけ始め。ここまで遠ければ画の中にはまず入らない</summary>
         const float Clearest = 24f;
 

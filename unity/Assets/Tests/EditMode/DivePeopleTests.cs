@@ -85,8 +85,8 @@ namespace HalfAware.Tests
         public void TheBoardSaysHowManyPeopleAreNotYetMatched()
         {
             Assert.AreEqual("未照合　2人", DivePeople.Waiting(2));
-            Assert.AreEqual("", DivePeople.Waiting(0), "残りが居ない板には行ごと出さない");
-            Assert.AreEqual("未照合　0人", DivePeople.Waiting(0, true), "行き止まりの板は、先に照合の増える所が無い事を0人で見せる");
+            Assert.AreEqual("", DivePeople.Waiting(0), "リストの行は0人を出さない");
+            Assert.AreEqual("未照合　0人", DivePeople.Waiting(0, true), "板は、この人の記憶では照合が増えない事を0人で見せる");
             Assert.AreEqual("未照合　2人", DivePeople.Waiting(2, true));
         }
 
@@ -151,6 +151,10 @@ namespace HalfAware.Tests
             Assert.AreEqual("照合　9/9人", DivePeople.Tally(9, 9), "届いた時はまだ分母を見せる");
             Assert.AreEqual("照合　12人", DivePeople.Tally(12, 9), "越えたら数だけ");
             Assert.AreEqual("照合　0/9人", DivePeople.Tally(-1, 9));
+            // 9人に届く前に切断が押せるようになった時は、目指す数を外して数だけにする
+            Assert.AreEqual("照合　8人", DivePeople.Tally(8, 9, true));
+            Assert.AreEqual("照合　9/9人", DivePeople.Tally(9, 9, true));
+            Assert.AreEqual("照合　12人", DivePeople.Tally(12, 9, true));
             Assert.AreEqual(User + "　照合　7/9人", DivePeople.UserLine(false, null, DivePeople.Tally(7, 9)));
             Assert.AreEqual(User + "　3回目　" + DivePeople.NoMatch + "　照合　7/9人", DivePeople.UserLine(false, DivePeople.Verdict(3), DivePeople.Tally(7, 9)));
             // カーソルは最後の開く鉤括弧の後ろに出す（TextCursor.AfterLast）
@@ -158,6 +162,57 @@ namespace HalfAware.Tests
             var row = "女　21　『メイ』　2166/08/10 14:02";
             Assert.AreEqual(row + "\n" + Head + "『ハンナ』\n" + User + "　" + DivePeople.Broken + "　照合　2/9人",
                 DivePeople.Caption(row, new[] { "ハンナ" }, 1, 0, -1, DivePeople.Broken, DivePeople.Tally(2, 9)));
+        }
+
+        /// <summary>text のうち画面に見える字。見えなくするタグの間の字とタグと改行を除く</summary>
+        static string Shown(string text)
+        {
+            var shown = new System.Text.StringBuilder();
+            var hidden = false;
+            for (var i = 0; i < text.Length; i++)
+            {
+                if (text[i] == '<')
+                {
+                    var end = text.IndexOf('>', i);
+                    var tag = text.Substring(i, end - i + 1);
+                    if (tag == "<alpha=#00>") hidden = true;
+                    else if (tag == "<alpha=#FF>") hidden = false;
+                    i = end;
+                }
+                else if (!hidden && text[i] != '\n') shown.Append(text[i]);
+            }
+            return shown.ToString();
+        }
+
+        // 切断を押した後は、名の並びと利用者の行の後ろの字、記憶の主の行の順に見えなくなり、「利用者　『　　』」だけが残る。字の場所は動かない
+        [Test]
+        public void AfterTheCutOnlyTheUsersEmptyNameIsLeft()
+        {
+            const string row = "女　21　『メイ』　2166/08/10 14:02";
+            var one = new[] { "ハンナ" };
+            var result = DivePeople.Verdict(5);
+            var tally = DivePeople.Tally(9, 9);
+            var whole = DivePeople.Caption(row, one, 1, 0, -1, result, tally);
+            Assert.AreEqual(whole, DivePeople.Parting(row, one, 1, 0, result, tally, 0));
+            var first = DivePeople.Parting(row, one, 1, 0, result, tally, 1);
+            Assert.AreEqual(row + User, Shown(first));
+            var last = DivePeople.Parting(row, one, 1, 0, result, tally, 2);
+            Assert.AreEqual(User, Shown(last));
+            Assert.AreEqual(last, DivePeople.Parting(row, one, 1, 0, result, tally, 5));
+            // 見えない字も場所は取るので、行の数も利用者の行の頭も変わらない
+            foreach (var text in new[] { first, last })
+            {
+                Assert.AreEqual(3, text.Split('\n').Length);
+                StringAssert.StartsWith(User, text.Split('\n')[2]);
+                StringAssert.EndsWith("　5回目　" + DivePeople.NoMatch + "　照合　9/9人", text);
+            }
+            // 色のタグは見えなくした字を見せ直すので、白くするタグは外す
+            var lit = DivePeople.Parting(row, one, 1, 0, DivePeople.Lit + DivePeople.Broken + DivePeople.Unlit, DivePeople.Lit + tally + DivePeople.Unlit, 2);
+            Assert.Less(lit.IndexOf(DivePeople.Lit), 0);
+            Assert.AreEqual(User, Shown(lit));
+            // 人が居ない記憶には利用者の行が無い
+            Assert.AreEqual(row, DivePeople.Parting(row, new string[0], 0, 0, null, null, 1));
+            Assert.AreEqual("", Shown(DivePeople.Parting(row, new string[0], 0, 0, null, null, 2)));
         }
 
         [Test]
