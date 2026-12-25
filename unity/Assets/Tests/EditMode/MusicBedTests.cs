@@ -153,7 +153,7 @@ namespace HalfAware.Tests
                 else Assert.AreEqual(MusicCue.DiveLate, after, "押せるようになった照合から Parkside: " + people);
                 if (people == DiveChain.Goal) Assert.AreEqual(MusicCue.Dive, before, "替わるのはこの一度");
             }
-            Assert.AreEqual(DiveChain.Goal - DiveDirector.MostInAMemory, warmedAt, "次の記憶の照合で押せるようになるかも知れない所で Parkside を読み始める");
+            Assert.AreEqual(DiveChain.Goal - DiveChain.Reach, warmedAt, "次の記憶の照合で押せるようになるかも知れない所で Parkside を読み始める");
             chain.Hop(0);
             Assert.AreEqual(MusicCue.DiveLate, DiveDirector.Music(chain.CanCut), "前に潜った人へ戻っても前半へは戻らない");
         }

@@ -109,12 +109,14 @@ namespace HalfAware
 
         /// <summary>
         /// 利用者の行に出す、これまでに利用者と照合した人の数。goal 人に届くまでは「照合　7/9人」、届いた時は「照合　9/9人」、越えたら数だけ「照合　12人」。
-        /// goal は `切断` が押せるようになる数（<see cref="DiveChain.Target"/>）。潜る相手を選ぶと進む数で、板の「<see cref="Unmatched"/>　N人」の多い人ほど大きく進む
+        /// goal は `切断` が押せるようになる数（<see cref="DiveChain.Target"/>）。潜る相手を選ぶと進む数で、板の「<see cref="Unmatched"/>　N人」の多い人ほど大きく進む。
+        /// open は goal 人に届く前に `切断` が押せるようになった時（<see cref="DiveChain.Settle"/>）。目指す数はもう要らないので数だけ「照合　8人」
         /// </summary>
-        public static string Tally(int people, int goal)
+        public static string Tally(int people, int goal, bool open = false)
         {
             people = people > 0 ? people : 0;
-            return Matching + "　" + (people > goal ? people.ToString() : people + "/" + goal) + "人";
+            var alone = people > goal || (open && people < goal);
+            return Matching + "　" + (alone ? people.ToString() : people + "/" + goal) + "人";
         }
 
         /// <summary>利用者の行に付ける照合の結果。nth は何回目に終えた照合か。0以下なら回数を付けない</summary>
@@ -132,6 +134,23 @@ namespace HalfAware
             var people = Line(names, known, dived, at);
             if (people.Length == 0) return row ?? "";
             return (row ?? "") + "\n" + people + "\n" + UserLine(at >= names.Length, result, tally);
+        }
+
+        /// <summary>
+        /// `切断` を押した後に右上へ残す字。字の場所は <see cref="Caption"/> のまま動かさず、gone の段だけ字を見えなくする。
+        /// 1 なら名の並びと、利用者の行の後ろの字（result と tally）。2 なら記憶の主の行 row も見えなくして、「利用者　『　　』」だけが残る。
+        /// 0 なら <see cref="Caption"/> と同じ。人が居なければ利用者の行が無いので、2 で row も見えなくなる。
+        /// 色のタグは字を見せ直すので、見えなくする字からは白くするタグ（<see cref="Lit"/>）を外す
+        /// </summary>
+        public static string Parting(string row, string[] names, int known, int dived, string result, string tally, int gone)
+        {
+            if (gone <= 0) return Caption(row, names, known, dived, -1, result, tally);
+            var own = gone >= 2 ? Unseen + (row ?? "") + Seen : row ?? "";
+            var people = Line(names, known, dived);
+            if (people.Length == 0) return own;
+            var user = UserLine(false);
+            var tail = UserLine(false, result, tally).Substring(user.Length).Replace(Lit, "").Replace(Unlit, "");
+            return own + "\n" + Unseen + people + Seen + "\n" + user + Unseen + tail;
         }
 
         /// <summary>コンソールのログに残す照合の結果。nth は何回目の照合か。names は照合した人の名</summary>
@@ -169,8 +188,8 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// 潜る相手の板に出す行。pending はその人の記憶でまだ照合していない人の数。0以下なら空を返す。板は行ごと出さない。
-        /// zero なら0人でも「未照合　0人」を返す。行き止まりの板で、この人の先に照合の増える所が無い事を見せる
+        /// 「未照合　N人」。pending はその人の記憶でまだ照合していない人の数。0以下なら空を返す（リストの行は0人を出さない）。
+        /// zero なら0人でも「未照合　0人」を返す。潜る相手の板は、この人の記憶では照合が増えない事を0人で見せる
         /// </summary>
         public static string Waiting(int pending, bool zero = false)
         {

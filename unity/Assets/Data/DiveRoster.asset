@@ -477,7 +477,7 @@ MonoBehaviour:
       cut: 0
       look: 
       hold: 0
-      lurch: 1.5
+      lurch: 4
     - line: "\u30A8\u30DF\u30EA\u30FC\u300C\u5927\u4E08\u592B\uFF1F\u3000\u63B4\u307E\u3063\u3066\u3066\u3044\u3044\u3088\u300D"
       partner: Junior
       cut: 0
@@ -1127,7 +1127,7 @@ MonoBehaviour:
       cut: 0
       look: 
       hold: 0
-      lurch: 2.5
+      lurch: 6
     - line: "\u30A8\u30DF\u30EA\u30FC\u300C\u5927\u4E08\u592B\uFF1F\u3000\u63B4\u307E\u3063\u3066\u3066\u3044\u3044\u3088\u300D"
       partner: Senior
       cut: 0

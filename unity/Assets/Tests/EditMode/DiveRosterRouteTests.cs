@@ -141,10 +141,12 @@ namespace HalfAware.Tests
             memories = 0;
             for (var n = 0; n < roster.Count * 4; n++)
             {
-                if (!matched.Contains(chain.Current)) matched.Add(chain.Current);
+                var fresh = !matched.Contains(chain.Current);
+                if (fresh) matched.Add(chain.Current);
                 memories++;
                 var people = DiveChain.Checked(links, matched);
-                chain.Collated(people.Count);
+                // 照合を終えるのは初めて入った記憶だけ。戻った記憶は数え直さない
+                if (fresh) chain.Settle(people.Count);
                 if (chain.CanCut) return lists;
                 if (chain.Stranded(links, people))
                 {
@@ -212,6 +214,26 @@ namespace HalfAware.Tests
             Assert.That(quicker, Is.GreaterThanOrEqualTo(4), "選び方で記憶の数が変わる始め方が少ない");
         }
 
+        // 決まった順（リストの上から、見える人の一人目へ）で回ると、8人のまま増えない記憶が続く。2つ続いた所で切断が押せるようになる
+        [Test]
+        public void GoingRoundInAFixedOrderTheCutOpensAfterTwoMemoriesThatAddNobody()
+        {
+            var links = DiveDirector.Links(Load());
+            var chain = new DiveChain(links.Length, DiveIds.Listed, Span, new System.Random(1), 0);
+            var order = new[] { 0, 1, 8, 15, 9, 10, 2, 3 };
+            var matched = new List<int>();
+            var opened = -1;
+            for (var i = 0; i < order.Length && opened < 0; i++)
+            {
+                if (i > 0) chain.Hop(order[i]);
+                matched.Add(order[i]);
+                chain.Settle(DiveChain.Checked(links, matched).Count);
+                if (chain.CanCut) opened = i;
+            }
+            Assert.AreEqual(6, opened, "カルラの記憶で8人になり、ルーカスとアルベルトの記憶で増えない");
+            Assert.AreEqual(DiveChain.Goal - 1, chain.People);
+        }
+
         // 一番上のメイから始めた時は、リストを開かずに切断まで行ける
         [Test]
         public void FromTheTopOfTheListTheListNeverOpens()
@@ -241,7 +263,7 @@ namespace HalfAware.Tests
         {
             var most = 0;
             foreach (var seen in DiveDirector.Links(Load())) most = System.Math.Max(most, seen.Length);
-            Assert.AreEqual(DiveDirector.MostInAMemory, most);
+            Assert.AreEqual(DiveChain.Reach, most);
         }
 
         // 行き止まりのリストは場面 3 のモニターと同じ 6 行。行の後ろの小さい字に、もう潜った人の印と、まだ照合していない人の数が出る

@@ -611,14 +611,18 @@ namespace HalfAware
 
         /// <summary>
         /// 最後のこま shot を、真ん中に縦の筋を入れてから左右の二枚に割り、seconds 秒で画面の外へ開く。割れ目の奥は黒。
-        /// 場面 4 の「切断」。終わった後も黒を残す（次の場面を読むまで）
+        /// 終わった後も黒を残す（次の場面を読むまで）。shot が無ければ初めから黒。
+        /// above はこの HUD の中の物で、割れるこまと黒の上に残す
         /// </summary>
-        public IEnumerator Tear(Texture shot, float seconds)
+        public IEnumerator Tear(Texture shot, float seconds, Transform above = null)
         {
             var root = new GameObject("Tear", typeof(RectTransform)).GetComponent<RectTransform>();
             root.SetParent(transform, false);
             Stretch(root, 0f);
             root.SetAsLastSibling();
+            // above を入れている HUD の直下の物ごと、黒の上へ出す
+            while (above != null && above.parent != transform) above = above.parent;
+            if (above != null) above.SetAsLastSibling();
             var black = new GameObject("Black", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
             black.rectTransform.SetParent(root, false);
             Stretch(black.rectTransform, Overscan);
@@ -662,6 +666,46 @@ namespace HalfAware
             halves[0].gameObject.SetActive(false);
             halves[1].gameObject.SetActive(false);
             seam.gameObject.SetActive(false);
+        }
+
+        /// <summary>
+        /// いまの画面を撮って、そのこまを左右に割る（<see cref="Tear"/>）。場面 4 の「切断」。
+        /// above はこまに入れない字。撮るフレームだけ見えなくして、割れるこまと黒の上に残す（場面 4 の右上の字。端末の字なので記憶の絵と一緒には割れない）。
+        /// こまはフレームの終わりに撮る。<see cref="ShotWait"/> 秒待っても撮れない実行（画面を描かない実行）では、初めから黒にして先へ進む
+        /// </summary>
+        public IEnumerator TearScreen(float seconds, TMP_Text above = null)
+        {
+            var ink = above != null ? above.alpha : 1f;
+            if (above != null) above.alpha = 0f;
+            lastShot = null;
+            shooting = true;
+            StartCoroutine(Shoot());
+            for (var waited = 0f; shooting && waited < ShotWait; waited += Time.unscaledDeltaTime) yield return null;
+            if (shooting) Debug.LogWarning("HudView: 最後のこまを撮れなかった。黒で代える", this);
+            shooting = false;
+            if (above != null) above.alpha = ink;
+            var torn = lastShot;
+            lastShot = null;
+            yield return Tear(torn, seconds, above != null ? above.transform : null);
+            // 割れきったこまはもう映らない
+            if (torn != null) Destroy(torn);
+        }
+
+        /// <summary>最後のこまを待つ秒の上限</summary>
+        const float ShotWait = 0.25f;
+        /// <summary>撮った最後のこま。撮れなければ null</summary>
+        Texture2D lastShot;
+        /// <summary>最後のこまを撮り終えるのを待っているか</summary>
+        bool shooting;
+
+        /// <summary>フレームの終わりに画面を撮って <see cref="lastShot"/> へ入れる。待つのをやめた後に来た時は撮らない</summary>
+        IEnumerator Shoot()
+        {
+            yield return new WaitForEndOfFrame();
+            if (!shooting) yield break;
+            try { lastShot = ScreenCapture.CaptureScreenshotAsTexture(); }
+            catch (System.Exception e) { Debug.LogWarning("HudView: 最後のこまを撮れなかった。黒で代える " + e.Message, this); }
+            shooting = false;
         }
 
         /// <summary>裂ける前に縦の筋だけが見える秒</summary>
