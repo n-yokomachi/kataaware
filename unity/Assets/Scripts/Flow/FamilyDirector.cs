@@ -1202,6 +1202,7 @@ namespace HalfAware
             // 差し出された右手を、主人公の左手が取る
             Lean(0f, 0f);
             Drop(twinLeft, 0.7f);
+            // ここから終わりまで笑ったまま。弱めると、広い画角では口の形が画素に残らず、真顔に見える
             Want(JoyMood, 1f);
             LookFace(0.8f);
             yield return Wait(0.5f);
@@ -1223,14 +1224,11 @@ namespace HalfAware
             Reach(twinRight, Palm(palm, give, 0.1f), 0.6f);
             yield return Wait(0.75f);
             Reach(twinRight, Held(palm, give), 0.3f);
-            // つないだ手を見ている間は口を閉じたほほえみへ戻し、手を引き上げる所でもう一度大きく笑わせる
-            Want(GardenMemoryDirector.SmileMood, 1f);
             yield return Parting();
             // 片割れのもう片方の手が、つないだ手を上から包む
             Reach(twinLeft, Cover(palm, give), 0.8f);
             yield return Wait(claspHold);
             // 片割れが寄りながらつないだ手を引き上げ、手と片割れの顔を一緒に見る
-            Want(JoyMood, 1f);
             var raised = new Vector3(-0.2f, 1.06f, 0.48f);
             Run(Steps(ChairFrame(new Vector3(-0.40f, 0f, 0.86f)), 1.2f));
             var lead = new Vector3(0.3f, -0.4f, -0.87f);
