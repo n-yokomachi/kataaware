@@ -102,5 +102,39 @@ namespace HalfAware.Tests
             Assert.AreEqual(want, -near[8].y, 1e-4f, "端が近くても余りのぶんだけ垂れる");
             Assert.AreEqual(want, -far[8].y, 1e-4f, "端が遠くても同じだけ垂れる");
         }
+
+        /// <summary>口元へ上げた手首のジャックから、椅子の横の差込口まで</summary>
+        static Vector3[] Hung()
+        {
+            var into = new Vector3[24];
+            CablePath.Hang(new Vector3(0.38f, 0.55f, 0f), Vector3.forward, new Vector3(-0.01f, 1f, 0f), new Vector3(-0.31f, 0.31f, -0.9f), Vector3.forward, into);
+            return into;
+        }
+
+        [Test]
+        public void AHungCableFallsFromTheHandWithoutSharpFolds()
+        {
+            var p = Hung();
+            Assert.Less(Vector3.Distance(new Vector3(0.38f, 0.55f, 0f), p[0]), 1e-4f);
+            Assert.Less(Vector3.Distance(new Vector3(-0.01f, 1f, 0f), p[23]), 1e-4f);
+            for (var i = 0; i < 23; i++) Assert.Less(p[i].y, 1f + CablePath.HangLead, "手首より上へ回る");
+            for (var i = 1; i < 23; i++) Assert.Less(Vector3.Angle(p[i] - p[i - 1], p[i + 1] - p[i]), 25f, i + " 番目の点で折れる");
+        }
+
+        [Test]
+        public void ResamplingKeepsTheLine()
+        {
+            var from = Run(Vector3.zero, new Vector3(1f, 0f, 0f), 1.4f, 12);
+            var into = new Vector3[24];
+            CablePath.Resample(from, into);
+            Assert.Less(Vector3.Distance(from[0], into[0]), 1e-5f);
+            Assert.Less(Vector3.Distance(from[11], into[23]), 1e-4f);
+            foreach (var p in into)
+            {
+                var near = 9f;
+                for (var i = 1; i < from.Length; i++) near = Mathf.Min(near, Vector3.Distance(p, Cable.Closest(from[i - 1], from[i], p)));
+                Assert.Less(near, 1e-4f, "元の道筋から外れる");
+            }
+        }
     }
 }
