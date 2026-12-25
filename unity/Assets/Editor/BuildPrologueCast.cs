@@ -743,11 +743,12 @@ namespace HalfAware.EditorTools
             var a = Stander(c, "Business_Male_02", 0f, 0.8f, -12f);
             a.Pose(0f);
             var nape = c.root.InverseTransformPoint(a.Model.napes[0].transform.position);
-            Do(a, A(StagedActor.Kind.Lean, 0f, 0.2f, V(-4f, -8f, 6f), 1f, 0.35f, 0.25f));
-            Do(a, A(StagedActor.Kind.Head, 0f, 0.15f, V(-22f, 8f, -6f), 1f, 0.4f, 0.3f));
-            Do(a, A(StagedActor.Kind.Lean, 0.5f, 0.5f, V(5f, 34f, -6f)));
-            Do(a, A(StagedActor.Kind.Kneel, 0.6f, 0.7f));
-            Do(a, A(StagedActor.Kind.Head, 0.6f, 0.3f, V(24f, -6f, 8f)));
+            Do(a, A(StagedActor.Kind.Lean, 0f, 0.3f, V(-4f, -8f, 6f), 1f, 0.2f, 0.4f));
+            Do(a, A(StagedActor.Kind.Head, 0f, 0.3f, V(-22f, 8f, -6f), 1f, 0.25f, 0.4f));
+            // 膝が床に着いてから、上体が前へ折れる
+            Do(a, A(StagedActor.Kind.Lean, 0.85f, 0.6f, V(5f, 34f, -6f)));
+            Do(a, A(StagedActor.Kind.Kneel, 0.45f, 0.78f));
+            Do(a, A(StagedActor.Kind.Head, 0.6f, 0.45f, V(24f, -6f, 8f)));
             Do(a, A(StagedActor.Kind.Tremble, 0f, 0.05f, V(2.2f, 0f, 0f)));
             Do(a, A(StagedActor.Kind.Nape, 0f, 0.15f));
             Do(a, A(StagedActor.Kind.Nape, 0.45f, 0.25f, default(Vector3), 1f, 0f, 0f, true));
@@ -763,10 +764,10 @@ namespace HalfAware.EditorTools
                     continue;
                 }
                 var b = Stander(c, others[i], i == 0 ? -0.95f : 0.95f, 2.4f + i * 0.3f, i == 0 ? 20f : -16f, i * 0.3f);
-                Do(b, A(StagedActor.Kind.Lean, 0.1f, 0.6f, V(0f, 34f, i * 8f)));
-                Do(b, A(StagedActor.Kind.Kneel, 0.3f + i * 0.2f, 0.55f));
-                Do(b, A(StagedActor.Kind.Nape, -0.5f, 0.2f, default(Vector3), 1f, 0f, 0f, i == 0));
-                Do(b, A(StagedActor.Kind.Nape, 0.2f, 0.3f, default(Vector3), 1f, 0f, 0f, i != 0));
+                Do(b, A(StagedActor.Kind.Lean, 0.55f + i * 0.2f, 0.7f, V(0f, 34f, i * 8f)));
+                Do(b, A(StagedActor.Kind.Kneel, 0.15f + i * 0.2f, 0.75f));
+                Do(b, A(StagedActor.Kind.Nape, -0.5f, 0.5f, default(Vector3), 1f, 0f, 0f, i == 0));
+                Do(b, A(StagedActor.Kind.Nape, 0.1f, 0.5f, default(Vector3), 1f, 0f, 0f, i != 0));
                 Do(b, A(StagedActor.Kind.Tremble, -1f, 0.1f, V(2f, 0f, 0f)));
                 b.Script.grounded = true;
             }
@@ -799,10 +800,10 @@ namespace HalfAware.EditorTools
         static StagedActor Kneeler(Cut c, string model, float x, float z, float yaw, float down = -2f)
         {
             var a = Stander(c, model, x, z, yaw, Mathf.Repeat(x * 3.7f, 1f));
-            Do(a, A(StagedActor.Kind.Lean, down, 0.7f, V(0f, 42f, x * 4f)));
-            Do(a, A(StagedActor.Kind.Kneel, down, 0.7f));
-            Do(a, A(StagedActor.Kind.Nape, down - 0.3f, 0.4f));
-            Do(a, A(StagedActor.Kind.Nape, down, 0.4f, default(Vector3), 1f, 0f, 0f, true));
+            Do(a, A(StagedActor.Kind.Lean, down + 0.4f, 0.7f, V(0f, 42f, x * 4f)));
+            Do(a, A(StagedActor.Kind.Kneel, down, 0.78f));
+            Do(a, A(StagedActor.Kind.Nape, down - 0.35f, 0.5f));
+            Do(a, A(StagedActor.Kind.Nape, down, 0.5f, default(Vector3), 1f, 0f, 0f, true));
             Do(a, A(StagedActor.Kind.Tremble, down, 0.2f, V(1.8f, 0f, 0f)));
             a.Script.grounded = true;
             Burnt(a, -1f, 7f);

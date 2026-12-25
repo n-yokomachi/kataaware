@@ -363,7 +363,7 @@ namespace HalfAware
                     Reach(act.left, Point(act, act.a), Way(act, act.b), Way(act, act.c), Way(act, act.d), act.curl, act.grip, w, act.open, act.wrap, act.thumb, act.tip);
                     break;
                 case Kind.Kneel:
-                    Kneel(w);
+                    Kneel(Mathf.Clamp01((t - act.at) / Mathf.Max(0.01f, act.rise)));
                     break;
                 case Kind.Fall:
                     rig.body.rotation = transform.rotation * Quaternion.Euler(act.a.x * w, act.a.y * w, act.a.z * w);
@@ -483,23 +483,84 @@ namespace HalfAware
             end.rotation = hold;
         }
 
-        void Kneel(float w)
-        {
-            Leg(HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot, new Vector3(-0.1f, -0.75f, 0.62f), w);
-            Leg(HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot, new Vector3(0.1f, -0.85f, 0.5f), w);
-        }
+        /// <summary>膝が床に着く所。膝をつくしぐさの秒に対する割合。残りで、腰が踵の方へ沈む</summary>
+        const float KneesDown = 0.68f;
 
-        void Leg(HumanBodyBones upper, HumanBodyBones lower, HumanBodyBones foot, Vector3 thigh, float w)
+        /// <summary>立っている時の置き場を、膝をついた時より後ろへ離す m。足をその場に残して膝を前へ折ると、体はこれだけ前へ出る</summary>
+        const float KneelAhead = 0.22f;
+
+        /// <summary>膝が着いた時の腿の前への傾きと、膝が着くまでに上がる踵。度</summary>
+        const float ThighAtLanding = 8f, HeelLift = 50f;
+
+        /// <summary>膝をついた腿の向き。左右で少し変える</summary>
+        static readonly Vector3[] Thighs = { new Vector3(-0.1f, -0.75f, 0.62f), new Vector3(0.1f, -0.85f, 0.5f) };
+
+        /// <summary>
+        /// 膝をつく。u は 0〜1。足をその場に残したまま膝を前へ折って腰を落とし（初めは遅く、後は速く）、
+        /// 膝が着いてから腰を後ろへ沈めて足の甲を寝かせる。腿と脛の向きを混ぜて済ませると、体が板のまま倒れて足が後ろへ流れる
+        /// </summary>
+        void Kneel(float u)
         {
-            var a = Bone(upper);
-            var b = Bone(lower);
-            var c = Bone(foot);
-            if (a == null || b == null || c == null) return;
-            if (rig.mirrored) thigh.x = -thigh.x;
-            Point(a, b, rig.body.rotation * thigh, w);
-            Point(b, c, rig.body.rotation * new Vector3(0f, -0.02f, -1f), w);
-            var toe = c.childCount > 0 ? c.GetChild(0) : null;
-            if (toe != null) Point(c, toe, rig.body.rotation * new Vector3(0f, -0.35f, -0.95f), w);
+            var legs = new[] { HumanBodyBones.LeftUpperLeg, HumanBodyBones.RightUpperLeg };
+            var a = new Transform[2];
+            var b = new Transform[2];
+            var c = new Transform[2];
+            Vector3[] knee = new Vector3[2], down = new Vector3[2], stand = new Vector3[2];
+            Quaternion[] flat = new Quaternion[2], still = new Quaternion[2];
+            for (var i = 0; i < 2; i++)
+            {
+                a[i] = Bone(legs[i]);
+                b[i] = Bone(legs[i] + 2);
+                c[i] = Bone(legs[i] + 4);
+                if (a[i] == null || b[i] == null || c[i] == null) return;
+                Quaternion keepA = a[i].rotation, keepB = b[i].rotation;
+                still[i] = c[i].rotation;
+                stand[i] = c[i].position - a[i].position;
+                var thigh = Thighs[i];
+                if (rig.mirrored) thigh.x = -thigh.x;
+                Point(a[i], b[i], rig.body.rotation * thigh, 1f);
+                Point(b[i], c[i], rig.body.rotation * new Vector3(0f, -0.02f, -1f), 1f);
+                var toe = c[i].childCount > 0 ? c[i].GetChild(0) : null;
+                if (toe != null) Point(c[i], toe, rig.body.rotation * new Vector3(0f, -0.35f, -0.95f), 1f);
+                knee[i] = b[i].position - a[i].position;
+                down[i] = c[i].position - a[i].position;
+                flat[i] = c[i].rotation;
+                if (u >= 1f) continue;
+                a[i].rotation = keepA;
+                b[i].rotation = keepB;
+                c[i].rotation = still[i];
+            }
+            if (u >= 1f) return;
+
+            // 腰の道。前後（ahead）は膝をついた置き場から、上下（lift）は立った高さから測る
+            var fwd = rig.body.forward;
+            var up = Vector3.up;
+            var mid = (knee[0] + knee[1]) * 0.5f;
+            var reach = new Vector2(Vector3.Dot(mid, fwd), mid.y);
+            var thighLong = reach.magnitude;
+            const float kneeSkin = 0.065f;
+            // 立った形の足首は床から 9 cm
+            var tall = 0.09f - (stand[0].y + stand[1].y) * 0.5f;
+            var fall = Mathf.Clamp01(u / KneesDown);
+            var settle = Mathf.SmoothStep(0f, 1f, (u - KneesDown) / (1f - KneesDown));
+            var lean = Mathf.Lerp(ThighAtLanding * Mathf.Deg2Rad, Mathf.Atan2(reach.x, -reach.y), settle);
+            var ahead = reach.x - Mathf.Sin(lean) * thighLong;
+            var lift = Mathf.Cos(lean) * thighLong + kneeSkin - tall;
+            ahead = Mathf.Lerp(-KneelAhead, ahead, Mathf.Pow(fall, 1.4f));
+            lift *= Mathf.Pow(fall, 1.9f);
+            var before = new[] { a[0].position, a[1].position };
+            rig.body.position += fwd * ahead + up * lift;
+            for (var i = 0; i < 2; i++)
+            {
+                var floor = before[i].y - tall;
+                var from = before[i] + stand[i] - fwd * KneelAhead;
+                var to = before[i] + down[i];
+                to.y = floor + 0.057f;
+                var landed = to + up * 0.05f;
+                var ankle = u < KneesDown ? Vector3.Lerp(from, landed, Mathf.SmoothStep(0f, 1f, fall)) : Vector3.Lerp(landed, to, settle);
+                var raised = Quaternion.AngleAxis(HeelLift * Mathf.SmoothStep(0f, 1f, fall), rig.body.right) * still[i];
+                ArmReach.Solve(a[i], b[i], c[i], ankle, a[i].position + knee[i] + fwd * 0.5f, 1f, Quaternion.Slerp(raised, flat[i], settle));
+            }
         }
 
         static void Point(Transform bone, Transform child, Vector3 way, float w)
