@@ -17,13 +17,17 @@ namespace HalfAware
         [Tooltip("影が外れた時の、女性の色の明るさ（色に掛ける）")]
         [SerializeField, Range(0f, 1f)] float shadeLit = 0.95f;
         [Tooltip("影が外れた時の、顔を照らす灯りの強さと広がり（度）と、置く所（顔から目の方へ、上へ。m）")]
-        [SerializeField] float litIntensity = 1.5f;
+        [SerializeField] float litIntensity = 1.2f;
         [SerializeField] float litAngle = 62f;
         [SerializeField] float litAhead = 0.7f;
         [SerializeField] float litAbove = 0.12f;
+        [Tooltip("影が外れた時の、顔を照らす灯りの色。口元だけを照らす夕日の色のままだと、顔が橙の一色になって肌も髪も見分けられない")]
+        [SerializeField] Color litColor = new Color(1f, 0.80f, 0.62f);
+        [Tooltip("影が外れた女性の、笑って開いた口。度")]
+        [SerializeField] float litOpen = 5f;
         [Tooltip("目の前に立った女性の板を、顔からどれだけ左へ離すか（目から見た角。度）と、板の大きさ")]
         [SerializeField] float boardAside = 25f;
-        [SerializeField] float boardSpan = 0.5f;
+        [SerializeField] float boardSpan = 0.45f;
         [Tooltip("前の晩に途切れた隔たりを越えた所で、細りきった音を戻すまでの秒と、戻す秒")]
         [SerializeField] float recallHold = 0.35f;
         [SerializeField] float recallBack = 1.0f;
@@ -40,7 +44,10 @@ namespace HalfAware
         float crossClock;
         ThinBeats crossing;
 
-        /// <summary>女性がほほえむ顔の番号（<see cref="PersonMotion.Mood"/>）。片割れの表情の並び（<see cref="ReunionDirector.SpeakMood"/> まで）の次</summary>
+        /// <summary>口元の灯りの、組み立てた時の色</summary>
+        Color mouthTint;
+
+        /// <summary>片割れがほほえむ顔の番号（<see cref="PersonMotion.Mood"/>）。片割れの表情の並び（<see cref="ReunionDirector.SpeakMood"/> まで）の次</summary>
         public const int SmileMood = 5;
 
         /// <summary>
@@ -68,6 +75,9 @@ namespace HalfAware
         /// <summary>もう一度見ている女性の人の動き。表情を掛けるために読む</summary>
         public PersonMotion WomanMotion { get { return womanMotion; } }
 
+        /// <summary>もう一度見ている女性の顔の真ん中。目を向ける先に使う</summary>
+        public Vector3 WomanFace { get { return head != null ? head.position + Vector3.up * 0.07f : woman.transform.position + Vector3.up * 1.55f; } }
+
         /// <summary>顔の影の外れ具合（0〜1）</summary>
         public float Lit { get { return lit; } set { lit = Mathf.Clamp01(value); } }
 
@@ -91,6 +101,7 @@ namespace HalfAware
             crossed = false;
             crossClock = 0f;
             crossing = new ThinBeats(thinSeconds, recallHold, recallBack);
+            if (mouthLight != null) mouthTint = mouthLight.color;
             Open();
             Unattend();
         }
@@ -132,7 +143,8 @@ namespace HalfAware
                 crossClock += dt;
                 SetDuck(crossClock < crossing.End ? crossing.Level(crossClock) : 1f);
             }
-            if (womanMotion != null) womanMotion.Mood(SmileMood, Gaze.Ease(lit));
+            // 影が外れるのに合わせて、上の歯を見せて笑う。口を閉じた笑みは、この隔たりでは真顔に見えた
+            if (womanMotion != null) womanMotion.Mood(FamilyDirector.JoyMood, Gaze.Ease(lit));
             Board();
             Shadow();
         }
@@ -160,13 +172,6 @@ namespace HalfAware
         {
             if (!working) RecallWork();
             noticeAt = Mathf.Max(garden, sprayAt + 1f);
-        }
-
-        /// <summary>目を女性の顔へ向けて追う</summary>
-        public void RecallLook()
-        {
-            Attend();
-            if (player != null && head != null) player.Follow(head, Vector3.up * (0.07f - SeatedDrop), 1.2f);
         }
 
         /// <summary>女性の板を出す。locked なら二行目に「防壁あり」、そうでなければ二行目は空</summary>
@@ -204,6 +209,7 @@ namespace HalfAware
             mouthLight.spotAngle = Mathf.Lerp(20f, litAngle, lit);
             mouthLight.innerSpotAngle = mouthLight.spotAngle * 0.5f;
             mouthLight.intensity = Mathf.Lerp(mouthLight.intensity, litIntensity, lit);
+            mouthLight.color = Color.Lerp(mouthTint, litColor, lit);
             mouthLight.enabled = true;
         }
 
@@ -223,6 +229,7 @@ namespace HalfAware
             if (noise != null) noise.Stop();
             SetDuck(1f);
             lit = 0f;
+            if (mouthLight != null) mouthLight.color = mouthTint;
             if (memory != null) memory.SetActive(false);
             if (hour != null) hour.Set(VillageHour.Hour.Morning);
             for (var i = 0; i < morningOnly.Length; i++)

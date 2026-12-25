@@ -716,6 +716,7 @@ namespace HalfAware
                 var wave = 0.5f + 0.5f * Mathf.Sin(tick * 1.9f) * Mathf.Cos(tick * 0.7f);
                 open = mouthOpen * Mathf.Clamp01(wave);
             }
+            open = Mathf.Max(open, litOpen * Gaze.Ease(lit));
             jaw.localRotation = jawRest * PersonMotion.JawTurn(open);
         }
 

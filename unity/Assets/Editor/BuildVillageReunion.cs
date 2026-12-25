@@ -356,7 +356,7 @@ namespace HalfAware.EditorTools
         /// <summary>
         /// 主人公と片割れの顔（同じ作り）の表情のボーンを人の動きに繋ぐ（<see cref="PersonMotion.Mood"/>）。表情の並びは <see cref="ReunionDirector.NoticeMood"/> から
         /// <see cref="ReunionDirector.NameMood"/> までの四つと、口を開ける間の <see cref="ReunionDirector.SpeakMood"/>、
-        /// 庭の女性がほほえむ <see cref="SmileMood"/>、片割れの満面の笑み <see cref="FamilyDirector.JoyMood"/>（<see cref="Faces"/>）。
+        /// 片割れがほほえむ <see cref="SmileMood"/>、片割れと庭の女性の満面の笑み <see cref="FamilyDirector.JoyMood"/>（<see cref="Faces"/>）。
         /// ずらしは立った形の体の向き（上・外）で決め、ボーンの親から見た向きに直して持たせる。顎は Bip01 MJaw、目の玉は Bip01 LEye・REye
         /// </summary>
         internal static void FaceRig(PersonMotion motion, Animator an, StringBuilder note)
@@ -417,7 +417,7 @@ namespace HalfAware.EditorTools
         static readonly string[] FaceParts = { "EyeBlinkTop", "EyeBlinkBottom", "InnerEyebrow", "MiddleEyebrow", "OuterEyebrow", "Cheek", "MouthCorner", "Upperlip", "MouthBottom", "UpperLip", "BottomLip" };
         static readonly bool[] FacePaired = { true, true, true, false, true, true, true, true, true, false, false };
 
-        /// <summary>庭の女性がほほえむ顔の番号。<see cref="Faces"/> の列</summary>
+        /// <summary>片割れがほほえむ顔の番号。<see cref="Faces"/> の列</summary>
         internal const int SmileMood = GardenMemoryDirector.SmileMood;
 
         /// <summary>
@@ -427,7 +427,8 @@ namespace HalfAware.EditorTools
         /// 口角だけを上げると口の端が跳ねて描いた笑いに見えるので、上唇と下唇の左右も上げる。
         /// 名を呼ぶ所の眉は触れる所の 0.7 倍にする。同じ高さのままだと、笑いより悲しみが勝って見えた。
         /// 口を開ける間は上唇の真ん中を下げる。下げないと、上の歯が真ん中に一本だけ出て見えた。
-        /// ほほえむ所は口を閉じたまま。眉の内を外へ離して眉間を開き、下瞼と頬を上げる。
+        /// ほほえむ所は歯を見せず、唇の間に細い影ができるだけ口を開ける（<see cref="FamilyDirector"/> の smileOpen）。話す隔たりの広い画角では顔の幅が 40 画素ほどなので、
+        /// 口角を満面の笑みと同じだけ上げ、唇の真ん中を下げて弧を深くする。口角を 6.5 mm 上げただけの形は、真顔と見分けられなかった。
         /// 満面の笑みは手を取る隔たり（0.8 m ほど）で見るので、名を呼ぶ所より大きく動かし、上の歯を見せる。
         /// 上瞼は下げない。下げると眠そうに見えた。下瞼と頬を上げて目を細める。
         /// 口は演出が 5 度開ける（<see cref="FamilyDirector.JoyMood"/>）。上唇は真ん中も上げて歯の並びを端まで出し、下唇の真ん中は歯の下の縁に掛かるまで上げる。
@@ -435,17 +436,17 @@ namespace HalfAware.EditorTools
         /// </summary>
         static readonly Vector2[,] Faces =
         {
-            { new Vector2(2.5f, 0f), Vector2.zero, Vector2.zero, new Vector2(-1f, 0f), Vector2.zero, new Vector2(-0.8f, 0f), new Vector2(0.5f, 0f) },
-            { Vector2.zero, new Vector2(1f, 0f), new Vector2(1.6f, 0f), new Vector2(3f, 0f), Vector2.zero, new Vector2(3f, 0f), new Vector2(6.5f, 0f) },
-            { new Vector2(5f, 0f), new Vector2(4f, -4f), new Vector2(4f, -4f), new Vector2(2.8f, -2.8f), Vector2.zero, new Vector2(0.5f, 1.8f), new Vector2(3f, 0.5f) },
-            { new Vector2(5f, 0f), new Vector2(13f, 0f), new Vector2(13f, 0f), new Vector2(9.1f, 0f), Vector2.zero, new Vector2(1.5f, 0f), new Vector2(6f, 0f) },
-            { new Vector2(4f, 0f), new Vector2(-4f, 0f), new Vector2(-4f, 0f), new Vector2(-2.8f, 0f), Vector2.zero, Vector2.zero, new Vector2(3f, 0f) },
-            { Vector2.zero, Vector2.zero, new Vector2(2.5f, 0f), new Vector2(4f, 1f), Vector2.zero, new Vector2(4f, 1f), new Vector2(9f, 2f) },
-            { Vector2.zero, Vector2.zero, new Vector2(4f, 1.5f), new Vector2(7.5f, 6f), Vector2.zero, new Vector2(7.5f, 4.5f), new Vector2(17f, 13f) },
-            { Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(3f, 2f), Vector2.zero, new Vector2(3f, 1.5f), new Vector2(11f, 5f) },
-            { Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(4f, 3f), Vector2.zero, new Vector2(3.5f, 2f), new Vector2(5f, 6f) },
-            { Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(-2.5f, 0f), Vector2.zero, new Vector2(7.5f, 0f) },
-            { Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(5.5f, 0f) },
+            { new Vector2(2.5f, 0f), Vector2.zero, Vector2.zero, new Vector2(-1f, 0f), Vector2.zero, Vector2.zero, new Vector2(0.5f, 0f) },
+            { Vector2.zero, new Vector2(1f, 0f), new Vector2(1.6f, 0f), new Vector2(3f, 0f), Vector2.zero, new Vector2(4.5f, 0f), new Vector2(6.5f, 0f) },
+            { new Vector2(5f, 0f), new Vector2(4f, -4f), new Vector2(4f, -4f), new Vector2(2.8f, -2.8f), Vector2.zero, new Vector2(2f, 0.5f), new Vector2(3f, 0.5f) },
+            { new Vector2(5f, 0f), new Vector2(13f, 0f), new Vector2(13f, 0f), new Vector2(9.1f, 0f), Vector2.zero, new Vector2(5f, 0f), new Vector2(6f, 0f) },
+            { new Vector2(4f, 0f), new Vector2(-4f, 0f), new Vector2(-4f, 0f), new Vector2(-2.8f, 0f), Vector2.zero, new Vector2(2.5f, 0f), new Vector2(3f, 0f) },
+            { Vector2.zero, Vector2.zero, new Vector2(2.5f, 0f), new Vector2(4f, 1f), Vector2.zero, new Vector2(8f, 2f), new Vector2(9f, 2f) },
+            { Vector2.zero, Vector2.zero, new Vector2(4f, 1.5f), new Vector2(7.5f, 6f), Vector2.zero, new Vector2(18f, 12f), new Vector2(17f, 13f) },
+            { Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(3f, 2f), Vector2.zero, new Vector2(5f, 4f), new Vector2(11f, 5f) },
+            { Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(4f, 3f), Vector2.zero, new Vector2(0f, 5f), new Vector2(5f, 6f) },
+            { Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(-2.5f, 0f), new Vector2(-1f, 0f), new Vector2(7.5f, 0f) },
+            { Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(-1f, 0f), new Vector2(5.5f, 0f) },
         };
 
         /// <summary>
