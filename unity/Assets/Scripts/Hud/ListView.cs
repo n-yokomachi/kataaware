@@ -194,6 +194,15 @@ namespace HalfAware
             Point(-1);
         }
 
+        /// <summary>
+        /// 列に組む塊の幅を text の字で実際に測る物（em）。<see cref="ListFormat.Compose(string,float,bool,System.Func{string,float})"/> へ渡す。
+        /// 縦に積む札（<see cref="ChoiceView"/>）も同じ測り方で列を組む
+        /// </summary>
+        internal static System.Func<string, float> Measure(TMP_Text text, float em)
+        {
+            return cell => string.IsNullOrEmpty(cell) ? 0f : text.GetPreferredValues(cell).x / em;
+        }
+
         /// <summary>textを表に組んだ字。leastは表の幅の下限（看板だけが使う）。行の間もここで決める</summary>
         string Composed(string text, out float least)
         {
@@ -213,8 +222,7 @@ namespace HalfAware
                 least = wide * em;
             }
             else
-                composed = Ruby.Expand(ListFormat.Compose(text, ListLayout.RoomEm, false,
-                    cell => string.IsNullOrEmpty(cell) ? 0f : table.GetPreferredValues(cell).x / em, scale),
+                composed = Ruby.Expand(ListFormat.Compose(text, ListLayout.RoomEm, false, Measure(table, em), scale),
                     scale, Ruby.LiftFor(scale));
             // ルビ（傍点）のある表は行を開ける。そのままだと下の行のルビが上の行の字にかぶる
             table.lineSpacing = Ruby.Has(text) ? Ruby.SpacingFor(scale) : 0f;

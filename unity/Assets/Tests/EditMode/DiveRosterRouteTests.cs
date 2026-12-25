@@ -244,21 +244,46 @@ namespace HalfAware.Tests
             Assert.AreEqual(DiveDirector.MostInAMemory, most);
         }
 
-        // 行き止まりのリストは場面 3 のモニターと同じ 6 行。もう潜った人の行にだけ印が付く
+        // 行き止まりのリストは場面 3 のモニターと同じ 6 行。行の後ろの小さい字に、もう潜った人の印と、まだ照合していない人の数が出る
         [Test]
-        public void TheListAtADeadEndMarksWhereSheHasBeen()
+        public void TheListAtADeadEndMarksWhereSheHasBeenAndWhoIsLeft()
         {
             var roster = Load();
+            var links = DiveDirector.Links(roster);
+            // リーから始めてアイシャへ渡り、2 つの記憶の照合を終えた所。ここで行き止まりになる
             var chain = new DiveChain(roster.Count, DiveIds.Listed, Span, new System.Random(1), DiveIds.Listed[5]);
-            chain.Hop(DiveIds.Listed[3]);
-            var rows = DiveDirector.ListRows(roster, chain);
+            chain.Hop(13);
+            var people = DiveChain.Checked(links, new[] { DiveIds.Listed[5], 13 });
+            Assert.IsTrue(chain.Stranded(links, people));
+            var rows = DiveDirector.ListRows(roster);
             Assert.AreEqual(DiveIds.Listed.Length, rows.Length);
-            StringAssert.EndsWith(DivePeople.Been + DivePeople.BeenEnd, rows[5], "印は右上の行と同じ字");
-            for (var i = 0; i < rows.Length; i++)
+            for (var i = 0; i < rows.Length; i++) Assert.AreEqual(roster[DiveIds.Listed[i]].row, rows[i], "行の文には印を入れない");
+            var notes = DiveDirector.ListNotes(chain, links, people);
+            Assert.AreEqual(rows.Length, notes.Length);
+            Assert.AreEqual(DivePeople.Been, notes[5], "リーの記憶の人はもう照合したので印だけ");
+            var left = new[] { 1, 3, 2, 2, 2 };
+            for (var i = 0; i < left.Length; i++)
             {
-                var row = roster[DiveIds.Listed[i]].row;
-                if (i == 3 || i == 5) Assert.AreEqual(DiveDirector.Marked(row), rows[i]);
-                else Assert.AreEqual(row, rows[i]);
+                StringAssert.EndsWith(DivePeople.Waiting(left[i]), notes[i], rows[i]);
+                StringAssert.DoesNotStartWith(DivePeople.Been, notes[i], "潜っていない行の印は見せない");
+            }
+        }
+
+        // 場面 3 のリストの行の「未照合　N人」は、その人の記憶に入った時に右上へ並ぶ名の数と同じ。場面 3 は一覧を持たないので数を DiveIds に持つ
+        [Test]
+        public void TheCountsOnTheSceneThreeRowsAreThePeopleNamedInThatMemory()
+        {
+            var roster = Load();
+            var links = DiveDirector.Links(roster);
+            var none = new HashSet<int>();
+            Assert.AreEqual(DiveIds.Listed.Length, DiveIds.ListedPeople.Length);
+            var notes = ConnectDirector.TargetNotes();
+            for (var i = 0; i < DiveIds.Listed.Length; i++)
+            {
+                var at = DiveIds.Listed[i];
+                Assert.AreEqual(DivePeople.Names(roster[at].seen).Length, DiveIds.ListedPeople[i], roster[at].row);
+                Assert.AreEqual(DiveChain.Fresh(at, links, none), DiveIds.ListedPeople[i], "板の「未照合」と同じ数え方。" + roster[at].row);
+                Assert.AreEqual(DivePeople.Waiting(DiveIds.ListedPeople[i]), notes[i]);
             }
         }
 

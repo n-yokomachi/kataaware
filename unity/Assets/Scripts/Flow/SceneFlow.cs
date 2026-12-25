@@ -113,6 +113,7 @@ namespace HalfAware
         /// <summary>行を選ぶ問いにする対象の id と、その行。場面の演出が渡す（<see cref="Offer"/>）。渡していなければ null</summary>
         string offerId;
         IReadOnlyList<string> offered;
+        IReadOnlyList<string> offeredNotes;
         readonly ChoicePointer pointer = new ChoicePointer();
         /// <summary>調べている物。その字幕・二択・止まりが済むまで見回しを封じる。調べていなければ null</summary>
         IInteractable attending;
@@ -160,12 +161,14 @@ namespace HalfAware
 
         /// <summary>
         /// id の対象の問いを、はい / いいえ の代わりに rows から 1 行を選ぶ形にする（<see cref="Choice.Rows"/>）。
-        /// どの行を選んでも済んだ事にして先へ進める。rows が空なら はい / いいえ のまま。場面 3 で潜る相手を選ぶ所が使う
+        /// どの行を選んでも済んだ事にして先へ進める。rows が空なら はい / いいえ のまま。場面 3 で潜る相手を選ぶ所が使う。
+        /// notes は行ごとの後ろに小さく出す字（<see cref="Choice.Note"/>）
         /// </summary>
-        public void Offer(string id, IReadOnlyList<string> rows)
+        public void Offer(string id, IReadOnlyList<string> rows, IReadOnlyList<string> notes = null)
         {
             offerId = id;
             offered = rows;
+            offeredNotes = notes;
         }
 
         /// <summary>目覚めの起き上がりの途中か。起き上がりの無い場面と、起き上がり終えた後は false</summary>
@@ -608,7 +611,7 @@ namespace HalfAware
         /// </summary>
         void OpenChoice()
         {
-            choice = offered != null && asking.Id == offerId ? Choice.Rows(asking.Question, offered) : new Choice(asking.Question);
+            choice = offered != null && asking.Id == offerId ? Choice.Rows(asking.Question, offered, offeredNotes) : new Choice(asking.Question);
             choice.Hold(Tilt(choice));
             pointer.Reset();
             player.CanMove = false;

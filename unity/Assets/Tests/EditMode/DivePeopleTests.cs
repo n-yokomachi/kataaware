@@ -128,6 +128,20 @@ namespace HalfAware.Tests
             Assert.IsFalse(DivePeople.Has(-1, DivePeople.Most), "一つの数で持てる人数の外");
         }
 
+        // 場面 4 の行き止まりのリストの行の後ろの小さい字。印の場所を頭に取って、「未照合」の頭を行の間で揃える
+        [Test]
+        public void TheNoteAfterAListRowSaysWhoIsLeftAndWhereSheHasBeen()
+        {
+            Assert.AreEqual(DivePeople.Been + "　未照合　1人", DivePeople.RowNote(1, true));
+            Assert.AreEqual(DivePeople.Been, DivePeople.RowNote(0, true));
+            Assert.AreEqual("", DivePeople.RowNote(0, false), "潜っていなくて残りも居ない行には何も出さない");
+            // 潜っていない行は、見えない印で場所を埋める
+            var unseen = DivePeople.RowNote(2, false);
+            StringAssert.EndsWith("　未照合　2人", unseen);
+            StringAssert.Contains(DivePeople.Been, unseen);
+            StringAssert.StartsWith("<alpha=#00>", unseen);
+        }
+
         // 利用者の行のいちばん後ろに、これまでに照合した人の数と、切断が押せるようになる数を出す。届いた後は数だけ
         [Test]
         public void TheUserRowEndsWithHowManyPeopleWereMatched()

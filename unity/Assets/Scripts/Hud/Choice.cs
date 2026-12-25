@@ -22,6 +22,8 @@ namespace HalfAware
         static readonly string[] YesNo = { Yes, No };
 
         readonly string[] options;
+        /// <summary>行の後ろの小さい字。持たない問いでは null</summary>
+        IReadOnlyList<string> notes;
         /// <summary>前のフレームの倒れ具合。倒した瞬間だけ動かすのに使う</summary>
         int held;
 
@@ -59,12 +61,22 @@ namespace HalfAware
             Index = 0;
         }
 
-        /// <summary>行を縦に並べた問い。一番上を選んだ状態で始まる。どの行を選んでも先へ進める。行が無ければ はい / いいえ の二択になる</summary>
-        public static Choice Rows(string question, IReadOnlyList<string> rows)
+        /// <summary>
+        /// 行を縦に並べた問い。一番上を選んだ状態で始まる。どの行を選んでも先へ進める。行が無ければ はい / いいえ の二択になる。
+        /// notes は行ごとの後ろに小さく出す字（<see cref="Note"/>）。行の文には入らないので、選んだ行をログへ残す時は付かない
+        /// </summary>
+        public static Choice Rows(string question, IReadOnlyList<string> rows, IReadOnlyList<string> notes = null)
         {
             var c = new Choice(question, rows);
             c.Stacked = rows != null && rows.Count > 0;
+            if (c.Stacked) c.notes = notes;
             return c;
+        }
+
+        /// <summary>i 番の行の後ろに小さく出す字。無ければ空。場面 3 と場面 4 のリストの「未照合　N人」</summary>
+        public string Note(int i)
+        {
+            return notes != null && i >= 0 && i < notes.Count && i < options.Length ? notes[i] ?? "" : "";
         }
 
         /// <summary>左右（縦に並べた問いでは上下）の入力。-1 で左か上へ、+1 で右か下へ。両端で止まる</summary>
