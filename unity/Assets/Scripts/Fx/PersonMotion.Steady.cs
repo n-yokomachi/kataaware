@@ -36,8 +36,24 @@ namespace HalfAware
         const float TwistPerTick = 7f;
         float twisted;
 
+        /// <summary>
+        /// 歩きや体の向きはそのままに、後ろの人を振り返る角。度。右が正。胸に <see cref="BackChest"/>、残りを首と頭に掛ける。
+        /// 真後ろの人は <see cref="Gaze"/> の向けられる範囲の外なので、出ていく人が振り返る時に使う（<see cref="LooksBack"/>）
+        /// </summary>
+        public float TurnBack { get; set; }
+        /// <summary>振り返る角のうち胸に掛ける割合と、1こまで回す上限の度</summary>
+        const float BackChest = 0.4f, BackPerTick = 15f;
+        float turnedBack;
+
         void Twisting()
         {
+            turnedBack = Mathf.MoveTowards(turnedBack, TurnBack, turnTicks * BackPerTick);
+            if (Mathf.Abs(turnedBack) > 1e-3f)
+            {
+                Tilt(talkSpine, turnedBack * BackChest, Vector3.up);
+                Tilt(neck, turnedBack * (1f - BackChest) * NeckShare, Vector3.up);
+                Tilt(head, turnedBack * (1f - BackChest) * (neck != null ? 1f - NeckShare : 1f), Vector3.up);
+            }
             twisted = Mathf.MoveTowards(twisted, LookBack, turnTicks * TwistPerTick);
             if (Mathf.Abs(twisted) > 1e-3f) Tilt(talkSpine, twisted, Vector3.up);
         }

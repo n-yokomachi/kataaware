@@ -123,6 +123,10 @@ namespace HalfAware
         [SerializeField] float voiceSeconds = 2.8f;
         [Tooltip("女性の顔から影が外れる秒")]
         [SerializeField] float unveilSeconds = 1.8f;
+        [Tooltip("影の外れた女性の顔と、戻った朝の片割れの顔を、同じ大きさで見せる画角（度）と、寄る秒と、戻す秒")]
+        [SerializeField] float truthView = 48f;
+        [SerializeField] float truthSeconds = 2.4f;
+        [SerializeField] float truthBack = 1.6f;
         [Tooltip("人たちの画の一枚の秒と、移る秒と、濃さ")]
         [SerializeField] float peopleSeconds = 0.9f;
         [SerializeField] float peopleBlend = 0.3f;
@@ -145,12 +149,15 @@ namespace HalfAware
         [SerializeField] float mouthOpen = 5f;
         [Tooltip("満面の笑み（JoyMood）で開ける口。度")]
         [SerializeField] float joyOpen = 5f;
+        [Tooltip("ほほえみ（SmileMood）で開ける口。度。唇の間に細い影ができるだけの開き")]
+        [SerializeField] float smileOpen = 1f;
         [Tooltip("一字あたりの口の秒と、一ページの上限")]
         [SerializeField] float perLetter = 0.1f;
         [SerializeField] float talkMost = 4.5f;
         [SerializeField] float moodSeconds = 0.7f;
-        [Tooltip("向き直る速さ。度/秒")]
-        [SerializeField] float turnRate = 190f;
+        [Tooltip("その場で向き直る時と角を曲がる時の、体の回る速さの上限（度/秒）と、回り始めと止まり際をならす秒。人の動きは 12 こまなので、144 度を超えると一こまに 12 度より大きく回って見える")]
+        [SerializeField] float turnMost = 140f;
+        [SerializeField] float turnEase = 0.12f;
 
         [Tooltip("座っている間に下を向ける限り。度")]
         [SerializeField] float seatPitchDown = 46f;
@@ -737,9 +744,10 @@ namespace HalfAware
             twin.transform.position = from;
             Face(Bearing((teaward.Length > 1 ? teaward[1] : trayStand) - from));
             twin.transform.rotation = Quaternion.Euler(0f, twinYaw, 0f);
+            spin = 0f;
             Shown(true);
             Watch(null);
-            Want(GardenMemoryDirector.SmileMood, 0.35f);
+            Want(GardenMemoryDirector.SmileMood, 0.8f);
             row = Reunion.TeaRow;
             Row(RowType.NameLength(row));
             tray.gameObject.SetActive(true);
@@ -804,7 +812,7 @@ namespace HalfAware
                     Run(Bow(9f, 0.9f));
                 }
             });
-            Want(GardenMemoryDirector.SmileMood, 0.3f);
+            Want(GardenMemoryDirector.SmileMood, 0.7f);
             Drop(twinRight, 0.6f);
             Drop(twinLeft, 0.6f);
             Run(Bow(0f, 0.8f));
@@ -813,7 +821,7 @@ namespace HalfAware
             var pocket = new Vector3(-0.02f, 1.0f, 0.16f);
             var hand = new Vector3(-0.19f, 0.98f, 0.52f);
             Reach(heroineLeft, Grip(Chair, pocket, new Vector3(0.8f, 0.1f, -0.2f), new Vector3(0f, 0.1f, 1f), new Vector3(-0.4f, -0.35f, 0f), 0.6f, 0.4f), 0.7f);
-            Look(() => Vector3.Lerp(ChairFrame(new Vector3(-0.2f, 0.98f, 0.6f)), stage.Face(), 0.3f), 0.9f);
+            Look(() => Vector3.Lerp(ChairFrame(new Vector3(-0.2f, 0.98f, 0.6f)), stage.Face(), 0.4f), 0.9f);
             yield return Wait(0.95f);
             coil.gameObject.SetActive(true);
             Carry(coil, Chair, pocket, Quaternion.Euler(70f, 0f, 0f), 0f);
@@ -829,7 +837,7 @@ namespace HalfAware
             var wrist = Grip(Twin, new Vector3(-0.10f, 1.06f, 0.33f), new Vector3(0.45f, 0.12f, 0.8f), new Vector3(0f, -1f, 0.1f), new Vector3(-0.4f, -0.35f, -0.05f), 0.25f, 0.15f);
             Reach(twinLeft, wrist, 0.8f);
             Carry(coil, Twin, new Vector3(0.09f, 1.12f, 0.27f), Quaternion.Euler(10f, 0f, 0f), 0.8f, 0.03f);
-            Look(() => Vector3.Lerp(twinLeft.guide.Hand.position, stage.Face(), 0.3f), 0.9f);
+            Look(() => Vector3.Lerp(twinLeft.guide.Hand.position, stage.Face(), 0.42f), 0.9f);
             yield return Wait(0.95f);
             Carry(coil, TwinWrist, Vector3.zero, Quaternion.identity, 0.35f);
             yield return Wait(0.4f);
@@ -847,7 +855,7 @@ namespace HalfAware
             Reach(twinRight, OfferGrip(), 0.9f);
             // 差し出す手と顔が同じ画に入るように、身を屈めて顔を下げる
             Run(Bow(16f, 0.9f));
-            Look(() => Vector3.Lerp(offer.position, stage.Face(), 0.46f), 1.0f);
+            Look(() => Vector3.Lerp(offer.position, stage.Face(), 0.5f), 1.0f);
             Watch(null);
             yield return Wait(0.95f);
             yield return Asked(Reunion.PlugLabel);
@@ -941,12 +949,14 @@ namespace HalfAware
             while (!garden.Arrived) yield return null;
 
             // 前の晩より先。女性の顔から影が外れ、板の化けた名が主人公の名に変わる
-            garden.RecallLook();
+            Look(() => garden.WomanFace + Vector3.down * FaceDrop, 1.2f);
             yield return Wait(0.5f);
             garden.RecallBoard(GardenMemory.WomanRow, true);
             yield return Wait(0.9f);
             MusicBed.CrossFade(MusicCue.Reunion, 3f);
             Run(Over(unveilSeconds, k => garden.Lit = k));
+            // 広い画角のままだと、ほほえみも口元のほくろも粗い画に残らない
+            Run(Zoom(truthView, truthSeconds));
             yield return Wait(unveilSeconds * 0.6f);
             var name = Reunion.HeroineName;
             var garbled = GardenMemory.WomanRow;
@@ -975,7 +985,7 @@ namespace HalfAware
         IEnumerator Found()
         {
             At = Part.Found;
-            // 記憶の中の主人公が立っていた所に、今の片割れが立っている。間を挟まずに切り替える
+            // 記憶の中の主人公が立っていた所に、今の片割れが同じ大きさの顔で立っている。間を挟まずに切り替える
             garden.EndRecall();
             Recalling = false;
             ImplantConsole.SetPlace(null);
@@ -987,8 +997,9 @@ namespace HalfAware
             Drop(heroineRight, 0f);
             bend = 0f;
             Lean(0f, 0f);
+            // 眉を寄せたまま笑う。笑いを重ねないと、心配している顔に見えた
             Want(ReunionDirector.WellMood, 0.6f);
-            wants[ReunionDirector.TouchMood] = 0.5f;
+            wants[GardenMemoryDirector.SmileMood] = 1f;
             Array.Copy(wants, moods, moods.Length);
             FaceEye();
             Shown(true);
@@ -1002,6 +1013,7 @@ namespace HalfAware
             Run(PeoplePass(() => passing));
             yield return Read(Reunion.FoundLines);
             passing = false;
+            Run(Zoom(wideView, truthBack));
             yield return Wait(0.9f);
             yield return Read(Reunion.InviteLines, i =>
             {
@@ -1016,7 +1028,7 @@ namespace HalfAware
             Run(Bow(0f, 0.6f));
             Drop(twinRight, 0.5f);
             Drop(twinLeft, 0.5f);
-            Want(GardenMemoryDirector.SmileMood, 0.75f);
+            Want(GardenMemoryDirector.SmileMood, 1f);
         }
 
         // ---- 片割れの身振り -----------------------------------------------------------
@@ -1071,6 +1083,7 @@ namespace HalfAware
         {
             Want(ReunionDirector.NoticeMood, 0.45f);
             wants[ReunionDirector.WellMood] = 0.4f;
+            wants[GardenMemoryDirector.SmileMood] = 0.7f;
             Fold(1.06f, 0.8f);
             Run(Bow(15f, 0.9f));
             Lean(6f, 0f);
@@ -1096,7 +1109,7 @@ namespace HalfAware
         {
             Watch(null);
             Lean(0f, 0f);
-            Want(GardenMemoryDirector.SmileMood, 0.8f);
+            Want(GardenMemoryDirector.SmileMood, 1f);
             Run(Bow(0f, 0.7f));
             Drop(twinLeft, 0.6f);
             Reach(twinRight, Grip(Twin, new Vector3(0.34f, 1.14f, 0.30f), new Vector3(0.7f, 0.25f, 0.65f), new Vector3(0.35f, -0.9f, 0.1f), RightElbow, 0.2f, 0.1f, 1f), 0.7f);
@@ -1151,8 +1164,11 @@ namespace HalfAware
         {
             At = Part.Leave;
             // 盆のカップを取って戻り、主人公へ差し出す
+            var gone = Run(Go(walkSpeed, trayStand));
+            // 片割れが向き直って離れ始めてから、目を盆の方へ移す。先に移すと、まだ目の前にいる片割れの頭が画面の上で切れる
+            yield return Wait(0.7f);
             Look(() => Vector3.Lerp(stage.Face(), cup.position, 0.4f), 1.0f);
-            yield return Go(walkSpeed, trayStand);
+            while (side.Contains(gone)) yield return null;
             Face(Bearing(traySpot - trayStand));
             Watch(cup);
             Run(Over(0.9f, k => bend = StoopMost * k));
@@ -1167,7 +1183,7 @@ namespace HalfAware
             Carry(cup, Chair, new Vector3(-0.17f, 1.0f, 0.53f), Quaternion.identity, 0.9f);
             Look(() => Vector3.Lerp(stage.Face(), cup.position, 0.5f), 0.9f);
             yield return Over(0.9f, k => bend = 8f * k);
-            Want(GardenMemoryDirector.SmileMood, 0.85f);
+            Want(GardenMemoryDirector.SmileMood, 1f);
             yield return Asked(Reunion.DrinkLabel);
 
             Reach(heroineRight, CupGrip(Chair), 0.7f);
@@ -1240,20 +1256,38 @@ namespace HalfAware
             yield return Wait(handHold);
             // 終わりに、笑っている片割れの顔だけを見る。首は傾けない（傾けると、上がった口の端が片方だけに見える）
             Look(() => stage.Face() + Vector3.down * 0.03f, closeSeconds * 0.7f);
-            yield return Closer();
+            // 広い画角のままだと顔が画面の中で小さく、笑った口と目が粗い画に残らない
+            yield return Zoom(closeView, closeSeconds);
             yield return Wait(closeHold);
         }
 
         Camera lens;
         float wideView;
 
-        /// <summary>片割れの顔へ、画角を狭めて寄る。広い画角のままだと顔が画面の中で小さく、笑った口と目が粗い画に残らない</summary>
-        IEnumerator Closer()
+        /// <summary>画角を view 度まで変える。初めて呼んだ時の画角を、戻す先（<see cref="wideView"/>）として覚える</summary>
+        IEnumerator Zoom(float view, float seconds)
         {
-            lens = player.Eye.GetComponent<Camera>();
-            if (lens == null) yield break;
-            wideView = lens.fieldOfView;
-            yield return Over(closeSeconds, k => lens.fieldOfView = Mathf.Lerp(wideView, closeView, k));
+            if (lens == null)
+            {
+                lens = player.Eye.GetComponent<Camera>();
+                if (lens == null) yield break;
+                wideView = lens.fieldOfView;
+            }
+            var from = lens.fieldOfView;
+            yield return Over(seconds, k => lens.fieldOfView = Mathf.Lerp(from, view, k));
+        }
+
+        /// <summary>
+        /// 座って顔を見上げる時に、狙いを顔から下げる長さ（<see cref="GardenMemoryDirector.SeatedDrop"/>）。
+        /// 画角を狭めている間は、顔が画面の同じ高さに残るように縮める
+        /// </summary>
+        float FaceDrop
+        {
+            get
+            {
+                var k = lens != null ? Mathf.Tan(lens.fieldOfView * 0.5f * Mathf.Deg2Rad) / Mathf.Tan(wideView * 0.5f * Mathf.Deg2Rad) : 1f;
+                return GardenMemoryDirector.SeatedDrop * k;
+            }
         }
 
         /// <summary>片割れの膝を曲げて、腰を down m まで落とす</summary>
@@ -1460,8 +1494,8 @@ namespace HalfAware
         /// <summary>片割れの顔を見る。椅子に座ってからは、見上げた顔が画面の上の三分の一に来るように狙いを下げる（<see cref="GardenMemoryDirector.SeatedDrop"/>）</summary>
         void LookFace(float seconds)
         {
-            var drop = heroine != null && heroine.activeSelf ? GardenMemoryDirector.SeatedDrop : 0f;
-            Look(() => stage.Face() + Vector3.down * drop, seconds);
+            var seated = heroine != null && heroine.activeSelf;
+            Look(() => stage.Face() + Vector3.down * (seated ? FaceDrop : 0f), seconds);
         }
 
         /// <summary>見回しを返す</summary>
@@ -1499,14 +1533,28 @@ namespace HalfAware
                 if (to.sqrMagnitude < 1e-6f) return;
                 want = Bearing(to);
             }
-            twin.transform.rotation = Quaternion.Euler(0f, Mathf.MoveTowardsAngle(twin.transform.eulerAngles.y, want, turnRate * dt), 0f);
+            Swing(want, dt);
         }
+
+        /// <summary>いま回っている速さ。度/秒</summary>
+        float spin;
+
+        /// <summary>片割れの体を yaw の方へ一フレーム分だけ回す。回り始めと止まり際はゆるめる</summary>
+        void Swing(float yaw, float dt)
+        {
+            if (dt <= 0f) return;
+            var now = Mathf.SmoothDampAngle(twin.transform.eulerAngles.y, yaw, ref spin, turnEase, turnMost, dt);
+            twin.transform.rotation = Quaternion.Euler(0f, now, 0f);
+        }
+
+        /// <summary>歩き出す前に、その場で行き先の方へ向き直っておく残り。度。これより大きくずれたまま歩き出すと、足が横へ滑る</summary>
+        const float TurnFirst = 40f;
 
         /// <summary>片割れの目を向ける先。null ならプレイヤーの目</summary>
         void Watch(Transform at) { twin.Watch(at != null ? at : player.Eye); }
 
         /// <summary>
-        /// 点を順に通って歩く。端で速さを上げ下げし、角は丸めて通る。体は進む向きへ向く
+        /// 点を順に通って歩く。端で速さを上げ下げし、角は丸めて通る。体は進む向きへ向く。後ろや横の点へは、その場で向き直ってから歩き出す
         /// </summary>
         IEnumerator Go(float speed, params Vector3[] points)
         {
@@ -1519,6 +1567,12 @@ namespace HalfAware
             var ramp = Mathf.Min(Ramp, length / speed);
             var total = length / speed + ramp;
             leading = true;
+            var first = Bearing(Flat(Along(path, Mathf.Min(length, 0.15f), length) - path[0]));
+            while (Mathf.Abs(Mathf.DeltaAngle(twin.transform.eulerAngles.y, first)) > TurnFirst)
+            {
+                Swing(first, delta);
+                yield return null;
+            }
             for (var t = 0f; t < total; t += delta)
             {
                 // 速さを台形に上げ下げした時の、進んだ長さ
@@ -1528,8 +1582,7 @@ namespace HalfAware
                 var at = Along(path, gone, length);
                 var ahead = Flat(Along(path, Mathf.Min(length, gone + 0.15f), length) - Along(path, Mathf.Max(0f, gone - 0.05f), length));
                 twin.transform.position = at;
-                if (ahead.sqrMagnitude > 1e-6f)
-                    twin.transform.rotation = Quaternion.Euler(0f, Mathf.MoveTowardsAngle(twin.transform.eulerAngles.y, Bearing(ahead), 300f * delta), 0f);
+                if (ahead.sqrMagnitude > 1e-6f) Swing(Bearing(ahead), delta);
                 yield return null;
             }
             twin.transform.position = path[path.Count - 1];
@@ -1574,7 +1627,7 @@ namespace HalfAware
 
         // ---- 口と表情 ---------------------------------------------------------------
 
-        /// <summary>片割れの満面の笑み。目を細めて口角を大きく上げ、上の歯を見せる。行きたいと聞いた所と、手を取る所で使う</summary>
+        /// <summary>満面の笑み。目を細めて口角を大きく上げ、上の歯を見せる。片割れが行きたいと聞いた所と、手を取る所で使う</summary>
         public const int JoyMood = GardenMemoryDirector.SmileMood + 1;
 
         const int Moods = JoyMood + 1;
@@ -1627,7 +1680,8 @@ namespace HalfAware
                 open = Mathf.Max(open, mouthOpen * Mathf.Abs(Mathf.Sin(tick / (PersonMotion.Fps * talk) * Mathf.PI * beats)));
             }
             // 満面の笑みの口は、上唇を下げる形（SpeakMood）を重ねない。重ねると、見せたい上の歯が隠れる
-            twin.Jaw(Mathf.Max(open, joyOpen * Gaze.Ease(moods[JoyMood])));
+            var smile = Mathf.Max(joyOpen * Gaze.Ease(moods[JoyMood]), smileOpen * Gaze.Ease(moods[GardenMemoryDirector.SmileMood]));
+            twin.Jaw(Mathf.Max(open, smile));
             twin.Mood(ReunionDirector.SpeakMood, Mathf.Clamp01(Mathf.Max(open, twin.TalkOpen) / Mathf.Max(0.1f, mouthOpen)));
         }
 

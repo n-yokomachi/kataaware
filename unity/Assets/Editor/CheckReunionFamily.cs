@@ -55,11 +55,28 @@ namespace HalfAware.EditorTools
                 on.GetType().GetMethod(method, Inside).Invoke(on, with);
             }
 
+            /// <summary>片割れが向き直る速さの限り。度/秒。人の動きは 12 こまなので、これより速いと体が一こまで飛んで見える</summary>
+            const float SpinMost = 150f;
+            float heading = float.NaN, spinning;
+            string spun = "";
+
+            /// <summary>片割れの体の回る速さを測る。黒の間に置き直した所（一フレームで 30 度より大きい）は除く</summary>
+            void Spin()
+            {
+                var now = twin.transform.eulerAngles.y;
+                var by = float.IsNaN(heading) ? 0f : Mathf.Abs(Mathf.DeltaAngle(heading, now));
+                heading = now;
+                if (by > 30f || by / Dt <= spinning) return;
+                spinning = by / Dt;
+                spun = string.Format("{0:0.00} 秒 {1}", played, family.At);
+            }
+
             /// <summary>演出と人の動きの後の一歩。名を呼ばれるまでは何もしない</summary>
             void Together()
             {
                 // 手を取り終えて暗転へ移った後も、ゲームと同じにつないだ手を保つ
                 if (family == null || !(family.Running || family.Finished)) return;
+                Spin();
                 Call(player, "Steer", Dt);
                 Call(player, "Aim");
                 if (family.Recalling && woman != null && woman.isActiveAndEnabled)
@@ -145,6 +162,7 @@ namespace HalfAware.EditorTools
                     since += Dt;
                     if (since >= (veil.AlphaOf(0) > 0f ? VeilEvery : Every) && D.Current == ReunionDirector.Beat.Family) take("t");
                 }
+                sb.AppendLine(string.Format("{0}片割れの向き直る速さの最大 {1:0} 度/秒（{2}）", spinning > SpinMost ? "!! " : "", spinning, spun));
                 sb.AppendLine(Note("手を取り終えた"));
             }
 

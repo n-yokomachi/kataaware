@@ -482,6 +482,7 @@ namespace HalfAware
         /// </summary>
         public void Shift(float weight)
         {
+            if (weight >= 1f && shift < 1f) movedAt = lifeClock;
             shift = Mathf.Clamp01(weight);
         }
 
@@ -1165,11 +1166,14 @@ namespace HalfAware
             for (var i = 0; i < feet.Length && i < ankles.Length; i++)
                 if (feet[i] != null && ankles[i] != null) feet[i].position = ankles[i].position;
             if (living) { Steadying(); Jolting(); Twisting(); }
+            // 移り切った構えは先に置く。後から置くと、息も話す時の手も消えて、固まったまま話す
+            if (Moved) ToShift(1f);
             if (living) Liven();
             Aim();
             if (living) Talk();
-            Shifting();
+            if (!Moved) Shifting();
             Posed();
+            if (living) HeldTalk();
             AimPosed();
             // 首と頭は持ち物より先に回す（イヤホンは頭に付いてくる）
             Gaze();
@@ -1629,7 +1633,7 @@ namespace HalfAware
             var eye = head.position + body.up * (EyeAbove * body.lossyScale.y);
             var rest = AnglesOf(head.rotation * headAim);
             // 上体をひねった分だけ、首を回せる範囲も回る
-            var turned = new Vector2(twisted, 0f);
+            var turned = new Vector2(twisted + turnedBack, 0f);
             var want = GazeAt(AnglesOf(gaze.position - eye) - turned, rest - turned, gazeUp, gazeUpRelease) + turned - rest;
             // 一度きりの動きは首と頭も動かす。向けた分は戻しておく
             if (act != null) want = Vector2.zero;
@@ -1852,7 +1856,7 @@ namespace HalfAware
         /// </summary>
         void Liven()
         {
-            var w = alive * life;
+            var w = alive * life * MovedShare;
             if (w <= 0f || lifeHips == null || body == null) return;
             // 歩き出した後は、立っていた時に揺らしていた分が効きと一緒に消えていく。一こまで外すと腰が横へ跳ぶ
             if (Upright) swaying = CanSway();
@@ -2030,7 +2034,7 @@ namespace HalfAware
             pauseStart = NoBeat;
             pauseNext = talkClock + TalkGap(TalkPauseLeast, TalkPauseMost);
             beatNext = Mathf.Max(talkClock + TalkGap(TalkBeatLeast, TalkBeatMost), beatStart + NodDown + NodBack);
-            if (Roll(ref talkState) >= (seated ? SeatShare : HandShare)) handsTalk = false;
+            if (Roll(ref talkState) >= (Sits ? SeatShare : HandShare) && !Holds) handsTalk = false;
             handNext = Mathf.Max(talkClock + TalkGap(HandFirstLeast, HandFirstMost), handStart + HandUp + handHold + HandBack);
         }
 
@@ -2059,8 +2063,8 @@ namespace HalfAware
                     if (Upright)
                     {
                         handStart = talkClock;
-                        var least = seated ? SeatHoldLeast : HandHoldLeast;
-                        handHold = least + Mathf.FloorToInt(Roll(ref talkState) * ((seated ? SeatHoldMost : HandHoldMost) - least + 1));
+                        var least = Sits ? SeatHoldLeast : HandHoldLeast;
+                        handHold = least + Mathf.FloorToInt(Roll(ref talkState) * ((Sits ? SeatHoldMost : HandHoldMost) - least + 1));
                         handArm = -2;
                     }
                     handNext = talkClock + TalkGap(HandGapLeast, HandGapMost);
@@ -2085,11 +2089,11 @@ namespace HalfAware
             var t = talkClock - handStart;
             if (t < 0 || t >= HandUp + handHold + HandBack || act != null || body == null) return;
             // 始まりのこまは手がまだ上がっていないので、素の姿勢で腕を選べる
-            if (handArm == -2) handArm = FreeArm();
+            if (handArm == -2) handArm = Holds ? HeldArms : FreeArm();
             if (handArm < 0) return;
             var w = Beat(t <= HandUp ? t : Mathf.Max(HandUp, t - handHold), HandUp, HandBack);
             var tap = Beat(t - HandUp, 1, 1);
-            if (seated) { SeatTalk(w, tap); return; }
+            if (Sits) { SeatTalk(w, tap); return; }
             var right = body.right;
             Tilt(talkArms[handArm * 3], -TalkUpperArm * w * alive, right);
             Tilt(talkArms[handArm * 3 + 1], -(TalkForearm * w - TalkTap * tap) * alive, right);
@@ -2101,7 +2105,7 @@ namespace HalfAware
             for (var i = 0; i < 2 && i * 3 + 2 < talkArms.Length; i++)
             {
                 Transform upper = talkArms[i * 3], lower = talkArms[i * 3 + 1], hand = talkArms[i * 3 + 2];
-                if (seated ? Rests(upper, lower, hand) : Idles(upper, lower, hand)) return i;
+                if (Sits ? Rests(upper, lower, hand) : Idles(upper, lower, hand)) return i;
             }
             return -1;
         }
