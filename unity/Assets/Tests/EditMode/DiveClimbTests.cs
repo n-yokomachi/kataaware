@@ -16,6 +16,14 @@ namespace HalfAware.Tests
         }
 
         [Test]
+        public void FromTheGardenThePinLeadsAroundTheStair()
+        {
+            var behind = new Vector3(0.65f, 0f, -8f);
+            Assert.AreEqual(new Vector3(DiveClimb.Side, 0f, DiveClimb.Foot), DiveClimb.Toward(DiveIds.Estate, behind, Door), "階段の裏から上の踊り場を指さない");
+            Assert.AreEqual(new Vector3(DiveClimb.East, 0f, DiveClimb.Foot), DiveClimb.Toward(DiveIds.Estate, new Vector3(DiveClimb.Side, 0f, DiveClimb.Foot), Door));
+        }
+
+        [Test]
         public void FollowingThePinReachesTheThirdFloor()
         {
             var foot = new Vector3(4f, 0f, -13.9f);

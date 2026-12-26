@@ -23,6 +23,10 @@ namespace HalfAware
         public const float Foot = -13.3f;
         /// <summary>折り返しの踊り場で、段を上がりきった所。z</summary>
         public const float Bend = -10.3f;
+        /// <summary>段の一段目が終わる所。z。これより北の一階は階段の裏と庭</summary>
+        const float FirstStep = -12.3f;
+        /// <summary>庭から階段の口へ回る所。階段の塔のすぐ東。x</summary>
+        public const float Side = 1.8f;
         /// <summary>折り返しの踊り場の南の縁。z</summary>
         const float BendEdge = -10.9f;
         /// <summary>上の階への行き先とみなす高さの差。m。最後の段を上がる途中からは行き先を直に指す</summary>
@@ -40,8 +44,13 @@ namespace HalfAware
             var floor = Mathf.Max(0f, Mathf.Floor((foot.y + Slack) / Storey)) * Storey;
             var up = foot.y - floor;
             // 東の一本の口に立っているか、段を上がっている途中
-            var inEast = foot.x > 0f && foot.x < 1.3f && foot.z > Foot - 0.6f;
-            if (up < Slack && !inEast) return new Vector3(East, floor, Foot);
+            var inEast = foot.x > 0f && foot.x < 1.3f && foot.z > Foot - 0.6f && foot.z < FirstStep;
+            if (up < Slack && !inEast)
+            {
+                // 庭から来た時は、階段の裏を抜けられない。東の脇を南へ回ってから階段の口へ向かわせる
+                if (floor <= 0f && foot.z > Foot + 0.3f) return new Vector3(Side, floor, Foot);
+                return new Vector3(East, floor, Foot);
+            }
             if (up < Turn - Slack || (up <= Turn + Slack && foot.z < BendEdge && foot.x > 0f)) return new Vector3(East, floor + Turn, Bend);
             // 折り返しの踊り場。先に西へ回り込ませる
             if (up <= Turn + Slack && foot.x > -0.1f) return new Vector3(West, floor + Turn, Bend);
