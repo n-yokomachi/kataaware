@@ -59,7 +59,7 @@ namespace HalfAware
         AudioSource blowVoice;
         /// <summary>コンソールを開いている間の吸う音と吐く音を止めているか</summary>
         bool hushed;
-        /// <summary>指に挟んだ煙草の火の芯と縁。無ければ明るさを変えない</summary>
+        /// <summary>指に挟んだ煙草の火の芯と、紙と灰の境で燃える輪。無ければ明るさを変えない</summary>
         Renderer ember;
         Renderer emberEdge;
         /// <summary>火の強まり。0は吸っていない時で1はいちばん強まった時</summary>
@@ -344,14 +344,11 @@ namespace HalfAware
         /// <summary>火の色を hot（0〜1）の強さにする。0ならマテリアルの色に戻す</summary>
         void Paint(float hot)
         {
-            Paint(ember, MirrorSmoking.EmberHot, hot);
-            // 縁は吸っていない時に芯と同じマテリアルの色へ戻る。強まった時だけ映り込みの煙草の縁と同じ暗い橙にする
-            var edge = MirrorSmoking.EmberHot * 0.55f;
-            edge.a = 1f;
-            Paint(emberEdge, edge, hot);
+            Paint(ember, hot);
+            Paint(emberEdge, hot);
         }
 
-        void Paint(Renderer part, Color full, float hot)
+        void Paint(Renderer part, float hot)
         {
             if (part == null) return;
             if (hot <= 0f)
@@ -360,7 +357,7 @@ namespace HalfAware
                 return;
             }
             if (block == null) block = new MaterialPropertyBlock();
-            block.SetColor(BaseColor, Color.Lerp(MirrorSmoking.EmberDim, full, hot));
+            block.SetColor(BaseColor, Color.Lerp(MirrorSmoking.EmberDim, MirrorSmoking.EmberHot, hot));
             part.SetPropertyBlock(block);
         }
 

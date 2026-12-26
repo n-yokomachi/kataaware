@@ -51,7 +51,7 @@ namespace HalfAware
         [Tooltip("片割れを見る向き。度。顔が画面に入らず、膝と手と胸の下までが入る所")]
         [SerializeField] Vector2 twin = new Vector2(-78f, 30f);
         [Tooltip("片割れを見る間に、目を寄せる量（Player の根から見た m）。少し身を低くして覗き込む。" +
-            "下を向ける限り（40 度）のまま、画面の上の縁を片割れの顎より下へ下ろすため。回る割合と同じだけ効かせる")]
+            "下を向ける限り（40 度）のまま、画面の上の縁を片割れの顎より下へ下ろすため。下を向く割合と同じだけ効かせる（EndingView.Bow）")]
         [SerializeField] Vector3 glanceShift = new Vector3(-0.03f, -0.06f, 0.02f);
         [Tooltip("座っている間、首だけで振り向ける角度。度")]
         [SerializeField] float headLimit = 120f;
@@ -281,7 +281,7 @@ namespace HalfAware
 
         /// <summary>
         /// 目を、見回しの向き（0）と片割れ（1）のあいだの k へ向ける。片割れへ向き始めた時の見回しの向きから回り、
-        /// 戻りは既定の向きへ戻る（戻り終えたら、見回しもそこから始める）
+        /// 途中で片割れの顔が画面に入らない道（<see cref="EndingView.Glance"/>）を通る。戻りは既定の向きへ戻る（戻り終えたら、見回しもそこから始める）
         /// </summary>
         void Look(float k, float at)
         {
@@ -300,7 +300,7 @@ namespace HalfAware
                     glanceFrom = looking;
                 }
                 var back = at >= beats.glanceAt + beats.glanceTurn + beats.glanceHold;
-                a = Gaze.Blend(back ? view.front : glanceFrom, twin, k);
+                a = EndingView.Glance(back ? view.front : glanceFrom, twin, k);
             }
             else
             {
@@ -311,16 +311,17 @@ namespace HalfAware
                 }
                 a = looking;
             }
+            var shift = glanceShift * EndingView.Bow(k) + Vector3.down * EndingView.Dip(k);
             if (Application.isPlaying)
             {
                 player.Yaw = a.x;
                 player.Pitch = a.y;
                 // 車体の揺れ（DriveWorld が同じフレームに先に書く）に足す
-                player.EyeOffset += glanceShift * k;
+                player.EyeOffset += shift;
             }
             else
             {
-                player.EyeOffset = glanceShift * k;
+                player.EyeOffset = shift;
                 player.PlaceAt(seat, 0f, headLimit, a.x, a.y, 0f);
             }
         }

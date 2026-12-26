@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 
 namespace HalfAware.EditorTools
 {
-    /// <summary>ルームミラーに映る後ろの景色（HalfAware/RearGlass）</summary>
+    /// <summary>ルームミラーと扉の鏡に映る後ろの景色（HalfAware/RearGlass）</summary>
     public static partial class BuildDrive
     {
         /// <summary>
@@ -13,14 +13,38 @@ namespace HalfAware.EditorTools
         /// </summary>
         static void RearView(Transform car, Vector3 at, Quaternion lean, Vector2 size)
         {
+            Reflect(car, "RearGlass", Fresh("RearGlass", "HalfAware/RearGlass"), at, lean, size);
+        }
+
+        /// <summary>
+        /// 扉の鏡の鏡面。灯りを受ける一枚の絵では、朝の麦畑でも地面が灰色で、夜の街の灯りも映らないので、ルームミラーと同じ式で描く。
+        /// 消失点は車の側へ寄せる。側ごとに寄せる向きが違うので、マテリアルを分ける
+        /// </summary>
+        static void WingViews(Transform car)
+        {
+            for (var s = 0; s < 2; s++)
+            {
+                var side = s == 0 ? -1f : 1f;
+                var turn = WingTurn(side);
+                var name = s == 0 ? "WingGlassL" : "WingGlassR";
+                var mat = Fresh(name, "HalfAware/RearGlass");
+                mat.SetVector("_View", new Vector4(WingGlass.x / WingGlass.y, side * -0.12f, 0.60f, 0f));
+                EditorUtility.SetDirty(mat);
+                Reflect(car, name, mat, WingAt(side) + turn * new Vector3(0f, 0f, -0.0390f), turn, WingGlass);
+            }
+        }
+
+        /// <summary>後ろの景色を描く面を一枚置く。面は -z（運転席の側）を向く</summary>
+        static void Reflect(Transform car, string name, Material mat, Vector3 at, Quaternion lean, Vector2 size)
+        {
             var w = size.x * 0.5f;
             var h = size.y * 0.5f;
-            var mesh = Shape("RearGlass", 1f, b => b.Patch(
+            var mesh = Shape(name, 1f, b => b.Patch(
                 new Vector3(-w, h, 0f), new Vector3(w, h, 0f), new Vector3(w, -h, 0f), new Vector3(-w, -h, 0f),
                 Vector2.up, Vector2.one, Vector2.right, Vector2.zero));
-            var old = car.Find("RearGlass");
+            var old = car.Find(name);
             if (old != null) Object.DestroyImmediate(old.gameObject);
-            var t = Piece(car, "RearGlass", mesh, Fresh("RearGlass", "HalfAware/RearGlass"));
+            var t = Piece(car, name, mesh, mat);
             t.localPosition = at;
             t.localRotation = lean;
             var r = t.GetComponent<MeshRenderer>();
@@ -32,9 +56,14 @@ namespace HalfAware.EditorTools
         /// <summary>帯ごとに、鏡の中を後ろへ去る灯りを決める。エンディングの車には渡さない（昼の道に街灯は無い）</summary>
         static void RearLamps(Transform car)
         {
-            var glass = car.Find("RearGlass");
-            if (glass == null) { Debug.LogWarning("ルームミラーの鏡面が無い"); return; }
-            var so = new SerializedObject(glass.GetComponent<RearGlass>());
+            var faces = car.GetComponentsInChildren<RearGlass>(true);
+            if (faces.Length != 3) Debug.LogWarning("鏡面の数が合わない（ルームミラーと左右の扉で 3 のはずが " + faces.Length + "）");
+            foreach (var face in faces) RearLamps(face);
+        }
+
+        static void RearLamps(RearGlass face)
+        {
+            var so = new SerializedObject(face);
             var row = so.FindProperty("bands");
             row.arraySize = Bands;
             for (var i = 0; i < Bands; i++) Rear(row.GetArrayElementAtIndex(i), Color.black, 36f, 3.4f, 5.2f, 0f);
