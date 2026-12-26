@@ -52,15 +52,22 @@ namespace HalfAware.EditorTools
         /// 鏡。腕木と、角を丸めた殻と鏡面。**外へ出す量は塞ぐ箱（1.06）の内に収める。**
         /// 歩いていて頭が鏡を通り抜けると、車体をすり抜けたのと同じに見える
         /// </summary>
-        static void SideMirror(Bank body, Bank steel, Bank glass, float side)
+        static void SideMirror(Bank body, Bank steel, Bank glass, Bank print, float side)
         {
-            Turned(steel, new Vector3(side * 0.965f, 1.440f, 0.895f), new Vector3(side * 1.038f, 1.480f, 0.880f), 6, 0.011f, 0.011f);
+            Turned(steel, new Vector3(side * 0.965f, 1.440f, 0.895f), new Vector3(side * 1.045f, 1.480f, 0.880f), 6, 0.011f, 0.011f);
+            // 鏡は運転席の方へ振る。筐は前へ丸くふくらむ
+            var turn = Quaternion.Euler(0f, side * 20f, 0f);
+            var at = new Vector3(side * 1.062f, 1.490f, 0.860f);
             new Cushion
             {
-                At = new Vector3(side * 1.030f, 1.490f, 0.860f), Size = new Vector3(0.058f, 0.100f, 0.165f),
-                Turn = Quaternion.LookRotation(Vector3.up, Vector3.forward), Round = 0.022f, Corner = 0.020f, Crown = 0.006f, Plain = body.Texel
+                At = at, Size = new Vector3(0.122f, 0.074f, 0.172f),
+                Turn = turn * Quaternion.LookRotation(Vector3.up, Vector3.forward), Round = 0.026f, Corner = 0.026f, Crown = 0.008f, Plain = body.Texel
             }.Into(body);
-            glass.FaceZ(0.808f, side * 1.030f - 0.023f, side * 1.030f + 0.023f, 1.418f, 1.562f, -1);
+            Panel(glass, at + turn * new Vector3(0f, 0f, -0.0375f), 0.104f, 0.152f, turn);
+            // 映っている後ろの道。灯りを受ける絵なので、昼は明るく夜は沈む
+            var on = new Face3 { At = at, R = turn * Vector3.right, U = Vector3.up };
+            Print(print, on, 0f, 0f, 0.098f, 0.146f, 0.0382f, PrintMirror);
+            Frame(body, on, 0f, 0f, 0.120f, 0.170f, 0.024f, 0.010f, 0.044f);
         }
 
         /// <summary>前照灯ひとつ。鉄の縁と、膨らんだガラス。at は灯りの面の中心、way は照らす向き、radius はガラスの半径</summary>
