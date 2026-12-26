@@ -150,8 +150,11 @@ Shader "HalfAware/RearGlass"
                     // 計器は車の内側の下にあるので、内と下の縁ほど明るい
                     float2 size = float2(_View.x, 1.0) * 0.5;
                     half face = Slab(p, float2(0.0, 0.5), size - 0.004, 0.10);
-                    half rim = face - Slab(p, float2(0.0, 0.5), size - 0.032, 0.075);
-                    half toward = saturate(1.1 - 0.45 * inner / _View.x - 0.45 * i.uv.y);
+                    // 粗い画面では鏡の幅が 20 画素ほどしか無いので、縁の太さは 1 画素を下回らせない
+                    float2 pixel = fwidth(p);
+                    float thick = max(0.030, 1.4 * max(pixel.x, pixel.y));
+                    half rim = face - Slab(p, float2(0.0, 0.5), size - 0.004 - thick, 0.10 - thick * 0.6);
+                    half toward = 1.0 - 0.20 * inner / _View.x - 0.25 * i.uv.y;
                     col = lerp(col, half3(0.105, 0.078, 0.052) * toward, rim * night);
                     // 角の外は筐の影
                     col *= lerp(1.0, face, night);
