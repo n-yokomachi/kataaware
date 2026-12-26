@@ -1513,9 +1513,9 @@ namespace HalfAware.EditorTools.Rocketbox
         /// 隣の目の玉の島に掛かる所（<see cref="MouthEye"/> の右下）は除く
         /// </summary>
         static readonly Vector2 MouthBag = new Vector2(0.222f, 0.4f), MouthEye = new Vector2(0.2f, 0.17f);
-        /// <summary>口の中の暗い所を寄せる色と、寄せ始める明るさ・寄せ切る明るさ</summary>
-        static readonly Color MouthDeep = new Color(0.322f, 0.133f, 0.122f, 1f);
-        const float MouthLift = 60f / 255f, MouthLow = 20f / 255f;
+        /// <summary>口の中の暗い所を寄せる色と、寄せ始める明るさ・寄せ切る明るさ。口の中は唇の影に入って暗く映るので、映ってほしい色より明るく取る（82, 34, 31 では、まだ黒い四角に見えた）</summary>
+        static readonly Color MouthDeep = new Color(0.447f, 0.196f, 0.180f, 1f);
+        const float MouthLift = 90f / 255f, MouthLow = 50f / 255f;
 
         /// <summary>
         /// 口の中の黒に近い所を、暗い赤茶まで明るくする。歯と舌の明るい所は替えない。
