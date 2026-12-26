@@ -3360,12 +3360,13 @@ namespace HalfAware.EditorTools
                     stone.Box(new Vector3(x + i * 1.05f, 1.45f, sz + 0.24f), new Vector3(0.28f, 2.9f, 0.48f));
                 Backlight(glow.Lit(12), 2, sz + 0.40f, 1, x - 0.85f, x + 0.85f, 0.55f, 2.7f);
                 Behind(spare, 2, sz + 0.40f, 1, x - 0.78f, x + 0.78f, 0.55f, 2.7f, inside);
-                ShopRoom(2, sz, 1, x - 0.85f, x + 0.85f, 0.55f, 2.7f, YardDeep, 4);
+                ShopRoom(2, sz, 1, x - 0.85f, x + 0.85f, 0.55f, 2.7f, YardDeep, ShopInside.TavernRoom);
                 Jambs(stone, 2, sz, 1, x - 0.85f, x + 0.85f, 0.55f, 2.7f);
                 if (Mathf.Abs(x - dx) < 0.5f) continue;   // 戸の入る口。桟は戸の側に付ける
                 for (var i = -1; i <= 1; i += 2)
                     metal.Box(new Vector3(x + i * 0.42f, 1.62f, sz + 0.36f), new Vector3(0.09f, 2.15f, 0.13f));
-                metal.Box(new Vector3(x, 1.62f, sz + 0.36f), new Vector3(1.7f, 0.09f, 0.13f));
+                // 横桟は目の高さより上。目の高さに渡すと、どこから見ても店の人の顔が隠れる
+                metal.Box(new Vector3(x, 2.05f, sz + 0.36f), new Vector3(1.7f, 0.09f, 0.13f));
             }
             // 入口。庇と、外に出した樽と卓
             // 戸は框戸。下の三分の一だけ板で、上は硝子を通して店の中が見える
@@ -3408,7 +3409,7 @@ namespace HalfAware.EditorTools
             var rc = (rx0 + rx1) * 0.5f;
             Backlight(inn, 2, nz - 0.34f, -1, rx0 + 0.4f, rx1 - 1.9f, 0.62f, 2.95f);
             Behind(spare, 2, nz - 0.34f, -1, rx0 + 0.6f, rx1 - 2.1f, 0.62f, 2.95f, inside);
-            ShopRoom(2, nz, -1, rx0 + 0.4f, rx1 - 1.9f, 0.62f, 2.95f, YardDeep, 0);
+            ShopRoom(2, nz, -1, rx0 + 0.4f, rx1 - 1.9f, 0.62f, 2.95f, YardDeep, ShopInside.GrillRoom);
             Jambs(stone, 2, nz, -1, rx0 + 0.4f, rx1 - 1.9f, 0.62f, 2.95f);
             // 桟の横木
             for (var y = 1.35f; y < 2.9f; y += 0.74f)

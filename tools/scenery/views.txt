@@ -102,6 +102,10 @@ Alley alley_in_e3 -1.2 1.6 27 90 2
 Alley alley_in_bistro -27.6 1.65 32.6 275 2
 Alley alley_in_inn -21.5 1.65 39.6 5 2
 Alley alley_in_tavern -24.4 1.65 29.6 185 2
+Alley alley_tavern_w -28.8 1.65 28.4 180 4
+Alley alley_tavern_m -24.5 1.65 28.4 180 4
+Alley alley_tavern_e -20.2 1.65 28.4 180 4
+Alley alley_grill -21.7 1.65 40.9 0 3
 Drive d_in_l 0.4 1.35 20 292 0
 Drive d_in_r 0.4 1.35 60 62 0
 Drive d_in_f 0.4 1.35 100 12 -2
