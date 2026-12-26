@@ -184,6 +184,21 @@ namespace HalfAware.Tests
             Assert.That(kept.yMax, Is.LessThanOrEqualTo(rows.yMin));
         }
 
+        // 目の前に立つ人は画面のほとんどを塞ぐ。体に掛かるのは避けられないが、顔と案内の字は空ける
+        [Test]
+        public void ABoardForSomeoneFillingTheScreenLeavesTheFaceAndThePromptClear()
+        {
+            float cost;
+            var body = Rect.MinMaxRect(0.1f, -0.4f, 0.9f, 1.05f);
+            var face = Rect.MinMaxRect(0.36f, 0.55f, 0.64f, 0.95f);
+            foreach (var prefer in new[] { 1f, -1f })
+            {
+                var at = HoloPanel.Choose(body, new Rect[0], new Vector2(0.34f, 0.2f), 0.45f, prefer, out cost, default(Rect), face);
+                Assert.AreEqual(0f, HoloPanel.Overlap(at, face), 1e-5f, "顔に掛かる " + at);
+                Assert.AreEqual(0f, HoloPanel.Overlap(at, HoloPanel.PromptBand), 1e-5f, "案内の字に掛かる " + at);
+            }
+        }
+
         // 行に掛かる板は行の下へ下げる。掛からない板と、渡していない時は動かさない
         [Test]
         public void ABoardDropsBelowTheRowsItWouldCover()

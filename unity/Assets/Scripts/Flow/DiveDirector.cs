@@ -2274,7 +2274,7 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// 目の中央にいちばん近い人。誰も角の内側にいなければ null。
+        /// 目の中央にいちばん近い人。誰も角の内側にいなければ null。すぐそばの次の会話の相手（<see cref="AtHand"/>）がいれば、その人を先にする。
         ///
         /// **次の会話の相手は、画面に映っていれば角の外でも拾う。** 話せる相手は一つの記憶にいつも1人なので、映っていれば誰と話すのかは決まる。
         /// 中央の狭い角に留めた時だけ `話す` が出る形は、いつ話しかけられるのかが読めなかった（オーナーの差し戻し）。
@@ -2290,6 +2290,11 @@ namespace HalfAware
         {
             var eye = player.Eye;
             if (eye == null || take == null) return null;
+            // すぐそばに来た次の会話の相手を、奥に居る人の板より先にする。話し終えた相手は目の真ん中に残るので、角だけで選ぶと、
+            // 会話が残っているのに潜る板だけが出る（記憶 12 でリンダが脇に来た時の、奥のマーク）。
+            // 板を待つ秒（diveAfter）が過ぎた後は角で選ぶ。脇の相手と話さずに、奥の人へ潜ることもできる
+            var next = Partner(done);
+            if (waited < diveAfter && AtHand(next) && Visible(next)) return next;
             Transform best = null;
             var closest = shown != null ? Apart(eye, shown, player.PitchDown) : float.MaxValue;
             var people = take.People;
