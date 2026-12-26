@@ -92,7 +92,7 @@ namespace HalfAware.EditorTools
             /// <summary>煙草の置き場。手のボーンから見た、挟む所と、長さの向き（唇の側から火の先へ）を +y にする向き</summary>
             public Vector3 holdLocal;
             public Quaternion holdTurn = Quaternion.identity;
-            /// <summary>一人称の煙草を挟む所。映り込みの煙草より細いので、中指の肌に触れるまで寄せてある（<see cref="HandCigarette.Nestle"/>）</summary>
+            /// <summary>一人称の煙草を挟む所。指との間が空かないように、中指の肌に触れるまで寄せてある（<see cref="HandCigarette.Nestle"/>）</summary>
             public Vector3 slimLocal;
             /// <summary>唇の間（吐いた煙の出る所）。世界の位置</summary>
             public Vector3 mouth;

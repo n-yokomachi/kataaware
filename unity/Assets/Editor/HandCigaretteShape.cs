@@ -19,10 +19,8 @@ namespace HalfAware.EditorTools
 
         // エディタから変えて撮り比べられるよう、太さと長さは定数にしない。m
 
-        /// <summary>
-        /// 太さ（半径）。実物の 4 mm にすると、目のすぐ前では指より太く映る（主人公の指は細い）。画面の上で指の半分ほどになる太さにする
-        /// </summary>
-        public static float Radius = 0.0019f;
+        /// <summary>太さ（半径）。実物と同じ。画面の上で指の半分ほどになる</summary>
+        public static float Radius = 0.0040f;
         /// <summary>手の煙草の、唇の側の端から火の先までの長さ</summary>
         public static float HandLength = 0.070f;
         /// <summary>くわえた煙草の長さ。唇の側の端が画面の下に隠れる長さ</summary>
@@ -30,7 +28,7 @@ namespace HalfAware.EditorTools
         /// <summary>フィルターの長さ</summary>
         const float FilterLength = 0.022f;
         /// <summary>紙の端から灰の先までの長さと、紙の焦げの長さ</summary>
-        const float BurnLength = 0.0046f, Scorch = 0.0014f;
+        const float BurnLength = 0.0052f, Scorch = 0.0018f;
         /// <summary>煙草を寄せた指の肌に食い込ませる深さ</summary>
         const float Press = 0.0003f;
         /// <summary>
@@ -64,8 +62,8 @@ namespace HalfAware.EditorTools
             const int sides = 10;
             var b = new Lathe();
             b.Turn(sides, new Vector3(-0.0003f, Radius * 0.95f, Row(185f)), new Vector3(0.0013f, Radius * 0.93f, Row(191f)),
-                new Vector3(0.0028f, Radius * 0.82f, Row(199f)), new Vector3(0.0039f, Radius * 0.48f, Row(205f)));
-            b.Cap(sides, 0.0039f, Radius * 0.48f, Row(205f), Row(204f), true);
+                new Vector3(0.0029f, Radius * 0.84f, Row(199f)), new Vector3(0.0042f, Radius * 0.50f, Row(205f)));
+            b.Cap(sides, 0.0042f, Radius * 0.50f, Row(205f), Row(204f), true);
             return b.Make();
         }
 
@@ -187,7 +185,7 @@ namespace HalfAware.EditorTools
 
         /// <summary>
         /// 挟む所 hold を、中指の肌に触れるまで寄せる（どれも世界の値。ボーンは撮りたい形にしておく）。
-        /// 指の間は実物の太さに合わせて空けてあるので、真ん中に置くと細い煙草が指から離れて浮いて見える
+        /// 指の間は煙草の太さより広く空く所があり、真ん中に置くと煙草が指から離れて浮いて見える
         /// </summary>
         public static Vector3 Nestle(Animator an, SkinnedMeshRenderer skin, Vector3 hold, Vector3 axis)
         {
