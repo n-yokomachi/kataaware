@@ -124,6 +124,8 @@ namespace HalfAware
             [Tooltip("体の向き。度。道筋が一点だけの人と、向きを決めたい人（turnFixed）")]
             public float yaw;
             public bool turnFixed;
+            [Tooltip("この秒から、体の向きを道筋ではなく yaw にする。走って来て止まり、Turn で向き直る人")]
+            public float yawFrom = 1e6f;
             [Tooltip("この秒から、歩幅の向きを体の向きではなく進む向きに合わせる。体を斜めにして進む人")]
             public float strafeFrom = 1e6f;
             public Step[] steps = new Step[0];
@@ -229,7 +231,7 @@ namespace HalfAware
             if (stepping >= 0) Plant(part.acts[stepping]);
             var place = Along(part.points, Travelled(part.pace, at), out ahead);
             var turn = part.yaw;
-            if (!part.turnFixed && part.points.Length > 1)
+            if (!part.turnFixed && t < part.yawFrom && part.points.Length > 1)
             {
                 // 折れ目で急に向かないよう、少し後ろと少し先の向きを混ぜる
                 Vector3 back, next;
@@ -471,7 +473,7 @@ namespace HalfAware
                         rig.jaw.localRotation = rig.jawRest * PersonMotion.JawTurn(act.a.x * w * (0.72f + 0.28f * Mathf.Sin((t + part.lag * 3f) * 7f)));
                     break;
                 case Kind.Turn:
-                    rig.body.rotation = transform.rotation * Quaternion.Euler(0f, act.a.y * w, 0f);
+                    rig.body.rotation *= Quaternion.Euler(0f, act.a.y * w, 0f);
                     break;
             }
         }
