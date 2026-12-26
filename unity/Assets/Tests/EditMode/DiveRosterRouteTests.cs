@@ -296,7 +296,7 @@ namespace HalfAware.Tests
             }
         }
 
-        // 場面 3 のリストの行の「未照合　N人」は、その人の記憶に入った時に右上へ並ぶ名の数と同じ。場面 3 は一覧を持たないので数を DiveIds に持つ
+        // 場面 3 のリストの行の「この記憶にいる人　N人」は、その人の記憶に入った時に右上へ並ぶ名の数と同じ。場面 3 は一覧を持たないので数を DiveIds に持つ
         [Test]
         public void TheCountsOnTheSceneThreeRowsAreThePeopleNamedInThatMemory()
         {
@@ -310,7 +310,7 @@ namespace HalfAware.Tests
                 var at = DiveIds.Listed[i];
                 Assert.AreEqual(DivePeople.Names(roster[at].seen).Length, DiveIds.ListedPeople[i], roster[at].row);
                 Assert.AreEqual(DiveChain.Fresh(at, links, none), DiveIds.ListedPeople[i], "板の「未照合」と同じ数え方。" + roster[at].row);
-                Assert.AreEqual(DivePeople.Waiting(DiveIds.ListedPeople[i]), notes[i]);
+                Assert.AreEqual("この記憶にいる人　" + DiveIds.ListedPeople[i] + "人", notes[i]);
             }
         }
 
