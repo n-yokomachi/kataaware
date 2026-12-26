@@ -22,6 +22,18 @@ namespace HalfAware
             return !string.IsNullOrEmpty(line) && lines.Contains(line);
         }
 
+        /// <summary>
+        /// 名簿の行 said のうち lines の番号の行を、全部もう読んだか。会話ひとつが丸ごと読んだ行かを見る（<see cref="DiveOverhear"/>）。
+        /// lines が空なら false
+        /// </summary>
+        public bool All(Said[] said, int[] lines)
+        {
+            if (said == null || lines == null || lines.Length == 0) return false;
+            for (var i = 0; i < lines.Length; i++)
+                if (lines[i] < 0 || lines[i] >= said.Length || !Has(said[lines[i]].line)) return false;
+            return true;
+        }
+
         /// <summary>line を読んだことにする。初めて読む行なら true</summary>
         public bool Add(string line)
         {
