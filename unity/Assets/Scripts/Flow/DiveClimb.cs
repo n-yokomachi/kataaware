@@ -40,11 +40,11 @@ namespace HalfAware
             var floor = Mathf.Max(0f, Mathf.Floor((foot.y + Slack) / Storey)) * Storey;
             var up = foot.y - floor;
             // 東の一本の口に立っているか、段を上がっている途中
-            var inEast = foot.x > 0.1f && foot.x < 1.2f && foot.z > Foot - 0.5f;
+            var inEast = foot.x > 0f && foot.x < 1.3f && foot.z > Foot - 0.6f;
             if (up < Slack && !inEast) return new Vector3(East, floor, Foot);
             if (up < Turn - Slack || (up <= Turn + Slack && foot.z < BendEdge && foot.x > 0f)) return new Vector3(East, floor + Turn, Bend);
             // 折り返しの踊り場。先に西へ回り込ませる
-            if (up <= Turn + Slack && foot.x > West + 0.4f) return new Vector3(West, floor + Turn, Bend);
+            if (up <= Turn + Slack && foot.x > -0.1f) return new Vector3(West, floor + Turn, Bend);
             return new Vector3(West, floor + Storey, Foot);
         }
     }

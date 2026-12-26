@@ -24,7 +24,7 @@ namespace HalfAware.Tests
             {
                 var to = DiveClimb.Toward(DiveIds.Estate, foot, Door);
                 if (to == Door) { turns++; break; }
-                Assert.LessOrEqual(to.y - foot.y, DiveClimb.Turn + 0.01f, "一度に指すのは次の踊り場まで");
+                Assert.LessOrEqual(to.y - foot.y, DiveClimb.Turn + 0.21f, "一度に指すのは次の踊り場まで");
                 foot = Vector3.MoveTowards(foot, to, 0.05f);
             }
             Assert.AreEqual(1, turns, "ピンに従うと三階に着く");

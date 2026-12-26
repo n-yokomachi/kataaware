@@ -325,6 +325,9 @@ namespace HalfAware
                 naming = false;
                 if (subtitles.IsTalking) subtitles.Advance();
                 interact = false;
+                // 連打した手で、次の「私はその名前を知らない」を読まずに送らないようにする
+                Freeze(NamedSeconds);
+                frozen = true;
             }
             else if (interact && ListFormat.OnlyBlankName(subtitles.Current))
             {
@@ -336,6 +339,14 @@ namespace HalfAware
                 frozen = true;
             }
             if (Strolled(Time.deltaTime) && !frozen) subtitles.Advance();
+            IInteractable selected = null;
+            // 歩きながら読む間も、次の物は調べられる。調べたら残りの独白は切り上げる（文はコンソールのログに残っている）
+            if (Strolling && !frozen)
+            {
+                selected = Select();
+                if (selected == strolled) selected = null;
+                if (selected != null && interact) subtitles.Clear();
+            }
             if (subtitles.IsTalking && interact)
             {
                 subtitles.Advance();
@@ -349,12 +360,7 @@ namespace HalfAware
                 Ask(interact);
                 interact = false;
             }
-            IInteractable selected = null;
-            if (choice == null && !subtitles.IsTalking && !frozen)
-            {
-                var eye = player.Eye;
-                selected = InteractionPicker.Select(eye.position, eye.forward, items, progress.Done, maxAngle);
-            }
+            if (selected == null && choice == null && !subtitles.IsTalking && !frozen) selected = Select();
             hud.SetPrompt(selected != null ? HudView.Prompt(selected.Label) : ActionPrompt);
             if (selected != null && interact)
             {
@@ -379,6 +385,7 @@ namespace HalfAware
                 Attended();
                 if (strolling)
                 {
+                    strolled = selected;
                     strollTo = subtitles.Queued;
                     strollFrom = attendLines = subtitles.PassedAfterLast(ListFormat.IsList);
                 }
@@ -393,7 +400,7 @@ namespace HalfAware
             Stand(frozenNow || subtitles.IsTalking || choice != null);
             // 二択は字幕の枠から出して札に浮かべる。そのあいだ字幕は下げる。
             // 送れるのは止まっていない間だけ。そのときだけ「E　送る」を添える
-            hud.SetSubtitle(choice != null ? null : subtitles.Current, SubtitleKind.Line, !frozenNow);
+            hud.SetSubtitle(choice != null ? null : subtitles.Current, SubtitleKind.Line, !frozenNow && !(Strolling && selected != null));
             hud.SetChoice(choice);
             if (progress.IsComplete && !subtitles.IsTalking && choice == null && !frozenNow && !Held) StartCoroutine(Complete());
             Keep();
@@ -401,6 +408,9 @@ namespace HalfAware
 
         /// <summary>空いた名の欄だけのページが出てから送れるようになるまでの秒。カーソルが2度点滅しても名が入らないのを見せる</summary>
         const float BlankNameSeconds = 1.2f;
+
+        /// <summary>名を入れられずに次のページへ進んだ後、送れるようになるまでの秒</summary>
+        const float NamedSeconds = 0.8f;
 
         /// <summary>名を入れようとして、枠の字が震えている間</summary>
         bool naming;
@@ -434,6 +444,8 @@ namespace HalfAware
         bool strolling;
         /// <summary>歩きながら読む行の範囲。<see cref="SubtitleQueue.Passed"/> がこの間にある間</summary>
         int strollFrom, strollTo;
+        /// <summary>独白を歩きながら読んでいる、その独白の物。読む間は選び直さない</summary>
+        IInteractable strolled;
         int strollLine = -1;
         float strollTime;
 
@@ -444,11 +456,21 @@ namespace HalfAware
         /// </summary>
         public void Stroll() => strolling = true;
 
+        /// <summary>独白を歩きながら読んでいる間か</summary>
+        bool Strolling { get { return subtitles.IsTalking && subtitles.Passed >= strollFrom && subtitles.Passed < strollTo; } }
+
+        /// <summary>いま目の先にある、調べられる物。無ければ null</summary>
+        IInteractable Select()
+        {
+            var eye = player.Eye;
+            return InteractionPicker.Select(eye.position, eye.forward, items, progress.Done, maxAngle);
+        }
+
         /// <summary>歩きながら読んでいる行の、読む秒が過ぎたか</summary>
         bool Strolled(float dt)
         {
             var at = subtitles.Passed;
-            if (!subtitles.IsTalking || at < strollFrom || at >= strollTo)
+            if (!Strolling)
             {
                 strollLine = -1;
                 return false;
