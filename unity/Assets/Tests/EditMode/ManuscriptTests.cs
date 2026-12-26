@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using NUnit.Framework;
@@ -399,6 +400,26 @@ namespace HalfAware.Tests
             Assert.AreEqual("チップを置く", table.label);
             Assert.AreEqual("メモリーチップを置く", table.choice.question);
             Assert.AreEqual(2, table.lines.Length);
+        }
+
+        /// <summary>卓のチップの札は、場面 1 のメモリハブのリストの行（日付を除く）と同じ物を指す</summary>
+        [Test]
+        public void TheChipTagsMatchTheListInTheRoom()
+        {
+            var listed = new List<string>();
+            foreach (var line in File.ReadAllLines(RoomFile, Encoding.UTF8))
+            {
+                var cells = line.Split(new[] { ' ' }, System.StringSplitOptions.RemoveEmptyEntries);
+                if (cells.Length == 6 && cells[1].StartsWith("#")) listed.Add(string.Join("　", cells, 1, 5));
+            }
+            Assert.AreEqual(MarketSale.Chips, listed.Count, "場面 1 のリストの行");
+            var text = Alley();
+            for (var i = 0; i < listed.Count; i++)
+            {
+                var chip = text.Find(AlleyIds.Chip(i));
+                Assert.AreEqual(listed[i] + "を渡す", chip.label, chip.id);
+                Assert.AreEqual(0, chip.lines.Length, chip.id);
+            }
         }
 
         [Test]
