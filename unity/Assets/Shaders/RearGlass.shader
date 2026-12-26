@@ -1,6 +1,7 @@
 // ルームミラーと扉の鏡の鏡面。後ろの窓の外を式で描く。値は RearGlass.cs が渡す。
 //
 // 下から、座席の背と頭当ての影、後ろの窓の中の道と地面、空。街灯は左右の列が消失点へ去っていく。
+// 道の破線、街灯が路面に落とす光、地面のむらも、走った距離に合わせて後ろへ流れる。
 // 市街では、道の両脇に建物の影が立ち、色の違う看板が並んで去っていく。
 // 鏡は下を向いているので、映る半分は座席になる（独白の「角度が悪くて、自分の顔は映らない」）。
 // 扉の鏡（_View の w が 0）には窓枠と座席を描かず、内側の縁に自分の車の脇腹を描く。
@@ -16,7 +17,7 @@ Shader "HalfAware/RearGlass"
         // 進んだ余り・間隔・道の真ん中からの距離・目からの高さ。どれも m
         _Row ("灯りの列", Vector) = (0, 36, 3.4, 5.2)
         _Wet ("路面の筋", Range(0, 1)) = 0
-        // 進んだ余り（8 つ分で一回り）・間隔・道の真ん中からの距離・明るさ。明るさ 0 で看板も建物も無い
+        // 進んだ余り（8 つ分で一回り。路面の破線とむらもこれで流す）・間隔・道の真ん中からの距離・明るさ。明るさ 0 で看板も建物も無い
         _Signs ("看板の列", Vector) = (0, 12, 8, 0)
         // 鏡が返す光の割合。防眩の鏡は暗い
         _Return ("返す割合", Range(0, 1)) = 0.72
@@ -79,11 +80,23 @@ Shader "HalfAware/RearGlass"
                 return 1.0 - smoothstep(-0.006, 0.006, d);
             }
 
+            // 路面の上の、目からの高さと奥行きの縮み方を掛けた値。消失点から下へ y の所は、後ろ GroundFar / y m
+            static const float GroundFar = 4.4;
+
+            // 後ろへ流れる地面のむら。-1〜1。2 m ごとの升で、並びは _Signs.x が一回りする 96 m で繰り返す
+            float Patches(float along, float across)
+            {
+                float cell = floor(along / 2.0);
+                cell -= 48.0 * floor(cell / 48.0);
+                return frac(sin(cell * 12.9898 + floor(across) * 78.233 + 1.7) * 43758.5453) * 2.0 - 1.0;
+            }
+
             half4 Frag(Varyings i) : SV_Target
             {
                 // 縦を 1、横を _View.x とする座標。消失点は窓の真ん中より少し上
                 float2 p = float2((i.uv.x - 0.5) * _View.x, i.uv.y);
                 float2 q = p - _View.yz;
+                float2 pixel = fwidth(p);
 
                 half3 col = q.y > 0.0 ? _Sky.rgb : _Ground.rgb;
                 // 道は消失点から手前（下）へ広がる
@@ -91,6 +104,13 @@ Shader "HalfAware/RearGlass"
                 // 路面は脇の地面の色をほとんど引き継がない。朝の麦畑でも灰色のまま
                 half3 tar = lerp(dot(_Ground.rgb, half3(0.30, 0.59, 0.11)).xxx, _Ground.rgb, 0.35) * 0.62;
                 col = lerp(col, tar, road);
+                // 地面と路面のむら。車が進む分だけ後ろへ流す。1 画素に升が 1 つ以上入る遠くでは消す
+                float drop = max(-q.y, 1e-3);
+                float back = GroundFar / drop;
+                float along = _Signs.x - back;
+                float blur = back * pixel.y / drop;
+                half below = step(q.y, 0.0);
+                col *= 1.0 + below * lerp(0.38, 0.18, road) * Patches(along, q.x / drop * 1.6) * saturate(1.5 - blur / 1.4);
                 // 地平は空へ霞む
                 col = lerp(col, _Sky.rgb, 0.7 * exp(-abs(q.y) * 22.0));
 
@@ -103,6 +123,22 @@ Shader "HalfAware/RearGlass"
                 col *= lerp(1.0, lerp(2.5, 0.30, lamps), night);
                 half3 haze = lerp(dot(_Hue.rgb, half3(0.30, 0.59, 0.11)).xxx, _Hue.rgb, 0.5);
                 col += haze * (night * (q.y > 0.0 ? 0.010 + 0.026 * exp(-q.y * 3.0) : lerp(0.005, 0.009, road)));
+
+                // 街灯が路面に落とす光。灯りの真下を通るたびに手前へ出て、後ろへ去る
+                half pool = 0;
+                for (int m = -1; m < 3; m++)
+                {
+                    float past = (back - _Row.x - m * _Row.y - 7.0) / 5.0;
+                    pool += exp(-past * past);
+                }
+                pool *= below * exp(-back / 45.0);
+                col += haze * (pool * lerp(0.012, 0.032, road));
+                // 舗装の道（濡れた路面の筋がある帯）の破線。4 m 引いて 8 m 空ける。1 画素より細くしない
+                float dash = along / 12.0;
+                dash = lerp(step(frac(dash), 0.333), 0.333, saturate(blur / 6.0));
+                float lane = abs((_View.y > 0.0 ? -q.x : q.x) - drop * 0.55);
+                half mark = step(1e-3, _Wet) * below * saturate(1.5 - lane / max(pixel.x, drop * 0.05)) * dash;
+                col += mark * (haze * (0.036 + 0.070 * pool) + 0.10 * _Sky.rgb);
 
                 // 市街の建物。道の両脇の壁の頭は、消失点から斜め上へ延びる
                 half town = step(1e-3, _Signs.w);
@@ -130,9 +166,10 @@ Shader "HalfAware/RearGlass"
                 {
                     float away = _Row.x + k * _Row.y + 7.0;
                     float2 at = float2(_Row.z, _Row.w * 0.55) * 3.4 / away;
-                    float wide = max(0.030, 0.55 / away);
+                    float wide = max(0.030, lerp(0.55, 1.1, door) / away);
                     float2 d = float2(abs(q.x) - at.x, q.y - at.y);
-                    float gain = 1.0 / (1.0 + away * 0.012);
+                    // 扉の鏡は幅が狭く、近い灯りが縁の外に出る。遠い灯りまで同じ明るさだと、消失点のまわりに止まった光が並んで見える
+                    float gain = lerp(1.0 / (1.0 + away * 0.012), 2.6 * exp(-away / 32.0), door);
                     glow += gain * exp(-dot(d, d) / (wide * wide));
                     // 濡れた路面に縦へ伸びた映り
                     float2 e = float2(d.x / wide, (q.y + at.y * 0.8) / (wide * 3.5));
@@ -153,7 +190,6 @@ Shader "HalfAware/RearGlass"
                     float2 size = float2(_View.x, 1.0) * 0.5;
                     half face = Slab(p, float2(0.0, 0.5), size - 0.004, 0.10);
                     // 粗い画面では鏡の幅が 20 画素ほどしか無いので、縁の太さは 1 画素を下回らせない
-                    float2 pixel = fwidth(p);
                     float thick = max(0.030, 1.15 * max(pixel.x, pixel.y));
                     half rim = face - Slab(p, float2(0.0, 0.5), size - 0.004 - thick, 0.10 - thick * 0.6);
                     half toward = 1.0 - 0.20 * inner / _View.x - 0.25 * i.uv.y;
