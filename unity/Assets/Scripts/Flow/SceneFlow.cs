@@ -122,6 +122,8 @@ namespace HalfAware
         int attendLines;
         /// <summary>その物を調べたその時に掛かった止まりの終わり</summary>
         float attendUntil;
+        /// <summary>画面の真ん中の枠の上に見せる物の占める所（<see cref="ShowAbove"/>）。頼まれていなければ null</summary>
+        Bounds? above;
         /// <summary>場面の演出の、状態を取り出す・当てる口。初めて使う時に拾う</summary>
         List<ISceneMemory> memories;
         /// <summary>直近の自由に動ける所の写し。まだ一度も来ていなければ null</summary>
@@ -141,6 +143,22 @@ namespace HalfAware
 
         /// <summary>対象を調べて済んだ直後。前提が未達で文だけ出たときは呼ばない</summary>
         public event Action<IInteractable> Examined;
+
+        /// <summary>枠の上の縁と看板の下の縁の間、画面の上の縁と看板の上の縁の間に空ける幅。画面の高さを 1 として</summary>
+        const float SignClear = 0.03f;
+
+        /// <summary>
+        /// いま調べた看板の板 board を、画面の真ん中に出る看板のページの枠のすぐ上に見せる。調べたその時（<see cref="Examining"/>・<see cref="Examined"/>）に演出が呼ぶ。
+        ///
+        /// 看板のページは画面の真ん中の枠に出す（オーナー、2026-09-29）。調べた物は画面の真ん中へ向ける（<see cref="PlayerController.Face"/>）ので、
+        /// そのままでは訳の枠が、読んでいる看板そのものを隠す（2026-12-25 の再生の評価）。枠は真ん中に出したまま、目の方を少し下げて、
+        /// 看板を枠の上の空きに見せる（<see cref="Gaze.Between"/>）。調べる所（ピン）は看板から読む側へ引き出してあるので、
+        /// 渡すのは調べる所ではなく、看板の板そのものの占める所
+        /// </summary>
+        public void ShowAbove(Bounds board)
+        {
+            above = board;
+        }
 
         public SceneProgress Progress => progress;
 
@@ -402,6 +420,7 @@ namespace HalfAware
             // 送れるのは止まっていない間だけ。そのときだけ「E　送る」を添える
             hud.SetSubtitle(choice != null ? null : subtitles.Current, SubtitleKind.Line, !frozenNow && !(Strolling && selected != null));
             hud.SetChoice(choice);
+            LookUnder();
             if (progress.IsComplete && !subtitles.IsTalking && choice == null && !frozenNow && !Held) StartCoroutine(Complete());
             Keep();
         }
@@ -684,6 +703,24 @@ namespace HalfAware
         {
             attendLines = subtitles.Queued;
             attendUntil = Mathf.Max(attendUntil, frozenUntil);
+        }
+
+        /// <summary>
+        /// 枠の上に見せると頼まれた看板（<see cref="ShowAbove"/>）へ、目を向け直す。看板のページの枠を並べた後（<see cref="HudView.ListTop"/> が決まった後）に呼ぶ。
+        /// 調べたフレームの内なので、目は調べる所へ向けかけた所から、そのまま看板が枠の上に見える向きへ回る。
+        /// 看板のページが出ていなければ何もしない
+        /// </summary>
+        void LookUnder()
+        {
+            if (above == null) return;
+            var board = above.Value;
+            above = null;
+            if (player == null || player.Eye == null || !ListFormat.IsSign(subtitles.Current)) return;
+            var top = hud.ListTop;
+            if (top <= 0f) return;
+            var lens = player.Eye.GetComponent<Camera>();
+            if (lens == null) return;
+            player.Face(Gaze.Between(player.Eye.position, board, top + SignClear, 1f - SignClear, lens.fieldOfView));
         }
 
         /// <summary>調べている物の文を読み終え、二択も閉じ、止まりも過ぎたら、見回しを返す</summary>
