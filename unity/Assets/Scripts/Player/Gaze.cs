@@ -48,6 +48,42 @@ namespace HalfAware
         }
 
         /// <summary>
+        /// 画面の高さ y（下の縁が 0、上の縁が 1）の所が、画面の真ん中から上へ何度の向きにあるか。fov は縦の画角。度。真ん中より下なら負
+        /// </summary>
+        public static float Rise(float y, float fov)
+        {
+            return Mathf.Atan((2f * y - 1f) * Mathf.Tan(Mathf.Clamp(fov, 1f, 179f) * 0.5f * Mathf.Deg2Rad)) * Mathf.Rad2Deg;
+        }
+
+        /// <summary>
+        /// eye から見て、target が画面の真ん中から degrees 度だけ上に見える時に、画面の真ん中に来る所。target の真下（degrees が負なら真上）で、
+        /// 上から見た隔たりは target と同じ。ここへ目を向ける（<see cref="PlayerController.Face"/>）と、target は真ん中より上に見える
+        /// </summary>
+        public static Vector3 Under(Vector3 eye, Vector3 target, float degrees)
+        {
+            var d = target - eye;
+            var flat = new Vector2(d.x, d.z).magnitude;
+            if (flat < 1e-4f) return target;
+            var up = Mathf.Clamp(Mathf.Atan2(d.y, flat) * Mathf.Rad2Deg - degrees, -89f, 89f);
+            return new Vector3(target.x, eye.y + flat * Mathf.Tan(up * Mathf.Deg2Rad), target.z);
+        }
+
+        /// <summary>
+        /// eye から見て、物 thing を、画面の高さ from から to まで（下の縁が 0、上の縁が 1）の帯に見せる時に、画面の真ん中に来る所。fov は縦の画角。
+        /// 帯に収まる物は、下の縁を帯の下の縁に合わせる。帯より高く見える物は、真ん中を帯の真ん中に合わせる（上と下が同じだけはみ出す）。
+        /// 左右の向きは物の真ん中。画面の真ん中に枠を出したまま、読んでいる看板を枠の上の空きに見せるのに使う
+        /// </summary>
+        public static Vector3 Between(Vector3 eye, Bounds thing, float from, float to, float fov)
+        {
+            var low = Rise(from, fov);
+            var high = Rise(to, fov);
+            var fit = Under(eye, thing.center + Vector3.down * thing.extents.y, low);
+            var mid = Under(eye, thing.center, (low + high) * 0.5f);
+            // 目を向ける所が高いほど、物は画面の下に見える。収まる物は fit の方が高く、収まらない物は mid の方が高い
+            return fit.y >= mid.y ? fit : mid;
+        }
+
+        /// <summary>
         /// 目を向ける動きの進み。k は経た秒を向ける秒で割った 0〜1。動き出しと止まりをなめらかにする（ease in と ease out）。
         ///
         /// **五次の曲線にする。** SmoothStep（三次）は速さこそ端で 0 になるが、加速は端でいきなり立ち上がって、
