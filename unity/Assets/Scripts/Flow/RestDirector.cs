@@ -315,7 +315,7 @@ namespace HalfAware
             var lens = Camera.main;
             if (daze == null || lens == null || heldCigarette == null) return;
             if (arm == null) arm = heldCigarette.GetComponentInParent<SmokeArm>();
-            var up = arm != null ? Mathf.SmoothStep(0f, 1f, arm.Weight * 2f) : 0f;
+            var up = arm != null ? Mathf.SmoothStep(0f, 1f, arm.Weight / ClearBy) : 0f;
             var view = lens.WorldToViewportPoint(heldCigarette.transform.position);
             if (up <= 0f || view.z <= 0f) { daze.Unfocus(); return; }
             daze.Focus(view, Vector2.one * DazeVolume.Apparent(HandRadius, view.z, lens.fieldOfView), lens.aspect, up);
@@ -323,6 +323,8 @@ namespace HalfAware
 
         /// <summary>眩暈を薄める円の半径。煙草と、挟んだ指が入る。m</summary>
         const float HandRadius = 0.06f;
+        /// <summary>手の上がり具合がここまで来たら、円の内の眩暈を消し切る。遅いと、上げる途中の煙草が 2 本に見える</summary>
+        const float ClearBy = 0.2f;
         SmokeArm arm;
 
         /// <summary>at まで待つ。その間は調べる操作を止める</summary>
