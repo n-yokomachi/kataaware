@@ -16,6 +16,12 @@ namespace HalfAware
             return "street.sign" + i;
         }
 
+        /// <summary>通りの看板の板のシーンでの名前。i 枚目。BuildAlley の StreetSigns が付ける名前と揃える</summary>
+        public static string Plate(int i)
+        {
+            return "Boards/StreetSign" + i;
+        }
+
         /// <summary>通りの看板を読んだときに出す段。i 段目</summary>
         public static string Page(int i)
         {
