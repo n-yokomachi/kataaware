@@ -243,11 +243,11 @@ namespace HalfAware.Tests
             var chain = Fresh();
             Assert.AreEqual(DiveChain.Goal, chain.Target);
             Assert.IsFalse(chain.CanCut);
-            Assert.AreEqual(0.4f, chain.CutSize, 1e-4f);
+            Assert.AreEqual(DiveChain.CutStart, chain.CutSize, 1e-4f);
             chain.Collated(DiveChain.Goal - 1);
             Assert.IsFalse(chain.CanCut);
             Assert.Less(chain.CutSize, 1f);
-            Assert.Greater(chain.CutSize, 0.4f);
+            Assert.Greater(chain.CutSize, DiveChain.CutStart);
             chain.Collated(DiveChain.Goal);
             Assert.IsTrue(chain.CanCut);
             Assert.AreEqual(1f, chain.CutSize, 1e-4f);
@@ -264,7 +264,7 @@ namespace HalfAware.Tests
             one.Collated(1);
             var three = Fresh();
             three.Collated(3);
-            Assert.AreEqual((one.CutSize - 0.4f) * 3f, three.CutSize - 0.4f, 1e-4f);
+            Assert.AreEqual((one.CutSize - DiveChain.CutStart) * 3f, three.CutSize - DiveChain.CutStart, 1e-4f);
         }
 
         [Test]

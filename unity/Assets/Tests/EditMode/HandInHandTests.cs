@@ -94,5 +94,65 @@ namespace HalfAware.Tests
         {
             Assert.That(HandInHand.Free(null), Is.False);
         }
+
+        // 主とつなぐ手は、合図の行が出てからつなぎきるまで、次の会話を待たせる（DiveDirector.Joining）。
+        // 合図の前と、終わりの行が出た後と、ほかの人とつなぐ手は待たせない
+        [Test]
+        public void AJoinWithTheHostIsPendingFromItsCueUntilItsLastLine()
+        {
+            var go = new GameObject("HandInHandTests.Joined");
+            var person = new GameObject("HandInHandTests.Other");
+            try
+            {
+                var gesture = go.AddComponent<Gesture>();
+                var so = new UnityEditor.SerializedObject(gesture);
+                so.FindProperty("cue").intValue = 6;
+                so.FindProperty("until").intValue = 7;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                var hands = go.AddComponent<HandInHand>();
+                Assert.That(hands.Pending(5), Is.False, "合図の行が出る前から待たせている");
+                Assert.That(hands.Pending(6), Is.True, "合図の行が出たのに待たせていない");
+                Assert.That(hands.Pending(7), Is.False, "終わりの行が出た後も待たせている");
+                hands.Clear();
+                Assert.That(hands.Pending(6), Is.True, "頭から流し直した後に待たせていない");
+                so = new UnityEditor.SerializedObject(hands);
+                so.FindProperty("other").objectReferenceValue = person.AddComponent<PersonMotion>();
+                so.ApplyModifiedPropertiesWithoutUndo();
+                Assert.That(hands.Pending(6), Is.False, "ほかの人とつなぐ手が主を待たせている");
+            }
+            finally
+            {
+                Object.DestroyImmediate(person);
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        // 差し出した手を下ろすのも手をつなぐのも、会話が終わってから。歩けるまま行が流れている間（場面4の聞いた会話）は、まだ終わっていない
+        [Test]
+        public void TheHostIsNotFreeWhileTheLinesOfAConversationFlow()
+        {
+            var body = new GameObject("HandInHandTests.Player");
+            var person = new GameObject("HandInHandTests.Person");
+            try
+            {
+                var player = body.AddComponent<PlayerController>();
+                var eye = new GameObject("Eye").transform;
+                eye.SetParent(body.transform, false);
+                var motion = person.AddComponent<PersonMotion>();
+                motion.Watch(eye);
+                Assert.That(HandInHand.Free(motion), Is.True);
+                player.Listening = true;
+                Assert.That(HandInHand.Free(motion), Is.False, "行が流れている間");
+                player.Listening = false;
+                Assert.That(HandInHand.Free(motion), Is.True);
+                player.HoldMove(this);
+                Assert.That(HandInHand.Free(motion), Is.False, "相手を選んで始めた会話の間");
+            }
+            finally
+            {
+                Object.DestroyImmediate(person);
+                Object.DestroyImmediate(body);
+            }
+        }
     }
 }

@@ -114,6 +114,30 @@ namespace HalfAware
         public int Until { get { return until; } }
         public float Near { get { return near; } }
 
+        /// <summary>
+        /// 出た行の数が spoken の時に、cue の行がもう出ていて、until の行がまだ出ていないか。until が 0 以下なら、cue の行から後はずっと true。
+        /// 行の数だけで見る。秒（hold）で戻る分と、会話が終わって戻る分（lets）は見ない
+        /// </summary>
+        public static bool Lasting(int spoken, int cue, int until)
+        {
+            return spoken >= cue && (until <= 0 || spoken < until);
+        }
+
+        /// <summary>出た行の数が spoken の時に、この仕草の合図の行が出ていて、終わりの行がまだ出ていないか（<see cref="Lasting"/>）</summary>
+        public bool Lasts(int spoken)
+        {
+            return Lasting(spoken, cue, until);
+        }
+
+        /// <summary>
+        /// 合図の行は出たが、主のそばへ寄って手を出しきるまでの途中か。出た行数は spoken。寄らない仕草（near が 0）は false。
+        /// 行が秒で流れる間（場面 4 の聞いた会話）は、これが false になるまで次の行を出さない。待たないと、相手が歩いて来る途中で受け渡しの行になる
+        /// </summary>
+        public bool Coming(int spoken)
+        {
+            return near > 0f && Lasts(spoken) && !Reached;
+        }
+
         void OnEnable()
         {
             started = -1f;
