@@ -1236,11 +1236,11 @@ namespace HalfAware
             yield break;
         }
 
-        /// <summary>母が泣いていた話。ほほえんだまま眉を少し寄せ、頭を傾ける</summary>
+        /// <summary>母が泣いていた話。ほほえみを弱めて眉を寄せ、頭を傾ける</summary>
         IEnumerator Worries()
         {
-            Want(ReunionDirector.WellMood, 0.4f);
-            wants[GardenMemoryDirector.SmileMood] = 1f;
+            Want(ReunionDirector.WellMood, 0.6f);
+            wants[GardenMemoryDirector.SmileMood] = 0.35f;
             Lean(5f, 0f);
             yield break;
         }
