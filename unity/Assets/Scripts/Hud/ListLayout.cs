@@ -57,6 +57,15 @@ namespace HalfAware
         /// <summary>板の真ん中を、画面の真ん中からどれだけ上に置くか。二択と同じ</summary>
         public const float Lift = ChoiceLayout.Lift;
 
+        /// <summary>HUD のキャンバスの基準の高さ（1280×720）</summary>
+        public const float CanvasHigh = 720f;
+
+        /// <summary>並べた板の上の縁の、画面での高さ（下の縁が 0、上の縁が 1）</summary>
+        public static float Top(Frame frame)
+        {
+            return 0.5f + (Lift + frame.size.y * 0.5f) / CanvasHigh;
+        }
+
         /// <summary>表に使える幅。em（表の字の大きさで割った数）。<see cref="ListFormat.Compose(string,float,bool)"/> に渡す</summary>
         public static float RoomEm { get { return RoomDots * Dot / RowFont; } }
 

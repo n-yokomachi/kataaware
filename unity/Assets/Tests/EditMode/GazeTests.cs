@@ -7,6 +7,85 @@ namespace HalfAware.Tests
     /// <summary>調べた物へ目を向ける角度（Gaze）。PlayerController の Yaw・Pitch と同じ取り方（+z が 0 で東回り、下が正）</summary>
     public class GazeTests
     {
+        // 画面の高さから、真ん中より上へ何度かを出す。縦の画角 60 度なら、上の縁が 30 度、真ん中が 0 度、下の縁が -30 度
+        [TestCase(0.5f, 0f)]
+        [TestCase(1f, 30f)]
+        [TestCase(0f, -30f)]
+        public void RiseIsTheAngleAboveTheMiddleOfTheScreen(float y, float degrees)
+        {
+            Assert.AreEqual(degrees, Gaze.Rise(y, 60f), 1e-3f);
+        }
+
+        // 上の縁と真ん中の間の半分の高さは、角の半分より少し大きい（画面は平らなので、縁へ行くほど同じ角が広く写る）
+        [Test]
+        public void RiseGrowsWithTheHeightOnTheScreen()
+        {
+            var quarter = Gaze.Rise(0.75f, 60f);
+            Assert.That(quarter, Is.GreaterThan(15f).And.LessThan(30f));
+            Assert.That(Gaze.Rise(0.8f, 60f), Is.GreaterThan(quarter));
+        }
+
+        // 看板の真下の所へ目を向けると、看板は真ん中から決めた角だけ上に見える。左右の向きは看板と同じ
+        [TestCase(2.5f, 1.2f, 18f)]
+        [TestCase(4f, -0.3f, 12f)]
+        [TestCase(1.5f, 2.0f, 20f)]
+        public void LookingUnderPutsTheTargetThatManyDegreesAboveTheMiddle(float far, float high, float degrees)
+        {
+            var eye = new Vector3(1f, 1.6f, -2f);
+            var target = eye + new Vector3(far * 0.6f, high, far * 0.8f);
+            var under = Gaze.Under(eye, target, degrees);
+            var to = Gaze.Angles(eye, target);
+            var at = Gaze.Angles(eye, under);
+            Assert.AreEqual(to.x, at.x, 1e-3f, "左右の向きが変わった");
+            // 上下の角は下向きが正。看板は目を向けた所より degrees 度だけ上
+            Assert.AreEqual(degrees, at.y - to.y, 1e-3f);
+            Assert.AreEqual(target.x, under.x, 1e-5f);
+            Assert.AreEqual(target.z, under.z, 1e-5f);
+        }
+
+        // 真上や真下にある物は、向ける先を変えない
+        [Test]
+        public void LookingUnderSomethingStraightOverheadKeepsTheTarget()
+        {
+            var eye = new Vector3(0f, 1.6f, 0f);
+            var target = new Vector3(0f, 4f, 0f);
+            Assert.AreEqual(target, Gaze.Under(eye, target, 15f));
+        }
+
+        /// <summary>eye から look へ目を向けた時に、point が見える画面の高さ（下の縁が 0、上の縁が 1）。左右の向きが look と同じ所だけ</summary>
+        static float Seen(Vector3 eye, Vector3 look, Vector3 point, float fov)
+        {
+            // 上下の角は下向きが正
+            var up = Gaze.Angles(eye, look).y - Gaze.Angles(eye, point).y;
+            return 0.5f + Mathf.Tan(up * Mathf.Deg2Rad) / (2f * Mathf.Tan(fov * 0.5f * Mathf.Deg2Rad));
+        }
+
+        // 枠の上の空き（画面の高さ 0.70 から 0.97）に収まる看板は、下の縁が空きの下の縁に見える。上の縁は空きの内
+        [Test]
+        public void ASignThatFitsAboveTheFrameSitsOnItsTopEdge()
+        {
+            var eye = new Vector3(0f, 1.6f, 0f);
+            var board = new Bounds(new Vector3(0f, 2.22f, 4f), new Vector3(1.86f, 0.93f, 0.02f));
+            var look = Gaze.Between(eye, board, 0.70f, 0.97f, 60f);
+            Assert.AreEqual(0.70f, Seen(eye, look, board.center + Vector3.down * board.extents.y, 60f), 1e-3f);
+            Assert.That(Seen(eye, look, board.center + Vector3.up * board.extents.y, 60f), Is.LessThan(0.97f));
+            Assert.AreEqual(board.center.x, look.x, 1e-5f);
+            Assert.AreEqual(board.center.z, look.z, 1e-5f);
+        }
+
+        // すぐ前の看板は空きより高く見える。真ん中を空きの真ん中に見せて、上と下を同じ角だけはみ出させる
+        [Test]
+        public void ASignTooTallForTheSpaceAboveTheFrameIsCentredInIt()
+        {
+            var eye = new Vector3(0f, 1.6f, 0f);
+            var board = new Bounds(new Vector3(0f, 2.22f, 1.5f), new Vector3(1.86f, 0.93f, 0.02f));
+            var look = Gaze.Between(eye, board, 0.70f, 0.97f, 60f);
+            var middle = (Gaze.Rise(0.70f, 60f) + Gaze.Rise(0.97f, 60f)) * 0.5f;
+            Assert.AreEqual(middle, Gaze.Angles(eye, look).y - Gaze.Angles(eye, board.center).y, 1e-3f);
+            Assert.That(Seen(eye, look, board.center + Vector3.down * board.extents.y, 60f), Is.LessThan(0.70f));
+            Assert.That(Seen(eye, look, board.center + Vector3.up * board.extents.y, 60f), Is.GreaterThan(0.97f));
+        }
+
         [Test]
         public void StraightAheadIsZero()
         {
