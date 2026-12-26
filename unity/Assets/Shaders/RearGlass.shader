@@ -98,7 +98,9 @@ Shader "HalfAware/RearGlass"
                 // 去っていく街灯が照らした靄を、空・濡れた道・道の脇の順に薄く重ねる。面の全部が外より少し明るく、地平で段が付く
                 half door = step(_View.w, 0.5);
                 half night = door * (1.0 - saturate(dot(_Sky.rgb, half3(0.30, 0.59, 0.11)) * 4.0));
-                col *= lerp(1.0, 0.30, night);
+                // 街灯の無い夜（エンディングの月夜）は手前の窓に雨が無く、暗い空の色のままでは鏡が黒い板に見えるので、月の明るさまで上げる
+                half lamps = saturate(dot(_Hue.rgb, half3(0.30, 0.59, 0.11)) * 4.0);
+                col *= lerp(1.0, lerp(2.5, 0.30, lamps), night);
                 half3 haze = lerp(dot(_Hue.rgb, half3(0.30, 0.59, 0.11)).xxx, _Hue.rgb, 0.5);
                 col += haze * (night * (q.y > 0.0 ? 0.010 + 0.026 * exp(-q.y * 3.0) : lerp(0.005, 0.009, road)));
 
@@ -152,10 +154,10 @@ Shader "HalfAware/RearGlass"
                     half face = Slab(p, float2(0.0, 0.5), size - 0.004, 0.10);
                     // 粗い画面では鏡の幅が 20 画素ほどしか無いので、縁の太さは 1 画素を下回らせない
                     float2 pixel = fwidth(p);
-                    float thick = max(0.030, 1.4 * max(pixel.x, pixel.y));
+                    float thick = max(0.030, 1.15 * max(pixel.x, pixel.y));
                     half rim = face - Slab(p, float2(0.0, 0.5), size - 0.004 - thick, 0.10 - thick * 0.6);
                     half toward = 1.0 - 0.20 * inner / _View.x - 0.25 * i.uv.y;
-                    col = lerp(col, half3(0.105, 0.078, 0.052) * toward, rim * night);
+                    col = lerp(col, half3(0.105, 0.078, 0.052) * (toward * lerp(0.4, 1.0, lamps)), rim * night);
                     // 角の外は筐の影
                     col *= lerp(1.0, face, night);
                     return half4(col * _Return, 1.0);
