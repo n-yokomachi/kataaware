@@ -113,15 +113,18 @@ namespace HalfAware.EditorTools
                 body.Bind(binds);
                 binds.AppendLine();
                 if (sway != null) sway.enabled = form != "noSway";
+                var played = form == "play";
+                if (played)
+                    foreach (var step in Examine(flow, player, director, NoticeIds.Smoke)) yield return step;
                 var input = new SmokeInput();
-                input.Open(cigarette, held);
+                if (!played) input.Open(cigarette, held);
                 var arm = pose.GetComponent<SmokeArm>();
                 var folder = Path.Combine(dir, scene + "_" + form);
                 if (film) Directory.CreateDirectory(folder);
                 // 一口目は長く押す。吐き終わる前から押したままにして、二口目へ続ける。三口目は短く離す
                 // 視線の角ごとの回は、下ろし終えるまでの一口だけ
-                var fixedGaze = form[0] == 'p';
-                for (var k = 0; k < (fixedGaze ? 4 : 11) * Fps; k++)
+                var fixedGaze = form[0] == 'p' && !played;
+                for (var k = 0; k < (fixedGaze || played ? 4 : 11) * Fps; k++)
                 {
                     var t = k / (float)Fps;
                     input.Forced = t >= 0.5f && t < 2.3f || t >= 5.0f && t < 7.2f || t >= 9.6f && t < 9.7f;
@@ -138,8 +141,12 @@ namespace HalfAware.EditorTools
                         down = float.Parse(at2[0], CultureInfo.InvariantCulture);
                         turn = float.Parse(at2[1], CultureInfo.InvariantCulture);
                     }
-                    player.PlaceAt(foot, yaw, HeadTurn.DefaultLimit, turn, down, height);
-                    input.Step(flow, cigarette, true);
+                    if (played) Hold(director, input.Forced);
+                    else
+                    {
+                        player.PlaceAt(foot, yaw, HeadTurn.DefaultLimit, turn, down, height);
+                        input.Step(flow, cigarette, true);
+                    }
                     yield return 0;
                     var eye = TitleShots.Main().transform;
                     rows.Append(form).Append('\t').Append(scene).Append("\t0\t").Append(form).Append('\t').Append(k).Append('\t').Append(cigarette.Drawing ? 1 : 0).Append("\t1");
@@ -158,7 +165,7 @@ namespace HalfAware.EditorTools
                         strands.AppendLine();
                     }
                     // 視線の角ごとの回は、上げる・吸う・下ろすを1こまも抜かずに撮る
-                    if (!film || !fixedGaze && k % 2 != 0) continue;
+                    if (!film || !fixedGaze && !played && k % 2 != 0) continue;
                     MotionBones.Shoot(Path.Combine(folder, string.Format("eye_{0:000}.png", k)), eye.position, eye.rotation, false, 0f);
                     if (fixedGaze && form != "p35y0") continue;
                     if (head != null) head.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
@@ -168,6 +175,11 @@ namespace HalfAware.EditorTools
                     if (head != null) head.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
                 }
                 input.Close(flow, cigarette);
+                if (played)
+                {
+                    Hold(director, false);
+                    player.FreeLook(cigarette);
+                }
                 for (var i = 0; i < 90; i++) yield return 0;
             }
             File.WriteAllText(Path.Combine(dir, scene + "_rows.tsv"), rows.ToString());
@@ -176,7 +188,40 @@ namespace HalfAware.EditorTools
             Debug.Log("CheckSmokePlay: " + scene + " を書いた");
         }
 
-        /// <summary>撮る形。still・noSway・look か、p下向きの角y右向きの角（度）</summary>
+        /// <summary>
+        /// 場面7で、本編と同じ順に煙草を調べる。ページを送り、目を煙草へ向け切って、長押しを受ける所まで進める。
+        /// 調べた後は吐き終わるまで目線が煙草に留まるので、右手を見下ろしたまま腕が上がる
+        /// </summary>
+        static IEnumerable<int> Examine(SceneFlow flow, PlayerController player, Object director, string id)
+        {
+            Interactable item = null;
+            for (var i = 0; i < 20 * Fps && item == null; i++)
+            {
+                Quiet(flow);
+                item = Array.Find(Object.FindObjectsByType<Interactable>(FindObjectsInactive.Exclude, FindObjectsSortMode.None), x => x.Id == id);
+                yield return 0;
+            }
+            if (item == null) throw new Exception("煙草の対象が開かない: " + id);
+            player.Face(item.Position);
+            player.HoldLook(Object.FindFirstObjectByType<Cigarette>(FindObjectsInactive.Include));
+            director.GetType().GetMethod("OnExamined", Hidden).Invoke(director, new object[] { item });
+            for (var i = 0; i < PlayerController.FaceSeconds * Fps + 10; i++) { Quiet(flow); yield return 0; }
+        }
+
+        const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+
+        /// <summary>出ているページを閉じる</summary>
+        static void Quiet(SceneFlow flow)
+        {
+            ((SubtitleQueue)typeof(SceneFlow).GetField("subtitles", Hidden).GetValue(flow)).Clear();
+        }
+
+        static void Hold(Object director, bool held)
+        {
+            director.GetType().GetMethod("HoldInteract").Invoke(director, new object[] { held });
+        }
+
+        /// <summary>撮る形。play（場面7だけ。本編と同じ順で調べて吸う）・still・noSway・look か、p下向きの角y右向きの角（度）</summary>
         static string Forms { get { return SessionState.GetString("CheckSmokePlay.forms", "still,noSway,look"); } }
 
         /// <summary>撮る形を選んでから <see cref="Go"/> と同じに始める</summary>
