@@ -3365,7 +3365,8 @@ namespace HalfAware.EditorTools
                 if (Mathf.Abs(x - dx) < 0.5f) continue;   // 戸の入る口。桟は戸の側に付ける
                 for (var i = -1; i <= 1; i += 2)
                     metal.Box(new Vector3(x + i * 0.42f, 1.62f, sz + 0.36f), new Vector3(0.09f, 2.15f, 0.13f));
-                metal.Box(new Vector3(x, 1.62f, sz + 0.36f), new Vector3(1.7f, 0.09f, 0.13f));
+                // 横桟は目の高さより上。目の高さに渡すと、どこから見ても店の人の顔が隠れる
+                metal.Box(new Vector3(x, 2.05f, sz + 0.36f), new Vector3(1.7f, 0.09f, 0.13f));
             }
             // 入口。庇と、外に出した樽と卓
             // 戸は框戸。下の三分の一だけ板で、上は硝子を通して店の中が見える
