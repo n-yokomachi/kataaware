@@ -1211,11 +1211,21 @@ namespace HalfAware.EditorTools
                 so.FindProperty(SmokeClips[i]).objectReferenceValue = Sound(SmokeClips[i + 1]);
             so.ApplyModifiedPropertiesWithoutUndo();
 
-            // くわえた煙草とジッポの火の光。煙草が画面に無いと、煙が車のどこから出ているのか分からない
+            LipSmoke(eye);
+        }
+
+        /// <summary>
+        /// 目 eye の前に、くわえた煙草とジッポの火の光を作る（あれば作り直す）。煙草が画面に無いと、煙が車のどこから出ているのか分からない。
+        /// 煙草は車を照らす灯りだけを受ける。ジッポの火はすぐ脇にあり、当てると紙が白く飛ぶ
+        /// </summary>
+        public static LipCigarette LipSmoke(Transform eye)
+        {
             var lips = HandCigarette.Lips(eye);
-            var lso = new SerializedObject(lips);
-            lso.FindProperty("flame").objectReferenceValue = LighterFlame(lips.transform, eye.TransformPoint(new Vector3(0.080f, -0.085f, 0.165f)));
-            lso.ApplyModifiedPropertiesWithoutUndo();
+            var so = new SerializedObject(lips);
+            so.FindProperty("flame").objectReferenceValue = LighterFlame(lips.transform, eye.TransformPoint(HandCigarette.LipFlame));
+            so.ApplyModifiedPropertiesWithoutUndo();
+            foreach (var r in lips.GetComponentsInChildren<Renderer>(true)) r.renderingLayerMask |= CarLayer;
+            return lips;
         }
 
         /// <summary>一服の素材。場面 1 と同じものを読む。出どころは Assets/Audio/LICENSES.md</summary>

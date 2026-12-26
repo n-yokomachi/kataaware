@@ -15,8 +15,6 @@ namespace HalfAware
         [SerializeField] Transform tip;
         [Tooltip("火の芯")]
         [SerializeField] Renderer ember;
-        [Tooltip("紙と灰の境で燃える輪")]
-        [SerializeField] Renderer emberEdge;
         [Tooltip("火が点いてから出る灰")]
         [SerializeField] Renderer ash;
         [Tooltip("ジッポの火の光")]
@@ -130,24 +128,17 @@ namespace HalfAware
 
         void Burn(bool lit)
         {
-            foreach (var part in new[] { ember, emberEdge, ash })
+            foreach (var part in new[] { ember, ash })
                 if (part != null) part.enabled = lit;
         }
 
         /// <summary>火の色を hot（0〜1）の強さにする。場面 5 と場面 7 の手の煙草と同じ色</summary>
         void Glow(float hot)
         {
-            var fire = Color.Lerp(MirrorSmoking.EmberDim, MirrorSmoking.EmberHot, hot);
-            Paint(ember, fire);
-            Paint(emberEdge, fire);
-        }
-
-        void Paint(Renderer part, Color color)
-        {
-            if (part == null) return;
+            if (ember == null) return;
             if (block == null) block = new MaterialPropertyBlock();
-            block.SetColor(BaseColor, color);
-            part.SetPropertyBlock(block);
+            block.SetColor(BaseColor, Color.Lerp(Cigarette.EmberDim, Cigarette.EmberHot, hot));
+            ember.SetPropertyBlock(block);
         }
     }
 }
