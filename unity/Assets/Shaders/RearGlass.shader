@@ -94,14 +94,18 @@ Shader "HalfAware/RearGlass"
                 // 地平は空へ霞む
                 col = lerp(col, _Sky.rgb, 0.7 * exp(-abs(q.y) * 22.0));
 
+                // 扉の鏡は窓の外の景色と隣り合う。夜は空も地面も外と同じ暗さで鏡の面が見分けられないので、灯りのほかを沈め、
+                // 空の側に、去っていく街灯が照らした靄を重ねる。空と道の明るさの段で、鏡の面と地平が読める
+                half door = step(_View.w, 0.5);
+                half night = door * (1.0 - saturate(dot(_Sky.rgb, half3(0.30, 0.59, 0.11)) * 4.0));
+                col *= lerp(1.0, 0.30, night);
+                half3 haze = lerp(dot(_Hue.rgb, half3(0.30, 0.59, 0.11)).xxx, _Hue.rgb, 0.5);
+                col += haze * (0.036 * night * step(0.0, q.y) * exp(-max(q.y, 0.0) * 3.0));
+
                 // 市街の建物。道の両脇の壁の頭は、消失点から斜め上へ延びる
                 half town = step(1e-3, _Signs.w);
                 half wall = town * step(0.10, abs(q.x)) * step(q.y, (abs(q.x) - 0.02) * 1.15) * step(-abs(q.x) * 0.30, q.y);
-                col = lerp(col, _Ground.rgb * 0.45, wall);
-
-                // 扉の鏡は窓の外の景色と隣り合う。夜は空も地面も外と同じ暗さで鏡の面が見分けられないので、灯りのほかを沈める
-                half door = step(_View.w, 0.5);
-                col *= lerp(1.0, lerp(0.30, 1.0, saturate(dot(_Sky.rgb, half3(0.30, 0.59, 0.11)) * 4.0)), door);
+                col = lerp(col, _Ground.rgb * lerp(0.45, 0.135, night), wall);
 
                 half3 glow = 0;
                 for (int n = 0; n < 6; n++)
