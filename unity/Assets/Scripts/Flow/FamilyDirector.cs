@@ -1292,10 +1292,9 @@ namespace HalfAware
             Look(() => Vector3.Lerp(stage.Face(), cup.position, 0.4f), 1.0f);
             while (side.Contains(gone)) yield return null;
             Run(Over(1.2f, k => bend = StoopMost * k));
-            Reach(twinRight, CupTaken(), 1.2f);
+            Reach(twinRight, CupServed(), 1.2f);
             yield return Wait(1.55f);
             Carry(cup, Twin, new Vector3(0.13f, 1.05f, 0.25f), Quaternion.identity, 1.0f, 0.04f);
-            Reach(twinRight, CupCarried(), 0.8f);
             yield return Rises();
             Watch(null);
             // カップを持つ右手の側を主人公へ少し開いて立つ。正面を向くと、差し出す前腕が腰の前を斜めに横切る
@@ -1553,20 +1552,27 @@ namespace HalfAware
         /// <summary>膝の上のカップに添える、主人公の左手</summary>
         Hold CupCradle() { return CupSide(Chair, -1f, new Vector3(-0.35f, -0.4f, -0.1f)); }
 
-        /// <summary>片割れが運んで差し出すカップ。肘を体の脇に付け、前腕をまっすぐ前へ出す</summary>
-        Hold CupCarried() { return CupSide(Twin, new Vector3(-0.15f, -0.1f, 0.97f), 1f, TuckedElbow); }
-
-        /// <summary>卓の上のカップを、屈んだ上から取る片割れの手。指を前腕の続きの向きへ下ろす。水平に出すと、手首が 90 度近く折れる</summary>
-        Hold CupTaken() { return CupSide(Twin, new Vector3(-0.25f, -0.6f, 0.75f), 1f, TuckedElbow); }
+        /// <summary>
+        /// 盆のカップを屈んだ上から取り、そのまま運んで差し出す片割れの右手。人差し指と中指を主人公の側の脇に、親指を自分の側の縁の下に当てて挟む。
+        /// 取っ手は主人公の側へ空ける。横から包む形（<see cref="CupSide"/>）だと、片割れの手では親指が縁を越えて茶に入る。
+        /// 指の向きは、屈んで下ろした前腕と、立って前へ出した前腕のどちらからも手首が 35 度より折れない所にする
+        /// </summary>
+        Hold CupServed()
+        {
+            var hold = Grip(() => new Pose(cup.position, Twin().rotation), new Vector3(0.065f, 0.066f, -0.006f), new Vector3(-0.08f, -0.28f, 0.49f), new Vector3(0.49f, 0.19f, 0.49f),
+                TuckedElbow, 0.48f, 0.2f, 1f);
+            hold.wrap = 1f;
+            hold.thumb = new Vector3(-0.19f, 0.63f, 0.2f);
+            hold.tip = new Vector3(-0.5f, 0.42f, 0.61f);
+            return hold;
+        }
 
         /// <summary>カップを差し出す時に、片割れが主人公の目から体を逸らす角。度</summary>
         const float ServeTurn = 12f;
 
-        Hold CupSide(Func<Pose> frame, float side, Vector3 pole) { return CupSide(frame, new Vector3(-side * 0.45f, 0.05f, 0.9f), side, pole); }
-
-        Hold CupSide(Func<Pose> frame, Vector3 fingers, float side, Vector3 pole)
+        Hold CupSide(Func<Pose> frame, float side, Vector3 pole)
         {
-            var hold = Grip(() => new Pose(cup.position, frame().rotation), new Vector3(side * 0.052f, 0.022f, -0.005f), fingers, new Vector3(side, 0f, 0.35f),
+            var hold = Grip(() => new Pose(cup.position, frame().rotation), new Vector3(side * 0.052f, 0.022f, -0.005f), new Vector3(-side * 0.45f, 0.05f, 0.9f), new Vector3(side, 0f, 0.35f),
                 pole, 0.75f, 0.2f);
             // 親指は縁より下で、手前の脇に沿わせる
             hold.wrap = 1f;
