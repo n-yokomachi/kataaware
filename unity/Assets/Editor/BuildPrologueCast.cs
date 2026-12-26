@@ -1239,7 +1239,7 @@ namespace HalfAware.EditorTools
             Do(me, Hand(true, me.transform, V(-0.24f, 1.30f, 0.66f), V(0.25f, 0.6f, 1f), V(-0.2f, 0.6f, 1f), V(-1f, -1f, 0f), 0.25f, 0.2f, 3.05f, 0.3f));
             // 大通りを流れ続ける人。前を三人が横切り、二人は先へ走る
             Runner(c, "Male_Adult_01", 0.2f, 3.6f, new[] { V(-2.0f, 0f, 12.7f), V(10f, 0f, 12.5f) });
-            Runner(c, "Female_Adult_09", 0.6f, 3.5f, new[] { V(-1.2f, 0f, 12.7f), V(10f, 0f, 12.8f) }, 16f);
+            Runner(c, "Female_Adult_12", 0.6f, 3.5f, new[] { V(-1.2f, 0f, 12.7f), V(10f, 0f, 12.8f) }, 16f);
             Runner(c, "Male_Adult_09", 0.9f, 3.8f, new[] { V(-3.9f, 0f, 11.9f), V(10f, 0f, 12.0f) }, 14f);
             Runner(c, "Business_Male_07", 0.4f, 3.3f, new[] { V(1.6f, 0f, 12.5f), V(12f, 0f, 12.8f) });
             Runner(c, "Female_Adult_04", 0.75f, 3.5f, new[] { V(3.2f, 0f, 13.5f), V(14f, 0f, 13.5f) }, 16f);
@@ -1318,6 +1318,12 @@ namespace HalfAware.EditorTools
 
         // ---- 12 倒れて、路地の口を見る ------------------------------------------------------
 
+        /// <summary>進む向きの yaw。度</summary>
+        static float Heading(Vector3 way)
+        {
+            return Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg;
+        }
+
         static PrologueShot FallenCut(Transform root, Stage s)
         {
             var c = Begin(root, PrologueCut.Fallen, V(0f, 0f, 3f), s.alley, s.alleyDusk);
@@ -1326,27 +1332,47 @@ namespace HalfAware.EditorTools
             // 姉妹がこちらを見た時に手を上げるが、届かずに落ちる
             Vector3 rest = V(0.22f, 0.05f, 0.42f), ahead = V(-0.25f, 0f, 1f), up = V(0f, 1f, 0f), elbow = V(1f, 0.1f, -0.3f);
             Do(me, Hand(false, null, rest, ahead, up, elbow, 0.5f, 0.4f));
-            Do(me, Hand(false, null, rest + V(-0.02f, 0.08f, 0.05f), ahead + V(0f, 0.25f, 0f), up, elbow, 0.1f, 0.05f, 2.5f, 0.5f));
+            Do(me, Hand(false, null, rest + V(-0.02f, 0.08f, 0.05f), ahead + V(0f, 0.25f, 0f), up, elbow, 0.1f, 0.05f, 2.25f, 0.5f));
             Do(me, Hand(false, null, rest + V(0.01f, 0f, 0.01f), ahead, up, elbow, 0.6f, 0.4f, 4.3f, 0.5f));
             me.Script.grounded = true;
-            // 名を呼んで捜す姉妹。路地の口から中へ入って来て止まり、こちらへ呼び、通りへ振り返ってもう一度呼ぶ。
+            // 名を呼んで捜す姉妹。路地の口から中へ入って来て止まり、奥へ呼び、通りへ向き直ってもう一度呼ぶ。
             // 暗がりの主人公には気づかずに走り去る。口に当てた両手が顔を隠す
-            var her = Role(c, "Sister", new[] { V(3.4f, 0f, 9.2f), V(0.35f, 0f, 8.0f), V(0.25f, 0f, 5.9f), V(-1.2f, 0f, 8.7f), V(-7f, 0f, 9.2f) }, -90f,
-                new[] { P(0f, 3.3f), P(1.25f, 3.3f), P(1.85f, 0f), P(4.4f, 0f), P(4.9f, 3.3f) });
-            her.Script.steps = new[] { S(Clip(her.Model, "jog"), 0.1f), S(Idle, 0f, 1.45f, 0.35f), S(Clip(her.Model, "run"), 0.4f, 4.35f, 0.35f) };
+            var way = new[] { V(3.4f, 0f, 9.2f), V(0.75f, 0f, 8.05f), V(-0.15f, 0f, 6.1f), V(-1.3f, 0f, 8.7f), V(-7f, 0f, 9.2f) };
+            // 道の折れ目でちょうど止まる。止まりきるまでに 0.6 秒かける
+            const float pace = 3.3f, slow = 0.6f;
+            var cruise = ((way[1] - way[0]).magnitude + (way[2] - way[1]).magnitude - pace * slow * 0.5f) / pace;
+            var her = Role(c, "Sister", way, Heading(way[2] - way[1]), new[] { P(0f, pace), P(cruise, pace), P(cruise + slow, 0f), P(4.3f, 0f), P(4.75f, pace) });
+            // 折れ目の前後で道筋の向きが裏返るので、止まる手前から向きは自分で持つ
+            her.Script.yawFrom = cruise + slow - 0.35f;
+            her.Script.steps = new[] { S(Clip(her.Model, "jog"), 0.1f), S(Idle, 0f, 1.45f, 0.35f), S(Clip(her.Model, "run"), 0.4f, 4.3f, 0.25f) };
+            // 通りの先へ片足ずつ踏み替えて向き直り、走り出す時に行く方へ、口の角で大通りへ曲がる
+            const float street = 290f;
+            float aside = Mathf.DeltaAngle(her.Script.yaw, street), away = Heading(way[3] - way[2]);
+            var spun = A(StagedActor.Kind.Turn, 2.8f, 0.62f, V(0f, aside, 0f));
+            spun.b = V(1f, 0f, 0f);
+            Do(her, spun);
+            Do(her, A(StagedActor.Kind.Turn, 4.25f, 0.4f, V(0f, Mathf.DeltaAngle(street, away), 0f)));
+            Do(her, A(StagedActor.Kind.Turn, 5.15f, 0.4f, V(0f, Mathf.DeltaAngle(away, Heading(way[4] - way[3])), 0f)));
             Do(her, A(StagedActor.Kind.Lean, -1f, 0f, V(0f, 8f, 0f), 1f, 2.6f, 0.3f));
             Do(her, A(StagedActor.Kind.Watch, 0.2f, 0.4f, V(-9f, 1.5f, 18f), 1f, 0.8f, 0.4f));
             // 呼ぶ時は体ごと前へ折れる
-            Do(her, A(StagedActor.Kind.Lean, 1.85f, 0.45f, V(0f, 16f, 0f), 1f, 0.45f, 0.45f));
-            Do(her, A(StagedActor.Kind.Lean, 2.95f, 0.6f, V(0f, 6f, 34f), 1f, 0.5f, 0.6f));
-            Do(her, A(StagedActor.Kind.Watch, 2.9f, 0.5f, V(-9f, 1.8f, 11f), 1f, 0.7f, 0.5f));
-            foreach (var left in new[] { true, false })
+            Do(her, A(StagedActor.Kind.Lean, 1.85f, 0.45f, V(0f, 16f, 0f), 1f, 0.3f, 0.45f));
+            Do(her, A(StagedActor.Kind.Lean, 3.15f, 0.4f, V(0f, 14f, 0f), 1f, 0.65f, 0.4f));
+            // 首が先に通りを向き、体が追う
+            Do(her, A(StagedActor.Kind.Watch, 2.65f, 0.4f, V(-9f, 1.8f, 11f), 1f, 1.1f, 0.4f));
+            // 両手は呼ぶたびに口へ当てて、向き直る間は下ろす。二度目の狙いは向き直った体から測る
+            for (var call = 0; call < 2; call++)
             {
-                var side = left ? -1f : 1f;
-                Do(her, new StagedActor.Act { kind = StagedActor.Kind.Reach, left = left, space = her.transform, a = V(0.11f * side, 1.47f, 0.24f), b = V(-0.4f * side, 1f, 0.15f), c = V(side, 0.2f, 0.35f), d = V(side, -0.8f, 0.2f), curl = 0.2f, grip = 0.1f, at = left ? 1.55f : 1.5f, rise = 0.46f, hold = 1.98f, fall = 0.48f, amount = 1f });
+                var faced = Quaternion.Euler(0f, call == 0 ? 0f : aside, 0f);
+                float raise = call == 0 ? 1.5f : 3.12f, hold = call == 0 ? 0.7f : 0.62f, near = call == 0 ? 0.2f : 0.15f;
+                foreach (var left in new[] { true, false })
+                {
+                    var side = left ? -1f : 1f;
+                    Do(her, new StagedActor.Act { kind = StagedActor.Kind.Reach, left = left, space = her.transform, a = faced * V(0.10f * side, 1.47f, near), b = faced * V(-0.4f * side, 1f, 0.15f), c = faced * V(side, 0.2f, 0.35f), d = faced * V(side, -0.8f, 0.2f), curl = 0.2f, grip = 0.1f, at = raise + (left ? 0.05f : 0f), rise = 0.42f, hold = hold, fall = 0.42f, amount = 1f });
+                }
             }
-            Do(her, Cry(1.9f, 0.15f, 16f, 0.8f, 0.2f));
-            Do(her, Cry(3.1f, 0.15f, 16f, 0.7f, 0.2f));
+            Do(her, Cry(1.9f, 0.15f, 16f, 0.6f, 0.2f));
+            Do(her, Cry(3.5f, 0.15f, 16f, 0.55f, 0.2f));
             // 上着だけが暗い路地で浮く低い灯り
             Lamp(c.root, "Seen", V(-1.0f, 1.5f, 4.7f), Hex(0xe2e0e4), 2.0f, 3.8f);
             Lamp(c.root, "Behind", V(1.4f, 3.0f, 8.8f), Hex(0xd8d6da), 1.6f, 4.5f);
