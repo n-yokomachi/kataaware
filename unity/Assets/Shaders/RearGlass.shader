@@ -12,7 +12,7 @@ Shader "HalfAware/RearGlass"
     {
         _Sky ("空", Color) = (0.10, 0.10, 0.12, 1)
         _Ground ("地面", Color) = (0.05, 0.05, 0.06, 1)
-        // 灯りの色。リニア。xyz のみ
+        // 灯りの色。リニア。w は、道に出ているか（ガレージでは 0 で、破線を描かない）
         _Hue ("灯りの色", Vector) = (0, 0, 0, 0)
         // 進んだ余り・間隔・道の真ん中からの距離・目からの高さ。どれも m
         _Row ("灯りの列", Vector) = (0, 36, 3.4, 5.2)
@@ -110,14 +110,15 @@ Shader "HalfAware/RearGlass"
                 float along = _Signs.x - back;
                 float blur = back * pixel.y / drop;
                 half below = step(q.y, 0.0);
-                col *= 1.0 + below * lerp(0.38, 0.18, road) * Patches(along, q.x / drop * 1.6) * saturate(1.5 - blur / 1.4);
+                col *= 1.0 + below * lerp(0.55, 0.36, road) * Patches(along, q.x / drop * 1.6) * saturate(1.5 - blur / 1.4);
                 // 地平は空へ霞む
                 col = lerp(col, _Sky.rgb, 0.7 * exp(-abs(q.y) * 22.0));
 
                 // 扉の鏡は窓の外の景色と隣り合う。夜は空も地面も外と同じ暗さで鏡の面が見分けられないので、灯りのほかを沈め、
                 // 去っていく街灯が照らした靄を、空・濡れた道・道の脇の順に薄く重ねる。面の全部が外より少し明るく、地平で段が付く
                 half door = step(_View.w, 0.5);
-                half night = door * (1.0 - saturate(dot(_Sky.rgb, half3(0.30, 0.59, 0.11)) * 4.0));
+                half dark = 1.0 - saturate(dot(_Sky.rgb, half3(0.30, 0.59, 0.11)) * 4.0);
+                half night = door * dark;
                 // 街灯の無い夜（エンディングの月夜）は手前の窓に雨が無く、暗い空の色のままでは鏡が黒い板に見えるので、月の明るさまで上げる
                 half lamps = saturate(dot(_Hue.rgb, half3(0.30, 0.59, 0.11)) * 4.0);
                 col *= lerp(1.0, lerp(2.5, 0.30, lamps), night);
@@ -132,13 +133,15 @@ Shader "HalfAware/RearGlass"
                     pool += exp(-past * past);
                 }
                 pool *= below * exp(-back / 45.0);
-                col += haze * (pool * lerp(0.012, 0.032, road));
-                // 舗装の道（濡れた路面の筋がある帯）の破線。4 m 引いて 8 m 空ける。1 画素より細くしない
+                col += haze * (pool * lerp(0.014, 0.045, road));
+                // 舗装の道の破線。4 m 引いて 8 m 空ける。1 画素より細くしない。
+                // 舗装は、濡れた路面の筋がある帯と、街灯の無い夜（エンディングの湖沿い）。月明かりの下の線は空の色を返す
+                half moon = saturate(dark * 2.0 - 1.0) * (1.0 - lamps);
                 float dash = along / 12.0;
                 dash = lerp(step(frac(dash), 0.333), 0.333, saturate(blur / 6.0));
                 float lane = abs((_View.y > 0.0 ? -q.x : q.x) - drop * 0.55);
-                half mark = step(1e-3, _Wet) * below * saturate(1.5 - lane / max(pixel.x, drop * 0.05)) * dash;
-                col += mark * (haze * (0.036 + 0.070 * pool) + 0.10 * _Sky.rgb);
+                half mark = max(step(1e-3, _Wet), moon) * _Hue.w * below * saturate(1.5 - lane / max(pixel.x, drop * 0.05)) * dash;
+                col += mark * (haze * (0.065 + 0.120 * pool) + (0.10 + 4.0 * moon) * _Sky.rgb);
 
                 // 市街の建物。道の両脇の壁の頭は、消失点から斜め上へ延びる
                 half town = step(1e-3, _Signs.w);
@@ -168,8 +171,8 @@ Shader "HalfAware/RearGlass"
                     float2 at = float2(_Row.z, _Row.w * 0.55) * 3.4 / away;
                     float wide = max(0.030, lerp(0.55, 1.1, door) / away);
                     float2 d = float2(abs(q.x) - at.x, q.y - at.y);
-                    // 扉の鏡は幅が狭く、近い灯りが縁の外に出る。遠い灯りまで同じ明るさだと、消失点のまわりに止まった光が並んで見える
-                    float gain = lerp(1.0 / (1.0 + away * 0.012), 2.6 * exp(-away / 32.0), door);
+                    // 遠い灯りまで同じ明るさだと、消失点のまわりに止まった光が並んで見える。扉の鏡は幅が狭く、近い灯りが縁の外に出るので、早く暗くする
+                    float gain = lerp(1.8 * exp(-away / 45.0), 2.6 * exp(-away / 32.0), door);
                     glow += gain * exp(-dot(d, d) / (wide * wide));
                     // 濡れた路面に縦へ伸びた映り
                     float2 e = float2(d.x / wide, (q.y + at.y * 0.8) / (wide * 3.5));

@@ -61,7 +61,9 @@ namespace HalfAware
             paint.SetVector(Sky, RenderSettings.fogColor.linear);
             var ground = Color.Lerp(RenderSettings.fogColor, RenderSettings.ambientGroundColor, 0.6f);
             paint.SetVector(Ground, Color.Lerp(ground, lamps.ground, lamps.ground.a).linear);
-            paint.SetVector(Hue, (Vector4)lamps.hue);
+            var hue = lamps.hue;
+            hue.a = band >= 0 ? 1f : 0f;
+            paint.SetVector(Hue, hue);
             // 割った余りだけを渡す。走った距離のままだと、長く走った後に桁が足りず灯りが震える
             paint.SetVector(Row, new Vector4(Mathf.Repeat(travelled, step), step, lamps.side, lamps.high));
             paint.SetFloat("_Wet", lamps.wet);
