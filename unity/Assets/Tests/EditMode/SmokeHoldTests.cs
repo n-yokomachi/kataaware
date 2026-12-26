@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using UnityEngine;
 
 namespace HalfAware.Tests
 {
@@ -95,14 +96,28 @@ namespace HalfAware.Tests
             Assert.IsFalse(input.Read(false));
         }
 
-        // 案内は一口と一口の間だけ出す。煙草を口元へ上げている間は煙草の先が案内の字に重なるので、押して吸っている間も消す
-        [TestCase(false, false, true)]
-        [TestCase(true, false, false)]
-        [TestCase(true, true, false)]
-        [TestCase(false, true, false)]
-        public void ThePromptShowsOnlyBetweenDrags(bool breathing, bool exhaling, bool shown)
+        // 案内は吸い始められる間だけ出す。煙草を口元へ上げている間は煙草の先が案内の字に重なるので、押して吸い始めた所で消す
+        [Test]
+        public void ThePromptShowsOnlyWhileADragCanStart()
         {
-            Assert.AreEqual(shown, SmokeInput.Prompts(breathing, exhaling));
+            var go = new GameObject("SmokeHoldTests");
+            try
+            {
+                var flow = go.AddComponent<SceneFlow>();
+                var cigarette = go.AddComponent<Cigarette>();
+                var input = new SmokeInput();
+                cigarette.OpenHold();
+                input.Step(flow, cigarette, true);
+                Assert.AreEqual(SmokeHold.Prompt, flow.ActionPrompt);
+                input.Forced = true;
+                input.Step(flow, cigarette, true);
+                Assert.IsTrue(cigarette.Breathing);
+                Assert.IsNull(flow.ActionPrompt);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
         }
 
         [Test]

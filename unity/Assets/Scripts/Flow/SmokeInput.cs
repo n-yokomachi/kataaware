@@ -42,17 +42,9 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// 案内を出す間か。一口の途中（煙草を口元へ運び始めてから吐き終わるまで。breathing）と、吐き終わって次をまだ吸えない間（exhaling）は出さない。
-        /// 右手が煙草を口元へ上げている間は、煙草の先が画面の真ん中の下に来て案内の字に重なる（場面7、2026-12-25 の再生の評価）。押している間は案内も要らない
-        /// </summary>
-        public static bool Prompts(bool breathing, bool exhaling)
-        {
-            return !breathing && !exhaling;
-        }
-
-        /// <summary>
         /// 1フレームの操作。押していれば吸い始める。離していれば吐く。moreがfalseなら新しく吸い始めない。
-        /// 案内は一口と一口の間だけ出す（<see cref="Prompts"/>）。コンソールを開いている間は秒が止まっているので何もしない
+        /// 案内は吸い始められる間（<see cref="Cigarette.CanDraw"/>）だけ出す。煙草を口元へ運び始めてから吐き終わって次を吸えるようになるまでは出さない。
+        /// 右手が煙草を口元へ上げている間は、煙草の先が画面の真ん中の下に来て案内の字に重なる。コンソールを開いている間は秒が止まっているので何もしない
         /// </summary>
         public void Step(SceneFlow flow, Cigarette cigarette, bool more)
         {
@@ -63,7 +55,7 @@ namespace HalfAware
                 if (more && cigarette.CanDraw) cigarette.DrawIn();
             }
             else cigarette.LetOut();
-            flow.ActionPrompt = Prompts(cigarette.Breathing, cigarette.Exhaling) ? SmokeHold.Prompt : null;
+            flow.ActionPrompt = cigarette.CanDraw ? SmokeHold.Prompt : null;
         }
     }
 }

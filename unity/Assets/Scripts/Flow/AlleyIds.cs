@@ -54,6 +54,20 @@ namespace HalfAware
         /// <summary>小路の口の表示板</summary>
         public const string Board = "yard.board";
 
+        /// <summary>小路の口の案内の矢の板のシーンでの名前。BuildAlley が付ける名前と揃える</summary>
+        public const string ArrowPlate = "Boards/SignYardArrow";
+
+        /// <summary>
+        /// 調べる所 id で読む看板の板のシーンでの名前。訳が画面の真ん中の枠に出る看板（通りの看板と小路の口の案内の矢）だけ返す。
+        /// 下の帯に文が出るだけの物（露店の看板など）は null
+        /// </summary>
+        public static string PlateOf(string id)
+        {
+            if (id == Board) return ArrowPlate;
+            var which = SignNumber(id);
+            return which < 0 ? null : Plate(which);
+        }
+
         /// <summary>自分の露店の看板</summary>
         public const string StallSign = "stall.sign";
 

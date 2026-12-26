@@ -47,6 +47,16 @@ namespace HalfAware
             return Garbled.Substring(turn) + Garbled.Substring(0, turn);
         }
 
+        /// <summary>
+        /// 女性の板を閉じてからの秒 since を dt だけ進める。名を入れ始める前に板がもう一度出ている間（shown）は 0 へ戻し、
+        /// 閉じ直した所から数え直す。板のすぐ隣で名が入ると、板の大きい名に目が行って気づかない。入れ始めた後は板が出ても止めない
+        /// </summary>
+        public static float NameClock(float since, bool shown, float dt)
+        {
+            if (shown && since < NameAfter) return 0f;
+            return since + dt;
+        }
+
         /// <summary>名を呼ぶ一行の元の文。{0} に片割れの名が入る。字幕には聞き取れた所だけの形（<see cref="Heard"/>）しか出ない</summary>
         public const string CallSource = "{0}、ちょっと待ってて。済んだらお茶にしよう";
 

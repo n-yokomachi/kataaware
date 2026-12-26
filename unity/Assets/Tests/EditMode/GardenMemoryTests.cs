@@ -174,7 +174,7 @@ namespace HalfAware.Tests
             var want = GardenMemory.Garbled.ToCharArray();
             System.Array.Sort(want);
             string last = null;
-            for (var step = 0; step * GardenMemory.NameStep < GardenMemory.NameScramble - 1e-3f; step++)
+            for (var step = 0; (step + 0.5f) * GardenMemory.NameStep < GardenMemory.NameScramble; step++)
             {
                 var name = GardenMemory.NameAt(GardenMemory.NameAfter + (step + 0.5f) * GardenMemory.NameStep);
                 var letters = name.ToCharArray();
@@ -185,6 +185,16 @@ namespace HalfAware.Tests
                 last = name;
             }
             Assert.IsNotNull(last);
+        }
+
+        // 名を入れ始める前に板がもう一度出たら、閉じ直した所から数え直す。入れ始めた後は板が出ても進む
+        [Test]
+        public void TheNameWaitsWhileTheBoardIsBackUp()
+        {
+            Assert.AreEqual(0.4f, GardenMemory.NameClock(0.3f, false, 0.1f), 1e-5f);
+            Assert.AreEqual(0f, GardenMemory.NameClock(0.3f, true, 0.1f), 1e-5f);
+            var begun = GardenMemory.NameAfter + 0.1f;
+            Assert.AreEqual(begun + 0.1f, GardenMemory.NameClock(begun, true, 0.1f), 1e-5f);
         }
 
         [Test]
@@ -507,8 +517,8 @@ namespace HalfAware.Tests
                 var rows = GardenMemoryDirector.RowText(name).Split('\n');
                 Assert.AreEqual(3, rows.Length);
                 Assert.AreEqual(GardenMemory.Row, rows[0]);
-                Assert.IsFalse(name == null && rows[1].Contains(GardenMemory.Garbled));
-                if (name != null) StringAssert.Contains("『" + name + "』", rows[1]);
+                if (name == null) StringAssert.DoesNotContain(GardenMemory.Garbled, rows[1]);
+                else StringAssert.Contains("『" + name + "』", rows[1]);
                 Assert.AreEqual(DivePeople.UserLine(false), rows[2]);
             }
         }

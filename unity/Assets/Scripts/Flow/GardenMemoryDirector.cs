@@ -1067,7 +1067,7 @@ namespace HalfAware
         /// <summary>右上の三行の字。二行目はこの記憶にいる人の名で、女性だけ。name が null なら空の名、そうでなければその字が入る</summary>
         public static string RowText(string name)
         {
-            return DivePeople.Caption(GardenMemory.Row, new[] { name ?? GardenMemory.Garbled }, name != null ? 1 : 0, 0);
+            return DivePeople.Caption(GardenMemory.Row, new[] { name }, name != null ? 1 : 0, 0);
         }
 
         /// <summary>
@@ -1166,14 +1166,14 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// 右上の二行目へ女性の名を入れる。女性の板を初めて閉じた所から秒を数えて、<see cref="GardenMemory.NameAt"/> の形で出す。
+        /// 右上の二行目へ女性の名を入れる。女性の板を閉じた所から秒を数えて（<see cref="GardenMemory.NameClock"/>）、<see cref="GardenMemory.NameAt"/> の形で出す。
         /// 板より先に右上で名が見えると、板の驚きが弱くなる。板と同じ時に入れると、すぐ隣の板に大きく出ている名に目が行って、
-        /// 右上に入った事に気づかない（2026-12-24 の再生の評価）。板を閉じた後に、字の並びを入れ替えながら入れて、文字化けの形で止める
+        /// 右上に入った事に気づかない。板を閉じた後に、字の並びを入れ替えながら入れて、文字化けの形で止める
         /// </summary>
         void Naming(float dt)
         {
             if (naming < 0f || nameShown == GardenMemory.Garbled) return;
-            naming += dt;
+            naming = GardenMemory.NameClock(naming, showing, dt);
             var name = GardenMemory.NameAt(naming);
             if (name == nameShown) return;
             nameShown = name;
