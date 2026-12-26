@@ -95,17 +95,17 @@ Shader "HalfAware/RearGlass"
                 col = lerp(col, _Sky.rgb, 0.7 * exp(-abs(q.y) * 22.0));
 
                 // 扉の鏡は窓の外の景色と隣り合う。夜は空も地面も外と同じ暗さで鏡の面が見分けられないので、灯りのほかを沈め、
-                // 空の側に、去っていく街灯が照らした靄を重ねる。空と道の明るさの段で、鏡の面と地平が読める
+                // 去っていく街灯が照らした靄を、空・濡れた道・道の脇の順に薄く重ねる。面の全部が外より少し明るく、地平で段が付く
                 half door = step(_View.w, 0.5);
                 half night = door * (1.0 - saturate(dot(_Sky.rgb, half3(0.30, 0.59, 0.11)) * 4.0));
                 col *= lerp(1.0, 0.30, night);
                 half3 haze = lerp(dot(_Hue.rgb, half3(0.30, 0.59, 0.11)).xxx, _Hue.rgb, 0.5);
-                col += haze * (0.036 * night * step(0.0, q.y) * exp(-max(q.y, 0.0) * 3.0));
+                col += haze * (night * (q.y > 0.0 ? 0.010 + 0.026 * exp(-q.y * 3.0) : lerp(0.005, 0.009, road)));
 
                 // 市街の建物。道の両脇の壁の頭は、消失点から斜め上へ延びる
                 half town = step(1e-3, _Signs.w);
                 half wall = town * step(0.10, abs(q.x)) * step(q.y, (abs(q.x) - 0.02) * 1.15) * step(-abs(q.x) * 0.30, q.y);
-                col = lerp(col, _Ground.rgb * lerp(0.45, 0.135, night), wall);
+                col = lerp(col, _Ground.rgb * lerp(0.45, 0.135, night) + haze * (0.005 * night), wall);
 
                 half3 glow = 0;
                 for (int n = 0; n < 6; n++)
@@ -143,8 +143,19 @@ Shader "HalfAware/RearGlass"
                     // 扉の鏡。消失点を寄せた側の縁に、自分の車の脇腹が後ろへ細くなって映る
                     float inner = (_View.y < 0.0 ? i.uv.x : 1.0 - i.uv.x) * _View.x;
                     half flank = step(inner, 0.050 + max(0.0, -q.y) * 0.16) * step(q.y, 0.14);
-                    half3 paint = lerp(_Ground.rgb, _Sky.rgb, 0.35) * (q.y > 0.0 ? 0.20 : 0.50);
-                    return half4(lerp(col, paint, flank) * _Return, 1.0);
+                    half3 paint = lerp(_Ground.rgb, _Sky.rgb, 0.35) * (q.y > 0.0 ? 0.20 : 0.50) + haze * (0.003 * night);
+                    col = lerp(col, paint, flank);
+
+                    // 夜は、計器の灯りを受けた細い縁で囲む。筐の縁は街灯が当たる間しか見えず、灯りだけが窓の外に浮いて見える。
+                    // 計器は車の内側の下にあるので、内と下の縁ほど明るい
+                    float2 size = float2(_View.x, 1.0) * 0.5;
+                    half face = Slab(p, float2(0.0, 0.5), size - 0.004, 0.10);
+                    half rim = face - Slab(p, float2(0.0, 0.5), size - 0.032, 0.075);
+                    half toward = saturate(1.1 - 0.45 * inner / _View.x - 0.45 * i.uv.y);
+                    col = lerp(col, half3(0.105, 0.078, 0.052) * toward, rim * night);
+                    // 角の外は筐の影
+                    col *= lerp(1.0, face, night);
+                    return half4(col * _Return, 1.0);
                 }
 
                 // 後ろの窓の外だけを残し、窓枠と座席は影にする
