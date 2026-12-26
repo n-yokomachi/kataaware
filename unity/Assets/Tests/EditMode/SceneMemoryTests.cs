@@ -528,10 +528,11 @@ namespace HalfAware.Tests
         [Test]
         public void TheDiveKeepsWhereTheCutOpened()
         {
-            var memo = new DiveDirector.Memo { path = new[] { 0, 1, 9, 3, 11, 4 }, matched = new[] { 0, 1, 9, 3, 11 }, opened = 4 };
+            var memo = new DiveDirector.Memo { path = new[] { 0, 1, 9, 3, 11, 4 }, matched = new[] { 0, 1, 9, 3, 11 }, opened = 4, barren = 3 };
             var scene = new SceneMemo { parts = new[] { new MemoPart(DiveDirector.MemoryKey, JsonUtility.ToJson(memo)) } };
             var back = JsonUtility.FromJson<DiveDirector.Memo>(ThroughTheStore(scene, 4, "Dive").Part(DiveDirector.MemoryKey));
             Assert.AreEqual(4, back.opened);
+            Assert.AreEqual(3, back.barren, "照合の増えないまま続けて渡った回数");
 
             var chain = DiveDirector.Retrace(16, 6, back.path, null);
             chain.Collated(9, back.opened);

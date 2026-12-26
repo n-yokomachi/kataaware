@@ -162,13 +162,15 @@ namespace HalfAware.Tests
         /// <summary>今の記憶に見える人のうち、次に渡る人（<see cref="Walk"/>）。行き止まりでない時にだけ呼ぶ</summary>
         static int Toward(int[][] links, int current, ICollection<int> people, bool most)
         {
+            // 多い人を選ぶ歩き方は、大きいピンに従う形と同じ
+            if (most) return DiveChain.Toward(current, links, people);
             var best = -1;
             foreach (var to in links[current])
             {
                 var fresh = DiveChain.Fresh(to, links, people);
                 if (fresh <= 0) continue;
                 var had = best < 0 ? 0 : DiveChain.Fresh(best, links, people);
-                if (best < 0 || (most ? fresh > had : fresh < had)) best = to;
+                if (best < 0 || fresh < had) best = to;
             }
             if (best >= 0) return best;
             var near = DiveChain.Nearest(links[current], links, people);
@@ -178,7 +180,7 @@ namespace HalfAware.Tests
 
         // 場面 3 のリストの 6 人のどこから始めても、選び方がどちらでも、切断が押せる所（照合した人が DiveChain.Goal 人）まで行ける。
         // 見える人を辿るだけで足りない人から始めた時は、行き止まりでリストを開いて選び直す。
-        // 照合しながら渡る歩き方では、渡った回数（DiveChain.Most）で開くより前に、照合で開く
+        // 大きいピン（DiveChain.Toward）に従えば、増えない渡りが続いて開くより前に、9 人の照合で開く
         [Test]
         public void FromAnyoneOnTheListTheCutComesWithinReach()
         {
@@ -191,8 +193,8 @@ namespace HalfAware.Tests
                     var lists = Walk(roster, first, most, out chain, out memories);
                     Assert.That(lists, Is.GreaterThanOrEqualTo(0),
                         first + " 番から始めると、切断が押せる " + DiveChain.Goal + " 人へ届かない（" + chain.People + " 人で止まる）");
-                    Assert.That(memories, Is.LessThanOrEqualTo(DiveChain.Most),
-                        first + " 番から始めると、照合で開く前に、渡った回数で切断が開く（" + chain.People + " 人）");
+                    if (most) Assert.That(chain.People, Is.GreaterThanOrEqualTo(DiveChain.Goal),
+                        first + " 番からピンに従うと、照合が " + chain.People + " 人のまま切断が開く");
                 }
         }
 

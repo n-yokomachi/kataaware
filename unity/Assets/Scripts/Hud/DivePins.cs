@@ -11,6 +11,7 @@ namespace HalfAware
     /// 後ろにある時は左右の近い方の端に出て、回る向きを指す（<see cref="SightPins.Seen"/>）。
     /// 相手が歩いてくる途中でまだ話せない間は、薄くして揺らさない。
     /// 潜れる人のピンは小さく、揺れない。会話が残っている間は薄い。画面の端に出すのは、次に話す所が無くて、画面の内にピンが1本も無い時だけ。
+    /// 照合の進む人（<see cref="Spot.pull"/>）のピンだけは大きく、揺れないまま、画面の外にある時も端に出す。
     /// 端に出すピンは、右上の行の字には掛けない。出ている板と案内の字に重なるピンは、潜れる人のピンなら出さない。
     /// 次に話す所のピンは消さずに、板と字の上へ上げる。
     /// HUD に描くので、壁の向こうの人や階の違う行き先にも立つ。実行時に作り、シーンのファイルには入れない
@@ -26,6 +27,8 @@ namespace HalfAware
             public bool lead;
             /// <summary>薄くして、揺らさない。まだ話せない次の相手（歩いてくる途中）と、会話が残っている間の潜れる人</summary>
             public bool faint;
+            /// <summary>潜れる人のうち、照合の進む人（<see cref="DiveChain.Toward"/>）。次に話す所と同じ大きさで、画面の外にある時も端に出す</summary>
+            public bool pull;
         }
 
         /// <summary>ピンの色。端末の緑（記憶の中の台詞の窓の枠と同じ）</summary>
@@ -147,20 +150,20 @@ namespace HalfAware
             for (var i = 0; i < spots.Count; i++)
             {
                 seen[i] = SightPins.Seen(turn, spots[i].at - eye, ref sides[i]);
-                anyLead |= spots[i].lead;
+                anyLead |= spots[i].lead || spots[i].pull;
                 anyWithin |= SightPins.Within(seen[i], lens.fieldOfView, lens.aspect);
             }
             for (var i = 0; i < pins.Count; i++)
             {
                 var at = Vector2.zero;
                 var tip = Vector2.down;
-                var on = i < spots.Count && Where(lens, seen[i], spots[i].lead, Rims(spots[i].lead, anyLead, anyWithin), keepOff, board, prompt, out at, out tip);
+                var on = i < spots.Count && Where(lens, seen[i], spots[i].lead || spots[i].pull, Rims(spots[i].lead || spots[i].pull, anyLead, anyWithin), keepOff, board, prompt, out at, out tip);
                 pins[i].enabled = on;
                 if (!on) continue;
                 var spot = spots[i];
                 var bob = spot.lead && !spot.faint ? SightPins.Bob * (1f + Mathf.Sin(Time.time * SightPins.BobSpeed)) : 0f;
                 var rect = pins[i].rectTransform;
-                rect.sizeDelta = SightPins.Size * (spot.lead ? 1f : Small);
+                rect.sizeDelta = SightPins.Size * (spot.lead || spot.pull ? 1f : Small);
                 SightPins.Stand(rect, at, tip, SightPins.Lift + bob);
                 pins[i].color = new Color(1f, 1f, 1f, spot.faint ? Faint : 1f);
             }
