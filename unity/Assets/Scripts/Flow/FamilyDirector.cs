@@ -1237,17 +1237,17 @@ namespace HalfAware
             Lean(5f, 0f);
         }
 
-        /// <summary>行きたいと聞いて、胸の前で両手を合わせて喜ぶ。広い画角なので、歯は見せずに眉を上げて顔を明るくする</summary>
+        /// <summary>
+        /// 行きたいと聞いて、胸の前で両手を握り合わせて喜ぶ。広い画角なので、歯は見せずに眉を上げて顔を明るくする。
+        /// 指を揃えて伸ばしたまま合わせると、拝んで見える。指の向きを右は前、左は上へ分けて重ね、互いの手へ折り込む
+        /// </summary>
         IEnumerator Glad()
         {
             Want(GardenMemoryDirector.SmileMood, 1f);
             wants[ReunionDirector.NoticeMood] = 0.4f;
             Lean(5f, 0f);
-            foreach (var right in new[] { true, false })
-            {
-                var x = right ? 1f : -1f;
-                Reach(right ? twinRight : twinLeft, Grip(Twin, new Vector3(x * 0.003f, 1.22f, 0.27f), new Vector3(-x * 0.05f, 0.55f, 0.82f), new Vector3(x, 0f, 0f), right ? RightElbow : LeftElbow, 0.1f, 0.05f, 1f), 0.9f);
-            }
+            Reach(twinRight, Grip(Twin, new Vector3(0.003f, 1.24f, 0.25f), new Vector3(-0.3f, 0.3f, 0.9f), Vector3.right, RightElbow, 0.8f, 0.35f, 1f), 0.9f);
+            Reach(twinLeft, Grip(Twin, new Vector3(-0.003f, 1.24f, 0.25f), new Vector3(0.2f, 0.7f, 0.68f), Vector3.left, LeftElbow, 0.8f, 0.35f, 1f), 0.9f);
             Run(Bow(5f, 0.5f));
             yield break;
         }

@@ -374,9 +374,14 @@ namespace HalfAware
         int[] lidSlots = new int[0];
         /// <summary>今マテリアルへ渡している瞼の下がり方（x が左、y が右。0 で開いた目）</summary>
         Vector2 lidShown;
+        /// <summary>今マテリアルへ渡している口の開き（0 で閉じた口、1 で開いた口）と、その色を持つマテリアルがあるか</summary>
+        float lipShown;
+        bool lipped;
         static MaterialPropertyBlock lidPaint;
         static readonly int LidColorId = Shader.PropertyToID("_LidColor");
         static readonly int LidShutId = Shader.PropertyToID("_LidShut");
+        static readonly int LipColorId = Shader.PropertyToID("_LipColor");
+        static readonly int LipPartId = Shader.PropertyToID("_LipPart");
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         /// <summary>瞬きの乱数の今の値</summary>
         uint blinkState;
@@ -1730,7 +1735,20 @@ namespace HalfAware
                 foundJaw.localRotation = foundJawRest * JawTurn(open);
                 foundJawMoved = open > 0f;
             }
+            ShowLips(LipPart(open));
         }
+
+        /// <summary>
+        /// 顎の開き（度）から、顔の絵の上唇に描いてある閉じた口の影を消す割合（0〜1）。
+        /// 唇の間に細い影ができるだけの開きでは消さず、上の歯が見え始める所までに消し切る
+        /// </summary>
+        public static float LipPart(float degrees)
+        {
+            return Mathf.Clamp01(Mathf.InverseLerp(LipShut, LipOpen, degrees));
+        }
+
+        /// <summary>閉じた口の影を消し始める顎の開きと、消し切る開き。度</summary>
+        const float LipShut = 1.2f, LipOpen = 4f;
 
         /// <summary>目の玉を主の目へ向ける。素の向きから絶対の値で書く</summary>
         void Stare()
@@ -1794,6 +1812,20 @@ namespace HalfAware
             if (shut.y < 1e-3f) shut.y = 0f;
             if (shut == lidShown) return;
             lidShown = shut;
+            PaintFace();
+        }
+
+        /// <summary>口の開きを頭のマテリアルへ渡す。変わったときだけ書く</summary>
+        void ShowLips(float part)
+        {
+            if (part < 1e-3f) part = 0f;
+            if (!lipped || part == lipShown) return;
+            lipShown = part;
+            PaintFace();
+        }
+
+        void PaintFace()
+        {
             if (lidPaint == null) lidPaint = new MaterialPropertyBlock();
             for (var i = 0; i < lidSkins.Length; i++)
             {
@@ -1801,17 +1833,19 @@ namespace HalfAware
                 lidSkins[i].GetPropertyBlock(lidPaint, lidSlots[i]);
                 // マテリアルごとのブロックはレンダラー全体のブロックを隠すので、中身を引き継ぐ
                 if (lidPaint.isEmpty) lidSkins[i].GetPropertyBlock(lidPaint);
-                lidPaint.SetVector(LidShutId, shut);
-                var alone = shut == Vector2.zero && !lidPaint.HasColor(BaseColorId);
+                lidPaint.SetVector(LidShutId, lidShown);
+                if (lipped) lidPaint.SetFloat(LipPartId, lipShown);
+                var alone = lidShown == Vector2.zero && lipShown <= 0f && !lidPaint.HasColor(BaseColorId);
                 lidSkins[i].SetPropertyBlock(alone ? null : lidPaint, lidSlots[i]);
             }
         }
 
-        /// <summary>瞼の色を替えるマテリアルを探す</summary>
+        /// <summary>瞼と唇の色を替えるマテリアルを探す</summary>
         void FindLidSkins()
         {
             var skins = new System.Collections.Generic.List<Renderer>();
             var slots = new System.Collections.Generic.List<int>();
+            lipped = false;
             foreach (var r in GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 var ms = r.sharedMaterials;
@@ -1820,11 +1854,13 @@ namespace HalfAware
                     if (ms[i] == null || !ms[i].HasProperty(LidColorId) || ms[i].GetColor(LidColorId).a <= 0f) continue;
                     skins.Add(r);
                     slots.Add(i);
+                    lipped |= ms[i].HasProperty(LipColorId) && ms[i].GetColor(LipColorId).a > 0f;
                 }
             }
             lidSkins = skins.ToArray();
             lidSlots = slots.ToArray();
             lidShown = Vector2.zero;
+            lipShown = 0f;
         }
 
         // ---- 立っている時の揺れ -----------------------------------------------------
@@ -2244,6 +2280,7 @@ namespace HalfAware
             turning = false;
             if (shut) Features();
             ShowLids(Vector2.zero);
+            ShowLips(0f);
             lids = new Transform[0];
         }
 

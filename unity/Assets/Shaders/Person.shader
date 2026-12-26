@@ -13,6 +13,10 @@
 //   その帯だけを、瞼の下がり方（_LidShut、PersonMotion が書く）に合わせて _LidColor へ替える（PersonLid）。
 //   折り目から縁までの位置は _LidMap が持つ。開いた目では _LidShut が 0 なので何も替わらない
 //
+// - 顔のテクスチャの上唇には、閉じた口の合わせ目の暗い影が描いてある。口を開いてもその影が上唇の下半分に残り、
+//   歯を見せて笑うと口ひげに見える。唇の範囲（_LipAt）の暗い所を、口の開き（_LipPart、PersonMotion が書く）に合わせて _LipColor まで明るくする（PersonLip）。
+//   閉じた口では _LipPart が 0 なので、合わせ目の影が残る
+//
 // 髪の房のマテリアルは ShadowCaster のパスを切って使う（PersonMaterial）。房の影が顔に硬い帯で落ちるため。
 // DepthNormals のパスは持たない。PC_Renderer の SSAO は深度だけから求めるので要らない
 Shader "HalfAware/Person"
@@ -41,6 +45,9 @@ Shader "HalfAware/Person"
         _LidL ("左の瞼の範囲（UV の真ん中と半径）", Vector) = (0, 0, 0, 0)
         _LidR ("右の瞼の範囲（UV の真ん中と半径）", Vector) = (0, 0, 0, 0)
         [HideInInspector] _LidShut ("瞼の下がり方（x が左、y が右。0 で開いた目、1 で閉じた目）", Vector) = (0, 0, 0, 0)
+        _LipColor ("開いた口の唇の色（α が 0 なら替えない）", Color) = (0, 0, 0, 0)
+        _LipAt ("唇の範囲（UV の真ん中と半径）", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _LipPart ("口の開き（0 で閉じた口、1 で開いた口）", Float) = 0
     }
 
     SubShader
@@ -69,6 +76,8 @@ Shader "HalfAware/Person"
             float4 _LidL;
             float4 _LidR;
             float4 _LidShut;
+            half4 _LipColor;
+            float4 _LipAt;
             half _AlphaClip;
             half _Cutoff;
             half _Cull;
@@ -77,6 +86,7 @@ Shader "HalfAware/Person"
             half _ShadowStrength;
             half _EyeGloss;
             half _RimStrength;
+            half _LipPart;
         CBUFFER_END
 
         half4 PersonBase(float2 uv)
@@ -105,6 +115,14 @@ Shader "HalfAware/Person"
         {
             half2 shut = smoothstep(0.0h, 0.4h, (half2)_LidShut.xy);
             return _LidColor.a * max(LidAt(uv, _LidL, 0.0) * shut.x, LidAt(uv, _LidR, 0.5) * shut.y);
+        }
+
+        // 開いた口の上唇に残る、閉じた口の合わせ目の影を消す。_LipColor より暗い所だけを明るくするので、唇より明るい肌は替わらない
+        half3 PersonLip(float2 uv, half3 base)
+        {
+            float2 at = (uv - _LipAt.xy) / max(_LipAt.zw, 1e-5);
+            half share = _LipColor.a * _LipPart * (half)saturate((1.0 - dot(at, at)) * 3.0);
+            return lerp(base, max(base, _LipColor.rgb * _BaseColor.rgb), share);
         }
         ENDHLSL
 
@@ -201,6 +219,7 @@ Shader "HalfAware/Person"
                 UNITY_SETUP_INSTANCE_ID(i);
                 half4 base = PersonBase(i.uv);
                 base.rgb = lerp(base.rgb, _LidColor.rgb * _BaseColor.rgb, PersonLid(i.uv));
+                base.rgb = PersonLip(i.uv, base.rgb);
 
                 InputData inputData = (InputData)0;
                 inputData.positionWS = i.positionWS;
