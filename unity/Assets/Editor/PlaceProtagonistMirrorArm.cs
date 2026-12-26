@@ -92,6 +92,8 @@ namespace HalfAware.EditorTools
             /// <summary>煙草の置き場。手のボーンから見た、挟む所と、長さの向き（唇の側から火の先へ）を +y にする向き</summary>
             public Vector3 holdLocal;
             public Quaternion holdTurn = Quaternion.identity;
+            /// <summary>一人称の煙草を挟む所。指との間が空かないように、中指の肌に触れるまで寄せてある（<see cref="HandCigarette.Nestle"/>）</summary>
+            public Vector3 slimLocal;
             /// <summary>唇の間（吐いた煙の出る所）。世界の位置</summary>
             public Vector3 mouth;
         }
@@ -147,6 +149,7 @@ namespace HalfAware.EditorTools
                 Hold(an, skin, out hold, out axis, out gap);
                 var holdLocal = hand.InverseTransformPoint(hold);
                 var axisLocal = hand.InverseTransformDirection(axis);
+                var slimLocal = hand.InverseTransformPoint(HandCigarette.Nestle(an, skin, hold, axis));
                 note.AppendFormat("映り込みの煙草を挟む指の間: {0:0.0} mm（煙草の太さ {1:0.0} mm）", gap * 1000f, CigaretteRadius * 2000f).AppendLine();
 
                 var arm = new SmokingArm { mouth = mouthFront + body.forward * 0.004f };
@@ -167,6 +170,7 @@ namespace HalfAware.EditorTools
                 foreach (var t in chain) arm.aside.Add(t.localRotation);
 
                 arm.holdLocal = holdLocal;
+                arm.slimLocal = slimLocal;
                 arm.holdTurn = Quaternion.FromToRotation(Vector3.up, axisLocal);
                 return arm;
             }
@@ -513,7 +517,8 @@ namespace HalfAware.EditorTools
             go.localPosition = at;
             go.localRotation = turn;
             var cylinder = Resources.GetBuiltinResource<Mesh>("Cylinder.fbx");
-            var d = CigaretteRadius * 2f;
+            // Cylinder.fbx は半径が 1 m（エディタの Create で作る円柱の倍）なので、横の縮尺は半径と同じにする
+            var d = CigaretteRadius / cylinder.bounds.extents.x;
             var start = -HoldFromEnd;
             var paperLength = CigaretteLength - FilterLength - EmberLength;
             System.Func<string, float, float, float, Material, Renderer> part = (name, from, length, wide, mat) =>

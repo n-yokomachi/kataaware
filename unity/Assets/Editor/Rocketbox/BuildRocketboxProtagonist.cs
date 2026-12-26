@@ -545,8 +545,8 @@ namespace HalfAware.EditorTools.Rocketbox
 
             SaveMaterial(Lit("Body", bodyTex, 0.12f, false), dir + "Body.mat");
             var spec = Load(dir + "Head_self_spec.png");
-            SaveMaterial(Lid(LitHead("Head_self", Load(dir + "Head_self.png"), spec), maps, self.Px, 512, dir + RocketboxLids.HeadMap, look.lash.a > 0f), dir + "Head_self.mat");
-            if (withTwinHead) SaveMaterial(Lid(LitHead("Head_twin", Load(dir + "Head_twin.png"), spec), maps, self.Px, 512, dir + RocketboxLids.HeadMap, look.lash.a > 0f), dir + "Head_twin.mat");
+            SaveMaterial(Lip(Lid(LitHead("Head_self", Load(dir + "Head_self.png"), spec), maps, self.Px, 512, dir + RocketboxLids.HeadMap, look.lash.a > 0f), who), dir + "Head_self.mat");
+            if (withTwinHead) SaveMaterial(Lip(Lid(LitHead("Head_twin", Load(dir + "Head_twin.png"), spec), maps, self.Px, 512, dir + RocketboxLids.HeadMap, look.lash.a > 0f), who), dir + "Head_twin.mat");
             SaveMaterial(Lit("Hair", Load(dir + "Hair.png"), 0.34f, true), dir + "Hair.mat");
             AssetDatabase.SaveAssets();
             sb.AppendLine("書いた所: " + dir + (bodyPx != null ? "" : "（体は " + who.BodySrc + " をそのまま）"));
@@ -791,12 +791,24 @@ namespace HalfAware.EditorTools.Rocketbox
             info = RocketboxPaint.Head(head, maps.Head, maps.Anchors, look, twin, who.IrisUv, who.IrisRadius);
             mask = Keep(into, MaskTex(info.Mask, n, headSize));
             var spec = Keep(into, Tex(ToColors(info.Spec), n, true, SpecSize));
-            return Keep(into, Lid(LitHead(twin ? "Head_twin" : "Head_self", Keep(into, Tex(info.Px, n, false, headSize)), spec), maps, info.Px, n, null, look.lash.a > 0f));
+            return Keep(into, Lip(Lid(LitHead(twin ? "Head_twin" : "Head_self", Keep(into, Tex(info.Px, n, false, headSize)), spec), maps, info.Px, n, null, look.lash.a > 0f), who));
         }
 
         static Material Lid(Material head, Maps maps, Color[] px, int n, string map, bool under)
         {
             RocketboxLids.Put(head, maps.Lids, px, n, map, under);
+            return head;
+        }
+
+        /// <summary>開いた口の唇の範囲と色（<see cref="RocketboxPerson.LipAt"/>）と、涙の流れる所（<see cref="RocketboxPerson.CryAt"/>）を頭のマテリアルに書く</summary>
+        static Material Lip(Material head, RocketboxPerson who)
+        {
+            if (who.LipAt.z <= 0f || head.shader.name != PersonMaterial.ShaderName) return head;
+            head.SetVector("_LipAt", who.LipAt);
+            head.SetColor("_LipColor", who.LipColor);
+            if (who.CryAt.w <= 0f) return head;
+            head.SetVector("_CryAt", who.CryAt);
+            head.SetVector("_CryPool", who.CryPool);
             return head;
         }
 

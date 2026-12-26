@@ -16,7 +16,7 @@ namespace HalfAware
     /// 主人公は誰かの記憶に自分の姿を探して潜っている。まだ照合していない人が多く居る記憶を選ぶと、少ない人数で帰る口が開く。
     /// 人を渡っただけでは大きくならない。
     /// goal 人の手前まで来てから、照合しても人数の増えない記憶が続いた時も押せるようになる（<see cref="Settle"/>）。
-    /// 照合がどれだけ進んでいなくても、<see cref="Most"/> 回渡れば押せるようになる（<see cref="Hop"/>）
+    /// 照合した人が増えないまま <see cref="Most"/> 回続けて渡った時も押せるようになる（<see cref="Hop"/>）
     /// </summary>
     public sealed class DiveChain
     {
@@ -39,10 +39,12 @@ namespace HalfAware
         public const int Reach = 3;
 
         /// <summary>
-        /// 渡った回数がこの数に届いたら、照合した人が goal 人に届かなくても `切断` が押せるようになる（<see cref="Hop"/>）。同じ人へ戻った分も数える。
-        /// 照合を待たずに渡り続ける遊び方では、照合した人が増えない。その遊び方でも場面 5 へ進める
+        /// 照合した人が増えないまま続けて渡った回数がこの数に届いたら、goal 人に届かなくても `切断` が押せるようになる（<see cref="Hop"/>）。
+        /// 同じ人へ戻った分も数え、照合した人が増えたら 0 へ戻す。
+        /// 照合を待たずに渡り続ける遊び方では、照合した人が増えない。その遊び方でも場面 5 へ進める。
+        /// 渡った回数の全部を数えていた頃は、照合しながら渡っていても、6 人の所で先に開く事があった（2026-12-25 の再生の評価）
         /// </summary>
-        public const int Most = 10;
+        public const int Most = 6;
 
         readonly int count;
         readonly int[] listed;
@@ -53,8 +55,8 @@ namespace HalfAware
         int opened = -1;
         /// <summary>照合を終えても人数の増えなかった記憶が、いま続いている数</summary>
         int stalled;
-        /// <summary>渡った回数。同じ人へ戻った分も数える</summary>
-        int moves;
+        /// <summary>照合した人が増えないまま続けて渡った回数（<see cref="Most"/>）。セーブに残す</summary>
+        public int Barren { get; private set; }
 
         public int Current { get; private set; }
 
@@ -90,7 +92,7 @@ namespace HalfAware
             visited.Add(Current);
         }
 
-        /// <summary>`切断` が押せるか。照合した人が goal 人に届いた後か、増えない記憶が続いた後（<see cref="Settle"/>）か、<see cref="Most"/> 回渡った後</summary>
+        /// <summary>`切断` が押せるか。照合した人が goal 人に届いた後か、増えない記憶が続いた後（<see cref="Settle"/>）か、増えないまま <see cref="Most"/> 回渡った後</summary>
         public bool CanCut { get { return opened >= 0; } }
 
         /// <summary>i 番の人の頭をもう借りたか。いま借りている人も含む</summary>
@@ -105,17 +107,20 @@ namespace HalfAware
         /// </summary>
         public void Collated(int people, int at = -1)
         {
+            if (people > People) Barren = 0;
             People = Mathf.Max(People, people);
             if (opened < 0 && People >= goal) opened = at >= 0 ? Mathf.Min(at, Hops) : Hops;
         }
 
         /// <summary>
         /// セーブから戻す時に、`切断` が押せるようになっていた道筋を押せる形へ戻す。at はその時の Hops（<see cref="Opened"/>）。負なら何もしない。
-        /// goal 人に届く前に押せるようになっていた時（<see cref="Settle"/>）は、人数からは戻せない
+        /// goal 人に届く前に押せるようになっていた時（<see cref="Settle"/>）は、人数からは戻せない。
+        /// barren は、照合した人が増えないまま続けて渡っていた回数（<see cref="Barren"/>）
         /// </summary>
-        public void Reopen(int at)
+        public void Reopen(int at, int barren = 0)
         {
             if (at >= 0) opened = Mathf.Min(at, Hops);
+            Barren = Mathf.Max(0, barren);
         }
 
         /// <summary>
@@ -215,6 +220,28 @@ namespace HalfAware
         }
 
         /// <summary>
+        /// memory 番の記憶に見える人のうち、照合を進めるなら次に潜る人の番号。その人の記憶に、まだ照合していない人がいちばん多く居る人。
+        /// 同じ数なら前の人。誰の記憶にも居なければ、居る記憶へいちばん近い人。行き止まりなら -1。people はもう照合した人（<see cref="Checked"/>）。
+        /// この人を辿れば、どこから始めても <see cref="Goal"/> 人の照合で `切断` が開く（DiveRosterRouteTests）
+        /// </summary>
+        public static int Toward(int memory, int[][] links, ICollection<int> people)
+        {
+            if (links == null || memory < 0 || memory >= links.Length || links[memory] == null) return -1;
+            var best = -1;
+            var most = 0;
+            foreach (var to in links[memory])
+            {
+                var fresh = Fresh(to, links, people);
+                if (fresh <= most) continue;
+                best = to;
+                most = fresh;
+            }
+            if (best >= 0) return best;
+            var near = Nearest(links[memory], links, people);
+            return near < 0 ? -1 : links[memory][near];
+        }
+
+        /// <summary>
         /// 行き止まりか。`切断` がまだ押せず、今の記憶から見える人を辿っても、まだ照合していない人の居る記憶へ着けない。
         /// 場面 3 のリストで電車・台所・教室の人を選んで始めると、見える人を辿るだけでは `切断` の人数に届かない。
         /// この時は場面 3 と同じリストを開いて選び直す（DiveDirector）。people はもう照合した人（<see cref="Checked"/>）
@@ -224,13 +251,19 @@ namespace HalfAware
             return !CanCut && ToFresh(Current, links, people) < 0;
         }
 
-        /// <summary>板で選んだ先へ。渡った回数が <see cref="Most"/> に届いたら `切断` が押せるようになる</summary>
+        /// <summary>板で選んだ先へ。照合した人が増えないまま続けて渡った回数が <see cref="Most"/> に届いたら `切断` が押せるようになる</summary>
         public void Hop(int target)
+        {
+            Follow(target);
+            Barren++;
+            if (opened < 0 && Barren >= Most) opened = Hops;
+        }
+
+        /// <summary>もう渡った先を辿り直す（セーブから戻す時）。続けて渡った回数は数えない。回数は <see cref="Reopen"/> で戻す</summary>
+        public void Follow(int target)
         {
             Current = Mathf.Clamp(target, 0, count - 1);
             visited.Add(Current);
-            moves++;
-            if (opened < 0 && moves >= Most) opened = Hops;
         }
 
         /// <summary>尽きたので端末が選ぶ</summary>

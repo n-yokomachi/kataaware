@@ -8,8 +8,10 @@ namespace HalfAware
     /// 場面 4 の記憶の中で、次に話す所と潜れる人に立てるピン。形は場面 6 の見る所のピン（<see cref="SightPins"/>）と同じで、色は端末の緑。
     ///
     /// 次に話す所（相手の頭の上か、歩いて行く先）のピンは大きく、上下に揺れる。画面の外にある時も、その向きの画面の端に先を外へ向けて出す。
+    /// 後ろにある時は左右の近い方の端に出て、回る向きを指す（<see cref="SightPins.Seen"/>）。
     /// 相手が歩いてくる途中でまだ話せない間は、薄くして揺らさない。
     /// 潜れる人のピンは小さく、揺れない。会話が残っている間は薄い。画面の端に出すのは、次に話す所が無くて、画面の内にピンが1本も無い時だけ。
+    /// 照合の進む人（<see cref="Spot.pull"/>）のピンだけは大きく、揺れないまま、画面の外にある時も端に出す。
     /// 端に出すピンは、右上の行の字には掛けない。出ている板と案内の字に重なるピンは、潜れる人のピンなら出さない。
     /// 次に話す所のピンは消さずに、板と字の上へ上げる。
     /// HUD に描くので、壁の向こうの人や階の違う行き先にも立つ。実行時に作り、シーンのファイルには入れない
@@ -25,6 +27,8 @@ namespace HalfAware
             public bool lead;
             /// <summary>薄くして、揺らさない。まだ話せない次の相手（歩いてくる途中）と、会話が残っている間の潜れる人</summary>
             public bool faint;
+            /// <summary>潜れる人のうち、照合の進む人（<see cref="DiveChain.Toward"/>）。次に話す所と同じ大きさで、画面の外にある時も端に出す</summary>
+            public bool pull;
         }
 
         /// <summary>ピンの色。端末の緑（記憶の中の台詞の窓の枠と同じ）</summary>
@@ -46,6 +50,9 @@ namespace HalfAware
 
         static Texture2D shape;
         readonly List<RawImage> pins = new List<RawImage>();
+        /// <summary>ピンごとの、目から見た向き（<see cref="SightPins.Seen"/>）と、後ろにある所のピンを出した側</summary>
+        Vector3[] seen = new Vector3[0];
+        float[] sides = new float[0];
 
         /// <summary>HUD の下に作る</summary>
         public static DivePins Make(Transform hud)
@@ -131,26 +138,32 @@ namespace HalfAware
             if (lens == null || spots == null) { Hide(); return; }
             if (shape == null) shape = SightPins.Draw("DivePin", Ink, Dark);
             while (pins.Count < spots.Count) pins.Add(SightPins.Pin(transform, shape));
-            var turn = Quaternion.Inverse(lens.transform.rotation);
+            if (seen.Length < spots.Count)
+            {
+                System.Array.Resize(ref seen, spots.Count);
+                System.Array.Resize(ref sides, spots.Count);
+            }
+            var turn = lens.transform.rotation;
             var eye = lens.transform.position;
             var anyLead = false;
             var anyWithin = false;
             for (var i = 0; i < spots.Count; i++)
             {
-                anyLead |= spots[i].lead;
-                anyWithin |= SightPins.Within(turn * (spots[i].at - eye), lens.fieldOfView, lens.aspect);
+                seen[i] = SightPins.Seen(turn, spots[i].at - eye, ref sides[i]);
+                anyLead |= spots[i].lead || spots[i].pull;
+                anyWithin |= SightPins.Within(seen[i], lens.fieldOfView, lens.aspect);
             }
             for (var i = 0; i < pins.Count; i++)
             {
                 var at = Vector2.zero;
                 var tip = Vector2.down;
-                var on = i < spots.Count && Where(lens, turn * (spots[i].at - eye), spots[i].lead, Rims(spots[i].lead, anyLead, anyWithin), keepOff, board, prompt, out at, out tip);
+                var on = i < spots.Count && Where(lens, seen[i], spots[i].lead || spots[i].pull, Rims(spots[i].lead || spots[i].pull, anyLead, anyWithin), keepOff, board, prompt, out at, out tip);
                 pins[i].enabled = on;
                 if (!on) continue;
                 var spot = spots[i];
                 var bob = spot.lead && !spot.faint ? SightPins.Bob * (1f + Mathf.Sin(Time.time * SightPins.BobSpeed)) : 0f;
                 var rect = pins[i].rectTransform;
-                rect.sizeDelta = SightPins.Size * (spot.lead ? 1f : Small);
+                rect.sizeDelta = SightPins.Size * (spot.lead || spot.pull ? 1f : Small);
                 SightPins.Stand(rect, at, tip, SightPins.Lift + bob);
                 pins[i].color = new Color(1f, 1f, 1f, spot.faint ? Faint : 1f);
             }

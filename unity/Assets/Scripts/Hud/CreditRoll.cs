@@ -75,10 +75,15 @@ namespace HalfAware
         const float HaloSoftness = 0.45f, HaloDilate = 0.75f;
 
         /// <summary>
-        /// 見出しと名前の行の線を太くする量（TMP の _FaceDilate）。粗い画面では細い線の色が後ろの空と混ざって薄く見える。
+        /// 名前の行の線を太くする量（TMP の _FaceDilate）。粗い画面では細い線の色が後ろの空と混ざって薄く見える。
         /// くっきり描く題と読みは太くしない
         /// </summary>
         const float Stroke = 0.12f;
+        /// <summary>
+        /// 見出しの線を太くする量。明朝の細い横線は粗い画面で1画素に満たず、かすんだ空の前で本文より薄く見える。
+        /// 見出しは英字だけなので、画の多い字がつぶれる 0.2 を越えてよい
+        /// </summary>
+        const float HeadingStroke = 0.26f;
 
         /// <summary>字のマテリアルごとに作る影を付けた写し。同じ字体の行で使い回す。題と読みの物（太くしない）は分けて持つ</summary>
         static readonly Dictionary<Material, Material> haloed = new Dictionary<Material, Material>(), haloedCrisp = new Dictionary<Material, Material>();
@@ -169,8 +174,8 @@ namespace HalfAware
                 if (t == null) continue;
                 y += i < before.Count ? before[i] : 0f;
                 var sharp = crispContent != null && t.transform.parent == crispContent;
-                var w = sharp ? wc : wb;
                 t.text = CreditsText.Tie(t.text);
+                var w = Narrow(t, sharp ? wc : wb);
                 var size = t.text.Length > 0 ? t.GetPreferredValues(t.text, w, 0f) : new Vector2(0f, t.fontSize);
                 var high = size.y;
                 var rt = t.rectTransform;
@@ -194,6 +199,25 @@ namespace HalfAware
             lastCentre = last + lastHigh * 0.5f;
             if (content != null) Size(content, y);
             if (crispContent != null) Size(crispContent, y * ratio);
+        }
+
+        /// <summary>
+        /// 折り返す行を、段の数を増やさずにいちばん細くした幅。段の長さが揃い、最後の段に一語だけ残らない。
+        /// 折り返さない行は wide のまま
+        /// </summary>
+        static float Narrow(TMP_Text t, float wide)
+        {
+            if (t.text.Length == 0 || t.GetPreferredValues(t.text).x <= wide) return wide;
+            var high = t.GetPreferredValues(t.text, wide, 0f).y;
+            float from = wide * 0.5f, to = wide;
+            while (to - from > 2f)
+            {
+                var half = (from + to) * 0.5f;
+                var size = t.GetPreferredValues(t.text, half, 0f);
+                if (size.y > high + 0.5f || size.x > half + 0.5f) from = half;
+                else to = half;
+            }
+            return to;
         }
 
         static void Size(RectTransform c, float high)
@@ -258,21 +282,40 @@ namespace HalfAware
         void Dress()
         {
             if (plate != null || content == null) return;
+            var serif = Serif();
             foreach (var t in lines)
-                if (t != null) t.fontSharedMaterial = Haloed(t.fontSharedMaterial, crispContent != null && t.transform.parent == crispContent);
+            {
+                if (t == null) continue;
+                var stroke = Sharp(t) ? 0f : t.font == serif ? HeadingStroke : Stroke;
+                t.fontSharedMaterial = Haloed(t.fontSharedMaterial, Sharp(t), stroke);
+            }
             plate = CreditPlate.Under(content);
             plate.Show(inkTop, inkBottom, inkHalf);
         }
 
-        /// <summary>from の写しに字の縁の影（TMP の下敷き）を付けた物。字体ごとに1つ作って使い回す。crisp でなければ線も太くする</summary>
-        static Material Haloed(Material from, bool crisp)
+        /// <summary>くっきり描く行（題と読み）か</summary>
+        bool Sharp(TMP_Text t)
+        {
+            return crispContent != null && t.transform.parent == crispContent;
+        }
+
+        /// <summary>題の字体。粗い列でこの字体を使う行は見出しだけ</summary>
+        TMP_FontAsset Serif()
+        {
+            foreach (var t in lines)
+                if (t != null && Sharp(t)) return t.font;
+            return null;
+        }
+
+        /// <summary>from の写しに字の縁の影（TMP の下敷き）を付けて、線を stroke だけ太くした物。字体ごとに1つ作って使い回す</summary>
+        static Material Haloed(Material from, bool crisp, float stroke)
         {
             if (from == null) return null;
             var kept = crisp ? haloedCrisp : haloed;
             Material made;
             if (kept.TryGetValue(from, out made) && made != null) return made;
             made = TextUnderlay.Copy(from, from.name + " CreditHalo", HaloColor, HaloSoftness, HaloDilate, 0f, true);
-            if (!crisp && made.HasProperty(ShaderUtilities.ID_FaceDilate)) made.SetFloat(ShaderUtilities.ID_FaceDilate, Stroke);
+            if (stroke > 0f && made.HasProperty(ShaderUtilities.ID_FaceDilate)) made.SetFloat(ShaderUtilities.ID_FaceDilate, stroke);
             kept[from] = made;
             return made;
         }

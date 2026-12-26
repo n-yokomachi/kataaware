@@ -457,6 +457,46 @@ namespace HalfAware.EditorTools
                 }
             }
 
+            /// <summary>
+            /// 曲がった幹や枝。line の点を順に通る sides 角の管で、点ごとの太さは radius。隣り合う節が同じ輪を使うので、曲がる所に隙間も段も出ない
+            /// （<see cref="Log"/> を継ぐと、曲がる所で輪の向きが食い違って黒い隙間が見える）。turn は初めの輪の回し。頭と尻は塞ぐ
+            /// </summary>
+            public void Limb(Vector3[] line, float[] radius, int sides, float turn, Swatch col)
+            {
+                var last = line.Length - 1;
+                var rings = new Vector3[line.Length][];
+                var e1 = Vector3.right;
+                for (var k = 0; k <= last; k++)
+                {
+                    // 輪の面は、前の節と次の節の向きの真ん中に垂直
+                    var before = k > 0 ? (line[k] - line[k - 1]).normalized : Vector3.zero;
+                    var after = k < last ? (line[k + 1] - line[k]).normalized : Vector3.zero;
+                    var axis = (before + after).normalized;
+                    // 前の輪の向きをそのまま移す。節ごとに向きを決め直すと、面がねじれる
+                    var flat = e1 - axis * Vector3.Dot(e1, axis);
+                    e1 = flat.sqrMagnitude > 1e-6f ? flat.normalized : Vector3.Cross(Vector3.up, axis).normalized;
+                    var e2 = Vector3.Cross(e1, axis);
+                    rings[k] = new Vector3[sides];
+                    for (var i = 0; i < sides; i++)
+                    {
+                        var a = (turn + 360f * i / sides) * Mathf.Deg2Rad;
+                        rings[k][i] = line[k] + (e1 * Mathf.Cos(a) + e2 * Mathf.Sin(a)) * radius[k];
+                    }
+                }
+                for (var k = 0; k < last; k++)
+                    for (var i = 0; i < sides; i++)
+                    {
+                        var n = (i + 1) % sides;
+                        Quad(rings[k][n], rings[k][i], rings[k + 1][i], rings[k + 1][n], col);
+                    }
+                for (var i = 0; i < sides; i++)
+                {
+                    var n = (i + 1) % sides;
+                    Tri(line[last], rings[last][n], rings[last][i], col);
+                    Tri(line[0], rings[0][i], rings[0][n], col);
+                }
+            }
+
             /// <summary>溜めた面を mesh にして path へ置き、読み直して返す。面が無ければ null</summary>
             public Mesh Bake(string path)
             {

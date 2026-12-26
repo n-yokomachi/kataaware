@@ -51,7 +51,7 @@ namespace HalfAware
         [Tooltip("片割れを見る向き。度。顔が画面に入らず、膝と手と胸の下までが入る所")]
         [SerializeField] Vector2 twin = new Vector2(-78f, 30f);
         [Tooltip("片割れを見る間に、目を寄せる量（Player の根から見た m）。少し身を低くして覗き込む。" +
-            "下を向ける限り（40 度）のまま、画面の上の縁を片割れの顎より下へ下ろすため。回る割合と同じだけ効かせる")]
+            "下を向ける限り（40 度）のまま、画面の上の縁を片割れの顎より下へ下ろすため。下を向く割合と同じだけ効かせる（EndingView.Bow）")]
         [SerializeField] Vector3 glanceShift = new Vector3(-0.03f, -0.06f, 0.02f);
         [Tooltip("座っている間、首だけで振り向ける角度。度")]
         [SerializeField] float headLimit = 120f;
@@ -72,6 +72,9 @@ namespace HalfAware
         [SerializeField] float shadeRise = 2.5f;
         [Tooltip("終わって戻る所")]
         [SerializeField] string nextScene = SaveFlow.TitleScene;
+
+        /// <summary>鍵の音の展開を待つ上限。秒。黒のまま待ち続けないように</summary>
+        const float IgnitionWait = 1f;
 
         float clock;
         float ride = -1f;
@@ -136,6 +139,9 @@ namespace HalfAware
                 player.EyeHeight = 0f;
                 player.HeadYawLimit = headLimit;
             }
+            // Web: 展開を始めておく。展開の前に鳴らすと、途中から鳴らす指定（ignitionFrom）が効かず頭の鍵束の音から鳴る
+            if (ignition != null) SoundLoad.Warm(ignition.clip);
+            if (road != null) SoundLoad.Warm(road.clip);
             looking = view.front;
             lookReady = true;
             if (actions != null)
@@ -161,9 +167,11 @@ namespace HalfAware
             if (leaving) return;
             if (Hold()) return;
             clock += Time.deltaTime;
-            if (!ignited && clock >= beats.ignitionAt)
+            if (!ignited && clock >= beats.ignitionAt && (ignition == null || SoundLoad.Ready(ignition.clip) || clock >= beats.ignitionAt + IgnitionWait))
             {
                 ignited = true;
+                // 待った分は数えない。明ける所を音に合わせる
+                clock = beats.ignitionAt;
                 if (ignition != null && ignition.clip != null)
                 {
                     ignition.volume = ignitionVolume;
@@ -172,7 +180,7 @@ namespace HalfAware
                 }
             }
             if (started) ride += Time.deltaTime;
-            else if (clock >= beats.OpenAt) Begin();
+            else if (ignited && clock >= beats.OpenAt) Begin();
             if (started) Steer();
             Apply(ride);
             Sound(ride);
@@ -273,7 +281,7 @@ namespace HalfAware
 
         /// <summary>
         /// 目を、見回しの向き（0）と片割れ（1）のあいだの k へ向ける。片割れへ向き始めた時の見回しの向きから回り、
-        /// 戻りは既定の向きへ戻る（戻り終えたら、見回しもそこから始める）
+        /// 途中で片割れの顔が画面に入らない道（<see cref="EndingView.Glance"/>）を通る。戻りは既定の向きへ戻る（戻り終えたら、見回しもそこから始める）
         /// </summary>
         void Look(float k, float at)
         {
@@ -292,7 +300,7 @@ namespace HalfAware
                     glanceFrom = looking;
                 }
                 var back = at >= beats.glanceAt + beats.glanceTurn + beats.glanceHold;
-                a = Gaze.Blend(back ? view.front : glanceFrom, twin, k);
+                a = EndingView.Glance(back ? view.front : glanceFrom, twin, k);
             }
             else
             {
@@ -303,16 +311,17 @@ namespace HalfAware
                 }
                 a = looking;
             }
+            var shift = glanceShift * EndingView.Bow(k) + Vector3.down * EndingView.Dip(k);
             if (Application.isPlaying)
             {
                 player.Yaw = a.x;
                 player.Pitch = a.y;
                 // 車体の揺れ（DriveWorld が同じフレームに先に書く）に足す
-                player.EyeOffset += glanceShift * k;
+                player.EyeOffset += shift;
             }
             else
             {
-                player.EyeOffset = glanceShift * k;
+                player.EyeOffset = shift;
                 player.PlaceAt(seat, 0f, headLimit, a.x, a.y, 0f);
             }
         }

@@ -407,7 +407,11 @@ namespace HalfAware
             if (way == null || (to - wayTo).magnitude > 0.7f || Now - wayMade > 12)
             {
                 if (Now - wayMade < 1.0) return false;
+                var began = Time.realtimeSinceStartupAsDouble;
                 way = Route(at, to, near);
+                var spent = Time.realtimeSinceStartupAsDouble - began;
+                // 遊ぶ人には無い停止なので、止まったフレームの表と見比べられるように残す
+                if (spent > 0.05) Log("道を探すのに " + (spent * 1000).ToString("0") + " ms 止めた");
                 wayTo = to;
                 wayMade = Now;
                 wayAt = 0;

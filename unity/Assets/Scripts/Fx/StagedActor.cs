@@ -69,7 +69,7 @@ namespace HalfAware
             Tremble,
             /// <summary>口を開けて叫ぶ。a.x = 顎の開き（度）</summary>
             Cry,
-            /// <summary>体ごと向きを変える。a.y = 右へ回る角（度）。b.x が 1 なら足を踏み替えて回る</summary>
+            /// <summary>体ごと向きを変える。a.y = 右へ回る角（度）。b.x が 1 なら足を踏み替えて回る。b.y も 1 なら、右足を途中に一度着いて三歩で回る（回りながら流される人）</summary>
             Turn,
         }
 
@@ -86,6 +86,7 @@ namespace HalfAware
             [Tooltip("曲げる前に、クリップの付けた指の曲がりと前のしぐさの曲げを伸ばす強さ。0 なら今の曲がりへ重ねる")] public float open;
             [Tooltip("親指を回して掛ける強さと、手から見た付け根の向きと先の向き（HandAim.Wrap）")] public float wrap;
             public Vector3 thumb, tip;
+            [Tooltip("手のひらを見せたまま近づき、着く間際に手を返して握る。手の向きは体の外から見た向きで混ぜる。前腕から見た角で混ぜると、途中で手首が垂れる")] public bool steady;
             [Tooltip("a から d を測る座標。空なら舞台の座標")] public Transform space;
         }
 
@@ -123,6 +124,8 @@ namespace HalfAware
             [Tooltip("体の向き。度。道筋が一点だけの人と、向きを決めたい人（turnFixed）")]
             public float yaw;
             public bool turnFixed;
+            [Tooltip("この秒から、体の向きを道筋ではなく yaw にする。走って来て止まり、Turn で向き直る人")]
+            public float yawFrom = 1e6f;
             [Tooltip("この秒から、歩幅の向きを体の向きではなく進む向きに合わせる。体を斜めにして進む人")]
             public float strafeFrom = 1e6f;
             public Step[] steps = new Step[0];
@@ -228,7 +231,7 @@ namespace HalfAware
             if (stepping >= 0) Plant(part.acts[stepping]);
             var place = Along(part.points, Travelled(part.pace, at), out ahead);
             var turn = part.yaw;
-            if (!part.turnFixed && part.points.Length > 1)
+            if (!part.turnFixed && t < part.yawFrom && part.points.Length > 1)
             {
                 // 折れ目で急に向かないよう、少し後ろと少し先の向きを混ぜる
                 Vector3 back, next;
@@ -252,7 +255,7 @@ namespace HalfAware
             Shrug(tense * SpasmShrug, tense * SpasmHead);
             for (var i = 0; i < part.acts.Length; i++) if (!Handles(part.acts[i].kind) && !Whole(part.acts[i].kind)) Do(part.acts[i], acting);
             if (acting >= part.strafeFrom) Strafe(far);
-            if (stepping >= 0) Tread((acting - part.acts[stepping].at) / part.acts[stepping].rise);
+            if (stepping >= 0) Tread((acting - part.acts[stepping].at) / part.acts[stepping].rise, part.acts[stepping].b.y > 0f);
             for (var i = 0; i < part.acts.Length; i++) if (Handles(part.acts[i].kind)) Do(part.acts[i], acting);
             if (part.grounded) Ground();
             Glow(acting);
@@ -261,8 +264,8 @@ namespace HalfAware
         // ---- 踏み替え ------------------------------------------------------
 
         /// <summary>回り始めの足（0 が左、1 が右）と、回り終わりの足</summary>
-        readonly Vector3[] planted = new Vector3[2], landed = new Vector3[2];
-        readonly Quaternion[] plantedTurn = new Quaternion[2], landedTurn = new Quaternion[2];
+        readonly Vector3[] planted = new Vector3[2], landed = new Vector3[2], midway = new Vector3[2];
+        readonly Quaternion[] plantedTurn = new Quaternion[2], landedTurn = new Quaternion[2], midwayTurn = new Quaternion[2];
 
         /// <summary>秒 t に、足を踏み替えて回っている向き直りの番号。無ければ -1</summary>
         int Stepping(float t)
@@ -275,47 +278,65 @@ namespace HalfAware
             return -1;
         }
 
-        /// <summary>回り始めと回り終わりの、両足の置き場を読む。姿勢は秒だけで決まるので、覚えておかずにその秒の形を作って読む</summary>
+        /// <summary>回り始めと途中と回り終わりの、両足の置き場を読む。姿勢は秒だけで決まるので、覚えておかずにその秒の形を作って読む</summary>
         void Plant(Act turn)
         {
-            for (var k = 0; k < 2; k++)
+            for (var k = 0; k < 3; k++)
             {
                 Vector3 ahead;
-                var t = turn.at + turn.rise * k;
+                var share = k * 0.5f;
+                var t = turn.at + turn.rise * share;
                 var far = Travelled(part.pace, t);
                 transform.localPosition = Along(part.points, far, out ahead);
                 transform.localRotation = Quaternion.Euler(0f, part.yaw, 0f);
                 Stand();
                 Clips(t, far);
-                if (k == 1)
+                if (k > 0)
                 {
-                    rig.body.rotation = transform.rotation * Quaternion.Euler(0f, turn.a.y * turn.amount, 0f);
+                    rig.body.rotation = transform.rotation * Quaternion.Euler(0f, turn.a.y * turn.amount * share, 0f);
                     if (t >= part.strafeFrom - 1e-3f) Strafe(far);
                 }
                 for (var i = 0; i < 2; i++)
                 {
                     var foot = Bone(HumanBodyBones.LeftFoot + i);
                     if (foot == null) continue;
-                    (k == 0 ? planted : landed)[i] = foot.position;
-                    (k == 0 ? plantedTurn : landedTurn)[i] = foot.rotation;
+                    (k == 0 ? planted : k == 1 ? midway : landed)[i] = foot.position;
+                    (k == 0 ? plantedTurn : k == 1 ? midwayTurn : landedTurn)[i] = foot.rotation;
+                    if (k != 1) continue;
+                    // 途中に着く足は、股の真下の床へ平らに置く。クリップの足は振り上げた途中の事があり、宙に着くと膝が深く曲がる
+                    var hip = Bone(HumanBodyBones.LeftUpperLeg + i);
+                    if (hip != null) midway[i] = new Vector3(hip.position.x, Mathf.Min(planted[0].y, planted[1].y), hip.position.z);
+                    midwayTurn[i] = Quaternion.AngleAxis(turn.a.y * turn.amount * share, Vector3.up) * plantedTurn[i];
                 }
             }
         }
 
         /// <summary>
         /// 向き直りの間、片足ずつ床に残す。u は 0〜1。右足が先に回り込み、着いてから左足が続く。
+        /// three なら、右足を体の下へ一度着き、左足が続き、右足がもう一度出る。流される体より先に着く所まで一歩で出すと、脚が横へ蹴り上がる。
         /// 上げた足は、回り終わりの体に合う所へ着ける。着いた足をその時のクリップの足に合わせると、体が押し流される分だけ床を滑る
         /// </summary>
-        void Tread(float u)
+        void Tread(float u, bool three)
         {
             for (var i = 0; i < 2; i++)
             {
                 Transform a = Bone(HumanBodyBones.LeftUpperLeg + i), b = Bone(HumanBodyBones.LeftLowerLeg + i), c = Bone(HumanBodyBones.LeftFoot + i);
                 if (a == null || b == null || c == null) continue;
-                var k = Mathf.Clamp01((u - (i == 0 ? 0.5f : 0.05f)) / 0.45f);
+                float lift = i == 0 ? 0.5f : 0.05f, span = 0.45f;
+                Vector3 from = planted[i], to = landed[i];
+                Quaternion fromTurn = plantedTurn[i], toTurn = landedTurn[i];
+                if (three)
+                {
+                    var again = i == 1 && u >= 0.68f;
+                    lift = i == 0 ? 0.36f : again ? 0.68f : 0.04f;
+                    span = 0.32f;
+                    if (again) { from = midway[i]; fromTurn = midwayTurn[i]; }
+                    else if (i == 1) { to = midway[i]; toTurn = midwayTurn[i]; }
+                }
+                var k = Mathf.Clamp01((u - lift) / span);
                 var s = Mathf.SmoothStep(0f, 1f, k);
-                var at = Vector3.Lerp(planted[i], landed[i], s) + Vector3.up * (0.08f * Mathf.Sin(k * Mathf.PI));
-                ArmReach.Solve(a, b, c, at, a.position + rig.body.forward * 0.6f + Vector3.down * 0.3f, 1f, Quaternion.Slerp(plantedTurn[i], landedTurn[i], s));
+                var at = Vector3.Lerp(from, to, s) + Vector3.up * (0.08f * Mathf.Sin(k * Mathf.PI));
+                ArmReach.Solve(a, b, c, at, a.position + rig.body.forward * 0.6f + Vector3.down * 0.3f, 1f, Quaternion.Slerp(fromTurn, toTurn, s));
             }
         }
 
@@ -450,7 +471,7 @@ namespace HalfAware
                     Shield(Quick(act, t));
                     break;
                 case Kind.Reach:
-                    Reach(act.left, Point(act, act.a), Way(act, act.b), Way(act, act.c), Way(act, act.d), act.curl, act.grip, w, act.open, act.wrap, act.thumb, act.tip);
+                    Reach(act.left, Point(act, act.a), Way(act, act.b), Way(act, act.c), Way(act, act.d), act.curl, act.grip, w, act.open, act.wrap, act.thumb, act.tip, steady: act.steady);
                     break;
                 case Kind.Kneel:
                     // カットの途中で膝をつく人は、立っている置き場から動かさない。頭からついている人は、膝をついた所が置き場
@@ -470,7 +491,7 @@ namespace HalfAware
                         rig.jaw.localRotation = rig.jawRest * PersonMotion.JawTurn(act.a.x * w * (0.72f + 0.28f * Mathf.Sin((t + part.lag * 3f) * 7f)));
                     break;
                 case Kind.Turn:
-                    rig.body.rotation = transform.rotation * Quaternion.Euler(0f, act.a.y * w, 0f);
+                    rig.body.rotation *= Quaternion.Euler(0f, act.a.y * w, 0f);
                     break;
             }
         }
@@ -576,7 +597,7 @@ namespace HalfAware
         }
 
         void Reach(bool left, Vector3 at, Vector3 fingers, Vector3 back, Vector3 pole, float curl, float grip, float w,
-            float open = 0f, float wrap = 0f, Vector3 thumb = default(Vector3), Vector3 tip = default(Vector3), bool fold = false)
+            float open = 0f, float wrap = 0f, Vector3 thumb = default(Vector3), Vector3 tip = default(Vector3), bool fold = false, bool steady = false)
         {
             var upper = Arm(HumanBodyBones.LeftUpperArm, left);
             var lower = Arm(HumanBodyBones.LeftLowerArm, left);
@@ -584,7 +605,7 @@ namespace HalfAware
             if (upper == null || lower == null || end == null) return;
             var hand = left ? leftHand : rightHand;
             // 届いた形を先に解き、途中は肩・肘・手首の角を混ぜる。手の置き場を混ぜると、伸びた腕の肘の向きが定まらず一こまで跳ねる
-            Quaternion keepUpper = upper.localRotation, keepLower = lower.localRotation, keepEnd = end.localRotation;
+            Quaternion keepUpper = upper.localRotation, keepLower = lower.localRotation, keepEnd = end.localRotation, was = end.rotation;
             // 頭へ上げる腕は、束ねた姿勢（腕を横へ伸ばした形）から解く。クリップの振りから解くと、腕を後ろへ振ったこまだけ
             // 上腕と前腕のひねりが反対へ回り、手首が一こまで裏返る
             fold &= unwinds && !rig.mirrored;
@@ -596,7 +617,7 @@ namespace HalfAware
             Share(lower, end, rest);
             if (w < 1f)
             {
-                var full = end.localRotation;
+                Quaternion full = end.localRotation, done = end.rotation;
                 if (fold)
                 {
                     Quaternion doneUpper = Bent(upper, lower, end), doneLower = Crook(upper, lower, end);
@@ -609,8 +630,11 @@ namespace HalfAware
                     upper.localRotation = Quaternion.Slerp(keepUpper, upper.localRotation, w);
                     lower.localRotation = Quaternion.Slerp(keepLower, lower.localRotation, w);
                 }
-                end.localRotation = Quaternion.Slerp(keepEnd, full, w);
+                if (steady) end.rotation = Quaternion.Slerp(was, done, w * w * w);
+                else end.localRotation = Quaternion.Slerp(keepEnd, full, w);
             }
+            // 腕より先に指を曲げると、宙で手がしおれて見える
+            if (steady) w = w * w * w;
             hand.Open(w * open);
             hand.Curl(curl, grip, w);
             hand.Wrap(thumb, tip, w * wrap);

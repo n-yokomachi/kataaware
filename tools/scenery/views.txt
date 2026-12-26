@@ -102,6 +102,10 @@ Alley alley_in_e3 -1.2 1.6 27 90 2
 Alley alley_in_bistro -27.6 1.65 32.6 275 2
 Alley alley_in_inn -21.5 1.65 39.6 5 2
 Alley alley_in_tavern -24.4 1.65 29.6 185 2
+Alley alley_tavern_w -28.8 1.65 28.4 180 4
+Alley alley_tavern_m -24.5 1.65 28.4 180 4
+Alley alley_tavern_e -20.2 1.65 28.4 180 4
+Alley alley_grill -21.7 1.65 40.9 0 3
 Drive d_in_l 0.4 1.35 20 292 0
 Drive d_in_r 0.4 1.35 60 62 0
 Drive d_in_f 0.4 1.35 100 12 -2
@@ -112,3 +116,8 @@ Alley alley_k_clothes 0.4 1.6 0.8 270 0
 Alley alley_k_chemist 0.4 1.6 8.0 270 0
 Alley alley_k_books 0.4 1.6 15.3 270 0
 Alley alley_k_up 0 1.6 -4 350 2
+Drive d_k_l1 0.4 1.35 34 292 0
+Drive d_k_l2 0.4 1.35 64 292 0
+Drive d_k_r1 0.4 1.35 52 62 0
+Drive d_k_r2 0.4 1.35 104 62 0
+Drive d_k_up 0.4 1.35 40 0 0

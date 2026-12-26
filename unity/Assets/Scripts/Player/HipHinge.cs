@@ -19,8 +19,10 @@ namespace HalfAware
         public const float BackMost = 0.06f;
 
         Vector3 hinge, chest, upper, neck, right, forward;
+        float sway;
 
-        public static HipHinge Of(Animator an, Transform body)
+        /// <summary>今の姿勢を読む。seated は椅子に掛けた割合で、掛けた人の腰は座面の上で動かさない</summary>
+        public static HipHinge Of(Animator an, Transform body, float seated = 0f)
         {
             var left = an.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
             var other = an.GetBoneTransform(HumanBodyBones.RightUpperLeg);
@@ -32,6 +34,7 @@ namespace HalfAware
                 neck = an.GetBoneTransform(HumanBodyBones.Neck).position,
                 right = body.right,
                 forward = Vector3.ProjectOnPlane(body.forward, Vector3.up).normalized,
+                sway = BackMost * (1f - seated),
             };
         }
 
@@ -54,7 +57,7 @@ namespace HalfAware
 
         Vector3 Shift(float degrees, float down)
         {
-            return -forward * (BackMost * Mathf.Sin(degrees * Mathf.Deg2Rad)) + Vector3.down * down;
+            return -forward * (sway * Mathf.Sin(degrees * Mathf.Deg2Rad)) + Vector3.down * down;
         }
 
         /// <summary>

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 
@@ -83,25 +84,32 @@ namespace HalfAware.EditorTools
         static void GnarledBeech(Slice s, Vector3 foot, int side)
         {
             var inward = new Vector3(-side, 0f, 0f);
-            s.paint.Prism(foot + Vector3.down * 0.15f, 0.66f, 0.46f, 1.15f, 9, s.Next() * 40f, Swatch.BeechBark, null);
+            var turn = s.Next() * 40f;
             var p = foot + Vector3.up * 0.95f;
             var r = 0.46f;
+            var line = new List<Vector3> { foot + Vector3.down * 0.15f, foot + Vector3.up * 0.3f, p };
+            var thick = new List<float> { 0.66f, 0.54f, r };
             for (var k = 0; k < 3; k++)
             {
-                var next = p + Vector3.up * s.Range(0.9f, 1.25f) + inward * s.Range(0.08f, 0.3f) + new Vector3(s.Range(-0.18f, 0.18f), 0f, s.Range(-0.25f, 0.25f));
-                s.paint.Log(p, next, r, 8, Swatch.BeechBark, Swatch.BeechBark);
-                p = next;
+                p += Vector3.up * s.Range(0.9f, 1.25f) + inward * s.Range(0.08f, 0.3f) + new Vector3(s.Range(-0.18f, 0.18f), 0f, s.Range(-0.25f, 0.25f));
                 r *= 0.9f;
+                line.Add(p);
+                thick.Add(r);
             }
-            // 二股。道の上へ伸びる枝と、上へ伸びる枝
+            // 二股。道の上へ伸びる枝は、二股の少し下の幹の中から出す。上へ伸びる枝は幹の続き
             var over = p + inward * s.Range(3.0f, 3.8f) + Vector3.up * s.Range(2.8f, 3.6f) + Vector3.forward * s.Range(-1.4f, 1.4f);
             var upward = p - inward * s.Range(0.2f, 0.9f) + Vector3.up * s.Range(3.6f, 4.6f) + Vector3.forward * s.Range(-1.8f, 1.8f);
-            s.paint.Log(p, over, r * 0.72f, 7, Swatch.BeechBark, Swatch.BeechBark);
-            s.paint.Log(p, upward, r * 0.66f, 7, Swatch.BeechBark, Swatch.BeechBark);
             var twig0 = over + inward * s.Range(1.4f, 2.2f) + Vector3.up * s.Range(0.8f, 1.6f) + Vector3.forward * s.Range(-1.2f, 1.2f);
             var twig1 = upward + Vector3.up * s.Range(1.2f, 2.0f) + new Vector3(s.Range(-1.2f, 1.2f), 0f, s.Range(-1.6f, 1.6f));
-            s.paint.Log(over, twig0, r * 0.34f, 5, Swatch.BeechBark, Swatch.BeechBark);
-            s.paint.Log(upward, twig1, r * 0.3f, 5, Swatch.BeechBark, Swatch.BeechBark);
+            line.Add(Vector3.Lerp(p, upward, 0.25f));
+            thick.Add(r * 0.72f);
+            line.Add(upward);
+            thick.Add(r * 0.5f);
+            line.Add(twig1);
+            thick.Add(r * 0.27f);
+            s.paint.Limb(line.ToArray(), thick.ToArray(), 9, turn, Swatch.BeechBark);
+            s.paint.Limb(new[] { p + Vector3.down * 0.35f, Vector3.Lerp(p, over, 0.3f), over, twig0 },
+                new[] { r * 0.8f, r * 0.68f, r * 0.5f, r * 0.3f }, 7, 0f, Swatch.BeechBark);
             // 樹冠。枝先に。道の上の樹冠は向かいの樹冠と重なる
             Plant(s.farm, F.Beech, over + Vector3.down * 3.2f, s.Range(0.85f, 1.05f), s.Next() * 180f, Vector3.zero);
             Plant(s.farm, F.Beech, twig0 + Vector3.down * 3.4f, s.Range(0.8f, 1.0f), s.Next() * 180f, Vector3.zero);

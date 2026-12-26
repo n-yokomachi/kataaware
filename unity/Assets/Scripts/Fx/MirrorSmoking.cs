@@ -88,10 +88,11 @@ namespace HalfAware
 
         // ---- 火
         /// <summary>
-        /// 火の色。吸っていない時（EmberDim）と、吸っていちばん強まった時（EmberHot）。火は自分で光るので、灯りを受けないマテリアル（URP の Unlit）の色で持つ
+        /// 火の色。吸っていない時（EmberDim）と、吸っていちばん強まった時（EmberHot）。火は自分で光るので、灯りを受けないマテリアル（URP の Unlit）の色で持つ。
+        /// 強まった時も赤に寄せておく。橙や黄に寄せると、現実のロンドンで色を薄める処理（LostColor）に掛かって、紙や灰と見分けの付かない薄い茶になる
         /// </summary>
         public static readonly Color EmberDim = new Color(0.62f, 0.14f, 0.04f);
-        public static readonly Color EmberHot = new Color(1.00f, 0.48f, 0.12f);
+        public static readonly Color EmberHot = new Color(1.00f, 0.28f, 0.10f);
         /// <summary>
         /// 火のにじみ（灰の縁の外へ、赤〜橙が少しにじむ光）。大きさ（m）と、吸っていない時・吸っていちばん強まった時の色（α で濃さ）。
         /// 火の芯の円だけでは、平らな橙の円盤に見えた
@@ -123,23 +124,27 @@ namespace HalfAware
         /// <summary>流れ（体の右・前へ。m/秒）。顔の前を、体の左（ほくろの側）へゆっくり寄る</summary>
         static readonly Vector2 WispDrift = new Vector2(-0.018f, 0.004f);
 
-        // ---- 吐いた煙
+        // ---- 吐いた煙。口元では細く濃く、離れるほど広がって薄れる
         /// <summary>吐いている間に出す数（毎秒）</summary>
-        const float BreathRate = 85f;
+        const float BreathRate = 190f;
         /// <summary>
-        /// 吐く向き（体の右・上・前）。手の反対（体の左）の斜め上へ吐き、顔の前を横切って髪の方へ昇らせる。
-        /// まっすぐ前へ吐くと、映り込みのカメラへ向かって来るだけで、口の前に丸い塊が浮いた
+        /// 吐く向き（体の右・上・前）。前の下へ、少し体の左（煙草を持つ手の反対）へ寄せて吐く。
+        /// 上へ吐くと濃い塊が片目を隠し、真横へ吐くとほくろを隠す。まっすぐ前へ吐くと、映り込みのカメラへ向かって来るだけで口の前に丸い塊が浮いた。
+        /// 目と髪に掛かる煙は、漂う煙（haze）だけにする
         /// </summary>
-        static readonly Vector3 BreathAim = new Vector3(-0.5f, 0.4f, 0.7f);
-        /// <summary>吐いた勢い（m/秒）と、その抜け方（この速さを越えた分を、こまごとに削る割合）。15 cm ほど出て止まり、そこから広がって昇る</summary>
-        static readonly Vector2 BreathSpeed = new Vector2(0.22f, 0.40f);
-        const float BreathLimit = 0.05f;
-        const float BreathDampen = 0.12f;
-        static readonly Vector2 BreathRise = new Vector2(0.03f, 0.07f);
-        static readonly Vector2 BreathLife = new Vector2(4.0f, 5.5f);
-        static readonly Vector2 BreathSize = new Vector2(0.04f, 0.06f);
-        const float BreathGrow = 3.5f;
-        static readonly Vector2 BreathAlpha = new Vector2(0.30f, 0.45f);
+        public static readonly Vector3 BreathAim = new Vector3(-0.27f, -0.42f, 0.85f);
+        /// <summary>吐く煙の広がり。度（片側）</summary>
+        const float BreathCone = 8f;
+        /// <summary>吐いた勢い（m/秒）と、その抜け方（この速さを越えた分を、こまごとに削る割合）。15 cm ほど出て止まり、そこで広がって薄れる</summary>
+        static readonly Vector2 BreathSpeed = new Vector2(0.55f, 0.85f);
+        const float BreathLimit = 0.03f;
+        const float BreathDampen = 0.10f;
+        static readonly Vector2 BreathRise = new Vector2(-0.004f, 0.012f);
+        static readonly Vector2 BreathLife = new Vector2(2.8f, 3.6f);
+        /// <summary>口元の粒の大きさ（m）と、寿命の終わりの太り方（倍）</summary>
+        static readonly Vector2 BreathSize = new Vector2(0.017f, 0.021f);
+        const float BreathGrow = 12f;
+        static readonly Vector2 BreathAlpha = new Vector2(0.26f, 0.38f);
 
         // ---- 顔と髪の前に漂う煙（吐いた煙の名残）
         const float HazeRate = 10f;
@@ -469,7 +474,7 @@ namespace HalfAware
                 AlphaOverLife(wisp, 0.06f, 0.55f, 0.5f);
             }
 
-            // 吐いた煙。唇の間から前へ出て、勢いが抜けたところで広がって昇る
+            // 吐いた煙。唇の間から前の下へ出て、勢いが抜けたところで広がって薄れる
             breath = Make("MirrorBreath", transform, 43);
             {
                 var main = breath.main;
@@ -484,8 +489,8 @@ namespace HalfAware
                 var shape = breath.shape;
                 shape.enabled = true;
                 shape.shapeType = ParticleSystemShapeType.Cone;
-                shape.angle = 26f;
-                shape.radius = 0.01f;
+                shape.angle = BreathCone;
+                shape.radius = 0.004f;
                 // 吐いた勢いは口元の煙（SmokePuffs）と同じ抜け方。越えた分をこまごとに削る
                 var limit = breath.limitVelocityOverLifetime;
                 limit.enabled = true;
@@ -499,8 +504,9 @@ namespace HalfAware
                 velocity.z = new ParticleSystem.MinMaxCurve(-0.012f, 0.012f);
                 var noise = breath.noise;
                 noise.enabled = true;
-                noise.strength = new ParticleSystem.MinMaxCurve(0.05f);
-                noise.frequency = 1.4f;
+                // 唇を出た所では揺らさず、勢いが抜けるにつれて渦を巻かせる
+                noise.strength = new ParticleSystem.MinMaxCurve(0.06f, AnimationCurve.EaseInOut(0f, 0f, 0.12f, 1f));
+                noise.frequency = 3.5f;
                 noise.scrollSpeed = 0.25f;
                 noise.damping = true;
                 noise.octaveCount = 1;
@@ -509,13 +515,18 @@ namespace HalfAware
                 size.enabled = true;
                 var grow = new AnimationCurve();
                 grow.AddKey(0f, 1f / BreathGrow);
-                grow.AddKey(0.35f, 0.6f);
+                grow.AddKey(0.1f, 2.2f / BreathGrow);
+                grow.AddKey(0.3f, 0.5f);
                 grow.AddKey(1f, 1f);
                 size.size = new ParticleSystem.MinMaxCurve(BreathGrow, grow);
                 var rotation = breath.rotationOverLifetime;
                 rotation.enabled = true;
                 rotation.z = new ParticleSystem.MinMaxCurve(-0.4f, 0.4f);
-                AlphaOverLife(breath, 0.08f, 0.6f, 0.5f);
+                AlphaOverLife(breath, new[]
+                {
+                    new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.02f), new GradientAlphaKey(0.42f, 0.08f),
+                    new GradientAlphaKey(0.07f, 0.20f), new GradientAlphaKey(0.02f, 0.45f), new GradientAlphaKey(0f, 1f),
+                });
             }
 
             // 顔と髪の前に漂う煙。吐いた煙の名残で、いつも薄くかかっている
@@ -599,12 +610,16 @@ namespace HalfAware
         /// <summary>寿命の間の濃さ。rise の所で濃くなりきり、hold の所で keep まで薄れ、終わりで 0</summary>
         static void AlphaOverLife(ParticleSystem ps, float rise, float keep, float hold)
         {
+            AlphaOverLife(ps, new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, rise), new GradientAlphaKey(keep, hold), new GradientAlphaKey(0f, 1f) });
+        }
+
+        /// <summary>寿命の間の濃さを alpha のとおりに変える</summary>
+        static void AlphaOverLife(ParticleSystem ps, GradientAlphaKey[] alpha)
+        {
             var color = ps.colorOverLifetime;
             color.enabled = true;
             var g = new Gradient();
-            g.SetKeys(
-                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, rise), new GradientAlphaKey(keep, hold), new GradientAlphaKey(0f, 1f) });
+            g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) }, alpha);
             color.color = new ParticleSystem.MinMaxGradient(g);
         }
     }

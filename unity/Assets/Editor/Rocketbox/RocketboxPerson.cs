@@ -39,6 +39,19 @@ namespace HalfAware.EditorTools.Rocketbox
         public float IrisRadius = 0.0171f;
 
         /// <summary>
+        /// 顔の絵の唇の範囲（UV の真ん中と半径）と、口を開いた時の唇の色（<c>HalfAware/Person</c> の _LipAt と _LipColor）。
+        /// 絵の上唇には閉じた口の合わせ目の影が描いてあり、口を開いても縁に残って口ひげに見える。範囲が 0 の人は替えない
+        /// </summary>
+        public Vector4 LipAt;
+        public Color LipColor = Color.clear;
+
+        /// <summary>
+        /// 泣いた時に涙の流れる所（<c>HalfAware/Person</c> の _CryAt と _CryPool）。CryAt は UV で、顔の真ん中・そこから下瞼の真ん中まで・下瞼の縁の高さ・流れる長さ、
+        /// CryPool は目の玉の下の、涙がたまる所の真ん中と半径。CryAt の長さが 0 の人は泣かない
+        /// </summary>
+        public Vector4 CryAt, CryPool;
+
+        /// <summary>
         /// この人の髪を別の人の顔に載せるとき、こめかみのどこまでを髪の殻に入れて黒く塗るか（本人の左・右）。
         /// x は目の玉の中心から外へ、y は目の玉の中心から奥へ（m。目の 1 cm 上より下は、もみあげのように細らせる）。
         /// 髪の人のこめかみの肌の窓を埋めるため（<see cref="RocketboxHairSwap.SideDepth"/>）
@@ -140,6 +153,10 @@ namespace HalfAware.EditorTools.Rocketbox
             BodyFrom = body;
             IrisUv = face.IrisUv;
             IrisRadius = face.IrisRadius;
+            LipAt = face.LipAt;
+            LipColor = face.LipColor;
+            CryAt = face.CryAt;
+            CryPool = face.CryPool;
         }
 
         /// <summary>頭の人と体の人を組み合わせる</summary>
@@ -173,7 +190,15 @@ namespace HalfAware.EditorTools.Rocketbox
             k.noseBlur = 2f;
             // 黒子は口の端の少し下の外（本人の左、片割れは鏡像で右）
             k.moleUnderLip = true;
-        });
+        })
+        {
+            // 色は、絵の下唇の真ん中の色
+            LipAt = new Vector4(0.502f, 0.5986f, 0.0527f, 0.0156f),
+            LipColor = new Color(0.682f, 0.361f, 0.329f, 1f),
+            // 正面から目と頬へ線を当てて、当たった所の UV を読んだ値。涙は目の下から口の端の高さまで流れる
+            CryAt = new Vector4(0.5f, 0.068f, 0.703f, 0.112f),
+            CryPool = new Vector4(0.2632f, 0.0505f, 0.045f, 0.0055f),
+        };
 
         /// <summary>
         /// 女大 08。髪は長い（候補の人の髪に借りた。今の二人は使わない）。頭のテクスチャの髪が首の後ろまで続くので、髪と見なす高さを下げる。

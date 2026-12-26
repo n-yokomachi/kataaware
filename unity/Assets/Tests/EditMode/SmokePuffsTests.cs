@@ -132,6 +132,82 @@ namespace HalfAware.Tests
         }
 
         [Test]
+        public void TheBreathIsThickestAtTheMouthAndThinsAsItSpreads()
+        {
+            var wide = 0f;
+            var ink = 2f;
+            for (var l = 0f; l <= 1.0001f; l += 0.05f)
+            {
+                Assert.GreaterOrEqual(SmokePuffs.BreathWidth(l), wide, "細くは戻らない");
+                Assert.LessOrEqual(SmokePuffs.BreathInk(l), ink, "濃くは戻らない");
+                wide = SmokePuffs.BreathWidth(l);
+                ink = SmokePuffs.BreathInk(l);
+                // 広がった所まで濃いと、湯気のかたまりに見える
+                if (wide > 0.12f) Assert.Less(ink, 0.25f, "広がった所が濃いまま");
+            }
+            Assert.AreEqual(0f, SmokePuffs.BreathInk(1f), 1e-4f, "消えきる");
+        }
+
+        [Test]
+        public void TheBreathGoesDownFromTheFace()
+        {
+            var way = SmokePuffs.BreathWay(Vector3.forward);
+            Assert.Less(way.y, -0.1f, "目の高さへ上がると、画面に映った目に掛かる");
+            Assert.Greater(way.z, 0.9f, "前へ出る");
+            var aside = SmokePuffs.BreathWay(Vector3.forward, new Vector3(0.4f, 0.3f, 0f));
+            Assert.Greater(aside.x, 0.3f, "開いた窓の方へ寄せられる");
+            Assert.Greater(aside.y, 0f, "計器盤より上へ出せる");
+        }
+
+        [Test]
+        public void ACigaretteNearTheEyeTakesTheShortStrand()
+        {
+            Assert.AreEqual(1f, SmokePuffs.Nearness(0.19f), 1e-4f, "口元へ上げた煙草は短い一筋だけ");
+            Assert.AreEqual(0f, SmokePuffs.Nearness(0.55f), 1e-4f, "肘掛けに置いた手は長い一筋だけ");
+            Assert.That(SmokePuffs.Nearness(0.33f), Is.InRange(0.2f, 0.8f), "間は混ぜる");
+        }
+
+        [Test]
+        public void TheStrandsStartAtTheTipAndHaveEnoughPuffs()
+        {
+            var go = new GameObject("Puffs");
+            var tip = new GameObject(SmokePuffs.TipName);
+            try
+            {
+                tip.transform.position = new Vector3(1f, 2f, 3f);
+                var strands = go.AddComponent<SmokePuffs>().MakeStrands(tip.transform, tip.transform.position + Vector3.back * 0.19f);
+                Assert.AreEqual(2, strands.Length);
+                foreach (var strand in strands)
+                {
+                    Assert.AreEqual(0f, Vector3.Distance(tip.transform.position, strand.transform.position), 1e-4f, "火の先から離れていると、煙草から出ていないように見える");
+                    Assert.Less(strand.emission.rateOverTime.constant * strand.main.startLifetime.constantMax, strand.main.maxParticles, "粒が足りなくなると筋が途切れる");
+                }
+                Assert.IsFalse(strands[0].emission.enabled, "目の近くでは長い一筋を出さない");
+                Assert.IsTrue(strands[1].emission.enabled);
+                Assert.Less(strands[1].main.startLifetime.constantMax, strands[0].main.startLifetime.constantMin, "短い一筋は早くほどける");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+                Object.DestroyImmediate(tip);
+            }
+        }
+
+        [Test]
+        public void TheWindowPullsUnevenly()
+        {
+            float lo = 9f, hi = 0f;
+            for (var t = 0f; t < 120f; t += 0.2f)
+            {
+                var g = SmokePuffs.Gust(t);
+                Assert.That(g, Is.InRange(0.49f, 1.51f));
+                lo = Mathf.Min(lo, g);
+                hi = Mathf.Max(hi, g);
+            }
+            Assert.Greater(hi - lo, 0.3f);
+        }
+
+        [Test]
         public void TheWispThickensAndThinsAsItBurns()
         {
             var least = float.MaxValue;
@@ -156,6 +232,26 @@ namespace HalfAware.Tests
             Assert.AreEqual(1f, SmokePuffs.Dilute(-1f), 1e-4f);
             Assert.Greater(SmokePuffs.Dilute(0.01f), 0.95f, "座った体の揺れでは変わらない");
             Assert.Less(SmokePuffs.Dilute(1.5f), 0.15f, "手を上げ下ろしする速さでは跡がほとんど見えない");
+        }
+
+        [Test]
+        public void SmokeLeftBehindByTheHandGoesWithoutAFlash()
+        {
+            foreach (var rate in new[] { 30f, 60f, 144f })
+            {
+                byte a = 51;
+                var first = SmokePuffs.Faint(a, 1f / rate);
+                Assert.Greater(first, a * 0.7f, "ひとこまで消えると、切り替わって見える");
+                var t = 0f;
+                while (a > 0)
+                {
+                    var next = SmokePuffs.Faint(a, 1f / rate);
+                    Assert.Less(next, a, "減らないまま残る濃さがある");
+                    a = next;
+                    t += 1f / rate;
+                }
+                Assert.LessOrEqual(t, 0.6f, "手を上げた後も、元の場所に筋が残る");
+            }
         }
 
         [Test]

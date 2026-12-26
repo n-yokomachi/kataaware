@@ -1210,6 +1210,22 @@ namespace HalfAware.EditorTools
             for (var i = 0; i < SmokeClips.Length; i += 2)
                 so.FindProperty(SmokeClips[i]).objectReferenceValue = Sound(SmokeClips[i + 1]);
             so.ApplyModifiedPropertiesWithoutUndo();
+
+            LipSmoke(eye);
+        }
+
+        /// <summary>
+        /// 目 eye の前に、くわえた煙草とジッポの火の光を作る（あれば作り直す）。煙草が画面に無いと、煙が車のどこから出ているのか分からない。
+        /// 煙草は車を照らす灯りだけを受ける。ジッポの火はすぐ脇にあり、当てると紙が白く飛ぶ
+        /// </summary>
+        public static LipCigarette LipSmoke(Transform eye)
+        {
+            var lips = HandCigarette.Lips(eye);
+            var so = new SerializedObject(lips);
+            so.FindProperty("flame").objectReferenceValue = LighterFlame(lips.transform, eye.TransformPoint(HandCigarette.LipFlame));
+            so.ApplyModifiedPropertiesWithoutUndo();
+            foreach (var r in lips.GetComponentsInChildren<Renderer>(true)) r.renderingLayerMask |= CarLayer;
+            return lips;
         }
 
         /// <summary>一服の素材。場面 1 と同じものを読む。出どころは Assets/Audio/LICENSES.md</summary>
@@ -1592,6 +1608,7 @@ namespace HalfAware.EditorTools
             dso.FindProperty("sound").objectReferenceValue = Object.FindFirstObjectByType<DriveSound>(FindObjectsInactive.Include);
             dso.FindProperty("cigarette").objectReferenceValue = Object.FindFirstObjectByType<Cigarette>(FindObjectsInactive.Include);
             dso.FindProperty("smoke").objectReferenceValue = Object.FindFirstObjectByType<SmokePuffs>(FindObjectsInactive.Include);
+            dso.FindProperty("lips").objectReferenceValue = Object.FindFirstObjectByType<LipCigarette>(FindObjectsInactive.Include);
             dso.FindProperty("carDoor").objectReferenceValue = Object.FindFirstObjectByType<CarDoor>(FindObjectsInactive.Include);
 
             // 小麦畑の農家。**区切りごとに 1 つある。** 帯の直下にまとめられない。
@@ -2143,6 +2160,8 @@ namespace HalfAware.EditorTools
                 // 前照灯のガラスと番号板。消えている灯りなので、光らせず淡い面として置く。
                 // ガレージの天井の灯りを受けて、顔の中で二つだけ明るい丸になる
                 case "CarLamp": col = new Color(0.430f, 0.425f, 0.400f); smooth = 0.72f; break;
+                // 車内の印刷物。ラジオの目盛り・地図・札（DriveCarDetail.png）
+                case "CarDetail": col = new Color(0.300f, 0.290f, 0.260f); smooth = 0.22f; break;
                 // 尾灯。**外装で唯一の彩り。** 暗い車体の尻に赤が二つあるだけで、
                 // どちらが前でどちらが後ろかが一目で読める
                 case "CarTail": col = new Color(0.300f, 0.042f, 0.036f); smooth = 0.66f; break;
