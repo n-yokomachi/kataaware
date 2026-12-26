@@ -1357,18 +1357,18 @@ namespace HalfAware.EditorTools
             Do(her, A(StagedActor.Kind.Watch, 0.2f, 0.4f, V(-9f, 1.5f, 18f), 1f, 0.8f, 0.4f));
             // 呼ぶ時は体ごと前へ折れる
             Do(her, A(StagedActor.Kind.Lean, 1.85f, 0.45f, V(0f, 16f, 0f), 1f, 0.3f, 0.45f));
-            Do(her, A(StagedActor.Kind.Lean, 3.4f, 0.35f, V(0f, 14f, 0f), 1f, 0.45f, 0.4f));
+            Do(her, A(StagedActor.Kind.Lean, 3.15f, 0.4f, V(0f, 14f, 0f), 1f, 0.65f, 0.4f));
             // 首が先に通りを向き、体が追う
             Do(her, A(StagedActor.Kind.Watch, 2.65f, 0.4f, V(-9f, 1.8f, 11f), 1f, 1.1f, 0.4f));
             // 両手は呼ぶたびに口へ当てて、向き直る間は下ろす。二度目の狙いは向き直った体から測る
             for (var call = 0; call < 2; call++)
             {
                 var faced = Quaternion.Euler(0f, call == 0 ? 0f : aside, 0f);
-                float raise = call == 0 ? 1.5f : 3.12f, hold = call == 0 ? 0.7f : 0.62f;
+                float raise = call == 0 ? 1.5f : 3.12f, hold = call == 0 ? 0.7f : 0.62f, near = call == 0 ? 0.2f : 0.15f;
                 foreach (var left in new[] { true, false })
                 {
                     var side = left ? -1f : 1f;
-                    Do(her, new StagedActor.Act { kind = StagedActor.Kind.Reach, left = left, space = her.transform, a = faced * V(0.11f * side, 1.47f, 0.24f), b = faced * V(-0.4f * side, 1f, 0.15f), c = faced * V(side, 0.2f, 0.35f), d = faced * V(side, -0.8f, 0.2f), curl = 0.2f, grip = 0.1f, at = raise + (left ? 0.05f : 0f), rise = 0.42f, hold = hold, fall = 0.42f, amount = 1f });
+                    Do(her, new StagedActor.Act { kind = StagedActor.Kind.Reach, left = left, space = her.transform, a = faced * V(0.10f * side, 1.47f, near), b = faced * V(-0.4f * side, 1f, 0.15f), c = faced * V(side, 0.2f, 0.35f), d = faced * V(side, -0.8f, 0.2f), curl = 0.2f, grip = 0.1f, at = raise + (left ? 0.05f : 0f), rise = 0.42f, hold = hold, fall = 0.42f, amount = 1f });
                 }
             }
             Do(her, Cry(1.9f, 0.15f, 16f, 0.6f, 0.2f));
