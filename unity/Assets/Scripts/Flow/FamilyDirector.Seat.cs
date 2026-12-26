@@ -61,16 +61,7 @@ namespace HalfAware
         Vector3 lampAt;
         /// <summary>顔の灯りの元の明るさと、掛けている間に残す割合。椅子の所は朝日が顔に当たるので、灯りを重ねると白く飛んで表情が読めない</summary>
         float lampGlow;
-        const float SeatLamp = 0.1f;
-        /// <summary>
-        /// 掛けている間だけ右の肩の前に灯す灯り。朝日は片割れの左から低く射すので、頭の影が右の肩に落ちる。
-        /// 影の中は空の青だけで照らされ、水色の服に濃い青の染みが付いて見えた。影は残し、薄く、青みを抜く
-        /// </summary>
-        Light shoulderLight;
-        /// <summary>肩の灯りの置き場（右の肩から、上体の枠で）と、明るさと届く所。目の玉と顔を照らしすぎないよう、肩のそばに弱く灯す</summary>
-        static readonly Vector3 ShoulderLampAt = new Vector3(0.18f, 0.07f, 0.27f);
-        const float ShoulderGlow = 0.065f, ShoulderRange = 0.9f;
-        static readonly Color ShoulderColor = new Color(1f, 0.9f, 0.74f);
+        const float SeatLamp = 0.15f;
         Vector3 chairHome;
 
         void ReadSeat()
@@ -167,25 +158,17 @@ namespace HalfAware
             var turn = Quaternion.Euler(0f, Mathf.LerpAngle(root.eulerAngles.y, ToEye(root.position + Perched), perch), 0f);
             faceLight.transform.position = root.position + Perched + turn * lampAt;
             faceLight.intensity = lampGlow * Mathf.Lerp(1f, SeatLamp, perch);
-            LightShoulder();
         }
 
-        void LightShoulder()
+        /// <summary>
+        /// 座った主人公の、頭の影だけを落とすレンダラー（HeadShadow）を切る。
+        /// 朝日は主人公の後ろの低い所にあり、頭の影が、隣に掛けた片割れの右の肩にちょうど落ちる。
+        /// 頭は画に映らないので主人公の影だと分からず、水色の服に付いた青い染みに見えた
+        /// </summary>
+        void DropsHeadShade()
         {
-            var on = perch > 0f && faceLight.enabled;
-            if (shoulderLight == null)
-            {
-                if (!on) return;
-                // 片割れだけを照らす組み合わせ（Rendering Layer）を引き継ぐため、顔の灯りを写して作る
-                shoulderLight = Instantiate(faceLight, faceLight.transform.parent);
-                shoulderLight.name = "ShoulderLight";
-                shoulderLight.color = ShoulderColor;
-                shoulderLight.range = ShoulderRange;
-            }
-            shoulderLight.enabled = on;
-            if (!on) return;
-            shoulderLight.transform.position = twinRight.guide.Shoulder + Torso().rotation * ShoulderLampAt;
-            shoulderLight.intensity = ShoulderGlow * perch;
+            foreach (var skin in heroine.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                if (skin.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly) skin.enabled = false;
         }
 
         /// <summary>片割れの上体の枠。<see cref="Twin"/> を、上体をひねった分だけ回した物。胸や膝の上の手と、持っているカップに使う</summary>

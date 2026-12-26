@@ -784,7 +784,11 @@ namespace HalfAware
         void Sit()
         {
             var seat = garden.SeatSpot;
-            if (heroine != null) heroine.SetActive(true);
+            if (heroine != null)
+            {
+                heroine.SetActive(true);
+                DropsHeadShade();
+            }
             if (heroineRight == null && heroineSeat != null)
             {
                 heroineSeat.Bind();
