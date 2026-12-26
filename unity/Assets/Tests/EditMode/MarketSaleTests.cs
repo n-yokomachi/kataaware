@@ -106,6 +106,75 @@ namespace HalfAware.Tests
             Assert.That(closing[closing.Count - 1], Is.EqualTo("帰ろう"));
         }
 
+        // 卓に残るのは、まだ誰も持っていっていないチップ。枚数は残りの数と合い、同じチップを二人は持っていかない
+        [Test]
+        public void TheTableKeepsTheChipsNobodyTook()
+        {
+            for (var i = -1; i <= MarketSale.Count; i++)
+            {
+                var on = 0;
+                for (var chip = 0; chip < MarketSale.Chips; chip++)
+                {
+                    if (!MarketSale.OnTable(i, chip)) continue;
+                    on++;
+                    Assert.IsTrue(MarketSale.OnTable(i - 1, chip) || i == -1, "買い手 " + i + " の後にチップ " + chip + " が戻っている");
+                }
+                Assert.AreEqual(MarketSale.Left(i), on, "買い手 " + i + " の後");
+            }
+            Assert.IsFalse(MarketSale.OnTable(0, -1));
+            Assert.IsFalse(MarketSale.OnTable(0, MarketSale.Chips));
+        }
+
+        // 選んで渡すのは三人目だけ。そのチップは三人目が来た時に卓にあり、ほかにも残っていて選ぶ事になる
+        [Test]
+        public void OnlyTheThirdBuyerIsHandedAChipFromSeveral()
+        {
+            Assert.AreEqual(-1, MarketSale.Hands(0));
+            Assert.AreEqual(-1, MarketSale.Hands(1));
+            Assert.AreEqual(-1, MarketSale.Hands(-1));
+            Assert.AreEqual(-1, MarketSale.Hands(MarketSale.Count));
+            var chip = MarketSale.Hands(2);
+            Assert.IsTrue(MarketSale.OnTable(1, chip), "渡すチップが卓に無い");
+            Assert.IsFalse(MarketSale.OnTable(2, chip), "渡したチップが卓に残っている");
+            Assert.AreEqual(3, MarketSale.Left(1));
+        }
+
+        // チップを選ぶのは、買い手の頼みの後で私が最初に返す行の前
+        [Test]
+        public void TheChipIsPickedBeforeMyFirstReply()
+        {
+            var lines = MarketSale.Lines(Script(), 2);
+            var reply = MarketSale.Reply(lines);
+            Assert.AreEqual(1, reply);
+            Assert.That(lines[reply], Does.StartWith("私「"));
+            Assert.AreEqual(-1, MarketSale.Reply(null));
+            Assert.AreEqual(-1, MarketSale.Reply(new[] { "買い手C「あ」", "買い手C「い」" }));
+            Assert.AreEqual(2, MarketSale.Reply(new[] { "買い手C「あ」", "買い手C「い」", "私「う」" }));
+        }
+
+        // 私が読み上げる年と長さは、渡すチップの札と同じ。卓に残るほかのチップの札には同じ年が無く、札の字だけで見分けられる
+        [Test]
+        public void TheReplyReadsOutTheLabelOfTheChipToHand()
+        {
+            var script = Script();
+            var lines = MarketSale.Lines(script, 2);
+            var reply = lines[MarketSale.Reply(lines)];
+            var want = MarketSale.Hands(2);
+            var label = script.Find(AlleyIds.Chip(want)).label;
+            var age = System.Text.RegularExpressions.Regex.Match(label, @"　(\d+)　");
+            var length = System.Text.RegularExpressions.Regex.Match(label, @"(\d+)m(\d+)s");
+            Assert.IsTrue(age.Success && length.Success, "札から年と長さを読めない: " + label);
+            Assert.That(reply, Does.Contain(age.Groups[1].Value + "歳"));
+            Assert.That(reply, Does.Contain(length.Groups[1].Value + "分" + length.Groups[2].Value + "秒"));
+            for (var chip = 0; chip < MarketSale.Chips; chip++)
+            {
+                if (chip == want || !MarketSale.OnTable(1, chip)) continue;
+                var other = script.Find(AlleyIds.Chip(chip)).label;
+                Assert.That(other, Is.Not.Empty, "チップ " + chip + " の札が無い");
+                Assert.That(other, Does.Not.Contain("　" + age.Groups[1].Value + "　"), "同じ年の札が卓に残る: " + other);
+            }
+        }
+
         [Test]
         public void TheCountSheQuotesMatchesTheChips()
         {

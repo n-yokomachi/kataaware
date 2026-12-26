@@ -74,6 +74,15 @@ namespace HalfAware
         /// <summary>自分の露店のテーブル。場面 2 の必須</summary>
         public const string Table = "stall.table";
 
+        /// <summary>
+        /// 卓に並べたチップ。i は 0 から。対象の名前（場面 1 のメモリハブのリストの行から日付を除いた札）だけを持つ。
+        /// 買い手 C に渡すチップを選ぶ時に、演出が案内に出す
+        /// </summary>
+        public static string Chip(int i)
+        {
+            return "stall.chip" + i;
+        }
+
         /// <summary>場面の頭の独白（原稿の「冒頭」）。明けきってから出す。今は原稿に行が無く、空</summary>
         public const string Opening = "street.opening";
 
@@ -87,11 +96,11 @@ namespace HalfAware
         public const string Closing = "sale.closing";
 
         /// <summary>
-        /// 演出が自分で出す文か（調べる対象が紐づかない）。看板の段・冒頭の独白・買い手とのやり取り・締め
+        /// 演出が自分で出す文か（調べる対象が紐づかない）。看板の段・冒頭の独白・卓のチップの札・買い手とのやり取り・締め
         /// </summary>
         public static bool IsSaid(string id)
         {
-            return IsPage(id) || id == Opening || id == Closing || (id != null && id.StartsWith("sale.buyer"));
+            return IsPage(id) || id == Opening || id == Closing || (id != null && (id.StartsWith("sale.buyer") || id.StartsWith("stall.chip")));
         }
 
         /// <summary>文面のアセットの項目の並び。原稿を写す道具（HalfAware/Apply the scenario (alley)）がこの順に書く</summary>
@@ -105,6 +114,7 @@ namespace HalfAware
                 all.Add(Board);
                 all.Add(StallSign);
                 all.Add(Table);
+                for (var i = 0; i < MarketSale.Chips; i++) all.Add(Chip(i));
                 for (var i = 0; i < MarketSale.Count; i++) all.Add(Buyer(i));
                 all.Add(Closing);
                 return all.ToArray();
