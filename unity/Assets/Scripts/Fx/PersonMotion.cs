@@ -343,6 +343,8 @@ namespace HalfAware
         float gazeBudget;
         /// <summary>前のこまに首と頭を回した角。度</summary>
         float gazePace;
+        /// <summary>首と頭を前に向けた時の、体の向き。度</summary>
+        float gazeYaw;
         /// <summary>据えた形をどれだけ解いたか。0 で据えたまま、1 で動きのまま（letsGo）</summary>
         float letGo;
         /// <summary>据えた骨の、動きが置いた向き。解くあいだの混ぜに使う</summary>
@@ -726,8 +728,24 @@ namespace HalfAware
         /// </summary>
         public static Vector2 GazeAt(Vector2 target, Vector2 rest, float up = GazeUp, float release = GazeUpRelease)
         {
-            if (Mathf.Abs(target.x) > GazeSideRelease || target.y < -release) return rest;
+            if (!Sees(target, release)) return rest;
             return new Vector2(Mathf.Clamp(target.x, -GazeSide, GazeSide), Mathf.Clamp(target.y, -up, GazeDown));
+        }
+
+        /// <summary>体から見て target（度）にいる主を見ている範囲か。外なら見るのをやめて姿勢のままの頭へ戻る</summary>
+        static bool Sees(Vector2 target, float release)
+        {
+            return Mathf.Abs(target.x) <= GazeSideRelease && target.y >= -release;
+        }
+
+        /// <summary>
+        /// 体が swung 度回った後も頭の世界での向きを保つ、首の横の角。look は回る前の首の角、rest は姿勢のままの頭の横の角。
+        /// 首を回せる範囲（<see cref="GazeSide"/>）より先へは戻さない
+        /// </summary>
+        public static float Steadied(float look, float rest, float swung)
+        {
+            var most = Mathf.Max(GazeSide, Mathf.Abs(rest + look));
+            return Mathf.Clamp(rest + look - swung, -most, most) - rest;
         }
 
         /// <summary>一こまに首と頭を回す角。gap は向ける先までの残り、last は前のこまに回した角（どちらも度）</summary>
@@ -1674,17 +1692,23 @@ namespace HalfAware
         {
             var budget = gazeBudget;
             var span = turnTicks;
+            var swung = body != null ? Mathf.DeltaAngle(gazeYaw, body.eulerAngles.y) : 0f;
             gazeBudget = 0f;
             turnTicks = 0;
+            if (body != null) gazeYaw = body.eulerAngles.y;
             if (!attends || gaze == null || body == null || head == null) return;
             var eye = head.position + body.up * (EyeAbove * body.lossyScale.y);
             var rest = AnglesOf(head.rotation * headAim);
             // 上体をひねった分だけ、首を回せる範囲も回る
             var turned = new Vector2(twisted + turnedBack, 0f);
-            var want = GazeAt(AnglesOf(gaze.position - eye) - turned, rest - turned, gazeUp, gazeUpRelease) + turned - rest;
+            var toEye = AnglesOf(gaze.position - eye) - turned;
+            var want = GazeAt(toEye, rest - turned, gazeUp, gazeUpRelease) + turned - rest;
             // 一度きりの動きは首と頭も動かす。向けた分は戻しておく
             if (act != null) want = Vector2.zero;
             want.x = Mathf.DeltaAngle(0f, want.x);
+            // 体は一こまに首より大きく回る。回った分だけ首を逆へ戻して、見ている間の頭の向きを保つ。
+            // 戻さないと、曲がる間に頭が体に連れられて主から外れ、遅れて向き直る
+            if (act == null && budget < 360f && Sees(toEye, gazeUpRelease)) look.x = Steadied(look.x, rest.x - turned.x, swung);
             var before = look;
             if (span <= 0 || budget >= 360f)
             {

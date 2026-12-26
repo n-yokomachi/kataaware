@@ -1105,10 +1105,12 @@ namespace HalfAware.EditorTools
             // 止まる所は机の奥の縁（z 0.62）から 16 cm 先。机に体が掛からない
             // **歩き出すのは名を呼んでから**（設計書 7 節の「人も台詞で動き出す」）。一行目（リー「アイシャ、どこだ。見せてみろ」）が
             // 出て 1 秒で歩き出す。会話は先生が歩き終えてから（DiveDirector は歩いている相手と話し始めない）
-            var aisle = new Vector3(0.1f, 0f, 1.0f);
+            // 通路からは机へ斜めに寄る。横へまっすぐ入ると、アイシャが体の横の首の回る範囲の外へ出て、着く前に顔が外れる
+            var aisle = new Vector3(0.1f, 0f, 1.3f);
             var teacher = Cast(take, "Teacher", new Vector3(0.88f, 0f, 0.78f), 220f, 0);
             Move(teacher, new Vector3(0.45f, 0f, 3.9f), aisle, 1.0f, 6.5f, true, true, 1);
             Then(teacher, new Vector3(0.88f, 0f, 0.78f), 7.5f, 2.5f);
+            By(teacher, null, new[] { new Vector3(0.30f, 0f, 1.24f), new Vector3(0.47f, 0f, 1.16f), new Vector3(0.63f, 0f, 1.06f), new Vector3(0.77f, 0f, 0.93f) });
             Face(teacher, Toward(new Vector3(0.45f, 0f, 3.9f), aisle), 187f, 220f);
             // 隣（マテオ）は机に伏せて眠っている
             Aside(Cast(take, "Neighbour", new Vector3(DeskX[3], 0f, DeskZ[1] - 0.56f), 355f, 6));

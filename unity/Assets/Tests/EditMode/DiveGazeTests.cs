@@ -16,6 +16,15 @@ namespace HalfAware.Tests
         }
 
         [Test]
+        public void TheHeadKeepsItsDirectionWhileTheBodyTurns()
+        {
+            // 体が右へ 22 度回ったら、首は左へ 22 度戻る
+            Assert.AreEqual(-12f, PersonMotion.Steadied(10f, 0f, 22f), 1e-4f);
+            Assert.AreEqual(-17f, PersonMotion.Steadied(10f, 5f, 27f), 1e-4f, "姿勢の頭の向きが横でも同じだけ戻る");
+            Assert.AreEqual(-PersonMotion.GazeSide, PersonMotion.Steadied(-50f, 0f, 22f), 1e-4f, "首の回る範囲で止まる");
+        }
+
+        [Test]
         public void AFaceTheGazeCanReachIsLeftAlone()
         {
             var toward = new Vector3(0.3f, -0.4f, 1.5f);
