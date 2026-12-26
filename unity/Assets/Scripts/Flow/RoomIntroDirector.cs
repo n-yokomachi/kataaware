@@ -24,7 +24,7 @@ namespace HalfAware
     /// ジッポを開けて火を点け（点いた瞬間に煙草に火が移った音。煙もそこから）、閉じる（<see cref="Cigarette"/>・<see cref="SmokeBeats"/>。
     /// オーナー、2026-09-29「ジッポの音を、タバコを取った音の直後に再生に変更」）。
     /// ジッポの音と火が移った音が鳴りきり、1 ページも送ってから、座り始めの向きへゆっくり向き直して、二服吸う。二服目を吐いたところで一度だけ画面を黒く覆い、
-    /// 場所と時刻のカードを出して、薄れさせて明ける。吸い終わるまで見回しも移動も受け付けない。
+    /// 場所と時刻のカードを出して、薄れさせて明ける。向き直した後は首を振れる。吸い終わるまで、調べる操作と移動は受け付けない。
     ///
     /// **吸い終えた後も煙が立ち続ける**（オーナー、2026-09-29「タバコ吸った後だけど、しばらくは煙草の煙を出し続けるようにして。
     /// その状態で、モニターへのインタラクトを必須にし、モニターへのインタラクトが終わったら煙草の煙を止め、ジャケットへのインタラクトを有効化」）。
@@ -90,11 +90,11 @@ namespace HalfAware
         [Tooltip("カードを出したまま止まっている秒数。読む時間（2026-09-28 にオーナーの指示で 1.95 秒の 1.5 倍に延ばした）")]
         [SerializeField] float holdSeconds = 2.925f;
         [Tooltip("ジッポの音と火が移った音が鳴りきり、煙草を取った 1 ページも送ってから、座り始めの向きへ向き直すのにかける秒数")]
-        [SerializeField] float aimSeconds = 2.5f;
+        [SerializeField] float aimSeconds = 1.6f;
         [Tooltip("向き直してから吸い始めるまでの一拍。秒")]
         [SerializeField] float aimSettleSeconds = 0.4f;
         [Tooltip("カードから明けるのにかける秒数。切り替えずに薄れさせて戻す")]
-        [SerializeField] float liftSeconds = 1.4f;
+        [SerializeField] float liftSeconds = 1.8f;
         [Tooltip("明けきってから独白までにおくひと呼吸。秒")]
         [SerializeField] float settleSeconds = 1.1f;
 
@@ -472,7 +472,7 @@ namespace HalfAware
                     flow.Freeze(FreezeMargin);
                     yield return null;
                 }
-                // 吸い終わるまで見回しも受け付けない
+                // 正面へ向き直すまで見回しも受け付けない
                 if (player != null) player.CanLook = false;
                 // 箱の音が鳴り終わる所でジッポが鳴り出すように、火を点け始める。1 ページを読んでいる途中でも待たない。
                 // 読んでいる間は止めない（止めると送れない）。送った後は止める
@@ -503,6 +503,8 @@ namespace HalfAware
                 started = Time.time - SmokeBeats.TurnAt;
                 flow.Freeze(aimSeconds + FreezeMargin);
                 yield return AimForward(player, aimSeconds);
+                // 吸う間は首を振れる。モニターの暗い画面だけを十数秒見続ける形だと、待たされる（2026-12-26 の通しの再生の評価）
+                if (player != null) player.CanLook = true;
                 // 二服目を吐いたところで一度だけ黒く覆い、場所と時刻のカードを出す。一服目は暗くしない
                 var at = started + SmokeBeats.CardAt(Drags - 1, Drags, Turn);
                 // 明ける間も止めておく。暗いうちに調べられないように

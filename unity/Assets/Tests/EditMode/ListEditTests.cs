@@ -67,6 +67,14 @@ namespace HalfAware.Tests
         }
 
         [Test]
+        public void TheRefusedNameShakesAndComesBack()
+        {
+            Assert.AreEqual(0f, ListView.RefuseOffset(0f));
+            Assert.AreNotEqual(0f, ListView.RefuseOffset(ListView.RefuseSeconds * 0.05f));
+            Assert.AreEqual(0f, ListView.RefuseOffset(ListView.RefuseSeconds * 0.5f), "止まってから次のページへ送る");
+        }
+
+        [Test]
         public void TheCursorWaitsInTheBlankNameAndLeavesWithIt()
         {
             var go = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas));

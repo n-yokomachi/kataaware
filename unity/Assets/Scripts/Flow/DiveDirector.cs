@@ -2024,7 +2024,7 @@ namespace HalfAware
             Transform led = null;
             Vector3 stop;
             if (next != null && Heading(out stop))
-                spots.Add(new DivePins.Spot { at = stop + Vector3.up * stopPin, lead = true });
+                spots.Add(new DivePins.Spot { at = Way(stop) + Vector3.up * stopPin, lead = true });
             // 次の相手に `話す` の案内が出ていれば、案内が次にする事を伝えるので立てない。15 秒待って出た板なら立てたままにする。
             // 板だけになると、会話の残っている相手なのに潜るしか無いように見える
             // すぐそばに居て画面に映っていない相手（AtHand）なら、案内が出ていても居る向きを指しておく
@@ -2043,6 +2043,14 @@ namespace HalfAware
                 spots.Add(new DivePins.Spot { at = Above(who), faint = early, pull = !early && next == null && toward >= 0 && Target(who) == toward });
             }
             pins.Show(lens, spots, CaptionBox(caption), panel != null ? panel.Box : new Rect(), CaptionBox(hud.PromptShown));
+        }
+
+        /// <summary>行き先 stop が上の階なら、そこへ上がる階段の次の曲がり角（<see cref="DiveClimb"/>）。同じ階なら stop のまま。ワールド</summary>
+        Vector3 Way(Vector3 stop)
+        {
+            var foot = player.transform.position - Vector3.up * lift;
+            if (place == null) return DiveClimb.Toward(entry.place, foot, stop);
+            return place.TransformPoint(DiveClimb.Toward(entry.place, place.InverseTransformPoint(foot), place.InverseTransformPoint(stop)));
         }
 
         /// <summary>その人のピンの先が指す所。顔の少し上</summary>
