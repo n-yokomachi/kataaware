@@ -52,10 +52,11 @@ namespace HalfAware
         /// 向きも全部付いていくと、下を向いた時に手首が 100 度近く折れる
         /// </summary>
         public const float PitchShare = 0.2f, YawShare = 0.22f;
-        /// <summary>上がり具合がここに届くまでに、肘掛けから<see cref="Carry.away"/>の側へ腕を運び終える</summary>
-        public const float OffBy = 0.42f;
-        /// <summary>上がり具合がここに届くまでに、手首の角を口元の形へ替え終える</summary>
-        public const float WristBy = 0.6f;
+        /// <summary>
+        /// 上がり具合がここに届くまでに、肘掛けから<see cref="Carry.away"/>の側へ腕を運び終え、手を口元の向きへ回し終える。
+        /// 場面7は右手を見下ろしたまま上げるので、手を短い間に回すと手のひらが一瞬で裏返って見える
+        /// </summary>
+        public const float OffBy = 0.7f;
         /// <summary>上がり具合がここを過ぎてから、口元へ近づき始める</summary>
         public const float NearFrom = 0.1f;
         /// <summary>吸い込む間に手が顔へ寄る長さ（m）と、寄る速さを決める秒。止めたままだと手が画面に貼り付いた絵に見える</summary>
@@ -222,13 +223,15 @@ namespace HalfAware
             Quaternion handRotation;
             ArmReach.HandFor(LipsAt + outward * shape.FromEnd,
                 Quaternion.LookRotation(outward, Vector3.ProjectOnPlane(fingerUp, outward)), shape.Hold, grip, out handPosition, out handRotation);
-            // 手の向きは、肘掛けの手首の角と口元の手首の角の間で混ぜる。途中の置き場ごとに口元の向きを保たせると、
-            // 腕が上がり切る前の前腕と合わず、手首が直角に折れる
+            // 手の向きは、肘掛けの向きから口元の向きへ、腕を運ぶのと同じ割合でまっすぐ回す。
+            // 手首の角の間で混ぜると、腕が上がる分と手首が曲がる分が重なる所で、手のひらが一度に回る。
+            // 途中の置き場ごとに口元の向きを保たせると、腕が上がり切る前の前腕と合わず、手首が直角に折れる
             Vector3 from = hand.position, elbow = lower.position;
-            var fromRotation = hand.rotation;
+            var turned = Quaternion.Slerp(hand.rotation, handRotation, off);
+            // 回している途中の手でも、煙草の唇の側の端が同じ道を通る所へ手を運ぶ
+            var reach = LipsAt - turned * (Quaternion.Inverse(handRotation) * (LipsAt - handPosition));
             var pole = upper.position + body.right * ElbowPole.x + body.up * ElbowPole.y + body.forward * ElbowPole.z;
-            ArmReach.Carry(upper, lower, hand, Vector3.Lerp(from, handPosition + mouth * (Now.away * far), off),
-                from, fromRotation, handPosition, handRotation, Vector3.Lerp(elbow, pole, off), Mathf.SmoothStep(0f, 1f, weight / WristBy));
+            ArmReach.Solve(upper, lower, hand, Vector3.Lerp(from, reach + mouth * (Now.away * far), off), Vector3.Lerp(elbow, pole, off), 1f, turned);
             ArmReach.Untwist(lower, hand, rest, ArmReach.TwistShare);
 
             // 煙草は人差し指のボーンの子。組み立てた時の位置から指の間に挟んだ位置へ移す。
