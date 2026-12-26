@@ -32,10 +32,19 @@ namespace HalfAware
             Show(0);
         }
 
+        /// <summary>
+        /// 合図の行は出たが、手を出しきるのを待っていて、まだ替わっていないか。出た行数は spoken。
+        /// 行が秒で流れる間（場面 4 の聞いた会話）は、これが false になるまで次の行を出さない。待たないと、物が手に載る前に会話が終わる
+        /// </summary>
+        public bool Reaching(int spoken)
+        {
+            return spoken >= cue && reach != null && !reach.Reached;
+        }
+
         /// <summary>出た行数 spoken を渡して、見せるかを替える</summary>
         public void Show(int spoken)
         {
-            var given = spoken >= cue && (reach == null || reach.Reached);
+            var given = spoken >= cue && !Reaching(spoken);
             var on = given ? arrives : !arrives && spoken >= since;
             foreach (var r in GetComponentsInChildren<Renderer>(true)) r.enabled = on;
         }

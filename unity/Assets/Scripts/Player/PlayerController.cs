@@ -145,6 +145,12 @@ namespace HalfAware
         /// <summary>false の間は見回しも受け付けない。自動で進む演出のあいだに使う</summary>
         public bool CanLook { get; set; } = true;
 
+        /// <summary>
+        /// 歩けるまま、まだ終わっていない会話の行を聞いているか（場面 4 で行を全部もう読んだ会話が流れている間、<c>DiveDirector.Overhear</c>）。
+        /// 会話の終わりを待って動く人（<c>HandInHand.Free</c>）は、主が歩けるだけでは会話が終わったと見ない
+        /// </summary>
+        public bool Listening { get; set; }
+
         /// <summary>足元からカメラまでの高さ。座位と立位で変える</summary>
         public float EyeHeight { get; set; } = StandingEyeHeight;
 
