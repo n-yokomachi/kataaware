@@ -88,10 +88,11 @@ namespace HalfAware
 
         // ---- 火
         /// <summary>
-        /// 火の色。吸っていない時（EmberDim）と、吸っていちばん強まった時（EmberHot）。火は自分で光るので、灯りを受けないマテリアル（URP の Unlit）の色で持つ
+        /// 火の色。吸っていない時（EmberDim）と、吸っていちばん強まった時（EmberHot）。火は自分で光るので、灯りを受けないマテリアル（URP の Unlit）の色で持つ。
+        /// 強まった時も赤に寄せておく。橙や黄に寄せると、現実のロンドンで色を薄める処理（LostColor）に掛かって、紙や灰と見分けの付かない薄い茶になる
         /// </summary>
         public static readonly Color EmberDim = new Color(0.62f, 0.14f, 0.04f);
-        public static readonly Color EmberHot = new Color(1.00f, 0.48f, 0.12f);
+        public static readonly Color EmberHot = new Color(1.00f, 0.28f, 0.10f);
         /// <summary>
         /// 火のにじみ（灰の縁の外へ、赤〜橙が少しにじむ光）。大きさ（m）と、吸っていない時・吸っていちばん強まった時の色（α で濃さ）。
         /// 火の芯の円だけでは、平らな橙の円盤に見えた
