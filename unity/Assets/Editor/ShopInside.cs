@@ -907,13 +907,15 @@ namespace HalfAware.EditorTools
                 foreach (var y in new[] { 0.62f, 0.72f }) Block(new Vector3(s * 0.5f + (y - 0.67f) * 0.6f, f + y, d - 0.26f), new Vector3(0.60f, 0.10f, 0.12f), Cell.Plank, DeepWood * 0.6f);
                 Glow(() =>
                 {
-                    for (var i = 0; i < 9; i++)
+                    // 奥に橙の大きな炎を三つ、手前に黄色い小さな芯を二つ。細かく分けると粗い画面で縦縞に見える
+                    foreach (var q in new[] { new Vector4(-0.20f, 0.13f, 0.30f, 0f), new Vector4(0.01f, 0.17f, 0.52f, 0f), new Vector4(0.22f, 0.12f, 0.24f, 0f), new Vector4(-0.08f, 0.09f, 0.22f, 1f), new Vector4(0.10f, 0.08f, 0.16f, 1f) })
                     {
-                        var x = s * 0.5f - 0.28f + i * 0.07f;
-                        var tall = F(0.22f, 0.54f) * (1f - Mathf.Abs(i - 4f) * 0.10f);
-                        b.Paint = i % 2 == 0 ? new Color(1.7f, 0.50f, 0.08f, 1f) : new Color(1.9f, 1.05f, 0.28f, 1f);
-                        BuildAlley.Pane(b, At(new Vector3(x - 0.06f, f + 0.72f, d - 0.24f - i % 3 * 0.02f)), At(new Vector3(x + 0.06f, f + 0.72f, d - 0.24f - i % 3 * 0.02f)),
-                            At(new Vector3(x + 0.015f, f + 0.72f + tall, d - 0.20f)), At(new Vector3(x - 0.015f, f + 0.72f + tall, d - 0.20f)), Uv(Cell.Plain));
+                        var z = d - 0.22f - q.w * 0.04f;
+                        var foot = new Vector3(s * 0.5f + q.x, f + 0.74f, z);
+                        b.Paint = q.w < 0.5f ? new Color(1.3f, 0.20f, 0.02f, 1f) : new Color(1.6f, 0.62f, 0.08f, 1f);
+                        var waist = Vector3.up * q.z * 0.35f;
+                        BuildAlley.Pane(b, At(foot + Vector3.left * q.y * 0.75f), At(foot + Vector3.right * q.y * 0.75f), At(foot + waist + Vector3.right * q.y), At(foot + waist + Vector3.left * q.y), Uv(Cell.Plain));
+                        BuildAlley.Pane(b, At(foot + waist + Vector3.left * q.y), At(foot + waist + Vector3.right * q.y), At(foot + new Vector3(0.035f, q.z, 0f)), At(foot + new Vector3(0.005f, q.z, 0f)), Uv(Cell.Plain));
                     }
                 });
                 lamps.Add(new Lamp { at = new Vector3(s * 0.5f, f + 0.95f, d - 0.66f), hue = fire * 2.0f, reach = 0.9f });
@@ -955,7 +957,7 @@ namespace HalfAware.EditorTools
                 b.Paint = new Color(1.8f, 1.1f, 0.4f, 1f);
                 Turned(new Vector3(s * 0.52f, f + 0.925f, tz + 0.02f), new[] { new Vector2(0.018f, 0f), new Vector2(0.003f, 0.06f) }, 5, Uv(Cell.Plain));
             });
-            if (bay == 0) Person(3, 1, s * 0.74f, d - 1.02f, F(-30f, -8f));
+            if (bay == 0) Person(3, 1, s * 0.5f, d - 0.98f, 180f + F(16f, 30f)); // 樽の前では髪が樽の色に紛れるので、二列の間の石壁の前に立たせる
             else if (bay == 1) Person(6, 0, s * 0.20f, d - 0.92f, F(100f, 130f));
             else Person(7, 0, s * 0.62f, d - 0.72f, 180f + F(-14f, 14f));
         }
