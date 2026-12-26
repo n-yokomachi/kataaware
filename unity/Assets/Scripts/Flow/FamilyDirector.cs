@@ -113,6 +113,10 @@ namespace HalfAware
         [Tooltip("一歩下がる長さ（m）と秒")]
         [SerializeField] float retreatLength = 0.75f;
         [SerializeField] float retreatSeconds = 1.5f;
+        [Tooltip("一歩下がった片割れの顔へ寄せる画角（度）と、寄せる秒と、戻す秒")]
+        [SerializeField] float doubtView = 46f;
+        [SerializeField] float doubtSeconds = 1.8f;
+        [SerializeField] float doubtBack = 1.2f;
         [SerializeField] float turnChairSeconds = 3.4f;
         [SerializeField] float walkSpeed = 0.8f;
         [SerializeField] float homeSpeed = 1.0f;
@@ -390,14 +394,23 @@ namespace HalfAware
             yield return Retreat();
             yield return Wait(0.5f);
             Lean(6f, 0f);
+            // 下がった片割れは画面の中で小さく、眉の動きが粗い画に残らない。ここから手を引っ込めるまで、顔と胸の手を大きく見せる
+            Run(Zoom(doubtView, doubtSeconds));
             yield return Read(Reunion.DoubtLines, i =>
             {
-                if (i == 0) { Want(ReunionDirector.NoticeMood, 0.5f); wants[ReunionDirector.WellMood] = 0.5f; }
+                if (i == 0) { Want(ReunionDirector.NoticeMood, 0.5f); wants[ReunionDirector.WellMood] = 0.5f; Cue(PointsToHerself()); }
                 else Want(ReunionDirector.WellMood, 0.8f);
             });
             // 覚えていない、と首を横に振る
             yield return Shake();
             yield return Stunned();
+        }
+
+        /// <summary>「私だよ」と自分の胸に手を当て、返事を待つ間もそのまま主人公を見ている</summary>
+        IEnumerator PointsToHerself()
+        {
+            yield return Wait(0.5f);
+            HandToChest(0.8f, 1.36f);
         }
 
         /// <summary>
@@ -419,6 +432,7 @@ namespace HalfAware
             yield return Wait(1.4f);
             Watch(null);
             Lean(0f, 0f);
+            Run(Zoom(wideView, doubtBack));
             yield return Wait(0.5f);
             Drop(twinRight, 0.5f);
         }

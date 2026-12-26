@@ -159,25 +159,32 @@ namespace HalfAware.EditorTools
         /// 変速と副変速の把手と手制動。変速機の覆いの上に立つ。
         /// 握りは手のひらに収まる玉で、根は蛇腹のゴム
         /// </summary>
-        static void Levers(Inside inside, Bank steel, Bank gap)
+        static void Levers(Inside inside, Bank steel, Bank gap, Bank chrome, Bank print)
         {
             // 覆いの上の受け板。止めねじを四隅に見せる。左の縁は x -0.141 まで（エンディングで助手席を下ろす範囲に掛けない）
-            steel.Box(new Vector3(-0.022f, 0.940f, 0.140f), new Vector3(0.238f, 0.016f, 0.300f));
-            for (var i = 0; i < 2; i++)
-                for (var k = 0; k < 2; k++)
-                    gap.Box(new Vector3(-0.022f + (i == 0 ? -0.100f : 0.100f), 0.950f, 0.140f + (k == 0 ? -0.130f : 0.130f)),
-                        new Vector3(0.018f, 0.006f, 0.018f));
+            var top = new Face3 { At = new Vector3(0f, 0.932f, 0f), R = Vector3.right, U = Vector3.forward };
+            Plate(steel, top, -0.022f, 0.140f, 0.238f, 0.300f, 0.016f, 0.007f, 0.030f);
+            foreach (var x in new[] { -0.122f, 0.078f })
+                foreach (var z in new[] { 0.014f, 0.266f }) Screw(chrome, top.P(x, z, 0.0155f), Vector3.up);
 
-            Lever(inside.Pad, steel, gap, new Vector3(0.030f, 0.946f, 0.186f), new Vector3(0.005f, 1.215f, 0.152f), 0.055f, 0.031f);
+            Lever(inside.Pad, chrome, gap, new Vector3(0.030f, 0.946f, 0.186f), new Vector3(0.005f, 1.215f, 0.152f), 0.055f, 0.031f);
+            // 握りの頭に変速の図
+            Badge(print, new Face3 { At = new Vector3(0.0035f, 1.2455f, 0.148f), R = Vector3.right, U = Quaternion.Euler(-16f, 0f, 0f) * Vector3.forward },
+                0f, 0f, 0.0165f, 0.0008f, PrintGate, 3f);
             // 副変速。四輪駆動の車にはこれが二本目として付いている
-            Lever(inside.Pad, steel, gap, new Vector3(-0.092f, 0.946f, 0.110f), new Vector3(-0.118f, 1.140f, 0.088f), 0.042f, 0.025f);
+            Lever(inside.Pad, chrome, gap, new Vector3(-0.092f, 0.946f, 0.110f), new Vector3(-0.118f, 1.140f, 0.088f), 0.042f, 0.025f);
 
-            // 手制動。覆いの上を後ろへ寝かせる
+            // 手制動。覆いの上を後ろへ寝かせる。握りの先に解く押しボタン
             var lean = Quaternion.Euler(22f, 0f, 0f);
-            steel.Box(new Vector3(0.055f, 1.010f, -0.10f), new Vector3(0.026f, 0.034f, 0.340f), lean);
+            var brake = new Vector3(0.055f, 1.010f, -0.10f);
+            Cable(steel, new[] { brake + lean * new Vector3(0f, 0f, 0.170f), brake + lean * new Vector3(0f, 0f, -0.150f) }, lean * Vector3.up,
+                0.011f, 0.015f, 8, 0.7f);
             var grip = new Vector3(0.055f, 1.078f, -0.238f);
-            Turned(inside.Pad, grip + lean * new Vector3(0f, 0f, 0.075f), grip + lean * new Vector3(0f, 0f, -0.070f), 8,
-                0.018f, 0.021f, 0.020f, 0.022f, 0.020f, 0f);
+            Turned(inside.Pad, grip + lean * new Vector3(0f, 0f, 0.085f), grip + lean * new Vector3(0f, 0f, -0.070f), 10,
+                0.016f, 0.020f, 0.0195f, 0.0205f, 0.0215f, 0.020f, 0f);
+            Knob(chrome, grip + lean * new Vector3(0f, 0f, -0.064f), lean * Vector3.back, 0.009f, 0.018f, 8);
+            // 根元の蛇腹
+            Turned(gap, new Vector3(0.055f, 0.932f, 0.045f), new Vector3(0.055f, 0.985f, -0.010f), 10, 0.045f, 0.036f, 0.040f, 0.028f, 0.030f, 0.018f);
         }
 
         /// <summary>把手ひとつ。蛇腹・棒・握りの玉。foot は覆いの上の根元、head は玉の中心</summary>
@@ -187,8 +194,8 @@ namespace HalfAware.EditorTools
             Turned(gap, foot, foot + up * (boot * 1.25f), 8,
                 boot, boot * 0.80f, boot * 0.86f, boot * 0.58f, boot * 0.62f, boot * 0.34f, 0.013f);
             Turned(steel, foot, head, 6, 0.012f, 0.0095f);
-            Turned(pad, head - up * knob * 1.05f, head + up * knob, 8,
-                knob * 0.45f, knob * 0.86f, knob, knob * 0.90f, knob * 0.56f, 0f);
+            Turned(pad, head - up * knob * 1.05f, head + up * knob, 12,
+                knob * 0.45f, knob * 0.86f, knob, knob * 0.92f, knob * 0.62f, 0f);
         }
 
         /// <summary>
