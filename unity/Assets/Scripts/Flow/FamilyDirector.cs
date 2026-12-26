@@ -1132,8 +1132,11 @@ namespace HalfAware
             {
                 if (i == 0) Cue(Asks());
                 else if (i == 1) Cue(Hears());
-                else if (i == 2) Cue(Invites());
-                else Cue(Glad());
+                else if (i == 3) Cue(Eases());
+                else if (i == 6) Cue(Worries());
+                else if (i == 7) Cue(Invites());
+                else if (i == 8) Cue(Glad());
+                // ほかのページは、前のページの身振りを続ける
             });
             Cue(null);
             Lean(0f, 0f);
@@ -1221,6 +1224,25 @@ namespace HalfAware
             yield return Wait(1.8f);
             Watch(null);
             Lean(0f, 0f);
+        }
+
+        /// <summary>髪の色を聞かれて答える。伏せた目を上げて背を少し起こし、ほほえむ。手は重ねたまま</summary>
+        IEnumerator Eases()
+        {
+            Watch(null);
+            Lean(0f, 0f);
+            Want(GardenMemoryDirector.SmileMood, 1f);
+            Run(Bow(4f, 0.7f));
+            yield break;
+        }
+
+        /// <summary>母が泣いていた話。ほほえみを弱めて眉を寄せ、頭を傾ける</summary>
+        IEnumerator Worries()
+        {
+            Want(ReunionDirector.WellMood, 0.6f);
+            wants[GardenMemoryDirector.SmileMood] = 0.35f;
+            Lean(5f, 0f);
+            yield break;
         }
 
         /// <summary>「二人で出かけようよ」。背を起こして笑い、外を手で示す</summary>
