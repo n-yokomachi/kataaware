@@ -99,6 +99,10 @@ Shader "HalfAware/RearGlass"
                 half wall = town * step(0.10, abs(q.x)) * step(q.y, (abs(q.x) - 0.02) * 1.15) * step(-abs(q.x) * 0.30, q.y);
                 col = lerp(col, _Ground.rgb * 0.45, wall);
 
+                // 扉の鏡は窓の外の景色と隣り合う。夜は空も地面も外と同じ暗さで鏡の面が見分けられないので、灯りのほかを沈める
+                half door = step(_View.w, 0.5);
+                col *= lerp(1.0, lerp(0.30, 1.0, saturate(dot(_Sky.rgb, half3(0.30, 0.59, 0.11)) * 4.0)), door);
+
                 half3 glow = 0;
                 for (int n = 0; n < 6; n++)
                 {
@@ -130,7 +134,7 @@ Shader "HalfAware/RearGlass"
                 }
                 col += glow * _Hue.rgb;
 
-                if (_View.w < 0.5)
+                if (door > 0.5)
                 {
                     // 扉の鏡。消失点を寄せた側の縁に、自分の車の脇腹が後ろへ細くなって映る
                     float inner = (_View.y < 0.0 ? i.uv.x : 1.0 - i.uv.x) * _View.x;
