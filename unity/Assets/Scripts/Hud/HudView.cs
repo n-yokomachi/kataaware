@@ -167,6 +167,7 @@ namespace HalfAware
         {
             if (subtitleBand != null) subtitleBand.SetActive(subtitleOn && !hidden);
             if (promptText != null) promptText.gameObject.SetActive(promptOn && !hidden);
+            if (promptPlate != null) promptPlate.gameObject.SetActive(promptPlateOn && promptOn && !hidden);
             if (centerText != null) centerText.gameObject.SetActive(centerOn && !hidden);
             if (choiceView != null) choiceView.Visible = choiceOn && !hidden;
             if (listView != null) listView.Visible = listOn && !hidden;
@@ -539,6 +540,84 @@ namespace HalfAware
             Sync();
             if (promptText.textWrappingMode != TextWrappingModes.NoWrap) promptText.textWrappingMode = TextWrappingModes.NoWrap;
             promptText.text = text ?? string.Empty;
+            PromptShake();
+            PlatePlace(text);
+        }
+
+        /// <summary>案内の字の後ろに敷く帯の濃さ</summary>
+        const float PromptPlateDepth = 0.62f;
+        /// <summary>帯が字の左右と上下に取る余白。HUD の単位</summary>
+        const float PromptPlatePadX = 22f, PromptPlatePadY = 5f;
+
+        Image promptPlate;
+        bool promptPlateOn;
+        string promptPlateFor;
+
+        /// <summary>
+        /// 案内の字の後ろに暗い帯を敷くか。案内の字を読み比べて選ぶ所（場面 2 の卓のチップの札）で、字が後ろに並ぶ物に紛れないようにする。
+        /// 帯は案内が出ている間だけ出て、字の幅に合わせ、字と一緒に動く（<see cref="RefusePrompt"/> の震えも）。
+        /// 再生中に作り、シーンのファイルには入れない
+        /// </summary>
+        public void SetPromptPlate(bool on)
+        {
+            promptPlateOn = on;
+            if (on && promptPlate == null && promptText != null) promptPlate = MakePromptPlate();
+            Sync();
+            PlatePlace(promptOn ? promptText.text : null);
+        }
+
+        /// <summary>帯を案内の字のすぐ後ろ（一つ前の兄弟）に作る</summary>
+        Image MakePromptPlate()
+        {
+            var go = new GameObject("PromptPlate", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image)) { hideFlags = HideFlags.DontSave };
+            go.layer = promptText.gameObject.layer;
+            var text = promptText.rectTransform;
+            go.transform.SetParent(text.parent, false);
+            go.transform.SetSiblingIndex(text.GetSiblingIndex());
+            var image = go.GetComponent<Image>();
+            image.color = new Color(0f, 0f, 0f, PromptPlateDepth);
+            image.raycastTarget = false;
+            var rect = image.rectTransform;
+            rect.anchorMin = text.anchorMin;
+            rect.anchorMax = text.anchorMax;
+            rect.pivot = text.pivot;
+            go.SetActive(false);
+            return image;
+        }
+
+        /// <summary>帯を案内の字 text の幅と今の位置に合わせる。幅を測るのは字が変わった時だけ</summary>
+        void PlatePlace(string text)
+        {
+            if (promptPlate == null || !promptPlateOn || string.IsNullOrEmpty(text)) return;
+            var from = promptText.rectTransform;
+            var rect = promptPlate.rectTransform;
+            rect.anchoredPosition = from.anchoredPosition;
+            if (text == promptPlateFor) return;
+            promptPlateFor = text;
+            rect.sizeDelta = new Vector2(promptText.GetPreferredValues(text).x + PromptPlatePadX * 2f, from.sizeDelta.y + PromptPlatePadY * 2f);
+        }
+
+        float promptRefused = -1f;
+        float promptX;
+
+        /// <summary>
+        /// 出ている案内の字を左右に二度震わせて戻す。押した操作が通らない事を、文を出さずに手応えで見せる
+        /// （リストの空いた名の欄と同じ震え。<see cref="ListView.RefuseOffset"/>）。字は出したままなので、読み比べられる
+        /// </summary>
+        public void RefusePrompt()
+        {
+            if (promptRefused < 0f) promptX = promptText.rectTransform.anchoredPosition.x;
+            promptRefused = Time.time;
+        }
+
+        /// <summary>案内の字を震えの分だけ横へずらす。案内は毎フレーム入れ直されるので、そこから呼ぶ</summary>
+        void PromptShake()
+        {
+            if (promptRefused < 0f) return;
+            var rect = promptText.rectTransform;
+            var t = Time.time - promptRefused;
+            if (t >= ListView.RefuseSeconds) promptRefused = -1f;
+            rect.anchoredPosition = new Vector2(promptX + (promptRefused < 0f ? 0f : ListView.RefuseOffset(t)), rect.anchoredPosition.y);
         }
 
         /// <summary>null で隠す</summary>
