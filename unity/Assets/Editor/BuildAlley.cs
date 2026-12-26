@@ -3360,7 +3360,7 @@ namespace HalfAware.EditorTools
                     stone.Box(new Vector3(x + i * 1.05f, 1.45f, sz + 0.24f), new Vector3(0.28f, 2.9f, 0.48f));
                 Backlight(glow.Lit(12), 2, sz + 0.40f, 1, x - 0.85f, x + 0.85f, 0.55f, 2.7f);
                 Behind(spare, 2, sz + 0.40f, 1, x - 0.78f, x + 0.78f, 0.55f, 2.7f, inside);
-                ShopRoom(2, sz, 1, x - 0.85f, x + 0.85f, 0.55f, 2.7f, YardDeep, 4);
+                ShopRoom(2, sz, 1, x - 0.85f, x + 0.85f, 0.55f, 2.7f, YardDeep, ShopInside.TavernRoom);
                 Jambs(stone, 2, sz, 1, x - 0.85f, x + 0.85f, 0.55f, 2.7f);
                 if (Mathf.Abs(x - dx) < 0.5f) continue;   // 戸の入る口。桟は戸の側に付ける
                 for (var i = -1; i <= 1; i += 2)
@@ -3408,7 +3408,7 @@ namespace HalfAware.EditorTools
             var rc = (rx0 + rx1) * 0.5f;
             Backlight(inn, 2, nz - 0.34f, -1, rx0 + 0.4f, rx1 - 1.9f, 0.62f, 2.95f);
             Behind(spare, 2, nz - 0.34f, -1, rx0 + 0.6f, rx1 - 2.1f, 0.62f, 2.95f, inside);
-            ShopRoom(2, nz, -1, rx0 + 0.4f, rx1 - 1.9f, 0.62f, 2.95f, YardDeep, 0);
+            ShopRoom(2, nz, -1, rx0 + 0.4f, rx1 - 1.9f, 0.62f, 2.95f, YardDeep, ShopInside.GrillRoom);
             Jambs(stone, 2, nz, -1, rx0 + 0.4f, rx1 - 1.9f, 0.62f, 2.95f);
             // 桟の横木
             for (var y = 1.35f; y < 2.9f; y += 0.74f)
