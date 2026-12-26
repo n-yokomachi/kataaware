@@ -48,25 +48,33 @@ namespace HalfAware.EditorTools
             Turned(steel, key, key + Vector3.right * side * 0.012f, 8, 0.018f, 0.016f, 0f);
         }
 
+        /// <summary>扉の鏡の筐の真ん中。side は左が -1、右が 1</summary>
+        static Vector3 WingAt(float side) { return new Vector3(side * 1.062f, 1.490f, 0.860f); }
+
+        /// <summary>扉の鏡の向き。運転席の方へ振る</summary>
+        static Quaternion WingTurn(float side) { return Quaternion.Euler(0f, side * 20f, 0f); }
+
+        /// <summary>扉の鏡の、景色が映る所の幅と高さ。m</summary>
+        static readonly Vector2 WingGlass = new Vector2(0.098f, 0.146f);
+
         /// <summary>
         /// 鏡。腕木と、角を丸めた殻と鏡面。**外へ出す量は塞ぐ箱（1.06）の内に収める。**
         /// 歩いていて頭が鏡を通り抜けると、車体をすり抜けたのと同じに見える
         /// </summary>
-        static void SideMirror(Bank body, Bank steel, Bank glass, Bank print, float side)
+        static void SideMirror(Bank body, Bank steel, Bank glass, float side)
         {
             Turned(steel, new Vector3(side * 0.965f, 1.440f, 0.895f), new Vector3(side * 1.045f, 1.480f, 0.880f), 6, 0.011f, 0.011f);
-            // 鏡は運転席の方へ振る。筐は前へ丸くふくらむ
-            var turn = Quaternion.Euler(0f, side * 20f, 0f);
-            var at = new Vector3(side * 1.062f, 1.490f, 0.860f);
+            // 筐は前へ丸くふくらむ
+            var turn = WingTurn(side);
+            var at = WingAt(side);
             new Cushion
             {
                 At = at, Size = new Vector3(0.122f, 0.074f, 0.172f),
                 Turn = turn * Quaternion.LookRotation(Vector3.up, Vector3.forward), Round = 0.026f, Corner = 0.026f, Crown = 0.008f, Plain = body.Texel
             }.Into(body);
             Panel(glass, at + turn * new Vector3(0f, 0f, -0.0375f), 0.104f, 0.152f, turn);
-            // 映っている後ろの道。灯りを受ける絵なので、昼は明るく夜は沈む
+            // 映っている後ろの道は WingViews が重ねる
             var on = new Face3 { At = at, R = turn * Vector3.right, U = Vector3.up };
-            Print(print, on, 0f, 0f, 0.098f, 0.146f, 0.0382f, PrintMirror);
             Frame(body, on, 0f, 0f, 0.120f, 0.170f, 0.024f, 0.010f, 0.044f);
         }
 
