@@ -263,6 +263,25 @@ namespace HalfAware.EditorTools
             tris.Add(i); tris.Add(i + 2); tris.Add(i + 3);
         }
 
+        /// <summary>
+        /// 四隅の法線とアトラスの升を渡して張る面。a が升の左下、c が右上。
+        /// 丸い幹や葉の塊のように、隣の面と法線をつなげたい物に使う。<see cref="Card"/> と同じく法線を持つので、
+        /// 法線を渡さない面（<see cref="Quad"/> など）と同じ入れ物に混ぜない
+        /// </summary>
+        public void Skin(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 na, Vector3 nb, Vector3 nc, Vector3 nd, Vector2 uvMin, Vector2 uvMax)
+        {
+            var i = verts.Count;
+            verts.Add(a); verts.Add(b); verts.Add(c); verts.Add(d);
+            uvs.Add(uvMin);
+            uvs.Add(new Vector2(uvMax.x, uvMin.y));
+            uvs.Add(uvMax);
+            uvs.Add(new Vector2(uvMin.x, uvMax.y));
+            norms.Add(na); norms.Add(nb); norms.Add(nc); norms.Add(nd);
+            Root(a); Root(b); Root(c); Root(d);
+            tris.Add(i); tris.Add(i + 1); tris.Add(i + 2);
+            tris.Add(i); tris.Add(i + 2); tris.Add(i + 3);
+        }
+
         /// <summary>溜めた面を by だけずらして into へ写す（車輪のように同じ形を並べる物）</summary>
         public void CopyTo(Bank into, Vector3 by)
         {

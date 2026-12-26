@@ -26,6 +26,11 @@ namespace HalfAware.EditorTools
         public const uint StreetLayer = 1u << 4;
         /// <summary>車の灯りが照らす物。車と主人公（Rendering Layer の 5 番）</summary>
         public const uint CarLayer = 1u << 5;
+        /// <summary>
+        /// ジッポの火が照らす物。車と主人公（Rendering Layer の 3 番）。
+        /// 火から 3 cm のくわえた煙草には当てない。距離の二乗で強まり、真っ白に飛ぶ
+        /// </summary>
+        public const uint FlameLayer = 1u << 3;
 
         /// <summary>
         /// 道の灯りを当てない素材。街灯の柱と、同じ素材の細い鉄。
@@ -192,11 +197,29 @@ namespace HalfAware.EditorTools
             {
                 // ワイパーは画面で 1〜3 画素の細さなので、当てると縁だけが点線に光ってちらつく。黒い影のまま振らせる
                 if (r.name.StartsWith("Wiper")) continue;
-                r.renderingLayerMask |= CarLayer;
+                r.renderingLayerMask |= CarLayer | FlameLayer;
             }
             var player = GameObject.Find("Player");
             if (player == null) { Debug.LogWarning("Player が無い。主人公が流れる灯りを受けない"); return; }
-            foreach (var r in player.GetComponentsInChildren<Renderer>(true)) r.renderingLayerMask |= CarLayer;
+            foreach (var r in player.GetComponentsInChildren<Renderer>(true))
+                r.renderingLayerMask |= r.GetComponentInParent<LipCigarette>(true) != null ? CarLayer : CarLayer | FlameLayer;
+        }
+
+        /// <summary>火を点ける間だけ車内を照らすジッポの火の光を at（世界の位置）に置く。点けるのと揺らすのは <see cref="LipCigarette"/></summary>
+        static Light LighterFlame(Transform lips, Vector3 at)
+        {
+            var go = new GameObject("Flame");
+            go.transform.SetParent(lips, false);
+            go.transform.position = at;
+            var l = go.AddComponent<Light>();
+            l.type = LightType.Point;
+            l.color = new Color(1f, 0.60f, 0.26f);
+            l.range = 1.8f;
+            l.intensity = 0f;
+            l.shadows = LightShadows.None;
+            l.GetUniversalAdditionalLightData().renderingLayers = FlameLayer;
+            l.enabled = false;
+            return l;
         }
 
         /// <summary>
