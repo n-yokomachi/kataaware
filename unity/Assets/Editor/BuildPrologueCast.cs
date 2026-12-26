@@ -1134,6 +1134,11 @@ namespace HalfAware.EditorTools
                     a.Script.pace = new[] { P(0f, w.z), P(touch, w.z), P(touch + 0.015f, 1.66f), P(touch + 0.1f, 1.66f), P(touch + 0.2f, 4.6f) };
                     Do(a, A(StagedActor.Kind.Lean, touch - 0.12f, 0.12f, V(12f, 0f, -10f), 1f, 0.1f, 0.12f));
                     Do(a, A(StagedActor.Kind.Lean, touch + 0.1f, 0.12f, V(-10f, 6f, 20f), 1f, 0.05f, 0.3f));
+                    // 姉妹の側の腕は胸の前へ畳む。振ったままだと、つないだ二人の腕を突き抜ける
+                    var tuck = Hand(false, a.transform, V(0.02f, 1.22f, 0.27f), V(-1f, 0.35f, 0.1f), V(0f, 0.2f, 1f), V(0.35f, -1f, -0.15f), 0.7f, 0.4f, touch - 0.14f, 0.12f);
+                    tuck.hold = 0.5f;
+                    tuck.fall = 0.3f;
+                    Do(a, tuck);
                 }
                 if (i == 1 || i == 4 || i == 7) Back(a, w.y - 1f, 0.5f, V(0f, 9f, 30f));
                 Do(a, Cry(-1f, 0f, 6f + Mathf.Repeat(i * 0.38f, 1f) * 12f));
