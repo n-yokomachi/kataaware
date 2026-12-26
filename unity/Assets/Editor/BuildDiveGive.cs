@@ -94,7 +94,7 @@ namespace HalfAware.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        /// <summary>仕草の形で据える骨。胸の二つ、右腕、左腕の順</summary>
+        /// <summary>仕草の形で据えるボーン。胸の二つ、右腕、左腕の順</summary>
         static Transform[] Limbs(Transform who)
         {
             var all = new List<Transform> { FigureBone(who, HumanBodyBones.Chest), FigureBone(who, HumanBodyBones.UpperChest) };
@@ -104,8 +104,8 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>
-        /// 仕草の形の骨を <see cref="Limbs"/> の八つへ広げ、今の姿の形を一つ末尾に追加して、その番号を返す。
-        /// 片腕だけの形を先に持つ人では、ほかの骨を今の姿の向きで埋める
+        /// 仕草の形のボーンを <see cref="Limbs"/> の八つへ広げ、今の姿の形を一つ末尾に追加して、その番号を返す。
+        /// 片腕だけの形を先に持つ人では、ほかのボーンを今の姿の向きで埋める
         /// </summary>
         static int Widen(Transform who)
         {
@@ -136,7 +136,7 @@ namespace HalfAware.EditorTools
             return count;
         }
 
-        /// <summary>形 index の、骨 from 番目からの向きを差し替える</summary>
+        /// <summary>形 index の、ボーン from 番目からの向きを差し替える</summary>
         static void Put(Transform who, int index, int from, Quaternion[] turns)
         {
             var so = new SerializedObject(who.GetComponent<PersonMotion>());
