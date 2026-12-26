@@ -95,6 +95,55 @@ namespace HalfAware
             return at;
         }
 
+        // ---- 片割れの体へ一度向いて戻る途中
+        /// <summary>
+        /// 片割れの頭が画面の左の縁に入り始める手前の向き（左右。度）。横長の 21:9 でも入らない所。
+        /// ここから左は、下を向ききってから回す。上下と左右を同じ割合で回すと、途中の 0.2 秒ほど、上がった画面の縁の下に片割れの横顔が入る
+        /// </summary>
+        const float FaceEdge = -32f;
+        /// <summary><see cref="FaceEdge"/> に着く割合。下を向くのも身を低くするのも、ここまでに済ませる</summary>
+        const float EdgeAt = 0.5f;
+        /// <summary>
+        /// 片割れを左の端に見る間だけ、さらに目を下げる量（m）。画面の隅は真ん中より高い所まで映るので、向ききった時の低さでは髪と顎が隅に残る
+        /// </summary>
+        const float EdgeDip = 0.05f;
+
+        /// <summary>
+        /// from から片割れの体を見る向き twin へ、k（0〜1）だけ寄せた向き。戻る時は同じ道を k を減らして戻る。
+        /// 行きは先に下を向いてから左へ、帰りは右へ回ってから顔を上げる。顔は画面に入れない
+        /// </summary>
+        public static Vector2 Glance(Vector2 from, Vector2 twin, float k)
+        {
+            k = Mathf.Clamp01(k);
+            return new Vector2(Swing(from.x, twin.x, k), Mathf.Lerp(from.y, twin.y, Bow(k)));
+        }
+
+        /// <summary>身を低くする割合。下を向くのと同じ速さで進む</summary>
+        public static float Bow(float k) { return Mathf.SmoothStep(0f, 1f, k / EdgeAt); }
+
+        /// <summary>途中でさらに目を下げる量。m。向ききった時は 0</summary>
+        public static float Dip(float k) { return EdgeDip * Bow(k) * (1f - Mathf.SmoothStep(0f, 1f, (k - 0.8f) / 0.2f)); }
+
+        /// <summary>左右の向き。k が <see cref="EdgeAt"/> の時に <see cref="FaceEdge"/> を通る、行き過ぎない滑らかな道</summary>
+        static float Swing(float from, float to, float k)
+        {
+            if (from <= FaceEdge || to >= FaceEdge) return Mathf.Lerp(from, to, k);
+            var first = (FaceEdge - from) / EdgeAt;
+            var second = (to - FaceEdge) / (1f - EdgeAt);
+            // 通る所の速さは前後の速さの調和平均。どちらの側でも行き過ぎない
+            var mid = 2f * first * second / (first + second);
+            return k < EdgeAt
+                ? Curve(from, FaceEdge, 1.5f * first - 0.5f * mid, mid, EdgeAt, k / EdgeAt)
+                : Curve(FaceEdge, to, mid, 1.5f * second - 0.5f * mid, 1f - EdgeAt, (k - EdgeAt) / (1f - EdgeAt));
+        }
+
+        /// <summary>a から b へ、端の速さ va・vb で繋ぐ三次の曲線。span は k の幅、u は 0〜1</summary>
+        static float Curve(float a, float b, float va, float vb, float span, float u)
+        {
+            float u2 = u * u, u3 = u2 * u;
+            return a * (2f * u3 - 3f * u2 + 1f) + b * (3f * u2 - 2f * u3) + va * span * (u3 - 2f * u2 + u) + vb * span * (u3 - u2);
+        }
+
         /// <summary>
         /// 向き angles のカメラ（目は eye、横÷縦 aspect、縦の画角 fov）で、points のどれかが画面の縁の外に何度残っているか。
         /// 負なら画面の内に入っている。いちばん縁に近い点の値

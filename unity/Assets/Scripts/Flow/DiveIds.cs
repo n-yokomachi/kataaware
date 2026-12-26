@@ -19,7 +19,7 @@ namespace HalfAware
         public static readonly int[] Listed = { 0, 1, 2, 4, 5, 7 };
 
         /// <summary>
-        /// 列に載っている人ごとの、その人の記憶に居る人の数。<see cref="Listed"/> と同じ並び。場面 3 のリストの行に「未照合　N人」と出す。
+        /// 列に載っている人ごとの、その人の記憶に居る人の数。<see cref="Listed"/> と同じ並び。場面 3 のリストの行に「この記憶にいる人　N人」と出す。
         /// 場面 3 には記憶の一覧（<see cref="DiveRoster"/>）が無いのでここに持つ。一覧と合っている事はテストが確認する
         /// </summary>
         public static readonly int[] ListedPeople = { 1, 3, 2, 2, 2, 2 };

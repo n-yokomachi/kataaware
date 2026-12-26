@@ -247,5 +247,20 @@ namespace HalfAware
             if (Partner(talks, who) ? Finished(talks, done, who) : AllDone(talks, done)) return true;
             return waited && !(here && CanTalk(talks, done, who));
         }
+
+        /// <summary>
+        /// 次に話す所までの隔たり far が、これまでのいちばん近い隔たり nearest より headway m 縮んだか。縮んでいれば nearest を far にして true。
+        /// 呼び手は、板を待つ秒を数え直す。主が次に話す所へ歩いている間は板を出さない。
+        ///
+        /// **主が歩いて近づいた時だけ true。** nearest がまだ無い時（float.MaxValue。会話を閉じた時と、着いて測る先が行き先から相手へ替わった時）と、
+        /// rebase の間（相手が歩いてくる間）は、far を覚え直すだけで false。相手が近づいた分で数え直すと、立ち止まって待っていても板が出ない
+        /// </summary>
+        public static bool Nearer(ref float nearest, float far, float headway, bool rebase)
+        {
+            if (rebase || nearest == float.MaxValue) { nearest = far; return false; }
+            if (far >= nearest - headway) return false;
+            nearest = far;
+            return true;
+        }
     }
 }

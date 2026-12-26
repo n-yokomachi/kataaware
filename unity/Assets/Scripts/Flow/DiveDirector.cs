@@ -86,6 +86,8 @@ namespace HalfAware
         [SerializeField] float watchSeconds = 0.25f;
         [Tooltip("会話を閉じてから、次の板や `話す` の案内が出るまでに空ける秒。送りの E を重ねて押した指が、次の物まで決めないようにする")]
         [SerializeField] float afterTalk = 0.5f;
+        [Tooltip("会話が残っている間、会話を閉じてから潜れる人の板が出るまでに空ける秒。話し終えた相手の板が、次に話す所のピンより先に目に入らないようにする")]
+        [SerializeField] float boardAfter = 2.5f;
         [Tooltip("画面の端からこれだけ外へ出るまでは板を消さない。画面の幅・高さに対する割合")]
         [SerializeField] float edgeMargin = 0.08f;
 
@@ -187,6 +189,8 @@ namespace HalfAware
         DiveEntry entry;
         /// <summary>行き止まりか（<see cref="DiveChain.Stranded"/>）。記憶に入る時と照合を終えた時に決める</summary>
         bool stranded;
+        /// <summary>照合を進めるなら次に潜る人の番号（<see cref="DiveChain.Toward"/>）。`切断` が押せるようになった後と行き止まりでは -1</summary>
+        int toward = -1;
         /// <summary>記憶ごとの、見える人の飛び先（<see cref="Links"/>）。場面の頭で1回組む</summary>
         int[][] links = new int[0][];
         /// <summary>会話を全部終えてから、名の分からない人を残して歩けている秒（<see cref="Identify"/>）</summary>
@@ -549,7 +553,7 @@ namespace HalfAware
             entry = roster[i];
             // 再生せずに撮る道具は Start を通らずにここへ来るので、見える人の飛び先はここでも組む
             if (links.Length != roster.Count) links = Links(roster);
-            stranded = chain != null && chain.Stranded(links, Counted());
+            Steer();
             place = Where(entry.place);
             take = i < takes.Length && takes[i] != null ? takes[i].GetComponent<Take>() : null;
             if (take == null) { Debug.LogWarning("DiveDirector: 記憶 " + i + " が無い", this); return; }
@@ -614,7 +618,7 @@ namespace HalfAware
             glanced = null;
             Unattend();
             // 板は人を避けて置くので、奥の人の板が手前の人の頭の横に出る事がある。板と相手を線でつないで誰の板かを見せる
-            if (panel != null) { panel.Hide(); panel.Avoid(take.People); panel.Tether(); }
+            if (panel != null) { panel.Hide(); panel.Avoid(take.People); panel.Tether(); panel.PromptLow(); }
             if (hud != null) { hud.SetSubtitle(null); hud.SetPrompt(null); }
             // 首は溜めた向きを体へ渡して正面へ戻す。前の記憶で振り向いたままだと、
             // 次の記憶が始まった瞬間に壁を見ていることになる
@@ -623,12 +627,16 @@ namespace HalfAware
             player.Pitch = 0f;
             player.SpeedScale = entry.speed;
             Stand();
+            // 会話を終えた記憶で、最後の会話が階の違う所なら、そこから始める
+            var up = replay && Upstairs();
+            if (up) lead = false;
             startFoot = player.transform.position;
             rose = -1f;
             // 借りた体に入った所。目を主人公の高さから主の高さへ動かす。暗転が明けてから始める。思い出した時は主の高さから
             wearAt = lead ? turnDelay : -1f;
             if (lead) player.EyeHeight = OwnHeight(entry.standHeight > 0f);
             came = -1;
+            if (up) called = hushed = true;
             player.CanMove = true;
             Tune();
             Hear();
@@ -676,33 +684,77 @@ namespace HalfAware
         public const float RiseAfter = 0.2f;
 
         /// <summary>歩いてくる人の足元と主の足元を、これより近づけない。m</summary>
-        const float YieldRadius = 0.55f;
+        public const float YieldRadius = 0.55f;
+
+        /// <summary>
+        /// 立ち止まっている次の会話の相手の足元と主の足元を、これより近づけない。m。
+        /// 手を差し出しに寄る人（0.7 m から）よりは内。手をつないで脇に並ぶ人（0.45 m から）はよけない。
+        /// 0.35 m では、目が前へ出ている分だけ相手の顔が目のすぐ脇に来て、向き直っても体が画面を塞いだ
+        /// </summary>
+        public const float StandRadius = 0.5f;
+
+        /// <summary>
+        /// 立ち止まっている次の会話の相手の足元と主の足元が、横にこれより近ければ、相手が画面に映っていなくても `話す` の案内を出す。m。
+        /// 話し終えた相手が主のすぐ脇や背中へ歩いて来て止まると、向いている方には誰も居らず、何も出ない。話し始めれば目が相手の方へ回る
+        /// </summary>
+        public const float NearRadius = 1f;
 
         /// <summary>よける速さ。m/秒</summary>
         const float YieldSpeed = 2.2f;
 
         /// <summary>
-        /// 歩いてくる人の行く手に主が立っていたら、主を横へよけさせる。
+        /// 人の立つ所と主の足元が近すぎる時に、主を離す。
+        ///
+        /// **歩いてくる人の行く手に主が立っていたら、主を横へよけさせる。**
         /// 人は当たりを持たないので、よけないと主の体の中で立ち止まり、顔が目の後ろへ回って `話す` が出ない（記憶 15 の夫は座る椅子が決まっている）。
+        /// **立ち止まっている次の会話の相手にも、重なる所までは入れない。** 相手と同じ所に立つと、顔が目の真上か後ろへ回って `話す` が出ず、
+        /// 次に話す所のピンも真上を指したままになる（ダニエルの記憶の母。2026-12-25 の再生の評価）。次の相手のほかの立っている人は通り抜けられる
+        /// （机の列のあいだの生徒）。手をつないで脇に並んでいる相手はよけない。会話と名を呼ぶ声の間も、立っている相手からは動かさない。
+        /// 背中が壁で離れられない時は、壁に沿って横へ出す。
         /// 座ったままの主は動かさない
         /// </summary>
         void Yield(float dt)
         {
             if (hull == null || !hull.enabled || take == null) return;
             if (entry.standHeight > 0f && rose < 0f) return;
+            var next = Talking || leading ? null : Partner(done);
             var people = take.People;
             for (var i = 0; i < people.Length; i++)
             {
                 var who = people[i];
-                if (who == null || !who.gameObject.activeInHierarchy || !Walking(who)) continue;
-                var away = player.transform.position - who.position;
-                if (Mathf.Abs(away.y) > 1f) continue;
-                away.y = 0f;
-                var gap = away.magnitude;
-                if (gap >= YieldRadius) continue;
-                if (gap < 1e-3f) away = who.right;
-                hull.Move(away.normalized * Mathf.Min(YieldRadius - gap, YieldSpeed * dt));
+                if (who == null || !who.gameObject.activeInHierarchy) continue;
+                var radius = Walking(who) ? YieldRadius : who == next && !Led(who) ? StandRadius : 0f;
+                var from = player.transform.position;
+                var step = Aside(from, who.position, who.right, radius, YieldSpeed * dt);
+                if (step == Vector3.zero) continue;
+                hull.Move(step);
+                // 背中が壁なら、離れる向きへは動けない。壁に沿って横へ出す
+                var moved = player.transform.position - from;
+                moved.y = 0f;
+                if (moved.magnitude < step.magnitude * 0.5f) hull.Move(Vector3.Cross(Vector3.up, step));
             }
+        }
+
+        /// <summary>主と手をつないで並んでいる人か。主の脇に付いて来るので、よけると並ぶ所が逃げる</summary>
+        static bool Led(Transform who)
+        {
+            var motion = who.GetComponent<PersonMotion>();
+            return motion != null && motion.Led;
+        }
+
+        /// <summary>
+        /// 足元 foot が、at に立つ人から横に radius m の内にある時に、離れる向きへ動かす分。most m までで、radius の外へは出さない。
+        /// 離れているか、高さが 1 m を超えて違う（階の違う真上と真下）なら動かさない。ちょうど重なっている時は、その人の右手 right へ出す
+        /// </summary>
+        public static Vector3 Aside(Vector3 foot, Vector3 at, Vector3 right, float radius, float most)
+        {
+            var away = foot - at;
+            if (radius <= 0f || Mathf.Abs(away.y) > 1f) return Vector3.zero;
+            away.y = 0f;
+            var gap = away.magnitude;
+            if (gap >= radius) return Vector3.zero;
+            if (gap < 1e-3f) { away = right; away.y = 0f; }
+            return away.normalized * Mathf.Min(radius - gap, most);
         }
 
         /// <summary>
@@ -1055,6 +1107,34 @@ namespace HalfAware
             if (hull != null) hull.enabled = true;
         }
 
+        /// <summary>これより高さの違う所は、階が違うとみなす。m</summary>
+        const float Storey = 2f;
+
+        /// <summary>
+        /// 主を、最後の〔区切り〕の会話を始めた所（<see cref="Take.Stop"/>）へ置き直して、その会話の相手の方を向かせる。
+        /// 記憶の頭と階が違う時だけで、置き直したら true。
+        /// 会話を終えたメイの記憶へ戻るたびに、一階から三階まで上り直さないと母に潜れなかった（2026-12-25 の再生の評価）。
+        /// もう三階に居るので、「上がっておいで」と呼ぶ声は流さない
+        /// </summary>
+        bool Upstairs()
+        {
+            for (var k = talks.Length - 1; k >= 0; k--)
+            {
+                Vector3 foot;
+                if (!talks[k].Cut || !take.Stop(talks[k].stop, out foot)) continue;
+                if (place != null) foot = place.TransformPoint(foot);
+                if (Mathf.Abs(foot.y - player.transform.position.y) < Storey) return false;
+                var way = Partner(k) != null ? Partner(k).position - foot : Vector3.zero;
+                way.y = 0f;
+                if (hull != null) hull.enabled = false;
+                player.transform.position = foot + Vector3.up * lift;
+                if (way.sqrMagnitude > 1e-4f) player.transform.rotation = Quaternion.LookRotation(way);
+                if (hull != null) hull.enabled = true;
+                return true;
+            }
+            return false;
+        }
+
         /// <summary>
         /// 人と鳩を進める。<see cref="Mover"/> は自分の時計を持たないので、
         /// ここが渡さないと始まりの位置に止まったままになる
@@ -1102,7 +1182,7 @@ namespace HalfAware
         /// <summary>
         /// 次の会話を始められる所まで来ているか。
         ///
-        /// **相手が歩いているあいだは始めない。** 降りてくる息子や戻ってくる孫、机の列を歩いてくる先生に、
+        /// **相手が歩いているあいだと、歩き出す間際は始めない。** 降りてくる息子や戻ってくる孫、机の列を歩いてくる先生に、
         /// 着く前から話しかけられてしまう（設計書 7 節の「先生が机の列を歩いて近づいてから」）。
         /// **〔区切り〕の後の会話は、主が体を動かしてから次を話す所**（設計書 7 節）。三階まで駆け上がる、池の縁まで歩く、
         /// 玄関で靴を履く。主の足元が行き先（<see cref="Take.Stop"/>）の近くに来るまで始めない。
@@ -1118,7 +1198,8 @@ namespace HalfAware
             if (who == null) return false;
             // 着いた後は、相手までの隔たりで近づいたかを見る（Come）。行き先までの隔たりは持ち越さない
             if (came != done && Reached(who)) { came = done; nearest = float.MaxValue; }
-            return came == done && !Walking(who);
+            // 歩き出す合図の来た相手は、歩き出す前の一瞬も数えない。`話す` が出てすぐ消える（記憶 15 の夫）
+            return came == done && !Walking(who) && !Leaving(who);
         }
 
         /// <summary>
@@ -1173,6 +1254,8 @@ namespace HalfAware
         /// 次の会話を始めないまま歩けた秒も数える。長く続くと、会話が残っていても板が出る（<see cref="diveAfter"/>、<see cref="Divable"/>）。
         /// **次に話す所へ近づいている間は数え直す。** 三階まで駆け上がる途中で板が出ると、会話を聞かずに渡れてしまう。
         /// 板を出すのは、立ち止まっているか、別の方へ歩いている時だけ。
+        /// **数え直すのは、主が歩いて近づいた時だけ。** 相手が歩いて近づいた分と、着いて測る先が行き先から相手へ替わった時は数え直さない
+        /// （<see cref="DiveEntry.Nearer"/>）。降りてきた息子がそばに着いた時に数え直すと、会話を閉じてから 15 秒たっても板が出ない。
         /// **一度板を出したら、会話を一つ済ませるまで数え直さない。** 出た板へ歩いて行く向きが次に話す所と同じだと、近づいた所で板が消えてしまう
         /// </summary>
         void Come(float dt)
@@ -1184,11 +1267,11 @@ namespace HalfAware
             Arrived(who);
             if (waited >= diveAfter) return;
             Vector3 goal;
-            if (!Heading(out goal)) goal = who.position;
+            var bound = Heading(out goal);
+            if (!bound) goal = who.position;
             var far = Vector3.Distance(player.transform.position, goal);
-            if (far >= nearest - headway) return;
-            nearest = far;
-            waited = 0f;
+            // 歩いてくる相手までの隔たりは、主が立ち止まっていても縮む。その間は隔たりを覚え直すだけにする
+            if (DiveEntry.Nearer(ref nearest, far, headway, !bound && Walking(who))) waited = 0f;
         }
 
         /// <summary>
@@ -1623,9 +1706,20 @@ namespace HalfAware
             var shut = !chain.CanCut;
             chain.Settle(people.Count);
             if (shut && chain.CanCut) Open();
-            stranded = chain.Stranded(links, people);
+            Steer();
             Tune();
             Hear();
+        }
+
+        /// <summary>行き止まりかと、照合の進む人を数え直す。記憶に入った時と、照合を終えた時</summary>
+        void Steer()
+        {
+            stranded = false;
+            toward = -1;
+            if (chain == null || chain.CanCut) return;
+            var people = Counted();
+            stranded = chain.Stranded(links, people);
+            if (!stranded) toward = DiveChain.Toward(chain.Current, links, people);
         }
 
         /// <summary>`切断` が押せるようになった所。右上の字と板の `切断` を点滅させて（<see cref="Flare"/>）、音を鳴らす</summary>
@@ -1801,7 +1895,8 @@ namespace HalfAware
         /// 話しているあいだ。E で一行ずつ送り、最後の行を送ったら会話を閉じる。
         ///
         /// **閉じたら目の留めを解く。** 閉じたその場で板を出すと、送りの E を重ねて押した
-        /// 指がそのまま `潜る` を決める。板も次の `話す` も、<see cref="afterTalk"/> 秒が過ぎて、目を留め直して <see cref="watchSeconds"/> 待ってから出す
+        /// 指がそのまま `潜る` を決める。板も次の `話す` も、<see cref="afterTalk"/> 秒が過ぎて、目を留め直して <see cref="watchSeconds"/> 待ってから出す。
+        /// 会話が残っている間の板は、<see cref="boardAfter"/> 秒が過ぎてから
         /// </summary>
         void Converse(bool press)
         {
@@ -1861,7 +1956,7 @@ namespace HalfAware
             panel.KeepOff(CaptionBox(caption));
             // 板の二行目の左の字。行き止まりの間は「リストを見る」で、画面の下の案内（Guide）と同じ字になる
             panel.Offer(stranded ? ListLabel : HoloPanel.Dive);
-            if (shown != null && (!OnScreen(shown) || !Offers(shown) || !Visible(shown))) Drop();
+            if (shown != null && (!(OnScreen(shown) || AtHand(shown)) || !Offers(shown) || !Visible(shown))) Drop();
 
             rested += dt;
             var who = Nearest();
@@ -1870,8 +1965,11 @@ namespace HalfAware
             if (who != aimed) { aimed = who; dwell = 0f; }
             else dwell += dt;
 
-            // 出すのも、別の人へ乗り換えるのも、同じだけ目を留めてから。会話を閉じた直後は afterTalk 秒が過ぎてから
-            var fresh = aimed != null && aimed != shown && dwell >= watchSeconds && rested >= afterTalk;
+            // 出すのも、別の人へ乗り換えるのも、同じだけ目を留めてから。会話を閉じた直後は afterTalk 秒が過ぎてから。
+            // 会話が残っている間の板は boardAfter 秒が過ぎてから。話し終えた相手は目の真ん中に居るので、すぐに板を出すと、
+            // 画面の端にある次に話す所のピンより板の方が目立つ
+            var rest = aimed != null && !Talkable(aimed) && !DiveEntry.AllDone(talks, done) ? Mathf.Max(afterTalk, boardAfter) : afterTalk;
+            var fresh = aimed != null && aimed != shown && dwell >= watchSeconds && rested >= rest;
             if (fresh)
             {
                 shown = aimed;
@@ -1884,7 +1982,7 @@ namespace HalfAware
             if (!Divable(shown))
             {
                 if (panel.Showing) panel.Hide();
-                if (hud != null) hud.SetPrompt(HudView.Prompt(TalkLabel));
+                if (hud != null) hud.SetPromptLow(HudView.Prompt(TalkLabel));
                 return;
             }
             if (fresh || !panel.Showing) panel.Show(shown, entry.row, Row(Target(shown)), Waiting(Target(shown)));
@@ -1898,11 +1996,13 @@ namespace HalfAware
         /// **次に何をすればよいかを、いつも画面に出しておく。** 次の会話の相手は1人に決まっていて、〔区切り〕の後の会話は
         /// 行き先まで歩かないと始まらない。ピンが無いと、誰を見ても何も出ない時に、待つのか歩くのかが分からない。
         /// 次の会話が行き先まで歩いてから始まる物で、まだ着いていなければ行き先に立てる（最初の会話を相手のそばで始める記憶では相手に立てる）。
-        /// 着いていれば相手の頭の上に立て、相手がまだ歩いている間は薄くする。板か `話す` の案内を出している人には立てない。
+        /// 着いていれば相手の頭の上に立て、相手がまだ歩いている間は薄くする。`話す` の案内を出している相手には立てない。
+        /// 15 秒待って次の相手に板が出た時は、立てたままにする（板の上へ上げる）。潜れる人の小さいピンは、板を出している人には立てない。
         /// 出ている板と画面の下の案内の字に重なるピンは、潜れる人のピンなら出さず、次に話す所のピンならその上へ上げる
         /// （<see cref="DivePins.Covered"/>、<see cref="DivePins.Raise"/>）。
         /// 潜れる人には小さいピンを立てる。会話が残っている間は薄くして、次に話す所のピンだけを目立たせる
         /// （次の会話を始めないまま <see cref="diveAfter"/> 秒歩いた後は、濃くする）。会話を全部終えた後は、見える人のみなに立つ。
+        /// 照合の結果が出るまでは薄く、結果が出たら、照合の進む人（<see cref="DiveChain.Toward"/>）のピンだけを大きくする。
         ///
         /// 会話の間、記憶の頭で名を呼ばれている間、リスト、渡る所、コンソール、切断の間は消す。
         /// 照合の結果が出た所と `切断` が押せるようになった所でも <see cref="PinRest"/> 秒消す。人の顔と右上の字から目が離れないようにする
@@ -1925,18 +2025,22 @@ namespace HalfAware
             Vector3 stop;
             if (next != null && Heading(out stop))
                 spots.Add(new DivePins.Spot { at = stop + Vector3.up * stopPin, lead = true });
-            else if (next != null && next != shown)
+            // 次の相手に `話す` の案内が出ていれば、案内が次にする事を伝えるので立てない。15 秒待って出た板なら立てたままにする。
+            // 板だけになると、会話の残っている相手なのに潜るしか無いように見える
+            // すぐそばに居て画面に映っていない相手（AtHand）なら、案内が出ていても居る向きを指しておく
+            else if (next != null && (next != shown || !Talkable(next) || !OnScreen(next)))
             {
                 led = next;
                 spots.Add(new DivePins.Spot { at = Above(next), lead = true, faint = came == done && !Talkable(next) });
             }
-            var early = next != null && waited < diveAfter;
+            // 照合の結果が出るまでは薄いまま。結果を待たずに潜ると、その記憶の人は照合した数に入らない
+            var early = next != null ? waited < diveAfter : !match.Told && !chain.CanCut;
             var people = take.People;
             for (var i = 0; i < people.Length; i++)
             {
                 var who = people[i];
                 if (who == null || who == shown || who == led || !who.gameObject.activeInHierarchy || !Divable(who)) continue;
-                spots.Add(new DivePins.Spot { at = Above(who), faint = early });
+                spots.Add(new DivePins.Spot { at = Above(who), faint = early, pull = !early && next == null && toward >= 0 && Target(who) == toward });
             }
             pins.Show(lens, spots, CaptionBox(caption), panel != null ? panel.Box : new Rect(), CaptionBox(hud.PromptShown));
         }
@@ -2170,7 +2274,7 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// 目の中央にいちばん近い人。誰も角の内側にいなければ null。
+        /// 目の中央にいちばん近い人。誰も角の内側にいなければ null。すぐそばの次の会話の相手（<see cref="AtHand"/>）がいれば、その人を先にする。
         ///
         /// **次の会話の相手は、画面に映っていれば角の外でも拾う。** 話せる相手は一つの記憶にいつも1人なので、映っていれば誰と話すのかは決まる。
         /// 中央の狭い角に留めた時だけ `話す` が出る形は、いつ話しかけられるのかが読めなかった（オーナーの差し戻し）。
@@ -2186,6 +2290,11 @@ namespace HalfAware
         {
             var eye = player.Eye;
             if (eye == null || take == null) return null;
+            // すぐそばに来た次の会話の相手を、奥に居る人の板より先にする。話し終えた相手は目の真ん中に残るので、角だけで選ぶと、
+            // 会話が残っているのに潜る板だけが出る（記憶 12 でリンダが脇に来た時の、奥のマーク）。
+            // 板を待つ秒（diveAfter）が過ぎた後は角で選ぶ。脇の相手と話さずに、奥の人へ潜ることもできる
+            var next = Partner(done);
+            if (waited < diveAfter && AtHand(next) && Visible(next)) return next;
             Transform best = null;
             var closest = shown != null ? Apart(eye, shown, player.PitchDown) : float.MaxValue;
             var people = take.People;
@@ -2196,13 +2305,22 @@ namespace HalfAware
                 if (!Offers(who)) continue;
                 var apart = Apart(eye, who, player.PitchDown);
                 if (apart >= closest) continue;
-                if (apart >= watchAngle && !(Talkable(who) && Framed(who, 0f))) continue;
+                if (apart >= watchAngle && !(Talkable(who) && Framed(who, 0f)) && !AtHand(who)) continue;
                 // 光線は、ここまで残った人にだけ撃つ
                 if (!Visible(who)) continue;
                 closest = apart;
                 best = who;
             }
             return best;
+        }
+
+        /// <summary>
+        /// 次の会話の相手が、手の届く所（<see cref="NearRadius"/>）に立ち止まっているか。画面に映っていなくても `話す` を出す。
+        /// 手をつないで脇を歩く人は数えない。歩いている間ずっと案内が出たままになる
+        /// </summary>
+        bool AtHand(Transform who)
+        {
+            return who != null && Talkable(who) && !Led(who) && Beside(player.transform.position, who.position, NearRadius, reachHigh);
         }
 
         /// <summary>
@@ -2417,15 +2535,18 @@ namespace HalfAware
         ///
         /// 会話の `話す` は <see cref="Watch"/> が出す。話しているあいだは案内を出さない。
         /// 場面 1・2・3・8 と同じく、帯の右下の送りの印が「E で送る」の合図になる
+        ///
+        /// 案内は字幕の帯のすぐ上まで下げて出す（<see cref="HudView.SetPromptLow"/>）。話す相手も潜る相手も画面の真ん中に居るので、
+        /// ふだんの高さでは字が口に重なる
         /// </summary>
         void Guide()
         {
             if (hud == null || panel == null || chain == null) return;
             var label = stranded ? ListLabel : chain.Visited(Target(shown)) ? AgainLabel : DiveLabel;
-            if (!chain.CanCut) { hud.SetPrompt(HudView.Prompt(label)); return; }
+            if (!chain.CanCut) { hud.SetPromptLow(HudView.Prompt(label)); return; }
             var dive = (panel.Index == 0 ? Choice.Cursor : Blank) + label;
             var cut = (panel.Index == 1 ? Choice.Cursor : Blank) + HoloPanel.Cut;
-            hud.SetPrompt(HudView.Prompt(dive + Blank + cut + "　" + Axis));
+            hud.SetPromptLow(HudView.Prompt(dive + Blank + cut + "　" + Axis));
         }
 
         /// <summary>その人が見える人（entry.seen）の何番目か。居なければ -1</summary>
@@ -2595,7 +2716,7 @@ namespace HalfAware
 
         /// <summary>
         /// 一覧の target 番の人へ渡って、その記憶を頭から流す。
-        /// 渡った回数で `切断` が押せるようになった時（<see cref="DiveChain.Most"/>）は、渡った先の記憶の頭で知らせる
+        /// 照合した人の増えないまま続けて渡って `切断` が押せるようになった時（<see cref="DiveChain.Most"/>）は、渡った先の記憶の頭で知らせる
         /// </summary>
         void Leave(int target)
         {
@@ -2749,6 +2870,8 @@ namespace HalfAware
             public int[] dropped = new int[0];
             /// <summary>`切断` が押せるようになった時の渡った人数（<see cref="DiveChain.Opened"/>）。まだ押せなければ -1</summary>
             public int opened = -1;
+            /// <summary>照合した人が増えないまま続けて渡った回数（<see cref="DiveChain.Barren"/>）</summary>
+            public int barren;
         }
 
         /// <summary>movers の並びの名前。記憶の下の道筋（<see cref="Names"/>）</summary>
@@ -2827,7 +2950,7 @@ namespace HalfAware
             if (trail == null) return c;
             for (var k = 1; k < trail.Length; k++)
             {
-                c.Hop(trail[k]);
+                c.Follow(trail[k]);
                 if (into != null) into.Add(c.Current);
             }
             return c;
@@ -2878,6 +3001,7 @@ namespace HalfAware
             // 途中で渡った記憶は照合を終えると外れるので、中身を比べる
             if (!Same(into.dropped, dropped)) into.dropped = dropped.ToArray();
             into.opened = chain != null ? chain.Opened : -1;
+            into.barren = chain != null ? chain.Barren : 0;
         }
 
         /// <summary>残した並び kept が now と同じ中身か</summary>
@@ -2950,7 +3074,7 @@ namespace HalfAware
             Refill(dropped, m.dropped, roster.Count, matched);
             // `切断` の大きさは照合した人の数で、目の疲れと眩暈は押せるようになった時からの人数で戻る
             chain.Collated(Counted().Count, m.opened);
-            chain.Reopen(m.opened);
+            chain.Reopen(m.opened, m.barren);
             Shut();
             turnDelay = 0f;
             Play(chain.Current, false);

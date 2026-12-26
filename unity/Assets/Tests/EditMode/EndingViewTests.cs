@@ -31,6 +31,47 @@ namespace HalfAware.Tests
         }
 
         [Test]
+        public void TheFaceNeverComesIntoViewWhileTurningToTheTwinAndBack()
+        {
+            // 助手席に座った片割れの頭を包む箱（運転席の目は x 0.62・高さ 1.55）。再生の絵の中の髪と顎の位置から測った
+            var head = new List<Vector3>();
+            foreach (var x in new[] { -0.56f, -0.45f, -0.34f })
+                foreach (var y in new[] { 1.43f, 1.50f, 1.57f, 1.64f, 1.72f })
+                    foreach (var z in new[] { -0.30f, -0.21f, -0.12f, -0.03f })
+                        head.Add(new Vector3(x, y, z));
+            var twin = new Vector2(-87.8f, 40f);
+            var seat = new Vector3(0.62f, 1.55f, 0f);
+            foreach (var aspect in new[] { 16f / 9f, 21f / 9f })
+                foreach (var from in new[] { EndingView.Default.front, new Vector2(76f, 30f), new Vector2(5f, -14f), new Vector2(-15f, -14f) })
+                    for (var k = 0f; k <= 1f; k += 0.01f)
+                    {
+                        var eye = seat + new Vector3(-0.03f, -0.06f, 0.02f) * EndingView.Bow(k) + Vector3.down * EndingView.Dip(k);
+                        Assert.Greater(EndingView.Clearance(EndingView.Glance(from, twin, k), eye, head, aspect, 70f), 0f,
+                            "顔が画面に入る。割合 " + k + "、画面の横と縦の比 " + aspect + "、向き始め " + from);
+                    }
+        }
+
+        [Test]
+        public void TheGlanceRunsOneWayFromTheRoadToTheTwin()
+        {
+            var twin = new Vector2(-87.8f, 40f);
+            foreach (var from in new[] { EndingView.Default.front, new Vector2(76f, 30f), new Vector2(-15f, -14f) })
+            {
+                var last = EndingView.Glance(from, twin, 0f);
+                Assert.Less(Vector2.Distance(from, last), 1e-3f);
+                for (var k = 0.01f; k < 1.001f; k += 0.01f)
+                {
+                    var now = EndingView.Glance(from, twin, k);
+                    Assert.LessOrEqual(now.x, last.x + 1e-3f, "左右の向きが戻る");
+                    Assert.GreaterOrEqual(now.y, last.y - 1e-3f, "上下の向きが戻る");
+                    Assert.Less(last.x - now.x, 3.5f, "途中で急に回る");
+                    last = now;
+                }
+                Assert.Less(Vector2.Distance(twin, last), 1e-2f);
+            }
+        }
+
+        [Test]
         public void UpAndDownStopAtTheirLimits()
         {
             var v = EndingView.Default;

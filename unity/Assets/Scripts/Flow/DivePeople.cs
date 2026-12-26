@@ -197,6 +197,15 @@ namespace HalfAware
             return pending > 0 || zero ? Unmatched + "　" + pending + "人" : "";
         }
 
+        /// <summary>
+        /// 場面 3 のリストの行の後ろに出す「この記憶にいる人　N人」。頭は場面 4 の右上の名の並びと同じ（<see cref="Label"/>）。
+        /// まだ誰も照合していない所で「未照合　N人」と出すと、その人の記憶に居る人の数だとは読めなかった
+        /// </summary>
+        public static string Present(int people)
+        {
+            return Label + "　" + people + "人";
+        }
+
         /// <summary>names の中でまだ into に無い名を後ろへ入れる。空の名は入れない</summary>
         public static void Gather(List<string> into, string[] names)
         {

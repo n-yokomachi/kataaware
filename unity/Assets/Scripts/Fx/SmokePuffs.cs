@@ -18,6 +18,7 @@ namespace HalfAware
     /// 流れはゆっくり揺らいで向きと強さが少しずつ変わる（<see cref="Draft"/>）。わざと顔の前に留めはしない。
     /// 指先が速く動いた時は、出る煙の量を変えずに通った長さへ引き伸ばすので、動いた跡は薄くなる（<see cref="Dilute"/>）。
     /// 時間だけで粒を出すと、手を上げ下ろしした跡（場面 7）に粒が点々と並んで見えた。
+    /// 動く前に出ていた粒は、手が起こした風で散ったように早く薄める（<see cref="Faint"/>）。
     ///
     /// **吐く息は一度に出さず、吐いている間だけ口から前へ吹き出す**（<see cref="Blow"/>）。
     /// 一度に出すと、目の前に丸い玉が浮いたまま十秒ほど残り、後ろの画面が読めなかった。
@@ -64,6 +65,13 @@ namespace HalfAware
         const float WispLift = 0.02f;
         /// <summary>煙草の火の先に置く入れ物の名前。一筋をここから出すと、火の先にぴったり付く</summary>
         public const string TipName = "Tip";
+
+        /// <summary>
+        /// 煙草の先がこの速さ（m/秒）を越えたら、それまでに出た粒を早く薄める。手の上げ下ろし（1 m/秒以上）だけが越え、座った体の揺れと、くわえたまま見回す速さでは越えない
+        /// </summary>
+        const float LeaveSpeed = 0.5f;
+        /// <summary>その時に、粒の濃さがおよそ 1/3 になる秒</summary>
+        const float LeaveTime = 0.16f;
 
         // ---- 目の近くで燃える煙草の一筋（場面 7 で口元へ上げた煙草と、場面 8 でくわえた煙草）
         // 上の一筋は、ほどけるまでに 40 cm ほど昇る。目から 20 cm の所では、ほどける前の 3 画素の筋だけが画面に入り、暗い糸にしか見えない。
@@ -142,6 +150,10 @@ namespace HalfAware
         bool tracked;
         /// <summary>指先の速さで薄めた割合。1 が止まっている時</summary>
         float spread = 1f;
+        /// <summary>煙草の先が最後に <see cref="LeaveSpeed"/> を越えていた時刻。これより前に出た粒を薄める。負なら薄めない</summary>
+        float leftAt = -1f;
+        /// <summary>粒を薄める時に使い回す入れ物</summary>
+        ParticleSystem.Particle[] grains;
 
         /// <summary>今このとき煙を出しているか。動作確認から読む</summary>
         public bool Emitting { get { return until > 0f && (lingering || fadeStart >= 0f || Time.time < until); } }
@@ -277,6 +289,7 @@ namespace HalfAware
             if (close != null) close.Play();
             afterOn = true;
             tracked = false;
+            leftAt = -1f;
         }
 
         /// <summary>
@@ -310,6 +323,34 @@ namespace HalfAware
         public static float Dilute(float speed)
         {
             return WispRise / (WispRise + Mathf.Max(0f, speed));
+        }
+
+        /// <summary>
+        /// 手が離れた所に残った粒の濃さ alpha（0〜255）の、dt 秒後の値。必ず 1 は減るので、0.6 秒までに消える
+        /// </summary>
+        public static byte Faint(byte alpha, float dt)
+        {
+            return (byte)Mathf.Max(0f, Mathf.Ceil(alpha * Mathf.Exp(-dt / LeaveTime)) - 1f);
+        }
+
+        /// <summary>
+        /// 煙草の先が動き終える前に strand から出た粒を薄める。寿命を縮めると、細い筋の粒が一度に太く広がって雲に見えるので、濃さだけを下げる
+        /// </summary>
+        void Disperse(ParticleSystem strand)
+        {
+            if (strand == null || strand.particleCount == 0) return;
+            if (grains == null || grains.Length < strand.main.maxParticles) grains = new ParticleSystem.Particle[strand.main.maxParticles];
+            var count = strand.GetParticles(grains);
+            var since = Time.time - leftAt;
+            for (var i = 0; i < count; i++)
+            {
+                if (grains[i].startLifetime - grains[i].remainingLifetime < since) continue;
+                var c = grains[i].startColor;
+                c.a = Faint(c.a, Time.deltaTime);
+                grains[i].startColor = c;
+                if (c.a == 0) grains[i].remainingLifetime = 0f;
+            }
+            strand.SetParticles(grains, count);
         }
 
         /// <summary>煙草の先から目までが distance（m）の時に、短い一筋へ替える割合。近いほど 1</summary>
@@ -743,16 +784,24 @@ namespace HalfAware
             Cancel();
         }
 
-        /// <summary>腕と手が決まった後（<see cref="SmokeArm"/> より後）に指先の速さと目からの近さを測り、このこまに出る粒の濃さを決める</summary>
+        /// <summary>
+        /// 腕と手が決まった後（<see cref="SmokeArm"/> より後）に指先の速さと目からの近さを測り、このこまに出る粒の濃さを決める。
+        /// 指先が速く動いた後は、元の場所に残った粒を薄める
+        /// </summary>
         void LateUpdate()
         {
             if (!afterOn || wisp == null || Time.deltaTime <= 0f) return;
             var at = wisp.transform.position;
-            spread = tracked ? Dilute((at - tipWas).magnitude / Time.deltaTime) : 1f;
+            var speed = tracked ? (at - tipWas).magnitude / Time.deltaTime : 0f;
+            spread = Dilute(speed);
+            if (speed > LeaveSpeed) leftAt = Time.time;
             tipWas = at;
             tracked = true;
             nearness = Nearness();
             Shade(Time.time);
+            if (leftAt < 0f || Time.time > leftAt + 1f) return;
+            Disperse(wisp);
+            Disperse(close);
         }
     }
 }

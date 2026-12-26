@@ -16,10 +16,22 @@ namespace HalfAware.EditorTools
         /// <summary>火の先の置き場の名前。演出が煙を立てる所として探す</summary>
         public const string TipName = SmokePuffs.TipName;
 
-        /// <summary>くわえた煙草（場面 8）の火の先。目から見た右・上・前（m）。画面の下の縁から 15% ほど上に来る</summary>
-        static readonly Vector3 LipTip = new Vector3(0.026f, -0.070f, 0.142f);
-        /// <summary>くわえた煙草の向き。唇から火の先へ。わずかに右へ振り、唇の側は画面の下に隠れる</summary>
-        static readonly Vector3 LipAxis = new Vector3(0.016f, 0.008f, 0.064f);
+        /// <summary>
+        /// くわえた煙草（場面 8）の火の先。目から見た右・上・前（m）。計器の並びの右の端に重なり、画面の下の縁から 15% ほど上に来る。
+        /// 正面に出すと、計器の前に立つ灰色の棒にしか見えず、燃料計も隠れる
+        /// </summary>
+        static readonly Vector3 LipTip = new Vector3(0.090f, -0.065f, 0.135f);
+        /// <summary>
+        /// くわえた煙草の向き。唇の右の端から、右前へ斜めに出す。横から見えるので、紙と火と灰の順が分かる。
+        /// 唇の側の端は画面の下に隠し、カメラの近い面（0.1 m）より奥に収める（面に切られると中の空洞が見える）
+        /// </summary>
+        static readonly Vector3 LipAxis = new Vector3(0.055f, 0.018f, 0.032f);
+
+        /// <summary>
+        /// 紙と灰の境で燃える輪。紙の側へ入る長さと輪の長さ（m）、紙に対する太さ。
+        /// 目からは火の先の面が見えない（向こうを向く）ので、横と後ろから赤が見えるように輪で巻く
+        /// </summary>
+        const float BurnBack = 0.0020f, BurnLength = 0.0032f, BurnWide = 1.03f;
 
         /// <summary>煙草の向きの混ぜ具合。指を横切る向き（体の右）、指先の向き、上</summary>
         const float AcrossFinger = 0.8f;
@@ -129,7 +141,7 @@ namespace HalfAware.EditorTools
             part("Filter", start, filterLength, d, PlaceProtagonist.MirrorFilterMaterial);
             part("Paper", start + filterLength, paperLength, d, PlaceProtagonist.MirrorPaperMaterial);
             part("Ash", end - emberLength, emberLength, d * 0.98f, PlaceProtagonist.MirrorAshMaterial);
-            part("EmberEdge", end - emberLength * 0.5f, emberLength * 0.5f + PlaceProtagonist.EmberProud * 0.4f, d * PlaceProtagonist.EmberEdge, PlaceProtagonist.MirrorEmberMaterial);
+            part("EmberEdge", end - emberLength - BurnBack, BurnLength, d * BurnWide, PlaceProtagonist.MirrorEmberMaterial);
             part("Ember", end - emberLength * 0.5f, emberLength * 0.5f + PlaceProtagonist.EmberProud, d * PlaceProtagonist.EmberCore, PlaceProtagonist.MirrorEmberMaterial);
             // 火の先。指先の煙（SmokePuffs の一筋）をここから立てる。大きさ 1 のまま置く（煙は置き場の子に作られる）
             var tip = new GameObject(TipName).transform;

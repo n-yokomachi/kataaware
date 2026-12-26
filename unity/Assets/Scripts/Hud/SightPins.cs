@@ -28,7 +28,12 @@ namespace HalfAware
         const int Wide = 16, High = 26;
         static Texture2D shape;
 
+        /// <summary>後ろにある所を左右どちらの端へ出すかを、真後ろの近くでは替えない幅。奥行きに対する横のずれの割合（約 6 度）</summary>
+        public const float BehindSlack = 0.1f;
+
         RawImage[] pins = new RawImage[0];
+        /// <summary>後ろにある所のピンを出した側（<see cref="Seen"/>）。ピンごと</summary>
+        float[] sides = new float[0];
 
         /// <summary>HUD の下に作る</summary>
         public static SightPins Make(Transform hud)
@@ -56,14 +61,14 @@ namespace HalfAware
         {
             if (lens == null || sights == null) { Hide(); return; }
             if (pins.Length != sights.Length) Fill(sights.Length);
-            var turn = Quaternion.Inverse(lens.transform.rotation);
+            var turn = lens.transform.rotation;
             for (var i = 0; i < sights.Length; i++)
             {
                 var on = !sights[i].Read && sights[i] != aimed;
                 pins[i].enabled = on;
                 if (!on) continue;
                 Vector2 tip;
-                var at = Place(turn * sights[i].Direction, lens.fieldOfView, lens.aspect, out tip);
+                var at = Place(Seen(turn, sights[i].Direction, ref sides[i]), lens.fieldOfView, lens.aspect, out tip);
                 Stand(pins[i].rectTransform, at, tip, Lift + Bob * (1f + Mathf.Sin(Time.time * BobSpeed + i)));
             }
         }
@@ -82,8 +87,34 @@ namespace HalfAware
         }
 
         /// <summary>
+        /// 向き lens の目から見た、ワールドの向き way。ピンを置く時の向きで、<see cref="Within"/> と <see cref="Place"/> へ渡す。
+        /// 前にある所は、目から見た向きそのまま。後ろにある所は、縦の軸のまわりに真横まで回した向きにして返す（奥行きは 0）。
+        /// 後ろかどうかは、見上げ見下ろしを除いた目の向きで決める。
+        ///
+        /// 目から見た向きのまま端へ寄せると、真後ろの所は上か下の端に出て真上や真下を指し、振り向けばよいと分からない。
+        /// 見下ろしている時は、後ろの同じ高さの所が下の端に出る。左右の近い方の端に出して、回る向きを指す。真上と真下の所は上と下の端のまま。
+        ///
+        /// side は前に出した側（右が 1、左が -1、後ろに無ければ 0）で、決めた側を入れて返す。真後ろの近く（<see cref="BehindSlack"/>）では
+        /// 前の側のままにする。相手の頭がわずかに揺れるだけで、ピンが左右の端を行き来しないようにする
+        /// </summary>
+        public static Vector3 Seen(Quaternion lens, Vector3 way, ref float side)
+        {
+            var ahead = lens * Vector3.forward;
+            ahead.y = 0f;
+            var level = ahead.sqrMagnitude < 1e-6f ? Vector3.forward : Quaternion.Inverse(Quaternion.LookRotation(ahead)) * way;
+            if (level.z >= 0f)
+            {
+                side = 0f;
+                return Quaternion.Inverse(lens) * way;
+            }
+            if (side == 0f || Mathf.Abs(level.x) > BehindSlack * -level.z) side = level.x < 0f ? -1f : 1f;
+            return new Vector3(side * new Vector2(level.x, level.z).magnitude, level.y, 0f);
+        }
+
+        /// <summary>
         /// 目から見た向き local を画面の上の所（真ん中が 0、端が ±1）にする。
-        /// 画面の内なら tip は下（その所の上に立つ）。外なら <see cref="Edge"/> の枠の上へ寄せ、tip はその向き
+        /// 画面の内なら tip は下（その所の上に立つ）。外なら <see cref="Edge"/> の枠の上へ寄せ、tip はその向き。
+        /// 後ろにある所は、<see cref="Seen"/> を通した向きを渡すと左右の端に出て、tip は回る向き
         /// </summary>
         public static Vector2 Place(Vector3 local, float fov, float aspect, out Vector2 tip)
         {
@@ -115,6 +146,7 @@ namespace HalfAware
                 else DestroyImmediate(p.gameObject);
             }
             pins = new RawImage[n];
+            sides = new float[n];
             if (shape == null) shape = Draw("SightPin", Ink, Dark);
             for (var i = 0; i < n; i++) pins[i] = Pin(transform, shape);
         }

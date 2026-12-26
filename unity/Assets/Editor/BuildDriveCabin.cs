@@ -153,7 +153,7 @@ namespace HalfAware.EditorTools
         static readonly Rect PrintRadio = new Rect(0f, 0f, 256f, 80f), PrintHeater = new Rect(0f, 80f, 256f, 64f),
             PrintMap = new Rect(256f, 0f, 128f, 96f), PrintCover = new Rect(384f, 0f, 128f, 96f), PrintDisc = new Rect(256f, 96f, 64f, 64f),
             PrintGate = new Rect(320f, 96f, 64f, 64f), PrintHorn = new Rect(384f, 96f, 64f, 64f), PrintTape = new Rect(448f, 96f, 64f, 40f),
-            PrintNote = new Rect(256f, 160f, 128f, 80f), PrintMirror = new Rect(384f, 160f, 64f, 96f);
+            PrintNote = new Rect(256f, 160f, 128f, 80f);
 
         /// <summary>印刷物を一枚貼る。turn は面の中で回す角。度</summary>
         static void Print(Bank bank, Face3 on, float x, float y, float wide, float high, float lift, Rect cell, float turn = 0f)

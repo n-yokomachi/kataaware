@@ -181,5 +181,77 @@ namespace HalfAware.Tests
             Assert.AreEqual(SightPins.Edge.x, SightPins.Place(outside, 60f, 16f / 9f, out tip).x, 1e-4f);
             Assert.IsFalse(SightPins.Within(new Vector3(0f, 0f, -1f), 60f, 16f / 9f), "目の後ろ");
         }
+
+        // 照合が進む人が後ろに居ても、どちらへ向けばよいかが画面から分かる
+        [Test]
+        public void ThePersonWhoAddsTheMostStandsOutEvenOffScreen()
+        {
+            // 画面の内に別の人のピンがあっても、照合の進む人のピンは端に大きく出る
+            var shown = Shown(Ahead(false), new DivePins.Spot { at = new Vector3(1f, 0f, -5f), pull = true });
+            Assert.IsTrue(shown[1].enabled);
+            Assert.AreEqual(SightPins.Size.y, shown[1].rectTransform.sizeDelta.y, 1e-3f);
+            Assert.AreEqual(SightPins.Size.y * DivePins.Small, shown[0].rectTransform.sizeDelta.y, 1e-3f);
+        }
+
+        // 行き先が真後ろにある時に、ピンが上の端で真上を指すと、振り向けばよいと分からない
+        [Test]
+        public void ASpotBehindGoesToTheSideEdgeAndPointsTheWayToTurn()
+        {
+            const float fov = 60f, aspect = 16f / 9f;
+            Vector2 tip;
+            var side = 0f;
+            var at = SightPins.Place(SightPins.Seen(Quaternion.identity, new Vector3(0.5f, 0.3f, -3f), ref side), fov, aspect, out tip);
+            Assert.AreEqual(1f, side);
+            Assert.AreEqual(SightPins.Edge.x, at.x, 1e-4f);
+            Assert.Less(Mathf.Abs(at.y), SightPins.Edge.y * 0.5f, "頭の上のピンが上の端まで上がらない");
+            Assert.Greater(tip.x, 0.9f, "右へ回る");
+            // 見下ろしていても、後ろの同じ高さの所は横の端に出る。目から見た向きのままだと下の端に出る
+            var down = Quaternion.Euler(40f, 0f, 0f);
+            side = 0f;
+            var behind = new Vector3(-0.5f, 0f, -3f);
+            at = SightPins.Place(SightPins.Seen(down, behind, ref side), fov, aspect, out tip);
+            Assert.AreEqual(-1f, side);
+            Assert.AreEqual(-SightPins.Edge.x, at.x, 1e-4f);
+            Assert.AreEqual(0f, at.y, 1e-3f);
+            Assert.Less(tip.x, -0.9f, "左へ回る");
+            Assert.AreEqual(-SightPins.Edge.y, SightPins.Place(Quaternion.Inverse(down) * behind, fov, aspect, out tip).y, 1e-4f, "通さなければ下の端");
+        }
+
+        // 相手の頭がわずかに揺れるだけで、真後ろのピンが左右の端を行き来しない
+        [Test]
+        public void ASpotRightBehindKeepsTheSideItWasPutOn()
+        {
+            var side = -1f;
+            Assert.Less(SightPins.Seen(Quaternion.identity, new Vector3(0.1f, 0f, -3f), ref side).x, 0f, "真後ろの近くでは前の側のまま");
+            Assert.AreEqual(-1f, side);
+            Assert.Greater(SightPins.Seen(Quaternion.identity, new Vector3(0.5f, 0f, -3f), ref side).x, 0f);
+            Assert.AreEqual(1f, side);
+            side = 0f;
+            Assert.Greater(SightPins.Seen(Quaternion.identity, new Vector3(0f, 0f, -3f), ref side).x, 0f, "初めてなら右");
+        }
+
+        [Test]
+        public void ASpotInFrontOrOverheadIsSeenAsItIs()
+        {
+            const float fov = 60f, aspect = 16f / 9f;
+            Vector2 tip;
+            var side = 1f;
+            var down = Quaternion.Euler(40f, 0f, 0f);
+            var way = new Vector3(1f, 0.2f, 3f);
+            var seen = SightPins.Seen(down, way, ref side);
+            Assert.AreEqual(0f, side, "前にある所は側を持たない");
+            Assert.Less(Vector3.Distance(Quaternion.Inverse(down) * way, seen), 1e-5f);
+            // 真横を過ぎて後ろへ回る所で、ピンが飛ばない
+            Vector2 other;
+            var front = SightPins.Place(SightPins.Seen(Quaternion.identity, new Vector3(3f, 0.5f, 0.01f), ref side), fov, aspect, out tip);
+            var back = SightPins.Place(SightPins.Seen(Quaternion.identity, new Vector3(3f, 0.5f, -0.01f), ref side), fov, aspect, out other);
+            Assert.Less(Vector2.Distance(front, back), 0.01f);
+            Assert.Less(Vector2.Distance(tip, other), 0.01f);
+            // 真上と真下は、後ろ寄りでも上と下の端のまま
+            side = 0f;
+            Assert.AreEqual(SightPins.Edge.y, SightPins.Place(SightPins.Seen(Quaternion.identity, new Vector3(0f, 3f, -0.1f), ref side), fov, aspect, out tip).y, 1e-4f);
+            Assert.Greater(tip.y, 0.9f);
+            Assert.AreEqual(-SightPins.Edge.y, SightPins.Place(SightPins.Seen(Quaternion.identity, new Vector3(0f, -3f, -0.1f), ref side), fov, aspect, out tip).y, 1e-4f);
+        }
     }
 }

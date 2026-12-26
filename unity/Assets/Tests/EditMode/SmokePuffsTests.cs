@@ -235,6 +235,26 @@ namespace HalfAware.Tests
         }
 
         [Test]
+        public void SmokeLeftBehindByTheHandGoesWithoutAFlash()
+        {
+            foreach (var rate in new[] { 30f, 60f, 144f })
+            {
+                byte a = 51;
+                var first = SmokePuffs.Faint(a, 1f / rate);
+                Assert.Greater(first, a * 0.7f, "ひとこまで消えると、切り替わって見える");
+                var t = 0f;
+                while (a > 0)
+                {
+                    var next = SmokePuffs.Faint(a, 1f / rate);
+                    Assert.Less(next, a, "減らないまま残る濃さがある");
+                    a = next;
+                    t += 1f / rate;
+                }
+                Assert.LessOrEqual(t, 0.6f, "手を上げた後も、元の場所に筋が残る");
+            }
+        }
+
+        [Test]
         public void TheTrailOfAMovingHandHasNoGaps()
         {
             var go = new GameObject("Puffs");
