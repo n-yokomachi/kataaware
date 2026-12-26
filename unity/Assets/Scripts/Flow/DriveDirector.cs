@@ -70,6 +70,8 @@ namespace HalfAware
         [SerializeField] Cigarette cigarette;
         [Tooltip("煙。一服のあとも暗転まで出し続ける")]
         [SerializeField] SmokePuffs smoke;
+        [Tooltip("くわえた煙草。火の先だけが画面の下の縁に見える。暗転までくわえている")]
+        [SerializeField] LipCigarette lips;
         [Tooltip("何服吸うか")]
         [SerializeField] int drags = 1;
         [Tooltip("窓が下りきってから吐き始めるまで。秒")]
@@ -1066,19 +1068,34 @@ namespace HalfAware
             // **吐くところまで任せない。** あちらは吸い終わって 0.55 秒で吐き始めるが、
             // 窓を下ろす音は 4.45 秒あるので、任せると窓の途中で吐いてしまう。
             // 順は「火を点ける → 吸う → 窓が下りる → 吐く」でなければならない
+            if (smoke != null) smoke.Ink = SmokeInk;
+            if (lips != null) lips.Take();
             cigarette.Light(drags);
             var lit = Time.time;
+            bool struck = false, drawing = false;
             var drawn = SmokeBeats.DragAt(0, drags) + SmokeBeats.DragSeconds;
             while (cigarette.Smoking && Time.time - lit < drawn)
             {
+                // 火が移ったら、口元に広がる煙ではなく、煙草の先から一筋を昇らせる。広がる煙は暗い車内では薄いもやにしか見えない
+                if (smoke != null && smoke.Emitting && !smoke.Wisping) smoke.Smolder(CigaretteTip, false);
+                if (!struck && Time.time - lit >= SmokeBeats.LitAt)
+                {
+                    struck = true;
+                    if (lips != null) lips.Strike(SmokeBeats.FlameSeconds);
+                }
+                if (!drawing && Time.time - lit >= SmokeBeats.DragAt(0, drags))
+                {
+                    drawing = true;
+                    if (lips != null) lips.Draw(SmokeBeats.DragSeconds);
+                }
                 flow.Freeze(FreezeStep);
                 yield return null;
             }
 
             // 吸い終わったところで Cigarette を降ろす。ここから先はこちらで組む。
-            // Stop は煙も消すので、消えたぶんはすぐ焚き直す
+            // Stop は煙も止めるので、すぐ続きを出す。独白を読む速さはプレイヤー次第なので時刻では止めない（暗転のところで Dress が畳む）
             cigarette.Stop();
-            if (smoke != null) smoke.Begin(SmokeSeconds);
+            if (smoke != null) smoke.Smolder(CigaretteTip, false);
 
             if (sound != null) { sound.WindowDown(); sound.Open(true); }
             Drift(true);
@@ -1086,19 +1103,23 @@ namespace HalfAware
 
             // 窓が下りきってから吐く。煙のひと吹きも合わせる
             if (sound != null) sound.Exhale();
-            if (smoke != null) smoke.Blow();
+            if (smoke != null) smoke.Blow(SmokeBeats.BlowSeconds, SmokeLean);
             yield return Wait((sound != null ? sound.ExhaleSeconds : 0f) + afterSmoke);
 
             clock.Trigger();
             Speak();
         }
 
+        /// <summary>煙を立てる所。くわえた煙草の火の先。煙草が無ければ null（口元から）</summary>
+        Transform CigaretteTip { get { return lips != null ? lips.Tip : null; } }
+
+        /// <summary>吐く息の濃さの倍率（<see cref="SmokePuffs.Ink"/>）。雨の筋と街灯の光が動く後ろでも煙が追える濃さ</summary>
+        const float SmokeInk = 1.6f;
         /// <summary>
-        /// 一服したあと煙を出し続ける長さ。秒。
-        /// 独白を読む速さはプレイヤー次第なので、余韻の長さから見ても余る値を置く。
-        /// 暗転のところで Dress が畳むので、長すぎて困ることは無い
+        /// 吐く向きの足し。開いた窓（右）へ寄せて、少し上げる。
+        /// 前の下へ吐くと、計器盤の中へ入って見えない
         /// </summary>
-        const float SmokeSeconds = 600f;
+        static readonly Vector3 SmokeLean = new Vector3(0.42f, 0.32f, 0f);
 
         /// <summary>今の景色の独白を積む</summary>
         void Speak()
@@ -1537,6 +1558,7 @@ namespace HalfAware
             if (aboard && sound != null) sound.Weather(At(which).rain);
             // 煙は景色を跨がない。黒のあいだに畳む
             if (smoke != null) smoke.Cancel();
+            if (lips != null) lips.PutAway();
             // 窓も景色を跨がない。開けたのは前の景色の中の話。
             // **寄せずにその場で戻す。** 寄せると、次の景色が窓の開いた音から始まって
             // 1.6 秒かけて閉まっていく
@@ -1557,20 +1579,11 @@ namespace HalfAware
         /// </summary>
         void Drift(bool open)
         {
-            if (smoke == null) return;
-            var ps = smoke.GetComponent<ParticleSystem>();
-            if (ps == null) return;
-            var vel = ps.velocityOverLifetime;
-            vel.x = open
-                ? new ParticleSystem.MinMaxCurve(SmokeDriftLow, SmokeDriftHigh)
-                : new ParticleSystem.MinMaxCurve(-SmokeStill, SmokeStill);
+            if (smoke != null) smoke.Pull = open ? Vector3.right * SmokePull : Vector3.zero;
         }
 
-        /// <summary>窓を開けたあと煙が横へ流れる速さ。m/s</summary>
-        const float SmokeDriftLow = 0.10f;
-        const float SmokeDriftHigh = 0.26f;
-        /// <summary>閉め切った車内での漂い。m/s。BuildProps.BuildSmoke の既定と同じ</summary>
-        const float SmokeStill = 0.018f;
+        /// <summary>窓を開けたあと煙が窓の方へ引かれる強さ。m/秒²</summary>
+        const float SmokePull = 0.25f;
 
         /// <summary>
         /// 村の入口の無い道で、曲がりの繰り返しを終える時に最後の曲がりの終わりまでに残す距離。m。この距離だけ手前から農家を出し始める。

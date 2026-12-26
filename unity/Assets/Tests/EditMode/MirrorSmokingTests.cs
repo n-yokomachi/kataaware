@@ -48,6 +48,14 @@ namespace HalfAware.Tests
         }
 
         [Test]
+        public void TheBreathGoesBelowTheEyes()
+        {
+            Assert.Less(MirrorSmoking.BreathAim.y, -0.2f, "上へ吐くと、濃い煙が片目を隠す");
+            Assert.Less(MirrorSmoking.BreathAim.x, 0f, "煙草を持つ手の反対へ寄せる");
+            Assert.Less(-MirrorSmoking.BreathAim.x, -MirrorSmoking.BreathAim.y, "横へ寄せすぎると、口元の左のほくろを隠す");
+        }
+
+        [Test]
         public void TheCycleRepeats()
         {
             for (var t = 0f; t < MirrorSmoking.Period; t += 0.37f)

@@ -27,6 +27,9 @@ namespace HalfAware
         /// </summary>
         public const float StrikeInZippo = 0.954f;
 
+        /// <summary>火が点いてから、蓋を閉じて消えるまで。ジッポの音の 2.40 秒の所で蓋を閉じる音が鳴り始める。**素材か切り出しを替えたら測り直す**</summary>
+        public const float FlameSeconds = 1.45f;
+
         /// <summary>ジッポの音の長さ（開く・点く・閉じる）。<c>Zippo.wav</c> の実尺。素材を替えたら合わせる（ZippoSoundTests が確かめる）</summary>
         public const float ZippoSeconds = 3.691f;
 
