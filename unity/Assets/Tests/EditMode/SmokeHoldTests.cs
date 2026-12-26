@@ -95,6 +95,16 @@ namespace HalfAware.Tests
             Assert.IsFalse(input.Read(false));
         }
 
+        // 案内は一口と一口の間だけ出す。煙草を口元へ上げている間は煙草の先が案内の字に重なるので、押して吸っている間も消す
+        [TestCase(false, false, true)]
+        [TestCase(true, false, false)]
+        [TestCase(true, true, false)]
+        [TestCase(false, true, false)]
+        public void ThePromptShowsOnlyBetweenDrags(bool breathing, bool exhaling, bool shown)
+        {
+            Assert.AreEqual(shown, SmokeInput.Prompts(breathing, exhaling));
+        }
+
         [Test]
         public void ThePromptAddsTheLongPressAfterTheName()
         {

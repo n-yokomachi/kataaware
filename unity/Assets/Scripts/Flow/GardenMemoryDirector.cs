@@ -278,6 +278,10 @@ namespace HalfAware
         float turnedAt = -1f;
         SightPins pins;
         bool walkWatched;
+        /// <summary>女性の板を初めて閉じてからの秒。まだ閉じていなければ負</summary>
+        float naming = -1f;
+        /// <summary>右上の二行目に出している女性の名。入れる前は null</summary>
+        string nameShown;
         float thinning = -1f;
         GardenSight[] sights = new GardenSight[0];
         GardenSight aimed;
@@ -496,6 +500,8 @@ namespace HalfAware
             boardSeen = 0f;
             turnedAt = -1f;
             walkWatched = false;
+            naming = -1f;
+            nameShown = null;
             if (pins == null && hud != null && beat != Beat.Recall) pins = SightPins.Make(hud.transform);
             thinning = -1f;
             closeFrom = -1f;
@@ -509,7 +515,7 @@ namespace HalfAware
             lastStep = -1;
             SetDuck(1f);
             Seat();
-            Rows(false);
+            Rows(null);
             RowShade.Under(caption);
             // 庭の記憶の間は台詞を記憶の中の窓で出す。記憶が切れると次の場面を読むので現実の帯へ戻す呼び出しは要らない
             if (hud != null) { hud.SetMemory(true); hud.SetHaze(haze); hud.SetPrompt(null); hud.SetSubtitle(null); }
@@ -619,6 +625,7 @@ namespace HalfAware
             }
             Ducking(dt);
             Blip(dt);
+            Naming(dt);
             Shadow();
             Closing(dt);
             // 読める所のピン。考えを読んでいる間と、女性が気づいた後は出さない
@@ -1057,26 +1064,23 @@ namespace HalfAware
 
         // ---- 右上の行 -------------------------------------------------------------
 
-        /// <summary>右上の二行目に出す、この記憶にいる人の名。女性だけ。名は文字化けした形</summary>
-        static readonly string[] People = { GardenMemory.Garbled };
-
-        /// <summary>右上の三行の字。named なら二行目に女性の名（文字化けの形）が入り、そうでなければ空の名</summary>
-        public static string RowText(bool named)
+        /// <summary>右上の三行の字。二行目はこの記憶にいる人の名で、女性だけ。name が null なら空の名、そうでなければその字が入る</summary>
+        public static string RowText(string name)
         {
-            return DivePeople.Caption(GardenMemory.Row, People, named ? 1 : 0, 0);
+            return DivePeople.Caption(GardenMemory.Row, new[] { name ?? GardenMemory.Garbled }, name != null ? 1 : 0, 0);
         }
 
         /// <summary>
         /// 右上の行を入れる。場面 4 と同じ三行で、一行目は記憶の主の行、二行目はこの記憶にいる人の名、三行目は利用者の行。
-        /// 女性の名は板を出すまで空で、出した後に文字化けの形が入る。名が読めないので端末は照合を始めず、
+        /// 女性の名は板を閉じるまで空で、閉じた後に文字化けの形が入る（<see cref="Naming"/>）。名が読めないので端末は照合を始めず、
         /// 利用者の行の空の名でカーソルが点滅したまま記憶が切れる。結果は出さない。
         /// 場面 10 でもう一度見る時は一行目だけを出し、カーソルには触らない（そちらは <see cref="ReunionDirector"/> と <see cref="FamilyDirector"/> が持つ）
         /// </summary>
-        void Rows(bool named)
+        void Rows(string name)
         {
             if (caption == null) return;
             if (beat == Beat.Recall) { caption.text = GardenMemory.Row; return; }
-            caption.text = RowText(named);
+            caption.text = RowText(name);
             // エディタで撮る時はシーンに物を残さないよう作らない
             if (!Application.isPlaying) return;
             var cursor = TextCursor.On(caption);
@@ -1159,8 +1163,21 @@ namespace HalfAware
             panel.Prefer(-1f);
             panel.Show(who, GardenMemory.Row, GardenMemory.WomanRow);
             panel.Lock(HoloPanel.Locked);
-            // 板より先に右上で名が見えると板の驚きが弱くなるので、名は板を出した所で入れる
-            Rows(true);
+        }
+
+        /// <summary>
+        /// 右上の二行目へ女性の名を入れる。女性の板を初めて閉じた所から秒を数えて、<see cref="GardenMemory.NameAt"/> の形で出す。
+        /// 板より先に右上で名が見えると、板の驚きが弱くなる。板と同じ時に入れると、すぐ隣の板に大きく出ている名に目が行って、
+        /// 右上に入った事に気づかない（2026-12-24 の再生の評価）。板を閉じた後に、字の並びを入れ替えながら入れて、文字化けの形で止める
+        /// </summary>
+        void Naming(float dt)
+        {
+            if (naming < 0f || nameShown == GardenMemory.Garbled) return;
+            naming += dt;
+            var name = GardenMemory.NameAt(naming);
+            if (name == nameShown) return;
+            nameShown = name;
+            Rows(name);
         }
 
         /// <summary>板に E を押した。二行目を明るくし、小さな途切れの音を鳴らす</summary>
@@ -1189,6 +1206,7 @@ namespace HalfAware
 
         void Drop()
         {
+            if (showing && naming < 0f) naming = 0f;
             showing = false;
             dwell = 0f;
             if (panel != null) panel.Hide();

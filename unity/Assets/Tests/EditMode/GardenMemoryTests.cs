@@ -156,6 +156,37 @@ namespace HalfAware.Tests
             }
         }
 
+        // 女性の名は、板を閉じて 0.6 秒たつまで右上へ入れない。入れ始めは字の並びを回した形で、0.5 秒たつと文字化けの形で止まる
+        [Test]
+        public void TheWomansNameEntersTheRowAfterTheBoardCloses()
+        {
+            Assert.IsNull(GardenMemory.NameAt(0f));
+            Assert.IsNull(GardenMemory.NameAt(GardenMemory.NameAfter - 0.01f));
+            Assert.AreNotEqual(GardenMemory.Garbled, GardenMemory.NameAt(GardenMemory.NameAfter));
+            Assert.AreEqual(GardenMemory.Garbled, GardenMemory.NameAt(GardenMemory.NameAfter + GardenMemory.NameScramble));
+            Assert.AreEqual(GardenMemory.Garbled, GardenMemory.NameAt(60f));
+        }
+
+        // 入れ替えている間も、字の数と使う字は文字化けの形と同じ。止まるまで文字化けの形そのものにはならず、同じ並びも続かない
+        [Test]
+        public void TheScrambledNameKeepsTheSameLetters()
+        {
+            var want = GardenMemory.Garbled.ToCharArray();
+            System.Array.Sort(want);
+            string last = null;
+            for (var step = 0; step * GardenMemory.NameStep < GardenMemory.NameScramble - 1e-3f; step++)
+            {
+                var name = GardenMemory.NameAt(GardenMemory.NameAfter + (step + 0.5f) * GardenMemory.NameStep);
+                var letters = name.ToCharArray();
+                System.Array.Sort(letters);
+                CollectionAssert.AreEqual(want, letters);
+                Assert.AreNotEqual(GardenMemory.Garbled, name);
+                Assert.AreNotEqual(last, name);
+                last = name;
+            }
+            Assert.IsNotNull(last);
+        }
+
         [Test]
         public void TheGarbledNameIsTheHeroinesNameReadInTheWrongEncoding()
         {
@@ -466,16 +497,18 @@ namespace HalfAware.Tests
             }
         }
 
-        // 右上は場面 4 と同じ三行。女性の名は板を出すまで空で、出した後は文字化けの形。利用者の行は空の名だけで、結果は付かない
+        // 右上は場面 4 と同じ三行。女性の名は入れるまで空で、入れると鉤括弧の中にその字が入る（板を閉じた後。入れ替えている間の並びも同じ所に入る）。
+        // 利用者の行は空の名だけで、結果は付かない
         [Test]
         public void TheRowsShowTheWomanOnlyAfterHerBoardAndNeverAVerdict()
         {
-            foreach (var named in new[] { false, true })
+            foreach (var name in new[] { null, GardenMemory.NameAt(GardenMemory.NameAfter), GardenMemory.Garbled })
             {
-                var rows = GardenMemoryDirector.RowText(named).Split('\n');
+                var rows = GardenMemoryDirector.RowText(name).Split('\n');
                 Assert.AreEqual(3, rows.Length);
                 Assert.AreEqual(GardenMemory.Row, rows[0]);
-                Assert.AreEqual(named, rows[1].Contains(GardenMemory.Garbled));
+                Assert.IsFalse(name == null && rows[1].Contains(GardenMemory.Garbled));
+                if (name != null) StringAssert.Contains("『" + name + "』", rows[1]);
                 Assert.AreEqual(DivePeople.UserLine(false), rows[2]);
             }
         }
