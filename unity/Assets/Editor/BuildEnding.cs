@@ -570,7 +570,7 @@ namespace HalfAware.EditorTools
                 lineGap = 4f,
                 margin = 26f,
                 titleColor = new Color(1f, 1f, 1f, 1f),
-                headingColor = new Color(0.96f, 0.92f, 0.84f, 1f),
+                headingColor = new Color(1f, 0.97f, 0.90f, 1f),
                 lineColor = new Color(0.98f, 0.98f, 0.96f, 1f),
             };
         }
