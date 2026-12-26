@@ -26,6 +26,27 @@ namespace HalfAware
         /// </summary>
         public const string Garbled = "繝ｭ繝ｼ繧ｺ";
 
+        /// <summary>女性の板を閉じてから、右上の二行目へ女性の名を入れ始めるまでの秒</summary>
+        public const float NameAfter = 0.6f;
+        /// <summary>名を入れる時に、字の並びを入れ替えながら出す秒</summary>
+        public const float NameScramble = 0.5f;
+        /// <summary>字の並びを入れ替える間隔。秒</summary>
+        public const float NameStep = 0.08f;
+
+        /// <summary>
+        /// 女性の板を閉じて since 秒の時に、右上の二行目に出す女性の名。まだ入れない間は null。
+        /// 入れ始めは字の並びを <see cref="NameStep"/> 秒ごとに回した形で、<see cref="NameScramble"/> 秒たつと文字化けの形（<see cref="Garbled"/>）で止まる。
+        /// 端末が名を読もうとして読めない動きに見せる。並びを回すだけなので、字の数も使う字も変わらず、行の幅は動かない
+        /// </summary>
+        public static string NameAt(float since)
+        {
+            if (since < NameAfter) return null;
+            var t = since - NameAfter;
+            if (t >= NameScramble) return Garbled;
+            var turn = (int)(t / NameStep) % (Garbled.Length - 1) + 1;
+            return Garbled.Substring(turn) + Garbled.Substring(0, turn);
+        }
+
         /// <summary>名を呼ぶ一行の元の文。{0} に片割れの名が入る。字幕には聞き取れた所だけの形（<see cref="Heard"/>）しか出ない</summary>
         public const string CallSource = "{0}、ちょっと待ってて。済んだらお茶にしよう";
 
