@@ -109,6 +109,8 @@ namespace HalfAware
                 if (!selling) StartCoroutine(Sell());
                 return;
             }
+            // 独白の間は歩ける。看板の前で止まって読む操作が七回続くと、通りを歩く時間が無くなる（2026-12-26 の通しの再生の評価）
+            if (AlleyIds.IsSign(item.Id) || item.Id == AlleyIds.Board || item.Id == AlleyIds.StallSign) flow.Stroll();
             // 板と地の文は 1 対 1。街路名の板なら街路名の段が出る
             var which = AlleyIds.SignNumber(item.Id);
             if (which < 0) return;
