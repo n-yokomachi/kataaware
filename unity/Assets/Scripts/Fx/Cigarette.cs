@@ -69,7 +69,7 @@ namespace HalfAware
         /// 目の前の煙草（手に持つ物とくわえた物）の火の色。吸っていない時と、吸っていちばん強まった時。灰の隙間から見える火の芯の、いちばん明るい所の色になる。
         /// 吸っていない時は赤黒く沈め、吸う時だけ橙に光らせる。これより黄へ寄せると、現実のロンドンで色を薄める処理（LostColor）で薄い茶になる
         /// </summary>
-        public static readonly Color EmberDim = new Color(0.50f, 0.15f, 0.055f);
+        public static readonly Color EmberDim = new Color(0.50f, 0.18f, 0.07f);
         public static readonly Color EmberHot = new Color(1.00f, 0.42f, 0.16f);
         /// <summary>吸い始めてから火が強まりきるまでの秒と吸い終えてから戻りきるまでの秒。映り込みの煙草（<see cref="MirrorSmoking"/>）と揃える</summary>
         const float EmberRise = 0.4f;

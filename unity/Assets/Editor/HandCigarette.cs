@@ -67,7 +67,7 @@ namespace HalfAware.EditorTools
                 // 煙草は指を横切って体の外（右）へ出し、少し指先の側と上へ振る。指に沿わせると一人称の目からは端しか見えない
                 var side = Vector3.ProjectOnPlane(protagonist.right, finger).normalized;
                 axis = (side * AcrossFinger + finger * AlongFinger + Vector3.up * Lift).normalized;
-                return Make(Name, index, Nestle(an, SkinPoint.BodyOf(an), hold, axis), axis, HandLength);
+                return Make(Name, index, Nestle(an, SkinPoint.BodyOf(an), hold, axis), axis, HandLength, Paper(false));
             }
             finally
             {
@@ -85,7 +85,7 @@ namespace HalfAware.EditorTools
             if (old != null) Object.DestroyImmediate(old.gameObject);
             var axis = LipAxis.normalized;
             var hold = LipTip - axis * (LipLength - PlaceProtagonist.HoldFromEnd);
-            var go = Make(name, eye, eye.TransformPoint(hold), eye.TransformDirection(axis), LipLength);
+            var go = Make(name, eye, eye.TransformPoint(hold), eye.TransformDirection(axis), LipLength, Paper(true));
             var lips = go.AddComponent<LipCigarette>();
             var so = new SerializedObject(lips);
             so.FindProperty("tip").objectReferenceValue = go.transform.Find(TipName);
@@ -95,8 +95,8 @@ namespace HalfAware.EditorTools
             return lips;
         }
 
-        /// <summary>挟む所 hold から、唇の側の端が後ろ（−axis）、火の先が前（+axis）になるよう組む。length は唇の側の端から火の先まで（m）</summary>
-        static GameObject Make(string name, Transform bone, Vector3 hold, Vector3 axis, float length)
+        /// <summary>挟む所 hold から、唇の側の端が後ろ（−axis）、火の先が前（+axis）になるよう組む。length は唇の側の端から火の先まで（m）。paper は紙と灰のマテリアル</summary>
+        static GameObject Make(string name, Transform bone, Vector3 hold, Vector3 axis, float length, Material paper)
         {
             var go = new GameObject(name);
             go.transform.SetParent(bone, false);
@@ -109,8 +109,8 @@ namespace HalfAware.EditorTools
 
             var start = -PlaceProtagonist.HoldFromEnd;
             var burn = start + length - BurnLength;
-            Part(go.transform, "Body", start, ProcMesh.Save(Body(length - BurnLength), Generated + name + "Body.asset"), Lit());
-            Part(go.transform, "Ash", burn, ProcMesh.Save(Ash(), Generated + "HandCigaretteAsh.asset"), Lit());
+            Part(go.transform, "Body", start, ProcMesh.Save(Body(length - BurnLength), Generated + name + "Body.asset"), paper);
+            Part(go.transform, "Ash", burn, ProcMesh.Save(Ash(), Generated + "HandCigaretteAsh.asset"), paper);
             Part(go.transform, "Ember", burn, ProcMesh.Save(Ember(), Generated + "HandCigaretteEmber.asset"), Fire());
             // 火の先。指先の煙（SmokePuffs の一筋）をここから立てる。大きさ 1 のまま置く（煙は置き場の子に作られる）
             var tip = new GameObject(TipName).transform;

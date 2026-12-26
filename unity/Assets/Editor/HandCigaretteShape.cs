@@ -13,7 +13,8 @@ namespace HalfAware.EditorTools
     {
         const string Generated = "Assets/Models/generated/";
         const string TexturePath = "Assets/Textures/HandCigarette.png";
-        const string LitPath = "Assets/Materials/Room/HandCigarette.mat";
+        const string HandPath = "Assets/Materials/Room/HandCigarette.mat";
+        const string LipPath = "Assets/Materials/Room/LipCigarette.mat";
         const string FirePath = "Assets/Materials/Room/HandCigaretteEmber.mat";
 
         // エディタから変えて撮り比べられるよう、太さと長さは定数にしない。m
@@ -32,9 +33,13 @@ namespace HalfAware.EditorTools
         const float BurnLength = 0.0046f, Scorch = 0.0014f;
         /// <summary>煙草を寄せた指の肌に食い込ませる深さ</summary>
         const float Press = 0.0003f;
+        /// <summary>
+        /// くわえた煙草の紙と灰に掛ける色。夜の車内は青い弱い光しか届かず、そのままでは紙が灰色の金属の棒に見える。1 を越えた色で明るくし、青みを抜く
+        /// </summary>
+        static readonly Color LipTint = new Color(1.32f, 1.26f, 1.10f);
 
         /// <summary>灰の片の並び。まわりの 10 枚ずつを紙の側から三段。点の所を空けて火を見せる。紙の側ほど空ける</summary>
-        static readonly string[] Flakes = { "..#...#..#", "#..#.##..#", ".##.#.##.#" };
+        static readonly string[] Flakes = { "..#...#..#", "#.##.##..#", "###.##.###" };
 
         /// <summary>絵の縦の画素の、下からの割合</summary>
         static float Row(float pixel) { return pixel / 256f; }
@@ -152,7 +157,7 @@ namespace HalfAware.EditorTools
             }
         }
 
-        static Material Lit() { return Dressed(LitPath, PlaceProtagonist.MirrorPaperMaterial, Color.white); }
+        static Material Paper(bool lips) { return Dressed(lips ? LipPath : HandPath, PlaceProtagonist.MirrorPaperMaterial, lips ? LipTint : Color.white); }
 
         static Material Fire() { return Dressed(FirePath, PlaceProtagonist.MirrorEmberMaterial, Cigarette.EmberDim); }
 
