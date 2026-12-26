@@ -130,19 +130,8 @@ namespace HalfAware.Tests
             const int Side = 256;
             foreach (var path in new[] { Models + "Face14_Hair14_MadeDress/Painted/Head_self.mat", People + "Emily_Head.mat", People + "Priya_Head.mat" })
             {
-                var m = new Material(Load(path));
-                var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
-                var eye = new GameObject("eye").AddComponent<Camera>();
-                var target = new RenderTexture(Side, Side, 24, RenderTextureFormat.ARGB32);
-                try
+                OnPage(Load(path), Side, (m, eye, target) =>
                 {
-                    quad.transform.position = new Vector3(0f, 500f, 0f);
-                    quad.GetComponent<Renderer>().sharedMaterial = m;
-                    eye.orthographic = true;
-                    eye.nearClipPlane = 0.1f;
-                    eye.farClipPlane = 2f;
-                    eye.allowMSAA = false;
-                    eye.targetTexture = target;
                     Vector4 l = m.GetVector("_LidL"), r = m.GetVector("_LidR");
                     // 頭の絵の全体と、両目の寄り。ゲームの絵の粗さでは、全体の絵の瞼は 1 画素ほどに潰れる
                     foreach (var view in new[] { new Vector3(0.5f, 0.5f, 0.5f), new Vector3((l.x + r.x) / 2f, (l.y + r.y) / 2f, 0.12f) })
@@ -171,15 +160,75 @@ namespace HalfAware.Tests
                         }
                         if (view.z < 0.5f) Assert.Greater(inside, 50, path);
                     }
-                }
-                finally
+                });
+            }
+        }
+
+        /// <summary>片割れの上唇に描いてある閉じた口の影が、開いた口でだけ、唇の範囲の中だけで明るくなること。閉じた口の絵は替わらない</summary>
+        [Test]
+        public void TheShadowOnTheUpperLipGoesOnlyFromAnOpenMouth()
+        {
+            const int Side = 256;
+            OnPage(Load(Models + "Face14_Hair14_GardenWear/Painted/Head_self.mat"), Side, (m, eye, target) =>
+            {
+                var at = m.GetVector("_LipAt");
+                Assert.AreEqual(1f, m.GetColor("_LipColor").a);
+                Assert.AreEqual(0f, m.GetFloat("_LipPart"));
+                const float Half = 0.1f;
+                eye.transform.position = new Vector3(at.x - 0.5f, 500f + at.y - 0.5f, -1f);
+                eye.orthographicSize = Half;
+                var shut = Shot(eye, target);
+                m.SetFloat("_LipPart", 1f);
+                var open = Shot(eye, target);
+                var pixel = 2f * Half / Side;
+                var slack = 4f * pixel;
+                var inside = 0;
+                for (var i = 0; i < shut.Length; i++)
                 {
-                    eye.targetTexture = null;
-                    Object.DestroyImmediate(eye.gameObject);
-                    Object.DestroyImmediate(quad);
-                    Object.DestroyImmediate(target);
-                    Object.DestroyImmediate(m);
+                    if (shut[i].Equals(open[i])) continue;
+                    var off = new Vector2(-Half + (i % Side + 0.5f) * pixel, -Half + (i / Side + 0.5f) * pixel);
+                    Assert.IsTrue(Mathf.Abs(off.x) <= at.z + slack && Mathf.Abs(off.y) <= at.w + slack, "唇の外が替わった: " + off);
+                    Assert.IsTrue(open[i].r >= shut[i].r && open[i].g >= shut[i].g && open[i].b >= shut[i].b, "暗くなった: " + off);
+                    inside++;
                 }
+                Assert.Greater(inside, 200);
+            });
+        }
+
+        /// <summary>唇の間に細い影ができるだけのほほえみ（1 度）では影を残し、歯を見せる笑み（5 度）では消し切る</summary>
+        [Test]
+        public void TheLipShadowStaysInAClosedSmile()
+        {
+            Assert.AreEqual(0f, PersonMotion.LipPart(0f));
+            Assert.AreEqual(0f, PersonMotion.LipPart(1f));
+            Assert.AreEqual(1f, PersonMotion.LipPart(5f));
+        }
+
+        /// <summary>マテリアルの写しを正方形の板に貼り、正面から side 画素角の絵に写すカメラを渡す。板の真ん中は (0, 500, 0) で、一辺 1 m が UV の 0〜1</summary>
+        static void OnPage(Material of, int side, System.Action<Material, Camera, RenderTexture> look)
+        {
+            var m = new Material(of);
+            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            var eye = new GameObject("eye").AddComponent<Camera>();
+            var target = new RenderTexture(side, side, 24, RenderTextureFormat.ARGB32);
+            try
+            {
+                quad.transform.position = new Vector3(0f, 500f, 0f);
+                quad.GetComponent<Renderer>().sharedMaterial = m;
+                eye.orthographic = true;
+                eye.nearClipPlane = 0.1f;
+                eye.farClipPlane = 2f;
+                eye.allowMSAA = false;
+                eye.targetTexture = target;
+                look(m, eye, target);
+            }
+            finally
+            {
+                eye.targetTexture = null;
+                Object.DestroyImmediate(eye.gameObject);
+                Object.DestroyImmediate(quad);
+                Object.DestroyImmediate(target);
+                Object.DestroyImmediate(m);
             }
         }
 
