@@ -20,8 +20,12 @@ namespace HalfAware
     /// </summary>
     public sealed class DiveChain
     {
-        /// <summary>`切断` の初めの大きさ。`潜る` を 1 として</summary>
-        public const float CutStart = 0.4f;
+        /// <summary>
+        /// `切断` の初めの大きさ。`潜る` を 1 として。PS1 風のフィルターを通しても字に読める大きさから始める
+        /// （二行目の字 0.74 の 0.85 倍で、1920x1080 のブラウザで縦 9 画素ほど）。
+        /// 0.4 から始めていた時は縦 4 画素ほどで、灰色の点に見えた。押せない事は、灰色と、`潜る` より小さい事で見せる
+        /// </summary>
+        public const float CutStart = 0.85f;
 
         /// <summary>
         /// `切断` が押せるようになる、照合した人の数の既定。板の「未照合」の多い人を選び続けると 5〜7 つ、
