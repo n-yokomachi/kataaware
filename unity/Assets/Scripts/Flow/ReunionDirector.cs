@@ -705,8 +705,10 @@ namespace HalfAware
             if (look.sqrMagnitude > 1e-6f) twin.transform.rotation = Quaternion.Euler(0f, Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg, 0f);
 
             // 口元を覆う手。一歩踏み出す間も覆ったまま
-            var mouth = gaspSeconds > 0f ? Mathf.Clamp01((clock - GaspAt) / gaspSeconds) : (clock >= GaspAt ? 1f : 0f);
-            twin.Pose(MouthPose, Gaze.Ease(mouth));
+            // 上がりきる時刻は変えずに少し早く動き出す。一こまに回る腕の角を抑える
+            var raise = gaspSeconds + GaspEarly;
+            var mouth = Mathf.Clamp01((clock - GaspAt + GaspEarly) / raise);
+            twin.Pose(MouthPose, Mathf.SmoothStep(0f, 1f, mouth));
 
             if (doorRead && clock >= ReleaseAt) Free();
         }
@@ -736,6 +738,9 @@ namespace HalfAware
 
         /// <summary>立ち止まる秒（場面 10 の頭から）</summary>
         public float StopAt { get { return comeOutAt + OutSpan; } }
+
+        /// <summary>口元を覆う手だけを、覆い始める秒より先に動かし出す秒</summary>
+        const float GaspEarly = 0.15f;
 
         /// <summary>口元を覆い始める秒</summary>
         public float GaspAt { get { return StopAt + gaspDelay; } }
