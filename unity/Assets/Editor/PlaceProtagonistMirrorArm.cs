@@ -517,7 +517,8 @@ namespace HalfAware.EditorTools
             go.localPosition = at;
             go.localRotation = turn;
             var cylinder = Resources.GetBuiltinResource<Mesh>("Cylinder.fbx");
-            var d = CigaretteRadius * 2f;
+            // Cylinder.fbx は半径が 1 m（エディタの Create で作る円柱の倍）なので、横の縮尺は半径と同じにする
+            var d = CigaretteRadius / cylinder.bounds.extents.x;
             var start = -HoldFromEnd;
             var paperLength = CigaretteLength - FilterLength - EmberLength;
             System.Func<string, float, float, float, Material, Renderer> part = (name, from, length, wide, mat) =>
