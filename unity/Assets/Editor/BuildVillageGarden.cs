@@ -397,6 +397,7 @@ namespace HalfAware.EditorTools
             Emit(evening != null ? evening : parent, "TallHedgeOnce", once.Hedge, hedgeMat, false);
             NoShadow(Emit(morning != null ? morning : parent, "TallHedgeLeaf", tall.Leaf, MeadowMat(false), false));
             NoShadow(Emit(evening != null ? evening : parent, "TallHedgeOnceLeaf", once.Leaf, MeadowMat(false), false));
+            HedgeFoot(morning);
         }
 
         /// <summary>
