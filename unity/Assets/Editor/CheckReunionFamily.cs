@@ -21,6 +21,8 @@ namespace HalfAware.EditorTools
 
             /// <summary>一ページを読む秒。台詞に合わせた身振りが形になるまで待つ</summary>
             const float PageSeconds = 2.4f;
+            /// <summary>長いページは、読む人と同じくらい待つ。早く送ると、途中の身振りが画に出ない。一字あたりの秒と、待つ上限</summary>
+            const float LetterSeconds = 0.08f, PageMost = 6f;
 
             FamilyDirector family;
             PersonMotion woman;
@@ -142,7 +144,7 @@ namespace HalfAware.EditorTools
                         paged += Dt;
                         // 重ねた絵が全部を覆った所も一枚撮る
                         if (!covered && veil.AlphaOf(0) >= 1f) { covered = true; take("cover"); }
-                        if (paged < PageSeconds) { Step(false); continue; }
+                        if (paged < Mathf.Clamp(line.Length * LetterSeconds, PageSeconds, PageMost)) { Step(false); continue; }
                         // 読んでいる間に画が移る所は、移り終わるまで一定の秒ごとに撮る
                         for (var showing = 0f; veil.AlphaOf(0) > 0f || veil.AlphaOf(1) > 0f; )
                         {

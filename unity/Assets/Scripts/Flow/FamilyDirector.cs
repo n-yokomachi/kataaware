@@ -262,6 +262,8 @@ namespace HalfAware
                 glance.SetParent(transform, false);
                 chairBack = new GameObject("FamilyChairBack").transform;
                 chairBack.SetParent(transform, false);
+                house = new GameObject("FamilyHouse").transform;
+                house.SetParent(transform, false);
             }
             if (veil == null) veil = new PictureVeil("FamilyVeil", gameObject.scene);
             twinRight = new Arm(new HandGuide(twin.GetComponentInChildren<Animator>(true), true), true);
@@ -310,6 +312,7 @@ namespace HalfAware
             var stood = Torso();
             glance.position = stood.position + stood.rotation * GlanceAt;
             chairBack.position = ChairAt + Vector3.up * 0.9f;
+            if (homeward.Length > 0) house.position = homeward[homeward.Length - 1] + Vector3.up * 1.5f;
             Aims();
             Turn(dt);
             Speak(dt);
@@ -1149,6 +1152,8 @@ namespace HalfAware
                 if (i == 0) Cue(Asks());
                 else if (i == 1) Cue(Hears());
                 else if (i == 3) Cue(Eases());
+                else if (i == 4) Cue(Softens());
+                else if (i == 5) Cue(TellsOfMother());
                 else if (i == 6) Cue(Worries());
                 else if (i == 7) Cue(Invites());
                 else if (i == 8) Cue(Glad());
@@ -1211,6 +1216,8 @@ namespace HalfAware
         Transform glance;
         /// <summary>椅子の背の高さ。椅子の足元を見せると、頭が落ちて顔が髪に隠れる</summary>
         Transform chairBack;
+        /// <summary>お茶を淹れに戻った家の戸口。目の高さ</summary>
+        Transform house;
 
         /// <summary>「どうだった？」。カップを膝の上で包んだまま、顔を覗き込む</summary>
         IEnumerator Asks()
@@ -1238,23 +1245,64 @@ namespace HalfAware
             Lean(0f, 0f);
         }
 
-        /// <summary>髪の色を聞かれて答える。伏せた目を上げて背を少し起こし、ほほえむ。カップは膝の上で包んだまま</summary>
+        /// <summary>髪の色を聞かれて答える。伏せた目を上げて背を少し起こし、ほほえみながら右手で自分の髪に触れる。左手はカップを持ったまま</summary>
         IEnumerator Eases()
         {
             Watch(null);
             Lean(0f, 0f);
             Want(GardenMemoryDirector.SmileMood, 1f);
             Run(Bow(4f, 0.7f));
+            Reach(twinRight, OwnHair(), 0.9f);
+            yield return Wait(2.6f);
+            Reach(twinRight, Cradled(1f), 0.9f);
+        }
+
+        /// <summary>母のことを聞かれる。髪から離した手をカップへ戻し、笑いを収める</summary>
+        IEnumerator Softens()
+        {
+            Watch(null);
+            Lean(0f, 0f);
+            Want(GardenMemoryDirector.SmileMood, 0.5f);
+            HoldsCup(CupInLap, 0.8f);
             yield break;
         }
 
-        /// <summary>母が泣いていた話。ほほえみを弱めて眉を寄せ、頭を傾ける</summary>
+        /// <summary>はぐれた時のことと、今も探しに行く母の話。笑わずに眉を寄せ、途中で膝の上のカップの方へ目を伏せてから、主人公へ戻す</summary>
+        IEnumerator TellsOfMother()
+        {
+            Watch(null);
+            Lean(0f, 0f);
+            Want(ReunionDirector.WellMood, 0.4f);
+            wants[GardenMemoryDirector.SmileMood] = 0.15f;
+            HoldsCup(CupInLap, 0.8f);
+            yield return Wait(1.5f);
+            Want(ReunionDirector.WellMood, 0.7f);
+            CastDown();
+            Run(Bow(7f, 0.9f));
+            yield return Wait(2.4f);
+            Watch(null);
+            Lean(0f, 0f);
+        }
+
+        /// <summary>母が泣いていた話。お茶を淹れながら連絡した家の方へ一度目をやり、主人公へ戻して頭を傾ける</summary>
         IEnumerator Worries()
         {
-            Want(ReunionDirector.WellMood, 0.6f);
-            wants[GardenMemoryDirector.SmileMood] = 0.35f;
+            Lean(0f, 0f);
+            Want(ReunionDirector.WellMood, 0.7f);
+            HoldsCup(CupInLap, 0.8f);
+            Watch(house);
+            Run(Bow(3f, 0.8f));
+            yield return Wait(1.6f);
+            Watch(null);
+            yield return Wait(0.5f);
             Lean(5f, 0f);
-            yield break;
+            wants[GardenMemoryDirector.SmileMood] = 0.25f;
+        }
+
+        /// <summary>自分の髪の先に触れる右手。体に近づけすぎると肘が畳みきれないので、頬の横の髪に触れる</summary>
+        Hold OwnHair()
+        {
+            return Grip(TwinFace, new Vector3(0.10f, -0.106f, -0.028f), new Vector3(-0.2f, 0.9f, -0.3f), new Vector3(0.9f, 0.2f, 0.35f), new Vector3(0.3f, -0.45f, 0f), 0.4f, 0.25f, 1f);
         }
 
         /// <summary>「二人で出かけようよ」。背を起こして笑い、包んだカップを胸の前へ上げる</summary>
