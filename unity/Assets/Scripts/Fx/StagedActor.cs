@@ -69,7 +69,7 @@ namespace HalfAware
             Tremble,
             /// <summary>口を開けて叫ぶ。a.x = 顎の開き（度）</summary>
             Cry,
-            /// <summary>体ごと向きを変える。a.y = 右へ回る角（度）。b.x が 1 なら足を踏み替えて回る</summary>
+            /// <summary>体ごと向きを変える。a.y = 右へ回る角（度）。b.x が 1 なら足を踏み替えて回る。b.y も 1 なら、右足を途中に一度着いて三歩で回る（回りながら流される人）</summary>
             Turn,
         }
 
@@ -255,7 +255,7 @@ namespace HalfAware
             Shrug(tense * SpasmShrug, tense * SpasmHead);
             for (var i = 0; i < part.acts.Length; i++) if (!Handles(part.acts[i].kind) && !Whole(part.acts[i].kind)) Do(part.acts[i], acting);
             if (acting >= part.strafeFrom) Strafe(far);
-            if (stepping >= 0) Tread((acting - part.acts[stepping].at) / part.acts[stepping].rise);
+            if (stepping >= 0) Tread((acting - part.acts[stepping].at) / part.acts[stepping].rise, part.acts[stepping].b.y > 0f);
             for (var i = 0; i < part.acts.Length; i++) if (Handles(part.acts[i].kind)) Do(part.acts[i], acting);
             if (part.grounded) Ground();
             Glow(acting);
@@ -264,8 +264,8 @@ namespace HalfAware
         // ---- 踏み替え ------------------------------------------------------
 
         /// <summary>回り始めの足（0 が左、1 が右）と、回り終わりの足</summary>
-        readonly Vector3[] planted = new Vector3[2], landed = new Vector3[2];
-        readonly Quaternion[] plantedTurn = new Quaternion[2], landedTurn = new Quaternion[2];
+        readonly Vector3[] planted = new Vector3[2], landed = new Vector3[2], midway = new Vector3[2];
+        readonly Quaternion[] plantedTurn = new Quaternion[2], landedTurn = new Quaternion[2], midwayTurn = new Quaternion[2];
 
         /// <summary>秒 t に、足を踏み替えて回っている向き直りの番号。無ければ -1</summary>
         int Stepping(float t)
@@ -278,47 +278,60 @@ namespace HalfAware
             return -1;
         }
 
-        /// <summary>回り始めと回り終わりの、両足の置き場を読む。姿勢は秒だけで決まるので、覚えておかずにその秒の形を作って読む</summary>
+        /// <summary>回り始めと途中と回り終わりの、両足の置き場を読む。姿勢は秒だけで決まるので、覚えておかずにその秒の形を作って読む</summary>
         void Plant(Act turn)
         {
-            for (var k = 0; k < 2; k++)
+            for (var k = 0; k < 3; k++)
             {
                 Vector3 ahead;
-                var t = turn.at + turn.rise * k;
+                var share = k * 0.5f;
+                var t = turn.at + turn.rise * share;
                 var far = Travelled(part.pace, t);
                 transform.localPosition = Along(part.points, far, out ahead);
                 transform.localRotation = Quaternion.Euler(0f, part.yaw, 0f);
                 Stand();
                 Clips(t, far);
-                if (k == 1)
+                if (k > 0)
                 {
-                    rig.body.rotation = transform.rotation * Quaternion.Euler(0f, turn.a.y * turn.amount, 0f);
+                    rig.body.rotation = transform.rotation * Quaternion.Euler(0f, turn.a.y * turn.amount * share, 0f);
                     if (t >= part.strafeFrom - 1e-3f) Strafe(far);
                 }
                 for (var i = 0; i < 2; i++)
                 {
                     var foot = Bone(HumanBodyBones.LeftFoot + i);
                     if (foot == null) continue;
-                    (k == 0 ? planted : landed)[i] = foot.position;
-                    (k == 0 ? plantedTurn : landedTurn)[i] = foot.rotation;
+                    (k == 0 ? planted : k == 1 ? midway : landed)[i] = foot.position;
+                    (k == 0 ? plantedTurn : k == 1 ? midwayTurn : landedTurn)[i] = foot.rotation;
                 }
             }
         }
 
         /// <summary>
         /// 向き直りの間、片足ずつ床に残す。u は 0〜1。右足が先に回り込み、着いてから左足が続く。
+        /// three なら、右足を体の下へ一度着き、左足が続き、右足がもう一度出る。流される体より先に着く所まで一歩で出すと、脚が横へ蹴り上がる。
         /// 上げた足は、回り終わりの体に合う所へ着ける。着いた足をその時のクリップの足に合わせると、体が押し流される分だけ床を滑る
         /// </summary>
-        void Tread(float u)
+        void Tread(float u, bool three)
         {
             for (var i = 0; i < 2; i++)
             {
                 Transform a = Bone(HumanBodyBones.LeftUpperLeg + i), b = Bone(HumanBodyBones.LeftLowerLeg + i), c = Bone(HumanBodyBones.LeftFoot + i);
                 if (a == null || b == null || c == null) continue;
-                var k = Mathf.Clamp01((u - (i == 0 ? 0.5f : 0.05f)) / 0.45f);
+                float lift = i == 0 ? 0.5f : 0.05f, span = 0.45f;
+                Vector3 from = planted[i], to = landed[i];
+                Quaternion fromTurn = plantedTurn[i], toTurn = landedTurn[i];
+                if (three)
+                {
+                    var again = i == 1 && u >= 0.68f;
+                    lift = i == 0 ? 0.36f : again ? 0.68f : 0.04f;
+                    span = 0.32f;
+                    if (again) { from = midway[i]; fromTurn = midwayTurn[i]; }
+                    else if (i == 1) { to = midway[i]; toTurn = midwayTurn[i]; }
+                }
+                var k = Mathf.Clamp01((u - lift) / span);
                 var s = Mathf.SmoothStep(0f, 1f, k);
-                var at = Vector3.Lerp(planted[i], landed[i], s) + Vector3.up * (0.08f * Mathf.Sin(k * Mathf.PI));
-                ArmReach.Solve(a, b, c, at, a.position + rig.body.forward * 0.6f + Vector3.down * 0.3f, 1f, Quaternion.Slerp(plantedTurn[i], landedTurn[i], s));
+                var at = Vector3.Lerp(from, to, s) + Vector3.up * (0.08f * Mathf.Sin(k * Mathf.PI));
+                ArmReach.Solve(a, b, c, at, a.position + rig.body.forward * 0.6f + Vector3.down * 0.3f, 1f, Quaternion.Slerp(fromTurn, toTurn, s));
             }
         }
 

@@ -1066,20 +1066,20 @@ namespace HalfAware.EditorTools
             // 人の流れは前のカットと同じく、こちらへ向かって来る。姉妹は奥へ押し流される。
             // 主人公の左手より画の右へ寄せる。真後ろへ離すと、伸ばした腕が目の線と重なって、畳んだ腕に見える
             // 手が抜けると振り向き、後ろ向きに押されながら、こちらへ手を伸ばす
-            Vector3 stood = V(-0.55f, 0f, 0.88f), shoved = V(-0.62f, 0f, 0.79f);
+            Vector3 stood = V(-0.55f, 0f, 0.88f), shoved = V(-0.65f, 0f, 0.84f);
             var half = (shoved - stood).magnitude;
             var her = Role(c, "Sister", new[] { stood, shoved, V(-0.28f, 0f, 1.8f), V(-0.22f, 0f, 3.4f) }, -8f,
-                new[] { P(0f, 0f), P(touch, 0f), P(touch + 0.1f, half * 10f), P(touch + 0.2f, 0f), P(split - 0.2f, 0f), P(split, 0.9f), P(split + 0.1f, 2.25f), P(1.4f, 1.3f), P(3f, 0.6f) },
+                new[] { P(0f, 0f), P(touch, 0f), P(touch + 0.1f, half * 10f), P(touch + 0.2f, 0f), P(split, 0.9f), P(split + 0.1f, 2.2f), P(1.4f, 1.3f), P(3f, 0.6f) },
                 S(Walk, 0.4f, 0f, 0.25f, -1f), S(Walk, 0.583f, hit + 0.02f, 0.3f, -1f));
             // 半歩のぶん余計に進むので、向き直り終わりの足が替わらないよう、二つ目の歩きの始まりをずらす
-            her.Script.steps[1].from += 0.207f / her.Model.strides[Walk];
+            her.Script.steps[1].from += 0.238f / her.Model.strides[Walk];
             her.Script.smooth = true;
             her.Script.turnFixed = true;
             // 二つ目の歩きは、向き直り終わりに右足が着いている所から始める。足は向き直りの間、片方ずつ床に残る
             her.Script.strafeFrom = hit + 0.74f;
             // 正面を向ききる秒は、人が横切って顔を隠す秒に合わせてある。頭が先に回り、体が追い、足は片方ずつ踏み替える
             var spun = A(StagedActor.Kind.Turn, hit + 0.02f, 0.72f, V(0f, 166f, 0f));
-            spun.b = V(1f, 0f, 0f);
+            spun.b = V(1f, 1f, 0f);
             Do(her, spun);
             var hold = V(-0.30f, 1.08f, 0.50f);
             Do(me, Hand(true, me.transform, hold + V(0.02f, 0f, -0.03f), V(-0.45f, 0.05f, 1f), V(0.5f, 0.8f, 0f), V(-0.5f, -1f, 0f), 0.75f, 0.5f));
