@@ -14,7 +14,12 @@ namespace HalfAware.EditorTools
     {
         public const string Name = "HandCigarette";
         /// <summary>火の先の置き場の名前。演出が煙を立てる所として探す</summary>
-        public const string TipName = "Tip";
+        public const string TipName = SmokePuffs.TipName;
+
+        /// <summary>くわえた煙草（場面 8）の火の先。目から見た右・上・前（m）。画面の下の縁から 15% ほど上に来る</summary>
+        static readonly Vector3 LipTip = new Vector3(0.026f, -0.070f, 0.142f);
+        /// <summary>くわえた煙草の向き。唇から火の先へ。わずかに右へ振り、唇の側は画面の下に隠れる</summary>
+        static readonly Vector3 LipAxis = new Vector3(0.016f, 0.008f, 0.064f);
 
         /// <summary>煙草の向きの混ぜ具合。指を横切る向き（体の右）、指先の向き、上</summary>
         const float AcrossFinger = 0.8f;
@@ -55,7 +60,7 @@ namespace HalfAware.EditorTools
                 // 煙草は指を横切って体の外（右）へ出し、少し指先の側と上へ振る。指に沿わせると一人称の目からは端しか見えない
                 var side = Vector3.ProjectOnPlane(protagonist.right, finger).normalized;
                 axis = (side * AcrossFinger + finger * AlongFinger + Vector3.up * Lift).normalized;
-                var go = Make(index, hold, axis);
+                var go = Make(Name, index, hold, axis);
                 return go;
             }
             finally
@@ -64,10 +69,31 @@ namespace HalfAware.EditorTools
             }
         }
 
-        /// <summary>挟む所 hold から、唇の側の端が後ろ（−axis）、火の先が前（+axis）になるよう、映り込みの煙草と同じ部品で組む</summary>
-        static GameObject Make(Transform bone, Vector3 hold, Vector3 axis)
+        /// <summary>
+        /// 目 eye の前にくわえた煙草を作る（場面 8。あれば作り直す）。返すのは伏せてある <see cref="LipCigarette"/>。ジッポの火の光は呼んだ側が付ける
+        /// </summary>
+        public static LipCigarette Lips(Transform eye)
         {
-            var go = new GameObject(Name);
+            const string name = "LipCigarette";
+            var old = eye.Find(name);
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+            var axis = LipAxis.normalized;
+            var hold = LipTip - axis * (PlaceProtagonist.CigaretteLength - PlaceProtagonist.HoldFromEnd);
+            var go = Make(name, eye, eye.TransformPoint(hold), eye.TransformDirection(axis));
+            var lips = go.AddComponent<LipCigarette>();
+            var so = new SerializedObject(lips);
+            so.FindProperty("tip").objectReferenceValue = go.transform.Find(TipName);
+            so.FindProperty("ember").objectReferenceValue = go.transform.Find("Ember").GetComponent<Renderer>();
+            so.FindProperty("emberEdge").objectReferenceValue = go.transform.Find("EmberEdge").GetComponent<Renderer>();
+            so.FindProperty("ash").objectReferenceValue = go.transform.Find("Ash").GetComponent<Renderer>();
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return lips;
+        }
+
+        /// <summary>挟む所 hold から、唇の側の端が後ろ（−axis）、火の先が前（+axis）になるよう、映り込みの煙草と同じ部品で組む</summary>
+        static GameObject Make(string name, Transform bone, Vector3 hold, Vector3 axis)
+        {
+            var go = new GameObject(name);
             go.transform.SetParent(bone, false);
             go.transform.position = hold;
             go.transform.rotation = Quaternion.FromToRotation(Vector3.up, axis);

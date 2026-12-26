@@ -1210,6 +1210,12 @@ namespace HalfAware.EditorTools
             for (var i = 0; i < SmokeClips.Length; i += 2)
                 so.FindProperty(SmokeClips[i]).objectReferenceValue = Sound(SmokeClips[i + 1]);
             so.ApplyModifiedPropertiesWithoutUndo();
+
+            // くわえた煙草とジッポの火の光。煙草が画面に無いと、煙が車のどこから出ているのか分からない
+            var lips = HandCigarette.Lips(eye);
+            var lso = new SerializedObject(lips);
+            lso.FindProperty("flame").objectReferenceValue = LighterFlame(lips.transform, eye.TransformPoint(new Vector3(0.03f, -0.10f, 0.17f)));
+            lso.ApplyModifiedPropertiesWithoutUndo();
         }
 
         /// <summary>一服の素材。場面 1 と同じものを読む。出どころは Assets/Audio/LICENSES.md</summary>
@@ -1592,6 +1598,7 @@ namespace HalfAware.EditorTools
             dso.FindProperty("sound").objectReferenceValue = Object.FindFirstObjectByType<DriveSound>(FindObjectsInactive.Include);
             dso.FindProperty("cigarette").objectReferenceValue = Object.FindFirstObjectByType<Cigarette>(FindObjectsInactive.Include);
             dso.FindProperty("smoke").objectReferenceValue = Object.FindFirstObjectByType<SmokePuffs>(FindObjectsInactive.Include);
+            dso.FindProperty("lips").objectReferenceValue = Object.FindFirstObjectByType<LipCigarette>(FindObjectsInactive.Include);
             dso.FindProperty("carDoor").objectReferenceValue = Object.FindFirstObjectByType<CarDoor>(FindObjectsInactive.Include);
 
             // 小麦畑の農家。**区切りごとに 1 つある。** 帯の直下にまとめられない。
@@ -2143,6 +2150,8 @@ namespace HalfAware.EditorTools
                 // 前照灯のガラスと番号板。消えている灯りなので、光らせず淡い面として置く。
                 // ガレージの天井の灯りを受けて、顔の中で二つだけ明るい丸になる
                 case "CarLamp": col = new Color(0.430f, 0.425f, 0.400f); smooth = 0.72f; break;
+                // 車内の印刷物。ラジオの目盛り・地図・札（DriveCarDetail.png）
+                case "CarDetail": col = new Color(0.300f, 0.290f, 0.260f); smooth = 0.22f; break;
                 // 尾灯。**外装で唯一の彩り。** 暗い車体の尻に赤が二つあるだけで、
                 // どちらが前でどちらが後ろかが一目で読める
                 case "CarTail": col = new Color(0.300f, 0.042f, 0.036f); smooth = 0.66f; break;

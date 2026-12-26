@@ -73,6 +73,9 @@ namespace HalfAware
         [Tooltip("終わって戻る所")]
         [SerializeField] string nextScene = SaveFlow.TitleScene;
 
+        /// <summary>鍵の音の展開を待つ上限。秒。黒のまま待ち続けないように</summary>
+        const float IgnitionWait = 1f;
+
         float clock;
         float ride = -1f;
         bool ignited;
@@ -136,6 +139,9 @@ namespace HalfAware
                 player.EyeHeight = 0f;
                 player.HeadYawLimit = headLimit;
             }
+            // Web: 展開を始めておく。展開の前に鳴らすと、途中から鳴らす指定（ignitionFrom）が効かず頭の鍵束の音から鳴る
+            if (ignition != null) SoundLoad.Warm(ignition.clip);
+            if (road != null) SoundLoad.Warm(road.clip);
             looking = view.front;
             lookReady = true;
             if (actions != null)
@@ -161,9 +167,11 @@ namespace HalfAware
             if (leaving) return;
             if (Hold()) return;
             clock += Time.deltaTime;
-            if (!ignited && clock >= beats.ignitionAt)
+            if (!ignited && clock >= beats.ignitionAt && (ignition == null || SoundLoad.Ready(ignition.clip) || clock >= beats.ignitionAt + IgnitionWait))
             {
                 ignited = true;
+                // 待った分は数えない。明ける所を音に合わせる
+                clock = beats.ignitionAt;
                 if (ignition != null && ignition.clip != null)
                 {
                     ignition.volume = ignitionVolume;
@@ -172,7 +180,7 @@ namespace HalfAware
                 }
             }
             if (started) ride += Time.deltaTime;
-            else if (clock >= beats.OpenAt) Begin();
+            else if (ignited && clock >= beats.OpenAt) Begin();
             if (started) Steer();
             Apply(ride);
             Sound(ride);

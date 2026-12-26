@@ -200,7 +200,7 @@ namespace HalfAware
         Transform Fingertip()
         {
             // 指に挟んだ煙草があれば、その火の先から
-            var tip = heldCigarette != null ? heldCigarette.transform.Find("Tip") : null;
+            var tip = heldCigarette != null ? heldCigarette.transform.Find(SmokePuffs.TipName) : null;
             if (tip != null) return tip;
             var player = flow != null ? flow.Player : null;
             var pose = player != null ? player.GetComponentInChildren<SeatedPose>(true) : null;
