@@ -43,23 +43,20 @@ namespace HalfAware.EditorTools
                 var z = Mathf.Lerp(HedgeBedSouth + 0.18f, HedgeBedNorth - 0.18f, i / (low.Length - 1f)) + (Hash(821, i) - 0.5f) * 0.10f;
                 Clump(f, low[i], new Vector3(front - 0.13f, soil, z), 0.50f + Hash(822, i) * 0.12f, Hash(823, i) * 180f, Vector3.right * 0.18f);
             }
-            var mid = new[] { Kind.EchWhite, Kind.Aster, Kind.Filler, Kind.Aster, Kind.EchWhite };
+            var mid = new[] { Kind.EchPink, Kind.Aster, Kind.Filler, Kind.Aster, Kind.EchPink };
             for (var i = 0; i < mid.Length; i++)
             {
                 var z = Mathf.Lerp(HedgeBedSouth + 0.25f, HedgeBedNorth - 0.30f, i / (mid.Length - 1f)) + (Hash(824, i) - 0.5f) * 0.14f;
                 Clump(f, mid[i], new Vector3(face + 0.09f, soil, z), mid[i] == Kind.Filler ? 0.9f : 0.62f + Hash(825, i) * 0.14f, 70f + Hash(826, i) * 40f, Vector3.right * 0.06f);
             }
             // 垣に這うつる。片割れの顔の後ろ（z 16.9〜17.8）は空け、花と顔を重ねない。
-            // 北のハニーサックルは、垣の折れる所の縦の継ぎ目を覆う
+            // 北のハニーサックルは低く留める。頭まで上げると、画の右上に出る人の名と日時の字に淡い花が重なって読みにくい
             f.CardLift = 0.8f;
             Vine(f, Kind.Clematis, new Vector3(face + 0.17f, soil, 16.35f), 1.62f, new Vector3(0f, 0f, -0.34f), Vector3.right, 831);
-            Vine(f, Kind.Honeysuckle, new Vector3(face + 0.17f, soil, 18.32f), 1.70f, new Vector3(0f, 0f, -0.38f), Vector3.right, 833);
-            // 頭の近くで横へ広がる枝。まっすぐ立つ柱に見せない。どちらも片割れの顔から離れる側へ伸ばす
+            Vine(f, Kind.Honeysuckle, new Vector3(face + 0.17f, soil, 18.34f), 1.06f, new Vector3(0f, 0f, -0.30f), Vector3.right, 833);
+            // 頭の近くで横へ広がる枝。まっすぐ立つ柱に見せない。片割れの顔から離れる側へ伸ばす
             for (var i = 0; i < 4; i++)
-            {
                 Flat(f, Kind.Clematis, new Vector3(face + 0.15f, soil + 0.72f + i * 0.17f, 16.12f - i * 0.17f), new Vector3(0f, 0f, -0.27f), Vector3.up * 0.50f);
-                Flat(f, Kind.Honeysuckle, new Vector3(face + 0.15f, soil + 0.55f + i * 0.22f, 18.12f - i % 2 * 0.10f), new Vector3(0f, 0f, -0.25f), Vector3.up * 0.48f);
-            }
 
             NoShadow(Emit(morning, "HedgeFootLeaf", b.Leaf, MeadowMat(false), false));
             NoShadow(Emit(morning, "HedgeFootBrick", b.Brick, Pictured("VillageBrick", "VillageBrick.png", new Color(1.30f, 1.20f, 1.08f), 0.06f), false));
@@ -91,6 +88,13 @@ namespace HalfAware.EditorTools
                             Vector3.back * (half * (1f - 0.22f * t)), new Vector3(0.09f - 0.05f * t, 0.27f, 0f), Hash(845, k * 3 + c) > 0.5f);
                     }
                 }
+            // 垣の折れる所（テラスの北西の角）の縦の継ぎ目を覆う葉
+            for (var i = 0; i < 6; i++)
+            {
+                f.RootFixed = new Vector2(0.4f, 0.75f + Hash(846, i) * 0.25f);
+                WildCard(f, Wild.ThornFringe, new Vector3(face + 0.07f + Hash(847, i) * 0.03f, TerraceTop + 0.10f + i * 0.255f, 18.38f + (Hash(848, i) - 0.5f) * 0.10f),
+                    Vector3.back * 0.30f, new Vector3(0.04f, 0.30f, 0f), i % 2 == 0);
+            }
             f.RootFixed = null;
         }
     }
