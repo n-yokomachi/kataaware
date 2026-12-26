@@ -1,0 +1,71 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace HalfAware
+{
+    /// <summary>
+    /// 場面 2 の露店で、買い手に渡すチップを卓から選ぶ所の計算（<see cref="AlleyDirector"/>）。
+    /// 目を向けたチップを少し持ち上げて案内に札を出し、合うチップで押すと買い手の方へ差し出す
+    /// </summary>
+    public static class ChipPick
+    {
+        /// <summary>
+        /// 目の向きからこの角の内にあるチップを、目を向けたチップとする。度。
+        /// 売り手の目からは隣のチップが 4.1 度ほど離れて見え、1 枚抜けた間は 8.1 度ほどになる。その間を見ていても近い方が選ばれ、
+        /// 卓の外や買い手の顔を見ている時は選ばれない
+        /// </summary>
+        public const float Within = 5f;
+
+        /// <summary>目を向けたチップを卓から持ち上げる高さ。m</summary>
+        public const float Lift = 0.022f;
+        /// <summary>持ち上げる・下ろすのにかける秒</summary>
+        public const float LiftSeconds = 0.14f;
+        /// <summary>渡すチップを買い手の方へ押し出す距離。m。卓の買い手の側の縁の内に収まる</summary>
+        public const float Offer = 0.10f;
+        /// <summary>押し出すのにかける秒</summary>
+        public const float OfferSeconds = 0.4f;
+
+        /// <summary>
+        /// 目 eye が forward を向いている時に、目を向けているチップの番号。spots はチップの置いてある所、shown は卓に出ているか。
+        /// 向きから within 度の内でいちばん近い物。無ければ -1
+        /// </summary>
+        public static int Aimed(Vector3 eye, Vector3 forward, IReadOnlyList<Vector3> spots, IReadOnlyList<bool> shown, float within)
+        {
+            var best = -1;
+            var nearest = within;
+            for (var i = 0; i < spots.Count; i++)
+            {
+                if (!shown[i]) continue;
+                var angle = Vector3.Angle(forward, spots[i] - eye);
+                if (angle > nearest) continue;
+                nearest = angle;
+                best = i;
+            }
+            return best;
+        }
+
+        /// <summary>卓に出ているチップの置いてある所の真ん中。選び始める時に目を落とす所。1 枚も出ていなければ fallback</summary>
+        public static Vector3 Middle(IReadOnlyList<Vector3> spots, IReadOnlyList<bool> shown, Vector3 fallback)
+        {
+            var sum = Vector3.zero;
+            var count = 0;
+            for (var i = 0; i < spots.Count; i++)
+            {
+                if (!shown[i]) continue;
+                sum += spots[i];
+                count++;
+            }
+            return count > 0 ? sum / count : fallback;
+        }
+
+        /// <summary>
+        /// 渡すチップを差し出し始めて t 秒の時の置き場所。rest は卓の上の元の所、lifted は押した時の持ち上がり（0〜1）、toward は買い手の方（水平の単位の向き）。
+        /// 持ち上がった所から、買い手の方へ <see cref="Offer"/> だけ出た卓の上へ下ろす
+        /// </summary>
+        public static Vector3 Offered(Vector3 rest, float lifted, Vector3 toward, float t)
+        {
+            var k = Gaze.Ease(OfferSeconds > 0f ? t / OfferSeconds : 1f);
+            return rest + toward * (Offer * k) + Vector3.up * (Lift * Gaze.Ease(lifted) * (1f - k));
+        }
+    }
+}
