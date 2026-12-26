@@ -383,6 +383,7 @@ namespace HalfAware
         static readonly int LipColorId = Shader.PropertyToID("_LipColor");
         static readonly int LipPartId = Shader.PropertyToID("_LipPart");
         static readonly int CryId = Shader.PropertyToID("_Cry");
+        static readonly int CryAtId = Shader.PropertyToID("_CryAt");
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         /// <summary>瞬きの乱数の今の値</summary>
         uint blinkState;
@@ -1827,17 +1828,39 @@ namespace HalfAware
 
         /// <summary>
         /// 泣き具合を頭のマテリアルへ渡す。x は目の潤みと瞼のまわりの赤み、y と z は左と右の目から流れた涙。どれも 0〜1。
-        /// 涙の通り道（<c>HalfAware/Person</c> の _CryAt）を持つ顔だけに出る。変わったときだけ書く
+        /// 涙の通り道（<c>HalfAware/Person</c> の _CryAt）を持つ顔だけに出る。変わったときだけ書く。
+        /// broad は涙の太さ（1 で素の太さ）。離れて見る顔では、素の太さの涙は画素より細くなって消える
         /// </summary>
-        public void Cry(Vector3 tears)
+        public void Cry(Vector3 tears, float broad = 1f)
         {
-            if (tears == cryShown || lidSkins.Length == 0) return;
+            broad = Mathf.Max(1f, Mathf.Round(broad * 20f) / 20f);
+            if (tears == cryShown && broad == cryBroad || lidSkins.Length == 0) return;
             cryShown = tears;
+            cryBroad = broad;
             PaintFace();
         }
 
-        /// <summary>いま出している涙。<see cref="Cry"/></summary>
+        /// <summary>いま出している涙と、その太さ。<see cref="Cry"/></summary>
         Vector3 cryShown;
+        float cryBroad = 1f;
+        /// <summary>頭のマテリアルの _CryAt。泣かない顔では長さ（w）が 0</summary>
+        Vector4 cryAt;
+        /// <summary>涙の筋が、下瞼の真ん中から顔の真ん中の側へ寄っている幅。流れる長さに対する比（Person.shader の PersonCry と同じ値）</summary>
+        const float CryInward = 0.036f;
+
+        /// <summary>
+        /// 太くした涙を渡す。涙の太さは流れる長さ（_CryAt.w）に比べた値なので、長さを延ばし、流れた割合を同じだけ縮める。
+        /// 瞼のまわりの赤みも一緒に広がるので、その分だけ薄くする
+        /// </summary>
+        void PaintTears(MaterialPropertyBlock block)
+        {
+            if (cryAt.w <= 0f) return;
+            var at = cryAt;
+            at.w *= cryBroad;
+            at.y += cryAt.w * (cryBroad - 1f) * CryInward;
+            block.SetVector(CryAtId, at);
+            block.SetVector(CryId, new Vector3(cryShown.x / Mathf.Sqrt(cryBroad), cryShown.y / cryBroad, cryShown.z / cryBroad));
+        }
 
         void PaintFace()
         {
@@ -1850,7 +1873,7 @@ namespace HalfAware
                 if (lidPaint.isEmpty) lidSkins[i].GetPropertyBlock(lidPaint);
                 lidPaint.SetVector(LidShutId, lidShown);
                 if (lipped) lidPaint.SetFloat(LipPartId, lipShown);
-                lidPaint.SetVector(CryId, cryShown);
+                PaintTears(lidPaint);
                 var alone = lidShown == Vector2.zero && lipShown <= 0f && cryShown == Vector3.zero && !lidPaint.HasColor(BaseColorId);
                 lidSkins[i].SetPropertyBlock(alone ? null : lidPaint, lidSlots[i]);
             }
@@ -1862,6 +1885,7 @@ namespace HalfAware
             var skins = new System.Collections.Generic.List<Renderer>();
             var slots = new System.Collections.Generic.List<int>();
             lipped = false;
+            cryAt = Vector4.zero;
             foreach (var r in GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 var ms = r.sharedMaterials;
@@ -1871,6 +1895,7 @@ namespace HalfAware
                     skins.Add(r);
                     slots.Add(i);
                     lipped |= ms[i].HasProperty(LipColorId) && ms[i].GetColor(LipColorId).a > 0f;
+                    if (cryAt.w <= 0f && ms[i].HasProperty(CryAtId)) cryAt = ms[i].GetVector(CryAtId);
                 }
             }
             lidSkins = skins.ToArray();
@@ -1878,6 +1903,7 @@ namespace HalfAware
             lidShown = Vector2.zero;
             lipShown = 0f;
             cryShown = Vector3.zero;
+            cryBroad = 1f;
         }
 
         // ---- 立っている時の揺れ -----------------------------------------------------
