@@ -27,7 +27,7 @@ namespace HalfAware
         [SerializeField] float talkView = 50f;
         [SerializeField] float talkSeconds = 1.6f;
         [Tooltip("二人の手首をつないだケーブルを、片割れの顔と一緒に見る画角（度）")]
-        [SerializeField] float pairView = 60f;
+        [SerializeField] float pairView = 62f;
         [Tooltip("片割れの記憶から戻った最初の画角（度）。記憶の終わりの女性の顔と、同じ大きさに見える角")]
         [SerializeField] float foundView = 40f;
 

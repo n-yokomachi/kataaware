@@ -1014,7 +1014,7 @@ namespace HalfAware
                     // 左手を戻す間も右の手首は下ろさず、二人の手首と間に渡ったケーブルを、片割れの顔と一緒に見る
                     shown = true;
                     Reach(heroineRight, WristShown(), PlugTimeline.ReturnSeconds);
-                    Look(() => Vector3.Lerp(Vector3.Lerp(port(), twinJack.transform.position, 0.5f), stage.Face(), 0.3f), 1.0f);
+                    Look(() => Vector3.Lerp(Vector3.Lerp(port(), twinJack.transform.position, 0.42f), stage.Face(), 0.24f), 1.0f);
                     Run(Zoom(pairView, 1.0f));
                 }
                 yield return null;
@@ -1050,7 +1050,7 @@ namespace HalfAware
         /// <summary>挿さった右の手首を、手のひらを上へ向けて目の前に見せておく形</summary>
         Hold WristShown()
         {
-            return Grip(Chair, new Vector3(-0.10f, 1.03f, 0.43f), new Vector3(-0.75f, 0.05f, 0.6f), new Vector3(0.15f, -1f, -0.1f), new Vector3(0.35f, -0.4f, -0.1f), 0.3f, 0.25f);
+            return Grip(Chair, new Vector3(-0.14f, 1.075f, 0.44f), new Vector3(-0.75f, 0.05f, 0.6f), new Vector3(0.15f, -1f, -0.1f), new Vector3(0.35f, -0.4f, -0.1f), 0.3f, 0.25f);
         }
 
         // ---- 片割れの記憶 ------------------------------------------------------------
