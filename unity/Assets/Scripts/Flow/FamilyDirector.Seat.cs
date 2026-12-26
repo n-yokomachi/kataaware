@@ -26,6 +26,10 @@ namespace HalfAware
         [Tooltip("腰掛けて話す片割れの顔と手元へ寄せる画角（度）と、寄せる秒")]
         [SerializeField] float talkView = 50f;
         [SerializeField] float talkSeconds = 1.6f;
+        [Tooltip("二人の手首をつないだケーブルを、片割れの顔と一緒に見る画角（度）")]
+        [SerializeField] float pairView = 60f;
+        [Tooltip("片割れの記憶から戻った最初の画角（度）。記憶の終わりの女性の顔と、同じ大きさに見える角")]
+        [SerializeField] float foundView = 40f;
 
         /// <summary>椅子の真ん中から、掛けた時の足元まで前へ。m</summary>
         const float PerchFeet = 0.46f;
@@ -39,6 +43,8 @@ namespace HalfAware
         const float PerchLean = 32f;
         /// <summary>立ち上がった時に、膝の裏で椅子が後ろへ下がる長さ。m</summary>
         const float ChairSlide = 0.25f;
+        /// <summary>顔を見る狙いを下げる長さの倍率（<see cref="LookFace"/>）。話す間は、膝の上のカップと手が画の下に入る。記憶から戻る所は、女性の顔と同じ高さに映る</summary>
+        const float TalkLow = 1.4f, FoundLow = 1.2f;
 
         /// <summary>腰を下ろした割合。0 で立ち、1 で椅子の上</summary>
         float perch;
@@ -275,8 +281,8 @@ namespace HalfAware
             Reach(twinRight, Grip(Twin, new Vector3(0.015f, 1.028f, 0.227f), new Vector3(-0.8f, -0.1f, 0.5f), new Vector3(0f, 1f, 0.1f), new Vector3(0.2f, -0.4f, -0.2f), 0.4f, 0.2f, 1f), seconds);
         }
 
-        /// <summary>自分のカップを両手で包んで持つ所（<see cref="Torso"/> の枠）。膝の上と、胸の前と、顎の下</summary>
-        static readonly Vector3 CupInLap = new Vector3(0.027f, 1.075f, 0.278f), CupAtChest = new Vector3(0f, 1.20f, 0.266f), CupHugged = new Vector3(0f, 1.25f, 0.24f);
+        /// <summary>自分のカップを両手で包んで持つ所（<see cref="Torso"/> の枠）。膝のすぐ上と、胸の前と、顎の下</summary>
+        static readonly Vector3 CupInLap = new Vector3(0.027f, 1.115f, 0.278f), CupAtChest = new Vector3(0f, 1.20f, 0.266f), CupHugged = new Vector3(0f, 1.25f, 0.24f);
         /// <summary>口元へ運んだカップの底の真ん中（<see cref="TwinFace"/> の枠）。傾ける前と、傾けて飲む間</summary>
         static readonly Vector3 CupNearLips = new Vector3(0f, -0.145f, 0.075f), CupAtLips = new Vector3(0f, -0.129f, 0.062f);
         /// <summary>飲む間にカップを傾ける角。度</summary>

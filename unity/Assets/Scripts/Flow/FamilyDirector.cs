@@ -910,8 +910,8 @@ namespace HalfAware
         IEnumerator Cabled()
         {
             At = Part.Cable;
-            LookFace(1.0f);
-            // 同じ目の高さで向き合ったら、顔と膝の上の手が大きく見えるまで寄せる
+            LookFace(1.0f, TalkLow);
+            // 同じ目の高さで向き合ったら、顔が大きく見えるまで寄せる。狙いを下げて、膝の上の手も画の下に残す
             Run(Zoom(talkView, talkSeconds));
             LapFold(0.8f);
             yield return Wait(0.7f);
@@ -1003,18 +1003,19 @@ namespace HalfAware
                 {
                     given = true;
                     Drop(twinRight, 0.8f);
-                    // 主人公の手首へ挿さる所を待つ間に、自分の挿した手首も前へ戻して見せる
-                    Reach(twinLeft, wrist, 1.0f);
+                    // 主人公の手首へ挿さる所を待つ間に、自分の挿した手首も前へ上げて見せる
+                    Reach(twinLeft, Grip(Twin, new Vector3(-0.06f, 1.20f, 0.30f), new Vector3(0.55f, 0.1f, 0.8f), new Vector3(0f, -1f, 0.1f), new Vector3(-0.4f, -0.35f, -0.05f), 0.25f, 0.15f), 1.0f);
                     Run(Bow(4f, 1.0f));
                     twin.LookBack = PerchTwist;
                 }
                 if (!clicked && PlugTimeline.In(plugAt)) { clicked = true; Sound(plugClip, plugVolume); }
                 if (!shown && PlugTimeline.LetGo(plugAt))
                 {
-                    // 左手を戻す間も右の手首は下ろさず、二人の手首の間に渡ったケーブルを見る
+                    // 左手を戻す間も右の手首は下ろさず、二人の手首と間に渡ったケーブルを、片割れの顔と一緒に見る
                     shown = true;
                     Reach(heroineRight, WristShown(), PlugTimeline.ReturnSeconds);
-                    Look(() => Vector3.Lerp(port(), twinJack.transform.position, 0.22f), 1.0f);
+                    Look(() => Vector3.Lerp(Vector3.Lerp(port(), twinJack.transform.position, 0.5f), stage.Face(), 0.3f), 1.0f);
+                    Run(Zoom(pairView, 1.0f));
                 }
                 yield return null;
             }
@@ -1049,7 +1050,7 @@ namespace HalfAware
         /// <summary>挿さった右の手首を、手のひらを上へ向けて目の前に見せておく形</summary>
         Hold WristShown()
         {
-            return Grip(Chair, new Vector3(-0.02f, 0.95f, 0.51f), new Vector3(-0.75f, 0.05f, 0.6f), new Vector3(0.15f, -1f, -0.1f), new Vector3(0.35f, -0.4f, -0.1f), 0.3f, 0.25f);
+            return Grip(Chair, new Vector3(-0.10f, 1.03f, 0.43f), new Vector3(-0.75f, 0.05f, 0.6f), new Vector3(0.15f, -1f, -0.1f), new Vector3(0.35f, -0.4f, -0.1f), 0.3f, 0.25f);
         }
 
         // ---- 片割れの記憶 ------------------------------------------------------------
@@ -1067,6 +1068,8 @@ namespace HalfAware
             offeredJack.SetActive(false);
             cable.SetActive(false);
             plugAt = -1f;
+            // 記憶の庭は、場面 6 と同じ画角で始める
+            if (lens != null) CutTo(wideView);
             Recalling = true;
             garden.BeginRecall();
             ImplantConsole.SetPlace(ConsolePlace.Garden);
@@ -1164,11 +1167,12 @@ namespace HalfAware
             Sit();
             // 椅子の正面から顔へ目を回させず、初めのこまから顔を映す。片割れの頭はこのこまの後で決まるので、一こま待ってから追う
             player.StopFacing();
-            var first = Gaze.Angles(player.Eye.position, SeatedFace() + Vector3.down * FaceDrop);
+            CutTo(foundView);
+            var first = Gaze.Angles(player.Eye.position, SeatedFace() + Vector3.down * (FaceDrop * FoundLow));
             player.Yaw = first.x;
             player.Pitch = first.y;
             yield return Wait(2f * PersonMotion.Tick);
-            LookFace(0.4f);
+            LookFace(0.4f, FoundLow);
             yield return Wait(1.4f);
 
             var passing = true;
@@ -1176,6 +1180,7 @@ namespace HalfAware
             yield return Read(Reunion.FoundLines);
             passing = false;
             Run(Zoom(talkView, truthBack));
+            LookFace(truthBack, TalkLow);
             yield return Wait(0.9f);
             yield return Read(Reunion.InviteLines, i =>
             {
@@ -1420,7 +1425,7 @@ namespace HalfAware
             yield return Asked(Reunion.DrinkLabel);
 
             Reach(heroineRight, CupGrip(Chair), 0.7f);
-            Look(() => cup.position, 0.6f);
+            Look(() => Vector3.Lerp(cup.position, stage.Face(), 0.15f), 0.6f);
             yield return Wait(0.8f);
             // 受け取ったカップを胸の前で持って待つ間に、片割れも自分のカップを取る
             LetGo(twinRight);
@@ -1522,6 +1527,13 @@ namespace HalfAware
 
         Camera lens;
         float wideView;
+
+        /// <summary>画が切り替わる所で、画角を一度に替える。変えている途中の画角はやめる</summary>
+        void CutTo(float view)
+        {
+            zooming++;
+            if (lens != null) lens.fieldOfView = view;
+        }
 
         /// <summary>画角を view 度まで変える。変えている途中で呼べば、そこから続ける。初めて呼んだ時の画角を、戻す先（<see cref="wideView"/>）として覚える</summary>
         IEnumerator Zoom(float view, float seconds)
@@ -1804,11 +1816,11 @@ namespace HalfAware
             player.Follow(focus, Vector3.zero, seconds);
         }
 
-        /// <summary>片割れの顔を見る。椅子に座ってからは、見上げた顔が画面の上の三分の一に来るように狙いを下げる（<see cref="GardenMemoryDirector.SeatedDrop"/>）</summary>
-        void LookFace(float seconds)
+        /// <summary>片割れの顔を見る。椅子に座ってからは、見上げた顔が画面の上の三分の一に来るように狙いを下げる（<see cref="GardenMemoryDirector.SeatedDrop"/>）。low はその下げる長さの倍率</summary>
+        void LookFace(float seconds, float low = 1f)
         {
             var seated = heroine != null && heroine.activeSelf;
-            Look(() => stage.Face() + Vector3.down * (seated ? FaceDrop : 0f), seconds);
+            Look(() => stage.Face() + Vector3.down * (seated ? FaceDrop * low : 0f), seconds);
         }
 
         /// <summary>見回しを返す</summary>

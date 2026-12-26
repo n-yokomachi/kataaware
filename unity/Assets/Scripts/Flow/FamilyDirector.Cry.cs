@@ -130,7 +130,7 @@ namespace HalfAware
         /// </summary>
         Hold OtherCheek()
         {
-            return Grip(() => new Pose(player.Eye.position, Twin().rotation), new Vector3(-0.13f, -0.10f, 0.02f), new Vector3(0.1f, 0.75f, 0.6f), new Vector3(-1f, -0.1f, -0.2f),
+            return Grip(() => new Pose(player.Eye.position, Twin().rotation), new Vector3(-0.13f, -0.10f, -0.005f), new Vector3(0.1f, 0.75f, 0.6f), new Vector3(-1f, -0.1f, -0.2f),
                 new Vector3(-0.35f, -0.02f, 0.20f), 0.3f, 0.2f, 1f);
         }
     }
