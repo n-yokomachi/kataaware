@@ -898,7 +898,7 @@ namespace HalfAware
         /// </summary>
         Hold TrayLowered(float side)
         {
-            return Grip(() => PoseOf(tray), new Vector3(side * 0.207f, 0.06f, -0.09f), new Vector3(-side * 0.1f, -0.6f, 0.79f), new Vector3(side, 0.3f, 0f),
+            return Grip(() => PoseOf(tray), new Vector3(side * 0.207f, 0.092f, -0.045f), new Vector3(-side * 0.1f, -0.88f, 0.45f), new Vector3(side, 0.3f, 0f),
                 new Vector3(side * 0.28f, -0.25f, -0.42f), 0.3f, 0.2f, 1f);
         }
 
