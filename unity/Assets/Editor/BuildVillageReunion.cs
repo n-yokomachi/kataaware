@@ -446,10 +446,10 @@ namespace HalfAware.EditorTools
             { new Vector2(4f, 0f), new Vector2(-4f, 0f), new Vector2(-4f, 0f), new Vector2(-2.8f, 0f), Vector2.zero, new Vector2(2.5f, 0f), new Vector2(3f, 0f) },
             { Vector2.zero, Vector2.zero, new Vector2(2.5f, 0f), new Vector2(4f, 1f), Vector2.zero, new Vector2(8f, 2f), new Vector2(9f, 2f) },
             { Vector2.zero, Vector2.zero, new Vector2(4f, 1.5f), new Vector2(7.5f, 6f), Vector2.zero, new Vector2(8f, 8.5f), new Vector2(14f, 8f) },
-            { Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(3f, 2f), Vector2.zero, new Vector2(2.8f, 3f), new Vector2(10f, 3f) },
-            { Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(4f, 3f), Vector2.zero, new Vector2(0f, 3.2f), new Vector2(5f, 6f) },
+            { Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(3f, 2f), Vector2.zero, new Vector2(2.8f, 3f), new Vector2(8.5f, 2f) },
+            { Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(4f, 3f), Vector2.zero, new Vector2(0f, 3.2f), new Vector2(9f, 5f) },
             { Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(-2.5f, 0f), new Vector2(-0.5f, 0f), new Vector2(9f, 0f) },
-            { Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(-0.5f, 0f), new Vector2(6.5f, 0f) },
+            { Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(-0.5f, 0f), new Vector2(5.5f, 0f) },
         };
 
         /// <summary>
