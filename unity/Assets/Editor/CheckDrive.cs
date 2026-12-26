@@ -258,13 +258,15 @@ namespace HalfAware.EditorTools
             {
                 var band = parent.GetChild(b);
                 // 未舗装は最後の帯。BuildDrive.Roadsides も同じ数え方で Furrows を呼ぶ
-                var half = b == BuildDrive.Bands - 1 ? BuildDrive.DirtHalf : BuildDrive.RoadHalf;
+                var paved = b == BuildDrive.Bands - 1 ? BuildDrive.DirtHalf : BuildDrive.RoadHalf;
                 foreach (var mf in band.GetComponentsInChildren<MeshFilter>(true))
                 {
                     if (mf.sharedMesh == null) continue;
                     if (System.Array.IndexOf(Paving, mf.name) >= 0) continue;
                     // なびく物は振れ幅のぶんだけ道へ寄せて見る
-                    var reach = mf.name == "Wheat" ? WheatWind.Reach : 0f;
+                    var reach = mf.name == "Wheat" ? WheatWind.Reach : mf.name == BuildDrive.StemName ? BuildDrive.StemReach : 0f;
+                    // 路肩の背の高い草は、路肩のいちばん奥まで出た車の側面にも届かない事を見る
+                    var half = mf.name == BuildDrive.StemName ? BuildDrive.StemClear - 0.01f : paved;
                     var into = 0f;
                     var low = 0f;
                     var m = mf.transform.localToWorldMatrix;

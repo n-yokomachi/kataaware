@@ -19,7 +19,7 @@ namespace HalfAware.EditorTools
     public static partial class BuildVillage
     {
         /// <summary>野の植物の種類。並びは tools/make-meadow.py の CELLS と同じ</summary>
-        enum Wild
+        internal enum Wild
         {
             GrassTall, GrassTuft, GrassSeed, Parsley, Willowherb, Thistle, Meadowsweet,
             Daisies, Buttercups, Poppies, Harebells, Bracken, Nettle, Dock, Heather, Clover,
@@ -38,7 +38,10 @@ namespace HalfAware.EditorTools
             { 0, 8, 2, 2 }, { 2, 8, 2, 1 }, { 4, 8, 2, 1 }, { 6, 8, 2, 1 }, { 2, 9, 2, 1 },
         };
 
-        static void WildUv(Wild k, out Vector2 min, out Vector2 max)
+        /// <summary>升の横と縦の比（幅 ÷ 高さ）</summary>
+        internal static float WildShape(Wild k) { return WildCells[(int)k, 2] / (float)WildCells[(int)k, 3]; }
+
+        internal static void WildUv(Wild k, out Vector2 min, out Vector2 max)
         {
             var i = (int)k;
             const float insetU = 1.5f / 1024f;
