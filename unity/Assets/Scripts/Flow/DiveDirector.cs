@@ -2045,12 +2045,12 @@ namespace HalfAware
             pins.Show(lens, spots, CaptionBox(caption), panel != null ? panel.Box : new Rect(), CaptionBox(hud.PromptShown));
         }
 
-        /// <summary>行き先 stop が上の階なら、そこへ上がる階段の次の曲がり角（<see cref="DiveClimb"/>）。同じ階なら stop のまま。ワールド</summary>
+        /// <summary>行き先 stop が上の階なら、そこへ上がる階段の次の曲がり角（<see cref="DiveWay"/>）。同じ階なら stop のまま。ワールド</summary>
         Vector3 Way(Vector3 stop)
         {
             var foot = player.transform.position - Vector3.up * lift;
-            if (place == null) return DiveClimb.Toward(entry.place, foot, stop);
-            return place.TransformPoint(DiveClimb.Toward(entry.place, place.InverseTransformPoint(foot), place.InverseTransformPoint(stop)));
+            if (place == null) return DiveWay.Toward(entry.place, foot, stop);
+            return place.TransformPoint(DiveWay.Toward(entry.place, place.InverseTransformPoint(foot), place.InverseTransformPoint(stop)));
         }
 
         /// <summary>その人のピンの先が指す所。顔の少し上</summary>

@@ -3,15 +3,16 @@ using UnityEngine;
 namespace HalfAware
 {
     /// <summary>
-    /// 公営住宅の外階段を上がる道。次に話す所が上の階にある間、大きいピンを階段の次の曲がり角に立てるのに使う。
+    /// 次に話す所までの道の、次の曲がり角。大きいピンを立てるのに使う。
+    /// 公営住宅では外階段の曲がり角、台所の家では部屋の戸口を先に指す。
     ///
     /// 行き先そのものにピンを立てると、天井の向こうを指す。その向きへ歩くと行き先の真下で行き止まりになり、
-    /// 階段に気づけない（2026-12-26 の通しの再生の評価）。
+    /// 階段に気づけない。台所から廊下への行き先でも、まっすぐ従うと壁で止まる（2026-12-26 の通しの再生の評価）。
     ///
     /// 座標は場所のローカル。階段は半階ごとに折り返し、東の一本で上がり始めて西の一本で上の階へ着く。
-    /// 寸法は組み立て（<c>BuildDiveEstate</c>）と同じ値にする
+    /// 寸法は組み立て（<c>BuildDiveEstate</c>、<c>BuildDiveKitchen</c>）と同じ値にする
     /// </summary>
-    public static class DiveClimb
+    public static class DiveWay
     {
         /// <summary>階の高さ。m</summary>
         public const float Storey = 2.8f;
@@ -35,11 +36,23 @@ namespace HalfAware
         const float Slack = 0.2f;
 
         /// <summary>
+        /// 台所の家の、台所と廊下を分ける壁と、廊下と居間を分ける壁の真ん中。z
+        /// </summary>
+        public const float KitchenWall = -0.05f, LoungeWall = -2.8f;
+        /// <summary>台所の戸口と居間の戸口の真ん中。x</summary>
+        public const float KitchenDoor = 0f, LoungeDoor = -0.3f;
+        /// <summary>戸口をくぐる前と後に立つ所の、壁からの隔たり。m</summary>
+        const float DoorStep = 0.5f;
+        /// <summary>戸口の真ん中からこれより横にいる間は、先に戸口の正面へ向かわせる。m</summary>
+        const float DoorAside = 0.22f;
+
+        /// <summary>
         /// 足元 foot から行き先 goal へ、次に向かう所。どちらも place の場所のローカル。
-        /// 階段の無い場所と、同じ階か下の階への行き先なら goal のまま
+        /// 同じ部屋の行き先と、公営住宅の同じ階か下の階への行き先なら goal のまま
         /// </summary>
         public static Vector3 Toward(string place, Vector3 foot, Vector3 goal)
         {
+            if (place == DiveIds.Kitchen) return Door(foot, goal);
             if (place != DiveIds.Estate || goal.y - foot.y < Above) return goal;
             var floor = Mathf.Max(0f, Mathf.Floor((foot.y + Slack) / Storey)) * Storey;
             var up = foot.y - floor;
@@ -55,6 +68,26 @@ namespace HalfAware
             // 折り返しの踊り場。先に西へ回り込ませる
             if (up <= Turn + Slack && foot.x > -0.1f) return new Vector3(West, floor + Turn, Bend);
             return new Vector3(West, floor + Storey, Foot);
+        }
+
+        /// <summary>台所の家。行き先が隣の部屋なら、まず戸口の正面、次に戸口の向こう側を指す</summary>
+        static Vector3 Door(Vector3 foot, Vector3 goal)
+        {
+            var from = Room(foot.z);
+            var to = Room(goal.z);
+            if (from == to) return goal;
+            // 台所 0、廊下 1、居間 2。一つずつ通る
+            var south = to > from;
+            var kitchen = from == 0 || (from == 1 && !south);
+            var wall = kitchen ? KitchenWall : LoungeWall;
+            var x = kitchen ? KitchenDoor : LoungeDoor;
+            var side = Mathf.Abs(foot.x - x) > DoorAside ? 1f : -1f;
+            return new Vector3(x, goal.y, wall + (south ? 1f : -1f) * side * DoorStep);
+        }
+
+        static int Room(float z)
+        {
+            return z > KitchenWall ? 0 : z > LoungeWall ? 1 : 2;
         }
     }
 }
