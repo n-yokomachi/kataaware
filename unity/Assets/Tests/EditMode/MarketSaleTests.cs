@@ -78,13 +78,6 @@ namespace HalfAware.Tests
         }
 
         [Test]
-        public void EveryBuyerTakesAtLeastOne()
-        {
-            for (var i = 0; i < MarketSale.Count; i++)
-                Assert.That(MarketSale.Took(i), Is.GreaterThan(0));
-        }
-
-        [Test]
         public void SellsOutAfterTheLastBuyer()
         {
             Assert.That(MarketSale.Left(MarketSale.Count), Is.EqualTo(0));

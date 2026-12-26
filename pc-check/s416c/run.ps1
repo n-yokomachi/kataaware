@@ -5,7 +5,7 @@ $kit = "$repo\logs\s416c"
 $u = 'D:\Unity\Hub\Editor\6000.3.24f1\Editor\Unity.exe'
 $out = "$kit\out"
 $assets = "$repo\unity\Assets"
-$base = 'b7d94f3e6aee72575fe42cf642e2f171e2b206b6'
+$base = '1d0b34f867114385789946acabcad23e8632f8a4'
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 New-Item -ItemType Directory -Force $out | Out-Null
 foreach ($d in 'sale','resume') { New-Item -ItemType Directory -Force "$out\$d" | Out-Null }

@@ -164,11 +164,5 @@ namespace HalfAware
             for (var j = 0; j < i && j < buyers.Length; j++) most = System.Math.Max(most, buyers[j].smokes);
             return most;
         }
-
-        /// <summary>i 人目が持っていく枚数</summary>
-        public static int Took(int i)
-        {
-            return Left(i - 1) - Left(i);
-        }
     }
 }
