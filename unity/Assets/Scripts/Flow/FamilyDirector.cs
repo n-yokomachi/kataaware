@@ -1292,9 +1292,10 @@ namespace HalfAware
             Look(() => Vector3.Lerp(stage.Face(), cup.position, 0.4f), 1.0f);
             while (side.Contains(gone)) yield return null;
             Run(Over(1.2f, k => bend = StoopMost * k));
-            Reach(twinRight, CupServed(), 1.2f);
+            Reach(twinRight, CupTaken(), 1.2f);
             yield return Wait(1.55f);
             Carry(cup, Twin, new Vector3(0.13f, 1.05f, 0.25f), Quaternion.identity, 1.0f, 0.04f);
+            Run(Regrips());
             yield return Rises();
             Watch(null);
             // カップを持つ右手の側を主人公へ少し開いて立つ。正面を向くと、差し出す前腕が腰の前を斜めに横切る
@@ -1553,18 +1554,40 @@ namespace HalfAware
         Hold CupCradle() { return CupSide(Chair, -1f, new Vector3(-0.35f, -0.4f, -0.1f)); }
 
         /// <summary>
-        /// 盆のカップを屈んだ上から取り、そのまま運んで差し出す片割れの右手。人差し指と中指を主人公の側の脇に、親指を自分の側の縁の下に当てて挟む。
-        /// 取っ手は主人公の側へ空ける。横から包む形（<see cref="CupSide"/>）だと、片割れの手では親指が縁を越えて茶に入る。
-        /// 指の向きは、屈んで下ろした前腕と、立って前へ出した前腕のどちらからも手首が 35 度より折れない所にする
+        /// 盆のカップを、屈んだ上から取る片割れの右手。人差し指と中指を主人公の側の脇に、親指を自分の側の縁の下に当てて挟む。
+        /// 指の向きは、屈んで下ろした前腕から手首が 35 度より折れない所にする。指は盆より下へ出ない
+        /// </summary>
+        Hold CupTaken()
+        {
+            return CupHeld(new Vector3(0.065f, 0.066f, -0.006f), new Vector3(-0.08f, -0.28f, 0.49f), new Vector3(0.49f, 0.19f, 0.49f), 0.48f,
+                new Vector3(-0.19f, 0.63f, 0.2f), new Vector3(-0.5f, 0.42f, 0.61f));
+        }
+
+        /// <summary>
+        /// 運んで差し出す片割れの右手。手のひらを胴の脇に付け、人差し指を主人公の側の胴へ、残りの指を底へ回し、親指を自分の側の胴に沿わせる。
+        /// 取っ手は主人公の側へ空ける。<see cref="CupTaken"/> のまま差し出すと、手のひらが浮いて、上からつまんで見える。
+        /// 主人公の持ち方（<see cref="CupSide"/>）だと、片割れの手では親指が縁を越えて茶に入る
         /// </summary>
         Hold CupServed()
         {
-            var hold = Grip(() => new Pose(cup.position, Twin().rotation), new Vector3(0.065f, 0.066f, -0.006f), new Vector3(-0.08f, -0.28f, 0.49f), new Vector3(0.49f, 0.19f, 0.49f),
-                TuckedElbow, 0.48f, 0.2f, 1f);
+            return CupHeld(new Vector3(0.043f, 0.011f, 0.002f), new Vector3(-0.22f, -0.2f, 0.97f), new Vector3(1f, -0.29f, 0f), 0.6f,
+                new Vector3(-0.77f, 0.93f, 0.14f), new Vector3(-0.42f, 0.6f, 0.15f));
+        }
+
+        Hold CupHeld(Vector3 palm, Vector3 fingers, Vector3 back, float curl, Vector3 thumb, Vector3 tip)
+        {
+            var hold = Grip(() => new Pose(cup.position, Twin().rotation), palm, fingers, back, TuckedElbow, curl, 0.2f, 1f);
             hold.wrap = 1f;
-            hold.thumb = new Vector3(-0.19f, 0.63f, 0.2f);
-            hold.tip = new Vector3(-0.5f, 0.42f, 0.61f);
+            hold.thumb = thumb;
+            hold.tip = tip;
             return hold;
+        }
+
+        /// <summary>カップが盆から離れた後、起き上がる間に、上から挟んだ手を胴の脇へ回す</summary>
+        IEnumerator Regrips()
+        {
+            yield return Wait(0.35f);
+            Reach(twinRight, CupServed(), 0.8f);
         }
 
         /// <summary>カップを差し出す時に、片割れが主人公の目から体を逸らす角。度</summary>
