@@ -539,6 +539,30 @@ namespace HalfAware
             Sync();
             if (promptText.textWrappingMode != TextWrappingModes.NoWrap) promptText.textWrappingMode = TextWrappingModes.NoWrap;
             promptText.text = text ?? string.Empty;
+            PromptShake();
+        }
+
+        float promptRefused = -1f;
+        float promptX;
+
+        /// <summary>
+        /// 出ている案内の字を左右に二度震わせて戻す。押した操作が通らない事を、文を出さずに手応えで見せる
+        /// （リストの空いた名の欄と同じ震え。<see cref="ListView.RefuseOffset"/>）。字は出したままなので、読み比べられる
+        /// </summary>
+        public void RefusePrompt()
+        {
+            if (promptRefused < 0f) promptX = promptText.rectTransform.anchoredPosition.x;
+            promptRefused = Time.time;
+        }
+
+        /// <summary>案内の字を震えの分だけ横へずらす。案内は毎フレーム入れ直されるので、そこから呼ぶ</summary>
+        void PromptShake()
+        {
+            if (promptRefused < 0f) return;
+            var rect = promptText.rectTransform;
+            var t = Time.time - promptRefused;
+            if (t >= ListView.RefuseSeconds) promptRefused = -1f;
+            rect.anchoredPosition = new Vector2(promptX + (promptRefused < 0f ? 0f : ListView.RefuseOffset(t)), rect.anchoredPosition.y);
         }
 
         /// <summary>null で隠す</summary>

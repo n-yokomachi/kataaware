@@ -25,6 +25,19 @@ namespace HalfAware
         [Tooltip("揺れの速さ")]
         [SerializeField] float bobSpeed = 2.2f;
 
+        /// <summary>
+        /// 調べる対象ではない所へ、演出が立てるピンの位置。null か空なら立てない。
+        /// 演出が調べる操作を止めて自分で操作を受けている間（<see cref="SceneFlow.Frozen"/>）に、選べる物を見せるのに使う（場面 2 の卓のチップ）。
+        /// 小さい物が並ぶ所なので、ふだんのピンより小さく（<see cref="ExtraSize"/>）、低く（<see cref="ExtraLift"/>）立てる
+        /// </summary>
+        public IReadOnlyList<Vector3> Extra { get; set; }
+
+        /// <summary>演出が立てるピンの大きさ。ふだんのピンに掛ける</summary>
+        public const float ExtraSize = 0.45f;
+        /// <summary>演出が立てるピンを、位置の上にどれだけ浮かせるか。m</summary>
+        public const float ExtraLift = 0.07f;
+
+        readonly List<GameObject> extras = new List<GameObject>();
         readonly List<IInteractable> items = new List<IInteractable>();
         readonly List<GameObject> pins = new List<GameObject>();
         readonly List<Material> coats = new List<Material>();
@@ -81,14 +94,43 @@ namespace HalfAware
                 var made = pins[i];
                 if (made.activeSelf != show) made.SetActive(show);
                 if (!show) continue;
-                var at = items[i].Position + Vector3.up * lift;
-                at.y += Mathf.Sin(Time.time * bobSpeed + i) * bob;
-                made.transform.position = at;
-                var away = camPos - at;
-                away.y = 0f;
-                if (away.sqrMagnitude > 1e-6f) made.transform.rotation = Quaternion.LookRotation(-away.normalized, Vector3.up);
-                var size = sizeAtOneMetre * Mathf.Max(nearest, Vector3.Distance(camPos, at));
-                made.transform.localScale = Vector3.one * size;
+                Stand(made, items[i].Position + Vector3.up * lift, i, 1f, camPos);
+            }
+            Extras(camPos);
+        }
+
+        /// <summary>
+        /// ピン made を at に立てる。上下に揺らし、こちらへ向け、遠くても同じ大きさに見えるよう距離で伸ばす。
+        /// phase は揺れのずれ、scale はふだんのピンに掛ける大きさ
+        /// </summary>
+        void Stand(GameObject made, Vector3 at, float phase, float scale, Vector3 camPos)
+        {
+            at.y += Mathf.Sin(Time.time * bobSpeed + phase) * bob * scale;
+            made.transform.position = at;
+            var away = camPos - at;
+            away.y = 0f;
+            if (away.sqrMagnitude > 1e-6f) made.transform.rotation = Quaternion.LookRotation(-away.normalized, Vector3.up);
+            made.transform.localScale = Vector3.one * (sizeAtOneMetre * scale * Mathf.Max(nearest, Vector3.Distance(camPos, at)));
+        }
+
+        /// <summary>演出が立てるピン（<see cref="Extra"/>）を置く。コンソールを開いている間は出さない</summary>
+        void Extras(Vector3 camPos)
+        {
+            var count = Extra != null && !ImplantConsole.IsOpen && !flow.Completed ? Extra.Count : 0;
+            while (extras.Count < count)
+            {
+                var made = Instantiate(pin, transform);
+                made.name = "Pin_Extra" + extras.Count;
+                made.SetActive(false);
+                extras.Add(made);
+            }
+            for (var i = 0; i < extras.Count; i++)
+            {
+                var made = extras[i];
+                var show = i < count;
+                if (made.activeSelf != show) made.SetActive(show);
+                if (!show) continue;
+                Stand(made, Extra[i] + Vector3.up * ExtraLift, i, ExtraSize, camPos);
             }
         }
     }
