@@ -1462,6 +1462,13 @@ def detail():
     box(256, 160, 384, 240, (206, 200, 180))
     for k in range(7):
         d.line([264 * ss, (170 + k * 10) * ss, (264 + rnd.uniform(60, 108)) * ss, (170 + k * 10) * ss], fill=(86, 90, 116), width=2 * ss)
+    # 扉の鏡に映る後ろの道（384..448, 160..256）。上が霞んだ空、下が地面と消えていく道
+    for y in range(160, 256):
+        t = (y - 160) / 40
+        hue = (150 + 40 * t, 162 + 32 * t, 172 + 14 * t) if y < 200 else (112 - 0.5 * (y - 200), 106 - 0.5 * (y - 200), 88 - 0.5 * (y - 200))
+        box(384, y, 448, y + 1, tuple(int(max(0, c)) for c in hue))
+    d.polygon([(414 * ss, 200 * ss), (418 * ss, 200 * ss), (448 * ss, 246 * ss), (448 * ss, 256 * ss), (384 * ss, 256 * ss), (384 * ss, 252 * ss)], fill=(66, 65, 64))
+    d.polygon([(384 * ss, 200 * ss), (384 * ss, 192 * ss), (396 * ss, 189 * ss), (406 * ss, 195 * ss), (414 * ss, 200 * ss)], fill=(92, 98, 84))
     im = im.resize((512, 256), Image.LANCZOS)
     return shade(im, clouds((512, 256), 6217, 4, 1.2).point(lambda v: 128 + (v - 128) // 3), 0.35)
 

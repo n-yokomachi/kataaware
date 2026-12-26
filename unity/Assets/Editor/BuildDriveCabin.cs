@@ -98,7 +98,7 @@ namespace HalfAware.EditorTools
                 var a = Mathf.PI * i / steps;
                 var c = -Mathf.Cos(a);
                 var t = 0.5f + 0.5f * Mathf.Sign(c) * Mathf.Pow(Mathf.Abs(c), 0.60f);
-                way.Add(Vector3.Lerp(from, to, t) + lift * Mathf.Pow(Mathf.Sin(a), 0.60f));
+                way.Add(Vector3.Lerp(from, to, t) + lift * Mathf.Pow(Mathf.Max(0f, Mathf.Sin(a)), 0.60f));
             }
             return way;
         }
@@ -153,7 +153,7 @@ namespace HalfAware.EditorTools
         static readonly Rect PrintRadio = new Rect(0f, 0f, 256f, 80f), PrintHeater = new Rect(0f, 80f, 256f, 64f),
             PrintMap = new Rect(256f, 0f, 128f, 96f), PrintCover = new Rect(384f, 0f, 128f, 96f), PrintDisc = new Rect(256f, 96f, 64f, 64f),
             PrintGate = new Rect(320f, 96f, 64f, 64f), PrintHorn = new Rect(384f, 96f, 64f, 64f), PrintTape = new Rect(448f, 96f, 64f, 40f),
-            PrintNote = new Rect(256f, 160f, 128f, 80f);
+            PrintNote = new Rect(256f, 160f, 128f, 80f), PrintMirror = new Rect(384f, 160f, 64f, 96f);
 
         /// <summary>印刷物を一枚貼る。turn は面の中で回す角。度</summary>
         static void Print(Bank bank, Face3 on, float x, float y, float wide, float high, float lift, Rect cell, float turn = 0f)
@@ -208,7 +208,7 @@ namespace HalfAware.EditorTools
                 new Vector2(0.508f, 1.272f), new Vector2(0.516f, 1.290f), new Vector2(0.535f, 1.300f), new Vector2(0.600f, 1.300f),
                 new Vector2(0.632f, 1.292f), new Vector2(0.665f, 1.280f), new Vector2(0.970f, 1.280f));
             // 当ての縫い目。天板の縁に沿って一本
-            gap.Box(new Vector3(0f, 1.2995f, 0.6055f), new Vector3(1.66f, 0.003f, 0.0035f));
+            gap.Box(new Vector3(0f, 1.2995f, 0.6055f), new Vector3(1.71f, 0.003f, 0.0035f));
             // 面の下の縁を走る鍍金の筋
             Cable(chrome, new[] { new Vector3(-0.82f, 1.044f, 0.543f), new Vector3(0.82f, 1.044f, 0.543f) }, Vector3.up, 0.005f, 0.005f, 6);
             // 天板と扉の内張りの境を埋める当て。奥へ下がった天板の脇に内張りの革が覗かないようにする
@@ -481,7 +481,7 @@ namespace HalfAware.EditorTools
                 for (var i = 0; i < line.Length; i++)
                 {
                     var t = i / (float)(line.Length - 1);
-                    line[i] = new Vector2(Mathf.Lerp(bows[b], bows[b + 1], t), roof - 0.014f * Mathf.Pow(Mathf.Sin(Mathf.PI * t), 0.6f));
+                    line[i] = new Vector2(Mathf.Lerp(bows[b], bows[b + 1], t), roof - 0.014f * Mathf.Pow(Mathf.Max(0f, Mathf.Sin(Mathf.PI * t)), 0.6f));
                 }
                 Loft(cloth, -0.850f, 0.850f, line);
                 if (b > 0) pad.Box(new Vector3(0f, roof, bows[b]), new Vector3(1.70f, 0.006f, 0.005f));

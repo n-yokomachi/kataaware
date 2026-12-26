@@ -218,7 +218,7 @@ namespace HalfAware.EditorTools
             // このころの実用車そのもので、入れ物を分けるとレンダラーが 1 つ増えるだけ
             var rubber = new Bank { Texel = 3.0f };
             var lens = new Bank { Texel = 1.0f };
-            Shell(body, steel, gap, glass, rubber, lens, tail, leaf);
+            Shell(body, steel, gap, glass, rubber, lens, tail, print, leaf);
             // 車内の後ろ半分。外装の後に呼ぶのは、消えたままの室内灯に lens の入れ物が要るため。
             // 足すのは客室の後ろ（CabBack）から後ろと、床と、座面だけで、
             // 運転席まわりの寸法には一指も触れない
@@ -1640,9 +1640,9 @@ namespace HalfAware.EditorTools
         /// 窓の判定点（x 0.80）がガラスに埋まったことにもならない
         /// </summary>
         static void Shell(Bank body, Bank steel, Bank gap, Bank glass, Bank tyre, Bank lens, Bank tail,
-            Leaf leaf)
+            Bank print, Leaf leaf)
         {
-            Flanks(body, steel, gap, glass, lens, leaf);
+            Flanks(body, steel, gap, glass, lens, print, leaf);
             RearFittings(steel, gap);
             Boot(body, steel, gap, glass, tyre, tail, lens);
             Face(body, steel, gap, lens);
@@ -1655,7 +1655,7 @@ namespace HalfAware.EditorTools
         /// **雨樋が要。** 屋根と側面のあいだに樋を一本回すだけで、
         /// 塗った板を貼り合わせた車に見える。この年式の四輪駆動車の顔付きそのもの
         /// </summary>
-        static void Flanks(Bank body, Bank steel, Bank gap, Bank glass, Bank lens, Leaf leaf)
+        static void Flanks(Bank body, Bank steel, Bank gap, Bank glass, Bank lens, Bank print, Leaf leaf)
         {
             var mid = (SkinIn + BodyHalf) * 0.5f;
             var skin = BodyHalf - SkinIn;
@@ -1739,7 +1739,7 @@ namespace HalfAware.EditorTools
                 dGlass.FaceX(pane, -0.60f, 0.86f, PaneLow, PaneHigh, s == 0 ? -1 : 1);
                 glass.FaceX(pane, TailZ + 0.17f, CabBack, PaneLow, PaneHigh, s == 0 ? -1 : 1);
 
-                SideMirror(body, steel, glass, side);
+                SideMirror(body, steel, glass, print, side);
             }
 
             // 屋根の外板。天井の板（1.94）の上へ薄く載せる。荷室の上まで一枚で通す。
