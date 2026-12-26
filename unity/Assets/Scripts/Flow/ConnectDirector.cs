@@ -439,20 +439,21 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// 潜る相手の行の後ろに小さく出す字。その人の記憶に居る人の数を「未照合　N人」で出す。
+        /// 潜る相手の行の後ろに小さく出す字。その人の記憶に居る人の数を「この記憶にいる人　N人」で出す（<see cref="DivePeople.Present"/>）。
+        /// 選んだ直後に、場面 4 の右上へ同じ字で始まる同じ人数の名の欄が出る。
         /// 場面 4 の右上の「照合　N/9人」は、その人の記憶の照合を終えるとこの数だけ増える。多い人から潜ると早く 9 人に届く。
         /// 問いの行にだけ付ける。モニターのリストのページには付けない
         /// </summary>
         public static string[] TargetNotes()
         {
             var notes = new string[DiveIds.ListedPeople.Length];
-            for (var i = 0; i < notes.Length; i++) notes[i] = DivePeople.Waiting(DiveIds.ListedPeople[i]);
+            for (var i = 0; i < notes.Length; i++) notes[i] = DivePeople.Present(DiveIds.ListedPeople[i]);
             return notes;
         }
 
         /// <summary>
         /// 潜る相手を選ぶリストの上に出す見出し。場面 4 の最初の記憶に入った時の右上の利用者の行と同じ字（「利用者　『　　』　照合　0/9人」）。
-        /// 行の後ろの「未照合　N人」が何と照合する数なのかが、選ぶ前に分かる。選んだ直後に同じ行が右上にもう一度出る。
+        /// 行の後ろの人数の人たちと照合する事が、選ぶ前に分かる。選んだ直後に同じ行が右上にもう一度出る。
         /// 字は場面 4 と同じ所から作る。空の名には、直前の走査条件のページと同じカーソルが点滅する（<see cref="ChoiceView"/>）
         /// </summary>
         public static string TargetHeading()

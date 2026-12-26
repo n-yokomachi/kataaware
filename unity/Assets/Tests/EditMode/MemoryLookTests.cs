@@ -29,7 +29,7 @@ namespace HalfAware.Tests
         public void NothingBlursWhileTheWayOutIsStillShut()
         {
             var chain = Chain();
-            for (var i = 1; i <= 8; i++)
+            for (var i = 1; i < DiveChain.Most; i++)
             {
                 Assert.AreEqual(0f, chain.Past, 1e-4f, "まだ切断が押せないのに曇っている: " + chain.Hops + " 人目");
                 chain.Hop(i);

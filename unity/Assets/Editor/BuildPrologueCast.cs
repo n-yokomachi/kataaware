@@ -1060,19 +1060,19 @@ namespace HalfAware.EditorTools
             var c = Begin(root, PrologueCut.Parted, V(0f, 0f, 3f), s.street, s.powerOff, s.signs, s.adOff, wreck);
             // 縞の人の肩が姉妹の肩に重なり始める秒、体の向きが変わり始める秒、つないだ手が抜ける秒。
             // 重なった最初のこまで肩が押され、足が半歩ずれ、それから向きが変わって、その勢いで手が抜ける
-            const float touch = 0.34f, hit = 0.52f, split = 0.85f;
+            const float touch = 0.50f, hit = 0.52f, split = 0.85f;
             var me = Me(c, 0f, 0f);
             me.Script.steps = new[] { S(Walk, 0.3f) };
             // 人の流れは前のカットと同じく、こちらへ向かって来る。姉妹は奥へ押し流される。
             // 主人公の左手より画の右へ寄せる。真後ろへ離すと、伸ばした腕が目の線と重なって、畳んだ腕に見える
             // 手が抜けると振り向き、後ろ向きに押されながら、こちらへ手を伸ばす
-            Vector3 stood = V(-0.55f, 0f, 0.88f), shoved = V(-0.65f, 0f, 0.84f);
+            Vector3 stood = V(-0.55f, 0f, 0.88f), shoved = V(-0.69f, 0f, 0.83f);
             var half = (shoved - stood).magnitude;
             var her = Role(c, "Sister", new[] { stood, shoved, V(-0.28f, 0f, 1.8f), V(-0.22f, 0f, 3.4f) }, -8f,
-                new[] { P(0f, 0f), P(touch, 0f), P(touch + 0.1f, half * 10f), P(touch + 0.2f, 0f), P(split, 0.9f), P(split + 0.1f, 2.2f), P(1.4f, 1.3f), P(3f, 0.6f) },
+                new[] { P(0f, 0f), P(touch, 0f), P(touch + 0.06f, half * 12.5f), P(touch + 0.16f, 0f), P(split, 1.0f), P(split + 0.1f, 2.2f), P(1.4f, 1.3f), P(3f, 0.6f) },
                 S(Walk, 0.4f, 0f, 0.25f, -1f), S(Walk, 0.583f, hit + 0.02f, 0.3f, -1f));
             // 半歩のぶん余計に進むので、向き直り終わりの足が替わらないよう、二つ目の歩きの始まりをずらす
-            her.Script.steps[1].from += 0.238f / her.Model.strides[Walk];
+            her.Script.steps[1].from += 0.239f / her.Model.strides[Walk];
             her.Script.smooth = true;
             her.Script.turnFixed = true;
             // 二つ目の歩きは、向き直り終わりに右足が着いている所から始める。足は向き直りの間、片方ずつ床に残る
@@ -1098,7 +1098,8 @@ namespace HalfAware.EditorTools
             Do(her, Opened(Hand(false, me.transform, V(-0.37f, 1.22f, 0.92f), toMe, above, wing, 0.10f, 0.05f, split, 0.30f)));
             Do(her, Opened(Hand(false, me.transform, V(-0.42f, 1.28f, 1.25f), V(-0.12f, 0.75f, -0.66f), V(0f, 0.65f, 0.75f), wing, 0.06f, 0f, split + 0.30f, 0.55f)));
             // 当たった右の肩が後ろへ持って行かれ、体が左へよろける
-            Do(her, A(StagedActor.Kind.Lean, touch, 0.08f, V(-15f, 4f, 24f), 1f, 0.16f, 0.42f));
+            Do(her, A(StagedActor.Kind.Lean, touch - 0.02f, 0.08f, V(-18f, 4f, 24f), 1f, 0.14f, 0.36f));
+            Do(her, A(StagedActor.Kind.Head, touch - 0.02f, 0.08f, V(0f, 0f, -14f), 1f, 0.06f, 0.3f));
             Do(her, A(StagedActor.Kind.Lean, split, 0.35f, V(-14f, 10f, 8f), 1f, 0.2f, 0.5f));
             // 肩ごと前へ出して手を伸ばす
             Do(her, A(StagedActor.Kind.Lean, split + 0.5f, 0.5f, V(0f, 16f, -14f)));
@@ -1122,12 +1123,23 @@ namespace HalfAware.EditorTools
             for (var i = 0; i < who.Length; i++)
             {
                 var w = way[i];
-                // 三人目は hit の秒に、姉妹の右の肩へぶつかって画の右へ抜ける。つないだ手と目の間には入れない
+                // 三人目は touch の秒に、姉妹の右の肩へぶつかり、二こまのあいだ肩で押してから画の右へ抜ける。つないだ手と目の間には入れない
                 var path = i == 2
-                    ? new[] { V(0.20f, 0f, 3.22f), V(-0.14f, 0f, 0.96f), V(0.72f, 0f, 0.42f), V(1.1f, 0f, -6f) }
+                    ? new[] { V(0.154f, 0f, 3.225f), V(-0.20f, 0f, 1.02f), V(-0.27f, 0f, 0.90f), V(0.72f, 0f, 0.42f), V(1.1f, 0f, -6f) }
                     : new[] { V(w.x + 0.15f, 0f, 0.9f + w.y * w.z), V(w.x, 0f, 0.75f), V(w.x * 1.3f, 0f, -6f) };
                 var a = Runner(c, who[i], Mathf.Repeat(i * 0.618f, 1f), w.z, path, w.w);
-                if (i == 2) Do(a, A(StagedActor.Kind.Lean, touch, 0.1f, V(-10f, 6f, 20f), 1f, 0.05f, 0.35f));
+                if (i == 2)
+                {
+                    // 当たっている間は足が止まりかけ、肩が姉妹の側へ残る。離れてから反対へ振られる
+                    a.Script.pace = new[] { P(0f, w.z), P(touch, w.z), P(touch + 0.015f, 1.66f), P(touch + 0.1f, 1.66f), P(touch + 0.2f, 4.6f) };
+                    Do(a, A(StagedActor.Kind.Lean, touch - 0.12f, 0.12f, V(12f, 0f, -10f), 1f, 0.1f, 0.12f));
+                    Do(a, A(StagedActor.Kind.Lean, touch + 0.1f, 0.12f, V(-10f, 6f, 20f), 1f, 0.05f, 0.3f));
+                    // 姉妹の側の腕は胸の前へ畳む。振ったままだと、つないだ二人の腕を突き抜ける
+                    var tuck = Hand(false, a.transform, V(0.04f, 1.20f, 0.42f), V(-1f, 0.35f, 0.25f), V(0f, 0.2f, 1f), V(0.35f, -1f, -0.15f), 0.7f, 0.4f, touch - 0.14f, 0.12f);
+                    tuck.hold = 0.5f;
+                    tuck.fall = 0.3f;
+                    Do(a, tuck);
+                }
                 if (i == 1 || i == 4 || i == 7) Back(a, w.y - 1f, 0.5f, V(0f, 9f, 30f));
                 Do(a, Cry(-1f, 0f, 6f + Mathf.Repeat(i * 0.38f, 1f) * 12f));
             }
@@ -1137,7 +1149,7 @@ namespace HalfAware.EditorTools
             c.shot.fovTo = 56f;
             c.shot.easedLook = true;
             c.shot.shake = 1.6f;
-            c.shot.jolts = new[] { new Vector2(split, 9f), new Vector2(1.9f, 4f), new Vector2(2.8f, 6f) };
+            c.shot.jolts = new[] { new Vector2(touch + 0.02f, 4f), new Vector2(split, 9f), new Vector2(1.9f, 4f), new Vector2(2.8f, 6f) };
             c.shot.sky = Dusk(1.7f, 0.007f, 0.7f, Overcast);
             Park(c, "Bus", "Bus", 0xb81c1c, false, V(-3.9f, 0f, 18f), -28f);
             var spin = V(0.15f, 0.25f, -1f);

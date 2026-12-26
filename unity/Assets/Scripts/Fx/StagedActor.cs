@@ -302,6 +302,11 @@ namespace HalfAware
                     if (foot == null) continue;
                     (k == 0 ? planted : k == 1 ? midway : landed)[i] = foot.position;
                     (k == 0 ? plantedTurn : k == 1 ? midwayTurn : landedTurn)[i] = foot.rotation;
+                    if (k != 1) continue;
+                    // 途中に着く足は、股の真下の床へ平らに置く。クリップの足は振り上げた途中の事があり、宙に着くと膝が深く曲がる
+                    var hip = Bone(HumanBodyBones.LeftUpperLeg + i);
+                    if (hip != null) midway[i] = new Vector3(hip.position.x, Mathf.Min(planted[0].y, planted[1].y), hip.position.z);
+                    midwayTurn[i] = Quaternion.AngleAxis(turn.a.y * turn.amount * share, Vector3.up) * plantedTurn[i];
                 }
             }
         }
