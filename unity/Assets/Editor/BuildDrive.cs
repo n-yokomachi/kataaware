@@ -1214,7 +1214,7 @@ namespace HalfAware.EditorTools
             // くわえた煙草とジッポの火の光。煙草が画面に無いと、煙が車のどこから出ているのか分からない
             var lips = HandCigarette.Lips(eye);
             var lso = new SerializedObject(lips);
-            lso.FindProperty("flame").objectReferenceValue = LighterFlame(lips.transform, eye.TransformPoint(new Vector3(0.03f, -0.10f, 0.17f)));
+            lso.FindProperty("flame").objectReferenceValue = LighterFlame(lips.transform, eye.TransformPoint(new Vector3(0.080f, -0.085f, 0.165f)));
             lso.ApplyModifiedPropertiesWithoutUndo();
         }
 
