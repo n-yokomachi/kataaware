@@ -35,6 +35,8 @@ namespace HalfAware
         /// <summary>1こまでひねる上限。度</summary>
         const float TwistPerTick = 7f;
         float twisted;
+        /// <summary>いまひねっている角。度。<see cref="LookBack"/> へこまごとに追いつく</summary>
+        public float LookedBack { get { return twisted; } }
 
         /// <summary>
         /// 歩きや体の向きはそのままに、後ろの人を振り返る角。度。右が正。胸に <see cref="BackChest"/>、残りを首と頭に掛ける。

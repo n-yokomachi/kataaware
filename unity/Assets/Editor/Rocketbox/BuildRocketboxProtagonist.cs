@@ -800,12 +800,15 @@ namespace HalfAware.EditorTools.Rocketbox
             return head;
         }
 
-        /// <summary>開いた口の唇の範囲と色（<see cref="RocketboxPerson.LipAt"/>）を頭のマテリアルに書く</summary>
+        /// <summary>開いた口の唇の範囲と色（<see cref="RocketboxPerson.LipAt"/>）と、涙の流れる所（<see cref="RocketboxPerson.CryAt"/>）を頭のマテリアルに書く</summary>
         static Material Lip(Material head, RocketboxPerson who)
         {
             if (who.LipAt.z <= 0f || head.shader.name != PersonMaterial.ShaderName) return head;
             head.SetVector("_LipAt", who.LipAt);
             head.SetColor("_LipColor", who.LipColor);
+            if (who.CryAt.w <= 0f) return head;
+            head.SetVector("_CryAt", who.CryAt);
+            head.SetVector("_CryPool", who.CryPool);
             return head;
         }
 

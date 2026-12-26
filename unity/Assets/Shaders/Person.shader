@@ -17,6 +17,9 @@
 //   歯を見せて笑うと口ひげに見える。唇の範囲（_LipAt）の暗い所を、口の開き（_LipPart、PersonMotion が書く）に合わせて _LipColor まで明るくする（PersonLip）。
 //   閉じた口では _LipPart が 0 なので、合わせ目の影が残る
 //
+// - 泣いている顔（_Cry、PersonMotion が書く）では、瞼のまわりと鼻を赤くし、下瞼の縁と目の玉の下に涙をためて、頬へ流す（PersonCry）。
+//   涙はテクスチャに描かずに計算で引く。テクスチャの 1 画素は涙の幅より広い
+//
 // 髪の房のマテリアルは ShadowCaster のパスを切って使う（PersonMaterial）。房の影が顔に硬い帯で落ちるため。
 // DepthNormals のパスは持たない。PC_Renderer の SSAO は深度だけから求めるので要らない
 Shader "HalfAware/Person"
@@ -48,6 +51,9 @@ Shader "HalfAware/Person"
         _LipColor ("開いた口の唇の色（α が 0 なら替えない）", Color) = (0, 0, 0, 0)
         _LipAt ("唇の範囲（UV の真ん中と半径）", Vector) = (0, 0, 0, 0)
         [HideInInspector] _LipPart ("口の開き（0 で閉じた口、1 で開いた口）", Float) = 0
+        _CryAt ("涙の通り道（UV で、顔の真ん中・そこから下瞼の真ん中まで・下瞼の縁の高さ・流れる長さ。長さが 0 なら泣かない）", Vector) = (0, 0, 0, 0)
+        _CryPool ("目の玉の下の、涙がたまる所（UV の真ん中と半径）", Vector) = (0, 0, 1, 1)
+        [HideInInspector] _Cry ("泣き具合（x が目の潤み、y と z が左と右の目から流れた涙。0〜1）", Vector) = (0, 0, 0, 0)
     }
 
     SubShader
@@ -78,6 +84,9 @@ Shader "HalfAware/Person"
             float4 _LidShut;
             half4 _LipColor;
             float4 _LipAt;
+            float4 _CryAt;
+            float4 _CryPool;
+            float4 _Cry;
             half _AlphaClip;
             half _Cutoff;
             half _Cull;
@@ -123,6 +132,31 @@ Shader "HalfAware/Person"
             float2 at = (uv - _LipAt.xy) / max(_LipAt.zw, 1e-5);
             half share = _LipColor.a * _LipPart * (half)saturate((1.0 - dot(at, at)) * 3.0);
             return lerp(base, max(base, _LipColor.rgb * _BaseColor.rgb), share);
+        }
+
+        // 泣いている顔。長さはどれも、涙の流れる長さ（_CryAt.w）を 1 とした比で書く。at.y は下瞼の縁で 0、流れ切った所で -1
+        half3 PersonCry(float2 uv, half3 base)
+        {
+            if (_CryAt.w <= 0.0 || _Cry.x + _Cry.y + _Cry.z <= 0.0) return base;
+            float2 at = (uv - _CryAt.xz) / _CryAt.w;
+            float side = abs(at.x) - _CryAt.y / _CryAt.w;
+            // 瞼のまわりと、鼻の頭の赤み
+            float2 eye = float2(side / 0.30, (at.y + 0.036) / 0.23);
+            float2 nose = float2(at.x / 0.143, (at.y + 0.366) / 0.179);
+            float red = max(saturate((1.0 - dot(eye, eye)) * 1.6), saturate((1.0 - dot(nose, nose)) * 1.5) * 0.7);
+            base *= (half3)lerp(1.0, float3(1.0, 0.66, 0.62), red * _Cry.x);
+            // 下瞼の縁と、目の玉の下にたまった涙
+            float lid = side / 0.16;
+            float rim = saturate(1.0 - abs(at.y - lid * lid * 0.045) / 0.02) * step(abs(side), 0.17);
+            float2 pool = (uv - _CryPool.xy) / _CryPool.zw;
+            float wet = max(rim * 0.8, saturate((1.0 - dot(pool, pool)) * 2.0)) * _Cry.x;
+            // 頬を流れる涙。先に丸い粒、後ろに薄い筋
+            float run = at.x > 0.0 ? _Cry.y : _Cry.z;
+            float off = (side + 0.036 - 0.036 * sin(at.y * 4.5)) / 0.021;
+            float trail = saturate((1.0 - off * off) * 1.5) * step(at.y, -0.005) * step(-run, at.y) * lerp(0.9, 0.4, smoothstep(0.0, 0.5, at.y + run));
+            float2 drop = float2((side + 0.036 + 0.036 * sin(run * 4.5)) / 0.028, (at.y + run) / 0.036);
+            wet = max(wet, step(0.001, run) * max(trail, saturate((1.0 - dot(drop, drop)) * 2.0)));
+            return base + (half3(0.62h, 0.66h, 0.70h) - base * 0.35h) * (half)(wet * 0.55);
         }
         ENDHLSL
 
@@ -220,6 +254,7 @@ Shader "HalfAware/Person"
                 half4 base = PersonBase(i.uv);
                 base.rgb = lerp(base.rgb, _LidColor.rgb * _BaseColor.rgb, PersonLid(i.uv));
                 base.rgb = PersonLip(i.uv, base.rgb);
+                base.rgb = PersonCry(i.uv, base.rgb);
 
                 InputData inputData = (InputData)0;
                 inputData.positionWS = i.positionWS;

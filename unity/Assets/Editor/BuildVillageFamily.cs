@@ -31,27 +31,33 @@ namespace HalfAware.EditorTools
 
         const string PlugClipPath = "Assets/Audio/JackPlug.wav";
 
-        /// <summary>盆を下ろす所（盆の底の真ん中）。卓の、片割れが立つ側（<see cref="TrayStand"/>）の縁の寄り。夕方の盆の所は、立った片割れの手から遠い</summary>
+        /// <summary>お茶の間に片割れが掛ける椅子（<c>TwinChair</c>）の足元と向き。主人公の椅子の左前で、卓を向く。朝のお茶の間だけ出す</summary>
+        static readonly Vector3 TwinChair = new Vector3(-2.62f, TerraceTopY, 17.58f);
+        const float TwinChairYaw = 125f;
+        /// <summary>椅子の真ん中から、掛ける人の足元まで前へ。m。<c>FamilyDirector.PerchFeet</c> と同じ</summary>
+        const float TwinChairFeet = 0.46f;
+
+        /// <summary>盆を下ろす所（盆の底の真ん中）。卓の、片割れが掛ける側の縁の寄り。掛けたまま盆のカップへ手が届く</summary>
         static Vector3 TeaSpot
         {
             get
             {
-                var to = Vector3.ProjectOnPlane(TrayStand - TableAt, Vector3.up).normalized;
+                var to = Vector3.ProjectOnPlane(TwinChair - TableAt, Vector3.up).normalized;
                 return TableAt + to * MorningReach + Vector3.up * TableTopY;
             }
         }
 
-        /// <summary>朝の盆の、卓の中心からの隔たり。m。盆の手前の角が天板の縁に揃う</summary>
-        const float MorningReach = 0.27f;
+        /// <summary>朝の盆の、卓の中心からの隔たり。m。盆の手前の縁が天板の縁に揃う</summary>
+        const float MorningReach = 0.30f;
 
-        /// <summary>盆を卓へ出す時に立つ所。卓の西の北寄りで、座った主人公の左</summary>
-        static readonly Vector3 TrayStand = new Vector3(-2.38f, TerraceTopY, 17.2f);
+        /// <summary>盆を卓へ出す時に立つ所。自分の椅子の前で、下ろした後にそのまま腰掛ける</summary>
+        static Vector3 TrayStand { get { return TwinChair + Quaternion.Euler(0f, TwinChairYaw, 0f) * Vector3.forward * TwinChairFeet; } }
 
         /// <summary>片割れが家へ戻る道の途中と、盆を持って戻る道（お茶を淹れる間の黒が明けた時に立っている所から。卓の西を北へ）</summary>
         static readonly Vector3[] Homeward = { new Vector3(-0.95f, TerraceTopY, 16.6f), new Vector3(0f, TerraceTopY, 15.85f) };
         static readonly Vector3[] Teaward =
         {
-            new Vector3(-2.95f, TerraceTopY, 16.15f), new Vector3(-2.8f, TerraceTopY, 16.7f),
+            new Vector3(-2.95f, TerraceTopY, 16.15f), new Vector3(-2.66f, TerraceTopY, 16.95f),
         };
 
         /// <summary>片割れが椅子へ回り込んで椅子を回す間、近すぎるプレイヤーをよけさせる所。椅子の東と西。
@@ -59,8 +65,8 @@ namespace HalfAware.EditorTools
         static readonly Vector3 AsideEast = new Vector3(0f, TerraceTopY, 16.95f);
         static readonly Vector3 AsideWest = new Vector3(-2.95f, TerraceTopY, 17.7f);
 
-        /// <summary>二人の手首をつなぐケーブルの長さ。m。向かい合った手首の間（0.42 m ほど）より長く、間で緩く垂れる</summary>
-        const float TwinCableLength = 0.62f;
+        /// <summary>二人の手首をつなぐケーブルの長さ。m。挿し終えて見せる手首の間（0.66 m ほど）より長く、間で緩く垂れる</summary>
+        const float TwinCableLength = 0.86f;
 
         /// <summary>
         /// batchmode から呼ぶ。村を開き、庭の女性に表情を繋ぎ、場面 10 の物を組み直して保存する。
@@ -126,8 +132,14 @@ namespace HalfAware.EditorTools
             var worn = WornJack(twinAn);
             var cable = TwinCable(reunion, worn, offered, an);
             var coil = Coil(reunion);
-            Transform cup;
-            var tray = MorningTea(reunion, out cup);
+            Transform cup, twinCup;
+            var tray = MorningTea(reunion, out cup, out twinCup);
+            var twinChair = new GameObject("TwinChair").transform;
+            twinChair.SetParent(reunion, false);
+            twinChair.SetPositionAndRotation(TwinChair, Quaternion.Euler(0f, TwinChairYaw, 0f));
+            var iron = new Bank { Texel = 0.5f };
+            Chair(iron, Vector3.zero, Quaternion.identity);
+            Emit(twinChair, "TwinChairPaint", iron, WhiteIronMat(), false);
 
             var voice = go.AddComponent<AudioSource>();
             voice.playOnAwake = false;
@@ -145,6 +157,8 @@ namespace HalfAware.EditorTools
             so.FindProperty("plug").objectReferenceValue = plug;
             so.FindProperty("tray").objectReferenceValue = tray;
             so.FindProperty("cup").objectReferenceValue = cup;
+            so.FindProperty("twinCup").objectReferenceValue = twinCup;
+            so.FindProperty("twinChair").objectReferenceValue = twinChair;
             so.FindProperty("coil").objectReferenceValue = coil;
             so.FindProperty("twinJack").objectReferenceValue = worn;
             so.FindProperty("offer").objectReferenceValue = offer;
@@ -170,7 +184,6 @@ namespace HalfAware.EditorTools
             Points(so.FindProperty("teaward"), Teaward);
             so.FindProperty("trayStand").vector3Value = TrayStand;
             so.FindProperty("traySpot").vector3Value = TeaSpot;
-            so.FindProperty("faceStand").vector3Value = WalkEnd;
             so.FindProperty("asideEast").vector3Value = AsideEast;
             so.FindProperty("asideWest").vector3Value = AsideWest;
             so.ApplyModifiedPropertiesWithoutUndo();
@@ -178,6 +191,7 @@ namespace HalfAware.EditorTools
             // 要る所まで伏せておく。起こすのは演出
             her.SetActive(false);
             tray.gameObject.SetActive(false);
+            twinChair.gameObject.SetActive(false);
             coil.gameObject.SetActive(false);
             worn.SetActive(false);
             if (offered != null) offered.gameObject.SetActive(false);
@@ -267,9 +281,9 @@ namespace HalfAware.EditorTools
 
         // ---- ケーブル ---------------------------------------------------------------------
 
-        /// <summary>ジャックを差し出す所と、ジャックの尻（ケーブルの出る側）の向き。椅子の足元から見た値。片割れは座った主人公の左前に立つ。真ん中へ寄せると、片割れの右腕が体の前を横切って肩が胸へ入り込む</summary>
-        static readonly Vector3 OfferAt = new Vector3(-0.32f, 1.0f, 0.51f);
-        static readonly Vector3 OfferTail = new Vector3(-0.7f, 0.05f, 0.7f);
+        /// <summary>ジャックを差し出す所と、ジャックの尻（ケーブルの出る側）の向き。椅子の足元から見た値。片割れは座った主人公の左前に掛けている。真ん中へ寄せると、片割れの右腕が伸びきる</summary>
+        static readonly Vector3 OfferAt = new Vector3(-0.38f, 0.93f, 0.36f);
+        static readonly Vector3 OfferTail = new Vector3(-0.8f, 0.05f, 0.55f);
 
         /// <summary>
         /// 差し出されたジャックを左手で取り、右の手首へ挿すしぐさ（<see cref="JackPlug"/>）。
@@ -439,9 +453,10 @@ namespace HalfAware.EditorTools
 
         /// <summary>
         /// 片割れが持ってくるお茶の盆。盆とティーコジーと注ぎ口は夕方の盆（<see cref="Tea"/>）と同じ形で、カップは起こして茶を注いである。
-        /// 原点は盆の底の真ん中。+x が長い辺。カップは一客ずつ形を分け、主人公へ渡す一客（cup）は底の真ん中を原点にする
+        /// 原点は盆の底の真ん中。+x が長い辺で、−z が片割れの掛ける側。カップは一客ずつ形を分け、底の真ん中を原点にする。主人公へ渡す一客が cup、片割れの一客が twinCup。
+        /// どちらも片割れの手前に並べる。奥だと、掛けたままでは手が届かない
         /// </summary>
-        static Transform MorningTea(Transform reunion, out Transform cup)
+        static Transform MorningTea(Transform reunion, out Transform cup, out Transform twinCup)
         {
             var root = new GameObject("MorningTea").transform;
             root.SetParent(reunion, false);
@@ -456,7 +471,7 @@ namespace HalfAware.EditorTools
             foreach (var sz in new[] { -1f, 1f }) tray.Box(new Vector3(0f, 0.022f, sz * 0.135f), new Vector3(0.40f, 0.032f, 0.012f), flat);
             Emit(root, "MorningTray", tray, trayMat, false);
 
-            var pot = new Vector3(-0.09f, 0.012f, 0f);
+            var pot = new Vector3(-0.105f, 0.012f, 0.05f);
             var cosy = new Bank { Texel = 0.5f };
             Prism(cosy, pot, 0.085f, 0.09f, 10, 0.08f);
             Prism(cosy, pot + Vector3.up * 0.09f, 0.08f, 0.035f, 10, 0.055f);
@@ -467,24 +482,26 @@ namespace HalfAware.EditorTools
             var china = new Bank { Texel = 0.5f };
             Beam(china, pot + new Vector3(0.07f, 0.05f, 0f), pot + new Vector3(0.14f, 0.095f, 0f), 0.018f, 0.018f);
             china.Box(pot + new Vector3(-0.09f, 0.06f, 0f), new Vector3(0.012f, 0.05f, 0.03f), flat);
-            foreach (var z in new[] { -0.065f, 0.065f }) Prism(china, new Vector3(0.09f, 0.012f, z), 0.06f, 0.008f, 12, 0.065f);
+            Vector3 mine = new Vector3(0.12f, 0.012f, -0.068f), hers = new Vector3(-0.015f, 0.012f, -0.068f);
+            foreach (var at in new[] { mine, hers }) Prism(china, at, 0.06f, 0.008f, 12, 0.065f);
             Emit(root, "MorningChina", china, chinaMat, false);
 
-            // 渡す一客は、盆を出した片割れの手前。奥の一客には立った所から手が届かない
-            cup = Cup(root, "Cup", new Vector3(0.09f, 0.020f, -0.065f), chinaMat);
-            Cup(root, "CupTwin", new Vector3(0.09f, 0.020f, 0.065f), chinaMat);
+            // 渡す一客は、片割れが右から挟んで取り、取っ手を主人公の右へ向けて差し出す。片割れの一客は、両手で包んだ時に取っ手が自分の側へ来る
+            cup = Cup(root, "Cup", mine + Vector3.up * 0.008f, 180f, chinaMat);
+            twinCup = Cup(root, "CupTwin", hers + Vector3.up * 0.008f, 90f, chinaMat);
             return root;
         }
 
         /// <summary>
-        /// 起こしたカップ。底の真ん中が原点、取っ手は +x（持つ人の右）。口へ開いた薄い壁の内と外を張り、内の面から 12 mm 下に茶の面を張る。
+        /// 起こしたカップ。底の真ん中が原点、取っ手は +x（持つ人の右）で、盆の上では turn 度だけ回して置く。口へ開いた薄い壁の内と外を張り、内の面から 12 mm 下に茶の面を張る。
         /// 主人公が口元へ運ぶと目のすぐ前に来るので、夕方の盆の伏せたカップより面を増やす
         /// </summary>
-        static Transform Cup(Transform tray, string name, Vector3 at, Material china)
+        static Transform Cup(Transform tray, string name, Vector3 at, float turn, Material china)
         {
             var root = new GameObject(name).transform;
             root.SetParent(tray, false);
             root.localPosition = at;
+            root.localRotation = Quaternion.Euler(0f, turn, 0f);
             const int Sides = 16;
             // 外の底から縁、内の底へ（半径、高さ）
             var section = new[]
