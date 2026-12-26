@@ -51,6 +51,28 @@ namespace HalfAware.Tests
             Assert.AreEqual(0, back.Count, "行を持たない古い写しからは空で始まる");
         }
 
+        // 会話ひとつが丸ごともう読んだ行なら、相手を選ばせずに流す（DiveOverhear）。読んでいない行が1つでもあれば流さない
+        [Test]
+        public void AConversationIsReadOnlyWhenEveryLineOfItWasRead()
+        {
+            var said = new[]
+            {
+                new Said { line = "カルラ「ルーカス」" },
+                new Said { line = Bread, partner = "Grandmother" },
+                new Said { line = Wait, partner = "Grandmother" },
+            };
+            var heard = new DiveHeard();
+            heard.Add(Bread);
+            Assert.IsFalse(heard.All(said, new[] { 1, 2 }), "2行のうち1行だけ読んだ");
+            heard.Add(Wait);
+            Assert.IsTrue(heard.All(said, new[] { 1, 2 }));
+            Assert.IsFalse(heard.All(said, new[] { 0, 1 }), "読んでいない行が混ざる");
+            Assert.IsFalse(heard.All(said, new[] { 1, 9 }), "名簿に無い番号");
+            Assert.IsFalse(heard.All(said, new int[0]), "行の無い会話");
+            Assert.IsFalse(heard.All(said, null));
+            Assert.IsFalse(heard.All(null, new[] { 1 }));
+        }
+
         [Test]
         public void ALineAlreadyReadStaysLongEnoughToRecognise()
         {

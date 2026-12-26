@@ -284,7 +284,7 @@ namespace HalfAware
 
         string act = Dive;
 
-        /// <summary>二行目の `切断` の大きさ。0.4 で灰色、1 で緑</summary>
+        /// <summary>二行目の `切断` の大きさ。<see cref="DiveChain.CutStart"/> から 1 まで。1 に届いて押せるようになるまでは灰色</summary>
         public void Grow(float size)
         {
             this.size = Mathf.Clamp(size, DiveChain.CutStart, 1f);
