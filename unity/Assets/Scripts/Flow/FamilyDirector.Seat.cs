@@ -24,7 +24,7 @@ namespace HalfAware
         [SerializeField] float perchSeconds = 1.2f;
         [SerializeField] float riseSeconds = 1.0f;
         [Tooltip("腰掛けて話す片割れの顔と手元へ寄せる画角（度）と、寄せる秒")]
-        [SerializeField] float talkView = 58f;
+        [SerializeField] float talkView = 50f;
         [SerializeField] float talkSeconds = 1.6f;
 
         /// <summary>椅子の真ん中から、掛けた時の足元まで前へ。m</summary>
@@ -53,6 +53,9 @@ namespace HalfAware
         /// <summary>掛けている間に <see cref="PersonMotion"/> へ渡す、頭が下がった分だけずらした見る先</summary>
         Transform aim;
         Vector3 lampAt;
+        /// <summary>顔の灯りの元の明るさと、掛けている間に残す割合。椅子の所は朝日が顔に当たるので、灯りを重ねると白く飛んで表情が読めない</summary>
+        float lampGlow;
+        const float SeatLamp = 0.15f;
         Vector3 chairHome;
 
         void ReadSeat()
@@ -66,7 +69,13 @@ namespace HalfAware
             perch = 0f;
             onSeat = hipsRead = false;
             twin.LookBack = 0f;
-            if (faceLight != null && lampAt == Vector3.zero) lampAt = faceLight.transform.localPosition;
+            // 腰掛けて上体をひねる間、膝を卓の方へ向けたままにする
+            twin.LegsStay = true;
+            if (faceLight != null && lampAt == Vector3.zero)
+            {
+                lampAt = faceLight.transform.localPosition;
+                lampGlow = faceLight.intensity;
+            }
             if (twinChair != null && chairHome == Vector3.zero) chairHome = twinChair.position;
             if (twinCup != null && twinCupHome.rotation == default(Quaternion)) twinCupHome = new Pose(twinCup.localPosition, twinCup.localRotation);
         }
@@ -142,6 +151,7 @@ namespace HalfAware
             var root = twin.transform;
             var turn = Quaternion.Euler(0f, Mathf.LerpAngle(root.eulerAngles.y, ToEye(root.position + Perched), perch), 0f);
             faceLight.transform.position = root.position + Perched + turn * lampAt;
+            faceLight.intensity = lampGlow * Mathf.Lerp(1f, SeatLamp, perch);
         }
 
         /// <summary>片割れの上体の枠。<see cref="Twin"/> を、上体をひねった分だけ回した物。胸や膝の上の手と、持っているカップに使う</summary>
@@ -149,6 +159,21 @@ namespace HalfAware
         {
             var at = Twin();
             return new Pose(at.position, at.rotation * Quaternion.Euler(0f, twin.LookedBack * perch, 0f));
+        }
+
+        /// <summary>片割れの両肩の真ん中。+x が見た目の右の肩、+z が胸の向く方。上体をひねった分も前へ倒した分も肩と一緒に動くので、胸に当てる手に使う</summary>
+        Pose Breast()
+        {
+            Vector3 left = twinLeft.guide.Shoulder, right = twinRight.guide.Shoulder;
+            return new Pose((left + right) * 0.5f, Quaternion.LookRotation(Vector3.Cross(Flat(right - left), Vector3.up), Vector3.up));
+        }
+
+        /// <summary>腰掛けて主人公を見ている片割れの、両目の真ん中。<see cref="Twin"/> の枠から見た頭の所に、目が顔の前へ出ている分を加える</summary>
+        Vector3 SeatedFace()
+        {
+            var at = Twin();
+            var head = at.position + at.rotation * new Vector3(0f, 1.613f, -0.06f);
+            return head + Flat(player.Eye.position - head).normalized * 0.088f;
         }
 
         /// <summary>片割れの両目の真ん中。+z が見ている方。頭を置いた後に決まるので、これに付く持ち物は腕の前に動かす（<see cref="Late"/>）</summary>

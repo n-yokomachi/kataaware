@@ -124,11 +124,14 @@ namespace HalfAware
             }
         }
 
-        /// <summary>主人公の、片割れから見て左の側の頬へ添える左手。右手（<see cref="ReunionDirector.CheekPose"/>）と左右を揃える</summary>
+        /// <summary>
+        /// 主人公の、片割れから見て左の側の頬へ添える左手。右手（<see cref="ReunionDirector.CheekPose"/>）と左右を揃える。
+        /// 奥まで伸ばすと届かせるために背が寄って顔が近づきすぎ、肘を下げると前腕が画面に入らず、片手だけで触れて見える
+        /// </summary>
         Hold OtherCheek()
         {
-            return Grip(() => new Pose(player.Eye.position, Twin().rotation), new Vector3(-0.20f, -0.13f, 0.06f), new Vector3(-0.05f, 0.6f, 0.8f), new Vector3(-0.20f, -0.13f, -0.02f),
-                new Vector3(-0.10f, -0.35f, 0.12f), 0.3f, 0.2f, 1f);
+            return Grip(() => new Pose(player.Eye.position, Twin().rotation), new Vector3(-0.13f, -0.10f, 0.02f), new Vector3(0.1f, 0.75f, 0.6f), new Vector3(-1f, -0.1f, -0.2f),
+                new Vector3(-0.35f, -0.02f, 0.20f), 0.3f, 0.2f, 1f);
         }
     }
 }

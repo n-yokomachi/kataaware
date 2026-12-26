@@ -58,7 +58,7 @@ namespace HalfAware
         [Tooltip("差し出すジャックの置き場。動かすのはこの置き場")]
         [SerializeField] Transform offer;
         [Tooltip("ジャックを差し出す所。椅子の足元から見た値")]
-        [SerializeField] Vector3 offerAt = new Vector3(-0.38f, 0.93f, 0.36f);
+        [SerializeField] Vector3 offerAt = new Vector3(-0.46f, 0.95f, 0.25f);
         [Tooltip("差し出すジャック（置き場の子）")]
         [SerializeField] GameObject offeredJack;
         [Tooltip("二人の手首をつなぐケーブル")]
@@ -310,7 +310,7 @@ namespace HalfAware
             if (!main.Advance()) { Finished = true; At = Part.Done; }
             if (lookAt != null) focus.position = lookAt();
             var stood = Torso();
-            glance.position = stood.position + stood.rotation * GlanceAt;
+            glance.position = stood.position + stood.rotation * GlanceAt + Vector3.up * (GlanceRise * perch);
             chairBack.position = ChairAt + Vector3.up * 0.9f;
             if (homeward.Length > 0) house.position = homeward[homeward.Length - 1] + Vector3.up * 1.5f;
             Aims();
@@ -974,11 +974,16 @@ namespace HalfAware
             offeredJack.SetActive(true);
             cable.SetActive(true);
             var tail = Quaternion.LookRotation(new Vector3(-0.8f, 0.05f, 0.55f), Vector3.up);
-            Carry(offer, Twin, new Vector3(0.10f, 1.05f, 0.30f), Quaternion.Euler(0f, 90f, 0f), 0f);
+            // 束を摘まんでいた右手の指の間から始める
+            offer.position = Pinched(twinRight);
+            Clings(twinRight, OfferFrame);
+            Carry(offer, Twin, Quaternion.Inverse(Twin().rotation) * (offer.position - Twin().position), Quaternion.Euler(0f, 90f, 0f), 0f);
             Carry(offer, Chair, offerAt, tail, 0.9f, 0.02f);
             Reach(twinRight, OfferGrip(), 0.9f);
-            Run(Bow(15f, 0.9f));
-            twin.LookBack = GiveTwist;
+            // 挿した左手は、手のひらを上へ向けたまま膝の上まで引く。胸の前に残すと、差し出す右腕と交差する
+            Reach(twinLeft, Grip(Twin, new Vector3(-0.08f, 1.09f, 0.27f), new Vector3(0.45f, 0.05f, 0.9f), new Vector3(0f, -1f, 0.1f), new Vector3(-0.35f, -0.4f, -0.15f), 0.25f, 0.15f), 0.9f);
+            Run(Bow(12f, 0.9f));
+            twin.LookBack = OfferTwist;
             Look(() => Vector3.Lerp(offer.position, stage.Face(), 0.5f), 1.0f);
             Watch(null);
             yield return Wait(0.95f);
@@ -994,7 +999,15 @@ namespace HalfAware
             for (; plugAt < PlugTimeline.Total; plugAt += delta)
             {
                 plug.Step(plugAt);
-                if (!given && PlugTimeline.Held(plugAt)) { given = true; Drop(twinRight, 0.8f); Run(Bow(4f, 1.0f)); twin.LookBack = PerchTwist; }
+                if (!given && PlugTimeline.Held(plugAt))
+                {
+                    given = true;
+                    Drop(twinRight, 0.8f);
+                    // 主人公の手首へ挿さる所を待つ間に、自分の挿した手首も前へ戻して見せる
+                    Reach(twinLeft, wrist, 1.0f);
+                    Run(Bow(4f, 1.0f));
+                    twin.LookBack = PerchTwist;
+                }
                 if (!clicked && PlugTimeline.In(plugAt)) { clicked = true; Sound(plugClip, plugVolume); }
                 if (!shown && PlugTimeline.LetGo(plugAt))
                 {
@@ -1013,14 +1026,25 @@ namespace HalfAware
         Hold OfferGrip()
         {
             // 開いた手のひらに載せて差し出す
-            return Grip(() => new Pose(offer.position, ChairPose().rotation), new Vector3(-0.024f, -0.022f, 0.001f), ReceiveFingers, Vector3.down,
+            return Grip(OfferFrame, new Vector3(-0.024f, -0.022f, 0.001f), new Vector3(0.9f, 0.1f, -0.4f), Vector3.down,
                 ReceiveElbow, 0.3f, 0.25f, 1f);
+        }
+
+        /// <summary>差し出すジャック。向きは椅子の枠（手の置き所を、ジャックの向きに引きずられないように）</summary>
+        Pose OfferFrame() { return new Pose(offer.position, ChairPose().rotation); }
+
+        /// <summary>手が指の間に摘まんでいる所</summary>
+        Vector3 Pinched(Arm arm)
+        {
+            HandHold now;
+            if (!Now(arm, BodyOf(arm), out now)) return arm.guide.Hand.position;
+            return now.PalmPoint + now.fingers.normalized * 0.05f - now.back.normalized * 0.02f;
         }
 
         /// <summary>腰掛けた片割れが主人公から物を受け取る・差し出す右手の、指の向き（主人公の椅子から見て）と肘を寄せる向き。前腕が横から来るので、指もその続きへ向ける</summary>
         static readonly Vector3 ReceiveFingers = new Vector3(0.95f, 0.1f, -0.05f), ReceiveElbow = new Vector3(0.25f, -0.42f, -0.12f);
-        /// <summary>主人公へ手を伸ばす間、上体をひねる角。度</summary>
-        const float GiveTwist = -27f;
+        /// <summary>主人公へ手を伸ばす間、上体をひねる角。度。ケーブルを差し出す所は自分の右の脇から出すので浅い</summary>
+        const float GiveTwist = -27f, OfferTwist = -22f;
 
         /// <summary>挿さった右の手首を、手のひらを上へ向けて目の前に見せておく形</summary>
         Hold WristShown()
@@ -1138,8 +1162,14 @@ namespace HalfAware
             tray.gameObject.SetActive(true);
             twinJack.SetActive(false);
             Sit();
-            LookFace(0f);
-            yield return Wait(1.6f);
+            // 椅子の正面から顔へ目を回させず、初めのこまから顔を映す。片割れの頭はこのこまの後で決まるので、一こま待ってから追う
+            player.StopFacing();
+            var first = Gaze.Angles(player.Eye.position, SeatedFace() + Vector3.down * FaceDrop);
+            player.Yaw = first.x;
+            player.Pitch = first.y;
+            yield return Wait(2f * PersonMotion.Tick);
+            LookFace(0.4f);
+            yield return Wait(1.4f);
 
             var passing = true;
             Run(PeoplePass(() => passing));
@@ -1201,6 +1231,12 @@ namespace HalfAware
         /// <summary>右手を自分の胸に当てる。high は手のひらの高さ。立った主人公は上から見るので、座った時より高く当てる</summary>
         void HandToChest(float seconds, float high = 1.29f)
         {
+            if (onSeat)
+            {
+                // 掛けている間は、上体をひねって前へ倒しているので、体の枠で決めると手が胸の脇に浮く
+                Reach(twinRight, Grip(Breast, new Vector3(-0.01f, -0.11f, 0.14f), new Vector3(-0.85f, 0.45f, 0.15f), new Vector3(0.1f, 0.15f, 1f), RightElbow, 0.35f, 0.25f, 1f), seconds);
+                return;
+            }
             Reach(twinRight, Grip(Twin, new Vector3(0.0f, high, 0.17f), new Vector3(-0.85f, 0.45f, 0.15f), new Vector3(0.1f, 0.15f, 1f), RightElbow, 0.35f, 0.25f, 1f), seconds);
         }
 
@@ -1213,6 +1249,8 @@ namespace HalfAware
 
         /// <summary>伏せた目が向く所。片割れの足元から見た値</summary>
         static readonly Vector3 GlanceAt = new Vector3(0.1f, 1.12f, 0.75f);
+        /// <summary>腰掛けている間、伏せた目が向く所を上げる高さ。m。立った時の高さのままだと、低い所の主人公からは髪で顔が隠れる</summary>
+        const float GlanceRise = 0.2f;
         Transform glance;
         /// <summary>椅子の背の高さ。椅子の足元を見せると、頭が落ちて顔が髪に隠れる</summary>
         Transform chairBack;
@@ -1387,10 +1425,10 @@ namespace HalfAware
             // 受け取ったカップを胸の前で持って待つ間に、片割れも自分のカップを取る
             LetGo(twinRight);
             Run(TakesOwnCup());
+            // 自分のカップばかり見ていると、盆へ屈む片割れの頭が画面の端で切れる
+            Look(() => Vector3.Lerp(stage.Face(), cup.position, 0.3f), 0.8f);
             Carry(cup, Chair, new Vector3(0.05f, 0.95f, 0.36f), Quaternion.identity, 0.7f);
-            yield return Wait(0.6f);
-            Look(() => Vector3.Lerp(stage.Face(), cup.position, 0.3f), 1.0f);
-            yield return Wait(2.3f);
+            yield return Wait(2.9f);
             // 顔を見合わせて、二人で一緒に飲む
             LookFace(0.9f);
             SipsTogether();
@@ -2191,6 +2229,15 @@ namespace HalfAware
             HandHold now;
             if (arm == null || !Now(arm, BodyOf(arm), out now)) return;
             arm.to = Seen(now, World, BodyOf(arm));
+            arm.moving = false;
+        }
+
+        /// <summary>手の今の形を、これから動く物の枠 frame に付け直す。付け直さないと、物が先に進んで手から離れる</summary>
+        void Clings(Arm arm, Func<Pose> frame)
+        {
+            HandHold now;
+            if (arm == null || !Now(arm, BodyOf(arm), out now)) return;
+            arm.to = Seen(now, frame, BodyOf(arm));
             arm.moving = false;
         }
 
