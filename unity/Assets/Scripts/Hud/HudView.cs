@@ -175,6 +175,9 @@ namespace HalfAware
         /// <summary>リストの枠。まだ一度もリストのページを出していなければ null。動作確認から読む</summary>
         public ListView List => listView;
 
+        /// <summary>出しているリストの枠の上の縁の、画面での高さ（下の縁が 0、上の縁が 1）。枠を出していなければ 0</summary>
+        public float ListTop => listOn && listView != null ? ListLayout.Top(listView.Frame) : 0f;
+
         /// <summary>リストの枠で1行の値を打ち直している途中か。この間はページを送らせない</summary>
         public bool Rewriting => listOn && listView != null && listView.Editing;
 

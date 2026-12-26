@@ -109,6 +109,7 @@ namespace HalfAware
                 if (!selling) StartCoroutine(Sell());
                 return;
             }
+            ShowPlate(item.Id);
             // 板と地の文は 1 対 1。街路名の板なら街路名の段が出る
             var which = AlleyIds.SignNumber(item.Id);
             if (which < 0) return;
@@ -116,6 +117,20 @@ namespace HalfAware
             var page = script.Find(AlleyIds.Page(which));
             if (page.id == null) { Debug.LogWarning("AlleyDirector: 段が文面に無い: " + AlleyIds.Page(which), this); return; }
             flow.Say(page.Lines);
+        }
+
+        /// <summary>
+        /// 訳が画面の真ん中の枠に出る看板を調べた時に、訳の枠が読んでいる看板を隠さないように、看板の板を枠の上に見せる。
+        /// 調べる所は板から読む側へ引き出してあるので、板はシーンから名前で探す
+        /// </summary>
+        void ShowPlate(string id)
+        {
+            var path = AlleyIds.PlateOf(id);
+            if (path == null) return;
+            var plate = GameObject.Find(path);
+            var face = plate != null ? plate.GetComponent<Renderer>() : null;
+            if (face == null) { Debug.LogWarning("AlleyDirector: 看板の板がシーンに無い: " + path, this); return; }
+            flow.ShowAbove(face.bounds);
         }
 
         /// <summary>
