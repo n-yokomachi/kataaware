@@ -1371,6 +1371,101 @@ def paint():
     return aim(im, (232, 230, 227))
 
 
+def detail():
+    """
+    車の内装の細かい印刷物をまとめた一枚。ラジオの面、暖房の操作盤、折り畳んだ道路地図、
+    車検の丸い札、変速の握りの図、カセットの札、警笛の押しの紋。升の置き場は BuildDriveCabin.cs の Print と揃える
+    """
+    ss = 3
+    im = Image.new('RGB', (512 * ss, 256 * ss), (20, 19, 19))
+    d = ImageDraw.Draw(im)
+
+    def font(px):
+        return ImageFont.truetype(FONT, int(px * ss))
+
+    def box(x0, y0, x1, y1, fill, r=0, line=None, wide=1):
+        d.rounded_rectangle([x0 * ss, y0 * ss, x1 * ss - 1, y1 * ss - 1], r * ss, fill=fill, outline=line, width=wide * ss)
+
+    def word(text, x, y, px, fill, anchor='mm'):
+        d.text((x * ss, y * ss), text, font=font(px), fill=fill, anchor=anchor)
+
+    # ラジオ。上に目盛りの窓、下にカセットの口（0..256, 0..80）
+    box(0, 0, 256, 80, (30, 29, 29))
+    box(4, 4, 252, 76, (18, 17, 18), 4, (78, 75, 70))
+    box(22, 8, 234, 38, (54, 33, 14), 2)
+    for k in range(21):
+        x = 32 + k * 9.6
+        d.line([x * ss, 23 * ss, x * ss, (30 if k % 5 else 34) * ss], fill=(226, 176, 92), width=2 * ss)
+    for text, x in (('55', 34), ('70', 80), ('90', 128), ('120', 176), ('160', 222)):
+        word(text, x, 15, 11, (240, 196, 112))
+    box(46, 46, 210, 66, (6, 6, 7), 2, (92, 88, 82))
+    box(52, 50, 204, 56, (38, 37, 38))
+    word('STEREO', 26, 56, 8, (170, 164, 150))
+    word('TAPE', 230, 56, 9, (170, 164, 150))
+
+    # 暖房（0..256, 80..144）。溝三本と、青から赤への印
+    box(0, 80, 256, 144, (26, 25, 26))
+    for k, name in enumerate(('AIR', 'HEAT', 'FAN')):
+        y = 92 + k * 19
+        box(58, y - 3, 228, y + 3, (6, 6, 7), 2)
+        word(name, 30, y, 12, (206, 198, 178))
+        if k == 1:
+            for x in range(58, 228):
+                t = (x - 58) / 170.0
+                d.line([x * ss, (y + 5) * ss, x * ss, (y + 8) * ss], fill=(int(50 + 160 * t), 60, int(170 - 130 * t)), width=ss)
+
+    # 道路地図（256..384, 0..96）
+    box(256, 0, 384, 96, (196, 190, 164))
+    rnd = random.Random(8123)
+    for col, wide, n in (((150, 172, 128), 11, 7), ((120, 156, 178), 4, 3), ((196, 92, 60), 2, 5), ((214, 170, 74), 2, 7)):
+        for _ in range(n):
+            x, y = 256 + rnd.random() * 128, rnd.random() * 96
+            way = [(x * ss, y * ss)]
+            a = rnd.random() * 6.28
+            for _ in range(9):
+                a += rnd.uniform(-0.6, 0.6)
+                x = min(382, max(258, x + math.cos(a) * 15))
+                y = min(94, max(2, y + math.sin(a) * 15))
+                way.append((x * ss, y * ss))
+            d.line(way, fill=col, width=wide * ss)
+    for x in (288, 320, 352):
+        d.line([x * ss, 0, x * ss, 96 * ss], fill=(150, 144, 122), width=2 * ss)
+
+    # 地図の表紙（384..512, 0..96）
+    box(384, 0, 512, 96, (36, 62, 96))
+    box(384, 0, 512, 26, (178, 56, 42))
+    word('ROAD ATLAS', 448, 13, 16, (236, 226, 198))
+    word('SCOTLAND', 448, 48, 20, (232, 224, 200))
+    word('2158', 448, 74, 16, (210, 180, 90))
+
+    # 丸い札（256..320, 96..160）
+    d.ellipse([258 * ss, 98 * ss, 318 * ss, 158 * ss], fill=(206, 200, 176))
+    d.ellipse([264 * ss, 104 * ss, 312 * ss, 152 * ss], outline=(70, 112, 96), width=4 * ss)
+    word('66', 288, 128, 26, (60, 60, 58))
+    # 変速の図（320..384, 96..160）
+    d.ellipse([320 * ss, 96 * ss, 384 * ss, 160 * ss], fill=(24, 23, 23))
+    ink = (222, 216, 198)
+    for x in (338, 352, 366):
+        d.line([x * ss, 114 * ss, x * ss, (142 if x < 360 else 128) * ss], fill=ink, width=3 * ss)
+    d.line([338 * ss, 128 * ss, 366 * ss, 128 * ss], fill=ink, width=3 * ss)
+    # 警笛の押しの紋（384..448, 96..160）
+    d.rectangle([384 * ss, 96 * ss, 448 * ss, 160 * ss], fill=(34, 31, 30))
+    d.ellipse([392 * ss, 104 * ss, 440 * ss, 152 * ss], fill=(120, 112, 98))
+    d.ellipse([396 * ss, 108 * ss, 436 * ss, 148 * ss], fill=(28, 44, 38))
+    d.polygon([(402 * ss, 138 * ss), (412 * ss, 118 * ss), (418 * ss, 128 * ss), (423 * ss, 120 * ss), (431 * ss, 138 * ss)], fill=(196, 188, 166))
+    # カセットの札（448..512, 96..136）
+    box(448, 96, 512, 136, (196, 186, 158))
+    box(448, 96, 512, 105, (190, 84, 48))
+    d.line([454 * ss, 113 * ss, 500 * ss, 113 * ss], fill=(70, 74, 104), width=2 * ss)
+    box(462, 119, 498, 131, (34, 32, 32), 5)
+    # 書き付け（256..384, 160..240）
+    box(256, 160, 384, 240, (206, 200, 180))
+    for k in range(7):
+        d.line([264 * ss, (170 + k * 10) * ss, (264 + rnd.uniform(60, 108)) * ss, (170 + k * 10) * ss], fill=(86, 90, 116), width=2 * ss)
+    im = im.resize((512, 256), Image.LANCZOS)
+    return shade(im, clouds((512, 256), 6217, 4, 1.2).point(lambda v: 128 + (v - 128) // 3), 0.35)
+
+
 def save_plain(im, name):
     """Drive を冠さない名前で保存する。雲の絵は帯をまたいで名前が決まっている"""
     path = os.path.join(OUT, name + '.png')
@@ -1393,6 +1488,7 @@ def main():
     save(canvas(), 'CarCanvas')
     save(body(), 'CarBody')
     save(dials(), 'CarDials')
+    save(detail(), 'CarDetail')
     save(wheat(), 'Wheat')
     save(field(), 'Field')
     save(dirt(), 'Dirt')
