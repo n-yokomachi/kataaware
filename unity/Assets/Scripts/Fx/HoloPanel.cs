@@ -693,6 +693,15 @@ namespace HalfAware
         /// </summary>
         public static readonly Rect PromptBand = new Rect(0.5f - 400f / 1280f, 0.5f - 60f / 720f, 800f / 1280f, 40f / 720f);
 
+        /// <summary>下げた案内（<see cref="HudView.SetPromptLow"/>）の出る帯</summary>
+        public static readonly Rect LowPromptBand = new Rect(PromptBand.x, 0.5f + (HudView.PromptLowY - 20f) / 720f, PromptBand.width, PromptBand.height);
+
+        /// <summary>この板が避ける案内の帯</summary>
+        Rect band = PromptBand;
+
+        /// <summary>案内を下げて出す場面（場面 4）で、避ける帯も下げる</summary>
+        public void PromptLow() { band = LowPromptBand; }
+
         /// <summary>帯から離す余白。画面の高さの割合</summary>
         public const float PromptMargin = 0.012f;
 
@@ -724,7 +733,7 @@ namespace HalfAware
         {
             Rect board;
             if (!Board(out board)) return;
-            var lift = Lift(board, PromptBand, PromptMargin);
+            var lift = Lift(board, band, PromptMargin);
             if (lift > 0f) Shift(new Vector2(0f, lift));
         }
 
@@ -860,10 +869,12 @@ namespace HalfAware
         /// 相手が目の前まで寄って体が画面を塞いでいれば、画面の左右の端と、案内の帯のすぐ下も試す。体に掛かるのは避けられないので、
         /// 相手の顔 face（重さ <see cref="FaceWeight"/> を足す）と案内の字だけは空ける（記憶 13 で机の前に立つ先生）。
         /// y は横に置く時の板の真ん中の高さ（肩の脇）。
+        /// prompt は案内の帯。渡さなければ <see cref="PromptBand"/>。
         /// off は板を掛けない四角（<see cref="KeepOff"/>）。掛かる案はその下へ下げてから比べる。下げられずに残った重なりは相手より重く数える（<see cref="OffWeight"/>）
         /// </summary>
-        public static Rect Choose(Rect host, Rect[] others, Vector2 size, float y, float prefer, out float cost, Rect off = default(Rect), Rect face = default(Rect))
+        public static Rect Choose(Rect host, Rect[] others, Vector2 size, float y, float prefer, out float cost, Rect off = default(Rect), Rect face = default(Rect), Rect prompt = default(Rect))
         {
+            if (prompt.width <= 0f) prompt = PromptBand;
             var g = BodyGap;
             var right = new Vector2(host.xMax + g + size.x * 0.5f, y);
             var left = new Vector2(host.xMin - g - size.x * 0.5f, y);
@@ -887,13 +898,13 @@ namespace HalfAware
                 tries.Add(prefer < 0f ? new Vector2(group.xMax + g + size.x * 0.5f, y) : new Vector2(group.xMin - g - size.x * 0.5f, y));
                 tries.Add(new Vector2(host.center.x, group.yMin - g - size.y * 0.5f));
             }
-            var high = PromptBand.yMax + PromptMargin + size.y * 0.5f;
-            var low = PromptBand.yMin - PromptMargin - size.y * 0.5f;
+            var high = prompt.yMax + PromptMargin + size.y * 0.5f;
+            var low = prompt.yMin - PromptMargin - size.y * 0.5f;
             var first = prefer < 0f ? 0f : 1f;
             tries.AddRange(new[]
             {
                 new Vector2(first, Mathf.Max(y, high)), new Vector2(1f - first, Mathf.Max(y, high)),
-                new Vector2(first, low), new Vector2(1f - first, low), new Vector2(host.center.x, low),
+                new Vector2(first, low), new Vector2(1f - first, low), new Vector2(host.center.x, low), new Vector2(host.center.x, high),
             });
             var best = new Rect();
             cost = float.MaxValue;
@@ -902,11 +913,11 @@ namespace HalfAware
                 var r = new Rect(c - size * 0.5f, size);
                 r.position += Inside(r, EdgeMargin);
                 // 案内の帯に掛かれば、帯の上へ持ち上げる（AvoidPrompt と同じ）
-                var lift = Lift(r, PromptBand, PromptMargin);
+                var lift = Lift(r, prompt, PromptMargin);
                 if (lift > 0f && r.yMax + lift <= 1f - EdgeMargin) r.y += lift;
                 var drop = Drop(r, off, PromptMargin);
                 if (drop > 0f && r.yMin - drop >= EdgeMargin) r.y -= drop;
-                var k = Overlap(r, host) * 4f + Overlap(r, face) * FaceWeight + Overlap(r, PromptBand) * PromptWeight + Overlap(r, off) * OffWeight;
+                var k = Overlap(r, host) * 4f + Overlap(r, face) * FaceWeight + Overlap(r, prompt) * PromptWeight + Overlap(r, off) * OffWeight;
                 if (others != null) foreach (var o in others) k += Overlap(r, o) * 2f;
                 if (k < cost - 1e-6f) { cost = k; best = r; }
                 if (cost <= 0f) break;
@@ -1030,7 +1041,7 @@ namespace HalfAware
             var size = new Vector2(wide * span / broad, high * span / tall);
             var now = lens.WorldToViewportPoint(transform.position);
             float cost;
-            var at = Choose(body, others.ToArray(), size, now.y, side, out cost, off, Face(host));
+            var at = Choose(body, others.ToArray(), size, now.y, side, out cost, off, Face(host), band);
             // 掛かりが残る体より手前へ引く。見かけの大きさは保つ
             if (cost > 0f)
             {

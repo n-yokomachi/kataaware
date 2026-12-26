@@ -618,7 +618,7 @@ namespace HalfAware
             glanced = null;
             Unattend();
             // 板は人を避けて置くので、奥の人の板が手前の人の頭の横に出る事がある。板と相手を線でつないで誰の板かを見せる
-            if (panel != null) { panel.Hide(); panel.Avoid(take.People); panel.Tether(); }
+            if (panel != null) { panel.Hide(); panel.Avoid(take.People); panel.Tether(); panel.PromptLow(); }
             if (hud != null) { hud.SetSubtitle(null); hud.SetPrompt(null); }
             // 首は溜めた向きを体へ渡して正面へ戻す。前の記憶で振り向いたままだと、
             // 次の記憶が始まった瞬間に壁を見ていることになる
@@ -1982,7 +1982,7 @@ namespace HalfAware
             if (!Divable(shown))
             {
                 if (panel.Showing) panel.Hide();
-                if (hud != null) hud.SetPrompt(HudView.Prompt(TalkLabel));
+                if (hud != null) hud.SetPromptLow(HudView.Prompt(TalkLabel));
                 return;
             }
             if (fresh || !panel.Showing) panel.Show(shown, entry.row, Row(Target(shown)), Waiting(Target(shown)));
@@ -2535,15 +2535,18 @@ namespace HalfAware
         ///
         /// 会話の `話す` は <see cref="Watch"/> が出す。話しているあいだは案内を出さない。
         /// 場面 1・2・3・8 と同じく、帯の右下の送りの印が「E で送る」の合図になる
+        ///
+        /// 案内は字幕の帯のすぐ上まで下げて出す（<see cref="HudView.SetPromptLow"/>）。話す相手も潜る相手も画面の真ん中に居るので、
+        /// ふだんの高さでは字が口に重なる
         /// </summary>
         void Guide()
         {
             if (hud == null || panel == null || chain == null) return;
             var label = stranded ? ListLabel : chain.Visited(Target(shown)) ? AgainLabel : DiveLabel;
-            if (!chain.CanCut) { hud.SetPrompt(HudView.Prompt(label)); return; }
+            if (!chain.CanCut) { hud.SetPromptLow(HudView.Prompt(label)); return; }
             var dive = (panel.Index == 0 ? Choice.Cursor : Blank) + label;
             var cut = (panel.Index == 1 ? Choice.Cursor : Blank) + HoloPanel.Cut;
-            hud.SetPrompt(HudView.Prompt(dive + Blank + cut + "　" + Axis));
+            hud.SetPromptLow(HudView.Prompt(dive + Blank + cut + "　" + Axis));
         }
 
         /// <summary>その人が見える人（entry.seen）の何番目か。居なければ -1</summary>

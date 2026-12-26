@@ -196,6 +196,10 @@ namespace HalfAware.Tests
                 var at = HoloPanel.Choose(body, new Rect[0], new Vector2(0.34f, 0.2f), 0.45f, prefer, out cost, default(Rect), face);
                 Assert.AreEqual(0f, HoloPanel.Overlap(at, face), 1e-5f, "顔に掛かる " + at);
                 Assert.AreEqual(0f, HoloPanel.Overlap(at, HoloPanel.PromptBand), 1e-5f, "案内の字に掛かる " + at);
+                // 案内を下げて出す場面 4
+                at = HoloPanel.Choose(body, new Rect[0], new Vector2(0.34f, 0.2f), 0.45f, prefer, out cost, default(Rect), face, HoloPanel.LowPromptBand);
+                Assert.AreEqual(0f, HoloPanel.Overlap(at, face), 1e-5f, "顔に掛かる " + at);
+                Assert.AreEqual(0f, HoloPanel.Overlap(at, HoloPanel.LowPromptBand), 1e-5f, "下げた案内の字に掛かる " + at);
             }
         }
 
