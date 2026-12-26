@@ -209,6 +209,8 @@ namespace HalfAware
         Handed[] handed = new Handed[0];
         /// <summary>台詞の合図で一度だけする仕草（座る・立つ・イヤホンを押し込む・戸を叩く）</summary>
         Gesture[] gestures = new Gesture[0];
+        /// <summary>手をつなぐ二人。主とつなぐ手が合図からつなぎきるまで、次の会話を待たせる（<see cref="Joining"/>）</summary>
+        HandInHand[] joins = new HandInHand[0];
         /// <summary>会話を全部終えた記憶。一覧の番号。戻った時は名を呼ぶ声だけを流して板を始めから出す（設計書 3.2 節の 2）</summary>
         readonly System.Collections.Generic.HashSet<int> finished = new System.Collections.Generic.HashSet<int>();
         /// <summary>いまの記憶は、会話を全部終えた後に戻ってきたものか</summary>
@@ -288,6 +290,17 @@ namespace HalfAware
         readonly DiveHeard heard = new DiveHeard();
         /// <summary>いまの行を次へ送る時を決める時計。もう読んだ行は秒で流す</summary>
         readonly DiveSkim skim = new DiveSkim();
+        /// <summary>行を全部もう読んだ会話を、主を止めずに流す列（<see cref="Overhear"/>）</summary>
+        readonly DiveOverhear passing = new DiveOverhear();
+        /// <summary>聞いた会話の行を、手に載る物を待って止めている秒（<see cref="Handing"/>）</summary>
+        float handing;
+        /// <summary>手をつなぎに来る人を、次の会話を始めずに待っている秒（<see cref="Joining"/>）</summary>
+        float joining;
+        /// <summary>
+        /// 聞いた会話を流して済ませた後で、次の会話をまだ始めていないか。その間の主は前の会話の所に立っているとは限らないので、
+        /// 次の会話は相手のそばへ来てから始める（<see cref="Reached"/>）
+        /// </summary>
+        bool apart;
         /// <summary>いま流している記憶の、一覧での番号</summary>
         int playing = -1;
         /// <summary>いま出している行を話している人。見える人でなければ null</summary>
@@ -358,8 +371,15 @@ namespace HalfAware
         /// <summary>これまでに出した会話の行数。動作確認から読む</summary>
         public int Spoken { get { return spoken; } }
 
-        /// <summary>済んだ会話の数。動作確認から読む</summary>
-        public int Done { get { return done; } }
+        /// <summary>
+        /// 済んだ会話の数。動作確認から読む。聞いた会話を流している間は、行を流し終えた会話までを数える
+        /// （流している会話は、次の相手を選べるようにもう済んだ事にしてある、<see cref="Overhear"/>）。
+        /// 動作確認の道具は、行が流れ終わる前に次の記憶へ渡らない
+        /// </summary>
+        public int Done { get { return done - passing.Open; } }
+
+        /// <summary>行を全部もう読んだ会話を、主を止めずに流している間。動作確認から読む</summary>
+        public bool Overhearing { get { return passing.Flowing; } }
 
         /// <summary>会話を全部終えた後に戻ってきた記憶か。動作確認から読む</summary>
         public bool Replay { get { return replay; } }
@@ -441,6 +461,7 @@ namespace HalfAware
             CloseList();
             Steady();
             player.CanLook = true;
+            player.Listening = false;
             // 借りた体の速さは場面の外へ持ち出さない
             player.SpeedScale = 1f;
         }
@@ -516,6 +537,8 @@ namespace HalfAware
                 return;
             }
             Call();
+            Overhear(dt);
+            Await(dt);
             Come(dt);
             var had = shown;
             var board = Boarded;
@@ -545,6 +568,8 @@ namespace HalfAware
         void Play(int i, bool lead = true)
         {
             if (roster == null || i < 0 || i >= roster.Count) return;
+            // 聞いた会話を流している途中で記憶を替える時は、残りの行をログへ残す
+            Skip();
             Quiet();
             Steady();
             if (take != null) take.gameObject.SetActive(false);
@@ -570,6 +595,8 @@ namespace HalfAware
             moverNames = Names(take.transform, movers);
             handed = take.GetComponentsInChildren<Handed>(true);
             gestures = take.GetComponentsInChildren<Gesture>(true);
+            joins = take.GetComponentsInChildren<HandInHand>(true);
+            handing = joining = 0f;
             cued = new float[movers.Length];
             cued2 = new float[movers.Length];
             for (var m = 0; m < cued.Length; m++) { cued[m] = -1f; cued2[m] = -1f; }
@@ -601,6 +628,9 @@ namespace HalfAware
             if (DiveEntry.AllDone(talks, done)) finished.Add(i);
             line = -1;
             skim.Clear();
+            passing.Clear();
+            apart = false;
+            if (player != null) player.Listening = false;
             playing = i;
             seenNames = DivePeople.Names(entry.seen);
             if (known.Length != roster.Count) known = new int[roster.Count];
@@ -916,7 +946,7 @@ namespace HalfAware
         {
             leading = false;
             var first = Partner(0);
-            if (!DiveEntry.AllDone(talks, done) && first != null && first == caller && Ready(first)) { Begin(first); return; }
+            if (!DiveEntry.AllDone(talks, done) && first != null && first == caller && Ready(first) && !Told(done)) { Begin(first); return; }
             Quiet();
             if (hud != null) hud.SetSubtitle(null);
             Unattend();
@@ -1199,7 +1229,7 @@ namespace HalfAware
             // 着いた後は、相手までの隔たりで近づいたかを見る（Come）。行き先までの隔たりは持ち越さない
             if (came != done && Reached(who)) { came = done; nearest = float.MaxValue; }
             // 歩き出す合図の来た相手は、歩き出す前の一瞬も数えない。`話す` が出てすぐ消える（記憶 15 の夫）
-            return came == done && !Walking(who) && !Leaving(who);
+            return came == done && !Holding(who);
         }
 
         /// <summary>
@@ -1210,12 +1240,13 @@ namespace HalfAware
         /// </summary>
         bool Reached(Transform who)
         {
-            var cut = talks[done].Cut;
+            // 聞いた会話を流して済ませた後の会話も、〔区切り〕の後の会話と同じに見る。主は前の会話の所まで歩いていない
+            var cut = talks[done].Cut || apart;
             if (!cut && !(done == 0 && entry.approach)) return true;
             var foot = player.transform.position;
             Vector3 goal;
             if (Bound(out goal) && Beside(foot, goal, reach, reachHigh)) return true;
-            if (Walking(who) || Leaving(who)) return false;
+            if (Walking(who) || Leaving(who) || Stirring(who)) return false;
             return Beside(foot, who.position, cut ? beside : reach, reachHigh) && (!cut || Visible(who));
         }
 
@@ -1261,7 +1292,8 @@ namespace HalfAware
         void Come(float dt)
         {
             if (DiveEntry.AllDone(talks, done)) return;
-            waited += dt;
+            // 聞いた会話が流れている間は数えない。流れ終わるまで次の相手と話せない事があり（Stirring）、その間に板が出ると読んでいない会話を飛ばして渡れてしまう
+            if (!passing.Flowing) waited += dt;
             var who = Partner(done);
             if (who == null) return;
             Arrived(who);
@@ -1339,10 +1371,210 @@ namespace HalfAware
             leading = false;
             if (DiveEntry.AllDone(talks, done)) return;
             Hush();
+            Skip();
             Drop();
+            apart = false;
             line = 0;
             Attend(who, PlayerController.FaceSeconds);
             Say();
+        }
+
+        /// <summary>
+        /// いまの会話を済んだ事にする。板を待つ秒を数え直し、次の会話を始める所にもう居るかを見直す（ピンは同じフレームの後で置かれる、<see cref="Mark"/>）。
+        /// これで全部済んだ記憶は、戻った時に会話を流さない（<see cref="finished"/>）
+        /// </summary>
+        void Close()
+        {
+            done++;
+            Recount();
+            Arrived(Partner(done));
+            if (DiveEntry.AllDone(talks, done) && chain != null) finished.Add(chain.Current);
+        }
+
+        /// <summary>k 番目の会話の行を、全部もう読んだか。読んでいない行が1つでもあれば false</summary>
+        bool Told(int k)
+        {
+            return talks != null && k >= 0 && k < talks.Length && heard.All(entry.said, talks[k].lines);
+        }
+
+        /// <summary>
+        /// 次の会話の行を全部もう読んでいたら、その会話は済んだ事にして、行だけを薄い帯で順に流す（<see cref="DiveOverhear"/>）。
+        /// 読んでいない行が1つでも混ざる会話は、これまでどおり相手を選んで `話す` で始める。
+        ///
+        /// **主を止めない。** 相手を選ばせず、目も歩きも封じない。行の持つ目の先（<see cref="Said.look"/>）へも目を回さない。
+        /// 流れている間も、次に話す所のピン、目を留めて名を入れる事、照合、板で潜る事はみなできる。
+        /// 同じ朝を別の人から見る記憶で、知っている会話が終わるまで相手の顔を見たまま待つ事が無くなる（8人目から先は、読む物の無い会話が続いていた。2026-12-24 の再生の評価）。
+        /// **板は行が流れ終わるのを待たずに出す。** 一度最後まで読んだ会話は、もう流した会話と数える（会話を全部終えた記憶へ戻った時と同じ）。
+        /// 〔区切り〕の後の会話でも、主が行き先まで歩くのを待たずに流す。待つのは、その会話の相手が歩いている間だけ（<see cref="Waits"/>）。
+        /// 人の動きの合図、話し手の口、電車の揺れは、行が帯に出た時に出す（<see cref="Pass"/>）。もう一方の人の側から見る受け渡しは、行と揃って見える。
+        /// 会話を流している間は、会話の終わりを待って動く人（差し出した手を下ろす、手をつなぐ）を待たせておく（<see cref="PlayerController.Listening"/>）。
+        /// 流れている途中で次の会話を始めたら、残りの行は出さない（<see cref="Skip"/>）。人の動きや持ち物の合図を持つ行が残っている間は、次の会話を始められない（<see cref="Stirring"/>）。
+        /// 記憶の頭の名を呼ぶ声が出ている間は始めない
+        /// </summary>
+        void Overhear(float dt)
+        {
+            if (!hushed) return;
+            var before = done;
+            while (!DiveEntry.AllDone(talks, done) && Told(done))
+            {
+                passing.Add(talks[done].lines);
+                apart = true;
+                Close();
+            }
+            // 会話が済むと、板を出せる人と話せる人が変わる。出ている板と狙いを取り直す
+            if (done != before) Drop();
+            var at = Handing(dt) ? DiveOverhear.Same : passing.Tick(dt, Waits(passing.Upcoming));
+            if (at == DiveOverhear.Ended) Still();
+            else if (at >= 0) Pass(at);
+            player.Listening = passing.Busy;
+        }
+
+        /// <summary>聞いた会話の行を、寄って来る人と手に載る物を待って止めておく秒の上限。主が逃げ回って相手が寄りきれない時は、待たずに流す</summary>
+        public const float HandWait = 8f;
+        /// <summary>手をつなぎに来る人を、次の会話を始めずに待つ秒の上限。主が歩き回って相手が追いつけない時は、待たずに話せる</summary>
+        public const float JoinWait = 4f;
+
+        /// <summary>
+        /// 聞いた会話の、いま出ている行を出したままにするか。合図の行は出たのに、相手がまだ主のそばへ寄って手を出しきっていない間
+        /// （<see cref="Gesture.Coming"/>）と、渡す物がまだ手に載っていない間（<see cref="Handed.Reaching"/>）。
+        /// 相手を選んで始めた会話は E で送るので、手を出すのを見てから送れる。
+        /// 秒で流す会話は待たないと、祖父が石を載せた手を出しきる前に行が終わり、石が一度も見えないまま手をつなぐ（2026-12-25 の再生）
+        /// </summary>
+        bool Handing(float dt)
+        {
+            var waits = false;
+            if (passing.Busy)
+            {
+                foreach (var g in gestures)
+                    if (g != null && g.isActiveAndEnabled && g.Coming(spoken)) { waits = true; break; }
+                foreach (var h in handed)
+                    if (!waits && h != null && h.isActiveAndEnabled && h.Reaching(spoken)) { waits = true; break; }
+            }
+            handing = waits ? handing + dt : 0f;
+            return waits && handing < HandWait;
+        }
+
+        /// <summary>合図の行は出たのに、まだ主と手をつなぎきっていない人が居るか（<see cref="HandInHand.Pending"/>）</summary>
+        bool Unjoined()
+        {
+            foreach (var j in joins)
+                if (j != null && j.isActiveAndEnabled && j.Pending(spoken)) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// 手をつなぎに来る人を待つ秒を数える。行が出ていない間だけ数える。行が出ている間は、相手は会話の終わりを待って動かない。
+        /// 待つ人が居なくなれば 0 へ戻す
+        /// </summary>
+        void Await(float dt)
+        {
+            if (!Unjoined()) joining = 0f;
+            else if (!passing.Busy) joining += dt;
+        }
+
+        /// <summary>
+        /// 手をつなぎに来る人を待っている間か。その間は次の会話を始めない（<see cref="Holding"/>）。
+        /// 手をつなぐ人は会話の行が消えてから動き出すので、流している聞いた会話の最後の行が出ている間に次の会話を始めると、
+        /// 主が動けなくなって手をつなげないまま、次の会話の「手つないでるだけ」の行が出る（2026-12-25 の再生）。
+        /// 待つのは <see cref="JoinWait"/> 秒まで
+        /// </summary>
+        bool Joining()
+        {
+            return joining < JoinWait && Unjoined();
+        }
+
+        /// <summary>
+        /// 次の会話を、相手 who がそばに居ても、まだ始めさせない間か。相手が歩いている間と歩き出す間際、
+        /// 流している聞いた会話の合図を待っている間（<see cref="Stirring"/>）、手をつなぎに来る人を待っている間（<see cref="Joining"/>）。
+        /// その間、次に話す所のピンは薄い（<see cref="Mark"/>）
+        /// </summary>
+        bool Holding(Transform who)
+        {
+            return Walking(who) || Leaving(who) || Stirring() || Joining();
+        }
+
+        /// <summary>
+        /// first 行目から始まる聞いた会話を、流し始めずに待たせるか。その会話の相手が歩いている間と、これから歩き出す間は待つ。
+        /// 相手を選んで始める会話と同じで、相手が着く前には始めない。池の縁へ歩いて行く祖父が着く前に池の縁の会話を流すと、
+        /// 歩いている途中の祖父が手を差し出しに戻ってくる
+        /// </summary>
+        bool Waits(int first)
+        {
+            if (first < 0) return false;
+            var who = take.Person(entry.said[first].partner);
+            return who != null && (Walking(who) || Leaving(who));
+        }
+
+        /// <summary>
+        /// 聞いた会話の at 行目を薄い帯に出す。人の動きの合図、話し手の口、電車の揺れは <see cref="Say"/> と同じに出す。
+        /// 目は主の物のままで、行の持つ目の先（<see cref="Said.look"/>）へは回さない
+        /// </summary>
+        void Pass(int at)
+        {
+            var said = entry.said[at];
+            Utter(at);
+            if (hud != null) hud.SetPassing(said.line);
+            if (said.lurch > 0f) Lurch(said.lurch);
+            var seconds = Skim(said, 0f);
+            passing.Hold(seconds);
+            Speak(at, seconds);
+        }
+
+        /// <summary>
+        /// 流している途中の聞いた会話をやめる。残りの行は帯へ出さずに、読んだ事にしてコンソールのログへ残し、合図を最後の行まで進める。
+        /// 次の会話を `話す` で始めた時と、行き止まりのリストを開いた時と、別の記憶へ渡る時と、切断の時。
+        /// `話す` で始められるのは合図を持つ行が残っていない時（<see cref="Stirring"/>）なので、人と持ち物はもう会話の後の形になっている。
+        /// ほかの時は合図が一度に来るが、その記憶から離れる
+        /// </summary>
+        void Skip()
+        {
+            if (!passing.Flowing) return;
+            foreach (var at in passing.Drop()) Utter(at);
+            Still();
+        }
+
+        /// <summary>
+        /// at 行目を出した事にする。人の動きの合図（<see cref="spoken"/>）を進め、読んだ行に入れて話し手の名を右上の並びへ入れ、コンソールのログへ残す。
+        /// この行をもう読んでいたなら true
+        /// </summary>
+        bool Utter(int at)
+        {
+            spoken = Mathf.Max(spoken, at + 1);
+            var again = Read(at);
+            ConsoleLog.Said(entry.said[at].line);
+            return again;
+        }
+
+        /// <summary>聞いた会話の帯を下げて、話し手の口を止める。会話の終わりを待って動く人も動き出す</summary>
+        void Still()
+        {
+            Quiet();
+            if (hud != null) hud.SetPassing(null);
+            player.Listening = false;
+        }
+
+        /// <summary>
+        /// 流している聞いた会話の、まだ帯に出ていない行が、人の動きや持ち物の合図を持つか。持つ間は次の会話を始めない。
+        /// 合図の行が出る前に次の会話を始めると、残りの行の合図が一度に来る。池の縁へ歩く祖父と、手を差し出しに来る祖父と、
+        /// 手をつなぎに来る祖父が重なり、祖母との会話の「手つないでるだけ」の行で手がつながっていない。
+        /// 合図を持たない行だけが残っていれば、次の会話を始めて、残りの行を出さずに済ませられる（<see cref="Skip"/>）。
+        /// who を渡すと、その人が歩き出す合図だけを見る。その行が出るまでは始まりの所に立っているので、
+        /// そこで着いた事にすると、歩いて行った先まで行かずに話せてしまう（<see cref="Reached"/>）
+        /// </summary>
+        bool Stirring(Transform who = null)
+        {
+            if (!passing.Flowing) return false;
+            for (var i = 0; i < movers.Length; i++)
+            {
+                if (movers[i] == null || who != null && movers[i].transform != who) continue;
+                if (passing.Holds(movers[i].Cue, spoken) || passing.Holds(movers[i].NextCue, spoken)) return true;
+            }
+            if (who != null) return false;
+            for (var i = 0; i < gestures.Length; i++)
+                if (gestures[i] != null && passing.Holds(gestures[i].Cue, spoken)) return true;
+            for (var i = 0; i < handed.Length; i++)
+                if (handed[i] != null && passing.Holds(handed[i].Cue, spoken)) return true;
+            return false;
         }
 
         /// <summary>
@@ -1358,9 +1590,7 @@ namespace HalfAware
         {
             var at = talks[done].lines[line];
             var said = entry.said[at];
-            spoken = Mathf.Max(spoken, at + 1);
-            var again = Read(at);
-            ConsoleLog.Said(said.line);
+            var again = Utter(at);
             if (hud != null)
             {
                 if (again) hud.SetPassing(said.line);
@@ -1482,7 +1712,7 @@ namespace HalfAware
             if (pass > 0f) seconds = Mathf.Min(seconds, pass);
             seconds += Mathf.Max(0f, more);
             var i = DiveEntry.Speaker(entry.seen, entry.said[at].line);
-            var who = i < 0 ? Partner(done) : take.Person(entry.seen[i].name);
+            var who = i < 0 ? Listener(at) : take.Person(entry.seen[i].name);
             var motion = who != null && who.gameObject.activeInHierarchy ? who.GetComponent<PersonMotion>() : null;
             if (motion == null) return;
             if (i >= 0)
@@ -1492,6 +1722,17 @@ namespace HalfAware
                 motion.Speak(seconds);
             }
             else if (unchecked((uint)at * 2654435761u) >> 31 == 0u) motion.Nod(seconds * 0.6f, 1);
+        }
+
+        /// <summary>
+        /// 主の at 行目を聞いている人。その行を交わしている相手（<see cref="Said.partner"/>）。行が相手を持たなければ、いまの会話の相手。
+        /// 聞いた会話を流している間は、いまの会話の番号（<see cref="done"/>）がもう先へ進んでいるので、行から引く
+        /// </summary>
+        Transform Listener(int at)
+        {
+            var name = entry.said[at].partner;
+            var who = take != null && !string.IsNullOrEmpty(name) ? take.Person(name) : null;
+            return who != null ? who : Partner(done);
         }
 
         /// <summary>前の行の話し手を黙らせる</summary>
@@ -1748,6 +1989,7 @@ namespace HalfAware
         /// </summary>
         void Break(int to)
         {
+            Skip();
             Abandon();
             breaking = BreakBeat;
             breakTo = to;
@@ -1905,13 +2147,9 @@ namespace HalfAware
             if (line < talks[done].lines.Length) { Say(); return; }
             line = -1;
             skim.Clear();
-            done++;
-            Recount();
+            Close();
             rested = 0f;
-            // 次の会話を始める所にもう居るかを、ここで見直す。ピン（Mark）は同じフレームの後で置かれる
-            Arrived(Partner(done));
             Quiet();
-            if (DiveEntry.AllDone(talks, done) && chain != null) finished.Add(chain.Current);
             glanced = null;
             if (hud != null) hud.SetSubtitle(null);
             Unattend();
@@ -2031,7 +2269,9 @@ namespace HalfAware
             else if (next != null && (next != shown || !Talkable(next) || !OnScreen(next)))
             {
                 led = next;
-                spots.Add(new DivePins.Spot { at = Above(next), lead = true, faint = came == done && !Talkable(next) });
+                // まだ話せない相手のピンは薄くする。着いているのに話せない時と、次の会話をまだ始めさせない間（Holding）
+                var held = came == done || Holding(next);
+                spots.Add(new DivePins.Spot { at = Above(next), lead = true, faint = held && !Talkable(next) });
             }
             // 照合の結果が出るまでは薄いまま。結果を待たずに潜ると、その記憶の人は照合した数に入らない
             var early = next != null ? waited < diveAfter : !match.Told && !chain.CanCut;
@@ -2679,6 +2919,8 @@ namespace HalfAware
         /// </summary>
         void OpenList()
         {
+            // リストは選ぶまで閉じない。聞いた会話を流している途中なら、ここでやめる
+            Skip();
             var people = Counted();
             relist = Choice.Rows(HoloPanel.Dive, ListRows(roster), ListNotes(chain, links, people));
             relist.Hover(FirstNew(links, people));
@@ -2763,6 +3005,8 @@ namespace HalfAware
         {
             if (cutting) return;
             cutting = true;
+            // 聞いた会話を流している途中なら、帯を下げて残りの行をログへ残す
+            Skip();
             // 右上に出ている結果の字を覚えておく。照合の途中で押すと、この後の中断で字が替わる
             parted = Result();
             Abandon();
@@ -2858,8 +3102,10 @@ namespace HalfAware
             public float clock;
             /// <summary>これまでに出した行数（<see cref="Spoken"/>）</summary>
             public int spoken;
-            /// <summary>済んだ会話の数（<see cref="Done"/>）</summary>
+            /// <summary>済んだ会話の数（<see cref="done"/>）。流している途中の聞いた会話も数える。その残りの行は spoken から先</summary>
             public int talked;
+            /// <summary>聞いた会話を流して済ませた後で、次の会話をまだ始めていないか（<see cref="apart"/>）</summary>
+            public bool apart;
             /// <summary>合図を持つ者が動き出した記憶の時計の秒。人ごと、まだなら負</summary>
             public float[] cued = new float[0];
             /// <summary>二本目の合図を数え始めた秒。人ごと、まだなら負</summary>
@@ -2989,6 +3235,7 @@ namespace HalfAware
             into.clock = clock;
             into.spoken = spoken;
             into.talked = done;
+            into.apart = apart;
             if (into.cued == null || into.cued.Length != cued.Length) into.cued = new float[cued.Length];
             System.Array.Copy(cued, into.cued, cued.Length);
             if (into.cued2 == null || into.cued2.Length != cued2.Length) into.cued2 = new float[cued2.Length];
@@ -3090,6 +3337,11 @@ namespace HalfAware
             clock = Mathf.Max(0f, m.clock);
             spoken = Mathf.Max(0, m.spoken);
             done = Mathf.Clamp(m.talked, 0, talks.Length);
+            // 聞いた会話を流している途中で残した写しは、済んだ会話の行がまだ出きっていない。残りの行を続きから流す。
+            // 最後の会話を流している途中の写しは、会話を全部終えた記憶に数えてあっても（Close）、行が残っている。
+            // 行を出し終えた記憶は、出た行の数が最後まで進んでいるので何も入らない
+            for (var k = 0; k < done; k++) passing.Add(talks[k].lines, spoken);
+            apart = m.apart;
             called = true;
             hushed = true;
             // 動く物は名前で合わせる。記憶を組み直して数が変わっても（鳩を足した、など）、合う物には当たる
@@ -3097,6 +3349,10 @@ namespace HalfAware
             Match(m.names, m.cued2, moverNames, cued2);
             for (var g = 0; g < gestures.Length; g++)
                 if (gestures[g] != null) gestures[g].Resume(spoken, clock);
+            // 人を置く前に、主を残した立ち位置へ置く。主のそばへ寄る人（Gesture.Approach）は、最初に置いた時の主の所から寄る先を決める。
+            // 行が残っていれば、会話はまだ終わっていない。会話の終わりを待って動く人を、ここで動かさない
+            SceneMemory.Place(player, memo);
+            player.Listening = passing.Flowing;
             Drift();
             // 座って始まる記憶で、もう歩き出した所なら立った目の高さから
             if (entry.standHeight > 0f)
@@ -3107,7 +3363,6 @@ namespace HalfAware
             }
             // 手すりから身を起こす母のような、動き出してから据えた形を解く人は、解き終えた形から
             foreach (var person in take.GetComponentsInChildren<PersonMotion>(true)) person.SkipLetGo();
-            SceneMemory.Place(player, memo);
             player.CanMove = true;
             keptPose = null;
             Keep();
