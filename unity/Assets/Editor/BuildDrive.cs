@@ -2150,6 +2150,8 @@ namespace HalfAware.EditorTools
                 // 前照灯のガラスと番号板。消えている灯りなので、光らせず淡い面として置く。
                 // ガレージの天井の灯りを受けて、顔の中で二つだけ明るい丸になる
                 case "CarLamp": col = new Color(0.430f, 0.425f, 0.400f); smooth = 0.72f; break;
+                // 車内の印刷物。ラジオの目盛り・地図・札（DriveCarDetail.png）
+                case "CarDetail": col = new Color(0.300f, 0.290f, 0.260f); smooth = 0.22f; break;
                 // 尾灯。**外装で唯一の彩り。** 暗い車体の尻に赤が二つあるだけで、
                 // どちらが前でどちらが後ろかが一目で読める
                 case "CarTail": col = new Color(0.300f, 0.042f, 0.036f); smooth = 0.66f; break;
