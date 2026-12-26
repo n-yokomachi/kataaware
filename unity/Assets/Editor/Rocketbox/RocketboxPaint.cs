@@ -1506,6 +1506,34 @@ namespace HalfAware.EditorTools.Rocketbox
             }
         }
 
+        // ---- 口の中 -----------------------------------------------------------
+
+        /// <summary>
+        /// 頭のテクスチャのうち、口の中（歯・舌・喉）の島が並ぶ左下の隅。UV の右の端と上の端。
+        /// 隣の目の玉の島に掛かる所（<see cref="MouthEye"/> の右下）は除く
+        /// </summary>
+        static readonly Vector2 MouthBag = new Vector2(0.222f, 0.4f), MouthEye = new Vector2(0.2f, 0.17f);
+        /// <summary>口の中の暗い所を寄せる色と、寄せ始める明るさ・寄せ切る明るさ</summary>
+        static readonly Color MouthDeep = new Color(0.322f, 0.133f, 0.122f, 1f);
+        const float MouthLift = 60f / 255f, MouthLow = 20f / 255f;
+
+        /// <summary>
+        /// 口の中の黒に近い所を、暗い赤茶まで明るくする。歯と舌の明るい所は替えない。
+        /// 元の絵のままだと、話す口が少し開いて唇の真ん中だけが触れているこまで、両脇の隙間が黒い四角2つになり、歯が抜けて見えた
+        /// </summary>
+        public static void LiftMouth(Color[] px, int n)
+        {
+            for (var y = 0; y < Mathf.CeilToInt(MouthBag.y * n); y++)
+                for (var x = 0; x < Mathf.CeilToInt(MouthBag.x * n); x++)
+                {
+                    float u = (x + 0.5f) / n, v = (y + 0.5f) / n;
+                    if (u >= MouthBag.x || v >= MouthBag.y || (u > MouthEye.x && v < MouthEye.y)) continue;
+                    var c = px[y * n + x];
+                    var k = Mathf.InverseLerp(MouthLift, MouthLow, Mathf.Max(c.r, Mathf.Max(c.g, c.b)));
+                    px[y * n + x] = new Color(Mathf.Lerp(c.r, MouthDeep.r, k), Mathf.Lerp(c.g, MouthDeep.g, k), Mathf.Lerp(c.b, MouthDeep.b, k), c.a);
+                }
+        }
+
         // ---- 髪の房（透けの絵） -----------------------------------------------
 
         /// <summary>透けの絵（髪の房とまつ毛）を黒に。α は元のまま。透けた地も黒くして縁に肌色が滲まないようにする</summary>

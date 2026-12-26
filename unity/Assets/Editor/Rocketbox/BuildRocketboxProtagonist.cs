@@ -487,12 +487,14 @@ namespace HalfAware.EditorTools.Rocketbox
             int n;
             var head = RocketboxTextures.ReadPng(who.HeadSrc, out n, out n);
             var self = RocketboxPaint.Head(ToColors(head), maps.Head, maps.Anchors, look, false, who.IrisUv, who.IrisRadius);
+            if (who.LipAt.z > 0f) RocketboxPaint.LiftMouth(self.Px, n);
             WritePainted(self.Px, n, dir + "Head_self.png", false, HeadSize);
             WritePainted(ToColors(self.Spec), n, dir + "Head_self_spec.png", true, SpecSize);
             sb.AppendLine("頭（主人公）: " + self.Note + "、UV " + self.MoleUv.ToString("F4"));
             if (withTwinHead)
             {
                 var twin = RocketboxPaint.Head(ToColors(head), maps.Head, maps.Anchors, look, true, who.IrisUv, who.IrisRadius);
+                if (who.LipAt.z > 0f) RocketboxPaint.LiftMouth(twin.Px, n);
                 WritePainted(twin.Px, n, dir + "Head_twin.png", false, HeadSize);
                 sb.AppendLine("頭（片割れ）: " + twin.Note);
             }
@@ -789,6 +791,7 @@ namespace HalfAware.EditorTools.Rocketbox
             int n;
             var head = ToColors(RocketboxTextures.ReadPng(who.HeadSrc, out n, out n));
             info = RocketboxPaint.Head(head, maps.Head, maps.Anchors, look, twin, who.IrisUv, who.IrisRadius);
+            if (who.LipAt.z > 0f) RocketboxPaint.LiftMouth(info.Px, n);
             mask = Keep(into, MaskTex(info.Mask, n, headSize));
             var spec = Keep(into, Tex(ToColors(info.Spec), n, true, SpecSize));
             return Keep(into, Lip(Lid(LitHead(twin ? "Head_twin" : "Head_self", Keep(into, Tex(info.Px, n, false, headSize)), spec), maps, info.Px, n, null, look.lash.a > 0f), who));
