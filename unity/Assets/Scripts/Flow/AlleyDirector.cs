@@ -12,7 +12,8 @@ namespace HalfAware
     /// テーブルで「はい」を選ぶと、
     /// 暗転して露店の内側へ回り、買い手が順に来る。買い手は主人公の視界の左右の外から足音と一緒に歩いて入ってきて、
     /// 卓の向こうで止まり、主人公の方を向いて話す（<see cref="BuyerWalk"/>、オーナー、2026-09-30）。入ってくる側は一人ずつ替える
-    /// （A は左、B は右、C は左）。去る時は歩き出すところで持っていったぶんのチップが卓から減り、来た側へ歩いて出ていく
+    /// （A は左、B は右、C は左）。買い手 C には、遊ぶ人が卓に残ったチップの札を読んで 1 枚を選んで渡す（<see cref="Hand"/>）。
+    /// 去る時は歩き出すところで持っていったぶんのチップが卓から減り、来た側へ歩いて出ていく
     /// （次の買い手は反対の側から来るので擦れ違わない）。最後の買い手が出ていったら暗転して、残りのチップも無くなり
     /// （締めの「30分後には売り切れた」）、締めの独白へ。台詞は文面のアセットから引く（<see cref="MarketSale"/>）。
     ///
@@ -41,7 +42,7 @@ namespace HalfAware
         [SerializeField] Transform sellSpot;
         [Tooltip("露店の内側へ回ったときの始まりの見下ろし。度（正で下を向く）。卓の上のチップと品物、卓の向こうに立つ買い手が目に入る角度")]
         [SerializeField] float sellPitch = 8f;
-        [Tooltip("テーブルの上に並べるチップ。左から順に消える")]
+        [Tooltip("テーブルの上に並べるチップ。買い手の側から見て左から、場面 1 のメモリハブのリストの順。買い手が持っていった物から消える（MarketSale）")]
         [SerializeField] GameObject[] chips = new GameObject[0];
         [Tooltip("卓の向こうに立つ買い手。自分の番だけ出す。BuyerWalk を持っていれば視界の外から歩いてくる")]
         [SerializeField] GameObject[] buyers = new GameObject[0];
@@ -68,7 +69,7 @@ namespace HalfAware
                 enabled = false;
                 return;
             }
-            Show(0);
+            Bare();
             ShowBuyer(-1);
             ShowSmokes(0);
             flow.Examined += Examined;
@@ -97,8 +98,9 @@ namespace HalfAware
 
         void Update()
         {
-            // 暗転のあいだは進行を止める。台詞のあいだは止めない（送れなくなる）
-            if (holding) flow.Freeze(0.25f);
+            // 暗転のあいだと、渡すチップを選ぶあいだは進行を止める。台詞のあいだは止めない（送れなくなる）。
+            // SceneFlow より先に動くここで止めるので、長いフレームの後でも止めた秒が切れた隙に調べる操作を拾われない
+            if (holding || picking) flow.Freeze(0.25f);
         }
 
         void Examined(IInteractable item)
@@ -148,7 +150,7 @@ namespace HalfAware
             // 露店の内側へ回る。切り替わったように見せる
             yield return Black(true);
             Seat();
-            Show(MarketSale.Chips);
+            Lay(-1);
             yield return new WaitForSeconds(blackSeconds);
             yield return Black(false);
             yield return Buyers(0, false);
@@ -166,10 +168,20 @@ namespace HalfAware
                 flow.Checkpoint();
                 if (!(standing && i == from)) yield return Arrive(i);
                 var lines = MarketSale.Lines(script, i);
-                flow.Say(lines);
+                var chip = MarketSale.Hands(i);
+                var reply = chip >= 0 && Labelled(i - 1) ? MarketSale.Reply(lines) : -1;
+                if (reply > 0)
+                {
+                    // 買い手の頼みまでを読ませ、遊ぶ人がチップを選んで渡してから、私の返事へ続ける
+                    flow.Say(Part(lines, 0, reply));
+                    yield return Spoken(i, lines, null, 0);
+                    yield return Hand(i - 1, chip);
+                    flow.Say(Part(lines, reply, lines.Count));
+                }
+                else flow.Say(lines);
                 yield return Spoken(i, lines, MarketSale.PutsSmokes(script, i), MarketSale.Smokes(i));
                 // 買い手が去る。歩き出すところで、持っていったぶんが卓から減る
-                Show(MarketSale.Left(i));
+                Lay(i);
                 yield return Depart(i);
                 if (i < MarketSale.Count - 1)
                     for (var t = 0f; t < betweenSeconds; t += Time.deltaTime)
@@ -181,7 +193,7 @@ namespace HalfAware
 
             // 締めの「30分後には売り切れた」。暗転のあいだに残りも無くなる
             yield return Black(true);
-            Show(0);
+            Bare();
             yield return new WaitForSeconds(blackSeconds);
             yield return Black(false);
             next = -1;
@@ -189,6 +201,130 @@ namespace HalfAware
             // 締めの文は積んである。読み終えたところで場面が閉じてよい
             flow.Held = false;
             selling = false;
+        }
+
+        // ---- チップを選んで渡す ------------------------------------------------
+
+        bool picking;
+        bool pressed;
+
+        /// <summary>買い手に渡すチップを、遊ぶ人が卓から選んでいる間か。動作確認から読む</summary>
+        public bool Picking { get { return picking; } }
+
+        /// <summary>選んでいる間の、渡すと先へ進むチップの位置。動作確認が目を向ける所</summary>
+        public Vector3 PickAt { get; private set; }
+
+        /// <summary>選んでいる間に、目を向けているチップで調べる操作を押した事にする。実際の入力の代わりに動作確認から呼ぶ</summary>
+        public void PressInteract() { pressed = true; }
+
+        /// <summary>チップ i の札。案内に「E/」の後ろへ出す字。文面に無ければ null</summary>
+        string Label(int i)
+        {
+            if (script == null) return null;
+            var entry = script.Find(AlleyIds.Chip(i));
+            return string.IsNullOrEmpty(entry.label) ? null : entry.label;
+        }
+
+        /// <summary>after 人目が去った後に卓に残っているチップの全部に、札と物があるか。欠けていれば選ばせずに会話を続けて流す</summary>
+        bool Labelled(int after)
+        {
+            for (var i = 0; i < MarketSale.Chips; i++)
+            {
+                if (!MarketSale.OnTable(after, i)) continue;
+                if (i >= chips.Length || chips[i] == null || Label(i) == null) return false;
+            }
+            return true;
+        }
+
+        /// <summary>lines の from 行目から to 行目の手前まで</summary>
+        static List<string> Part(IReadOnlyList<string> lines, int from, int to)
+        {
+            var part = new List<string>(to - from);
+            for (var k = from; k < to; k++) part.Add(lines[k]);
+            return part;
+        }
+
+        /// <summary>
+        /// 買い手に渡すチップ want を、遊ぶ人が卓から選ぶ。卓に残っているのは after 人目が去った後のチップ。
+        /// 始めに目を卓のチップへ落とし、残っているチップにピンを立てる。チップへ目を向けると、そのチップが少し持ち上がって案内に札が出る。
+        /// 合うチップで押すと、買い手の方へ差し出して終わる。違うチップでは案内の字が震えるだけで、札は出たまま読み比べられる。何度でも選び直せる。
+        /// 選ぶ間は調べる操作を止め（<see cref="Update"/>）、押す操作はここで読む。目を落としきるまでは受けない
+        /// （買い手の行を送った一押しで渡さない）
+        /// </summary>
+        IEnumerator Hand(int after, int want)
+        {
+            var spots = new Vector3[chips.Length];
+            var shown = new bool[chips.Length];
+            var lifted = new float[chips.Length];
+            var prompts = new string[chips.Length];
+            var pinned = new List<Vector3>();
+            for (var i = 0; i < chips.Length; i++)
+            {
+                shown[i] = chips[i] != null && MarketSale.OnTable(after, i);
+                if (!shown[i]) continue;
+                spots[i] = chips[i].transform.position;
+                prompts[i] = HudView.Prompt(Label(i));
+                pinned.Add(spots[i]);
+            }
+            var pins = FindAnyObjectByType<PinMarkers>();
+            picking = true;
+            PickAt = spots[want];
+            try
+            {
+                player.Face(ChipPick.Middle(spots, shown, spots[want]));
+                for (var t = 0f; t < PlayerController.FaceSeconds; t += Time.deltaTime) yield return null;
+                if (pins != null) pins.Extra = pinned;
+                pressed = false;
+                while (true)
+                {
+                    var open = ImplantConsole.IsOpen;
+                    var aimed = open ? -1 : ChipPick.Aimed(player.Eye.position, player.Eye.forward, spots, shown, ChipPick.Within);
+                    Raise(spots, shown, lifted, aimed);
+                    flow.ActionPrompt = aimed >= 0 ? prompts[aimed] : null;
+                    var press = !open && (player.InteractPressed || pressed);
+                    pressed = false;
+                    if (press && aimed == want) break;
+                    if (press && aimed >= 0) hud.RefusePrompt();
+                    yield return null;
+                }
+                flow.ActionPrompt = null;
+                if (pins != null) pins.Extra = null;
+                // 渡すチップを買い手の方へ差し出す。ほかのチップは卓へ下ろす
+                var toward = spots[want] - player.Eye.position;
+                toward.y = 0f;
+                toward = toward.sqrMagnitude > 1e-6f ? toward.normalized : Vector3.zero;
+                var from = lifted[want];
+                shown[want] = false;
+                for (var t = 0f; t < ChipPick.OfferSeconds; t += Time.deltaTime)
+                {
+                    Raise(spots, shown, lifted, -1);
+                    chips[want].transform.position = ChipPick.Offered(spots[want], from, toward, t);
+                    yield return null;
+                }
+                Raise(spots, shown, lifted, -1, true);
+                chips[want].transform.position = ChipPick.Offered(spots[want], from, toward, ChipPick.OfferSeconds);
+            }
+            finally
+            {
+                picking = false;
+                if (flow != null) flow.ActionPrompt = null;
+                if (pins != null) pins.Extra = null;
+            }
+        }
+
+        /// <summary>
+        /// 目を向けたチップ aimed を卓から持ち上げ、ほかを下ろす。lifted は 1 枚ごとの持ち上がり（0〜1）で、ここで進める。
+        /// settle なら途中の物もすぐ卓へ下ろしきる
+        /// </summary>
+        void Raise(Vector3[] spots, bool[] shown, float[] lifted, int aimed, bool settle = false)
+        {
+            var step = settle ? 1f : Time.deltaTime / ChipPick.LiftSeconds;
+            for (var i = 0; i < chips.Length; i++)
+            {
+                if (!shown[i]) continue;
+                lifted[i] = Mathf.MoveTowards(lifted[i], i == aimed ? 1f : 0f, step);
+                chips[i].transform.position = spots[i] + Vector3.up * (ChipPick.Lift * Gaze.Ease(lifted[i]));
+            }
         }
 
         // ---- 記憶する・思い出す ------------------------------------------------
@@ -229,7 +365,7 @@ namespace HalfAware
             player.CanMove = false;
             flow.Held = true;
             Seat();
-            Show(MarketSale.Left(memo.buyer - 1));
+            Lay(memo.buyer - 1);
             ShowSmokes(MarketSale.SmokesBefore(memo.buyer));
             // その買い手は卓の向こうの止まる所に立った形で始める（歩き出しの途中からはやり直さない）
             ShowBuyer(memo.buyer);
@@ -378,11 +514,18 @@ namespace HalfAware
             player.Pitch = sellPitch;
         }
 
-        /// <summary>テーブルの上のチップを left 枚だけ見せる</summary>
-        void Show(int left)
+        /// <summary>テーブルの上のチップを、after 人目が去った後に残っている物だけ見せる。-1 なら並べた時の全部</summary>
+        void Lay(int after)
         {
             for (var i = 0; i < chips.Length; i++)
-                if (chips[i] != null) chips[i].SetActive(i < left);
+                if (chips[i] != null) chips[i].SetActive(MarketSale.OnTable(after, i));
+        }
+
+        /// <summary>テーブルの上のチップを全部伏せる。並べる前と売り切れた後</summary>
+        void Bare()
+        {
+            for (var i = 0; i < chips.Length; i++)
+                if (chips[i] != null) chips[i].SetActive(false);
         }
 
         /// <summary>i 人目の買い手だけ立たせる。-1 で誰も出さない</summary>

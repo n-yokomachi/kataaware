@@ -146,6 +146,7 @@ namespace HalfAware
         static HudView hud;
         static SceneFlow flow;
         static DriveDirector drive;
+        static AlleyDirector alley;
         static DiveDirector dive;
         static GardenMemoryDirector garden;
         static ReunionDirector reunion;
@@ -170,6 +171,7 @@ namespace HalfAware
             hud = UnityEngine.Object.FindAnyObjectByType<HudView>();
             flow = UnityEngine.Object.FindAnyObjectByType<SceneFlow>();
             drive = UnityEngine.Object.FindAnyObjectByType<DriveDirector>();
+            alley = UnityEngine.Object.FindAnyObjectByType<AlleyDirector>();
             dive = UnityEngine.Object.FindAnyObjectByType<DiveDirector>();
             garden = UnityEngine.Object.FindAnyObjectByType<GardenMemoryDirector>();
             reunion = UnityEngine.Object.FindAnyObjectByType<ReunionDirector>();
@@ -365,6 +367,12 @@ namespace HalfAware
                 return;
             }
             if (Down(Key.E)) return;
+            // 場面 2 で買い手に渡すチップを選ぶ間は、渡すチップへ目を向けて、案内に札が出たら押す
+            if (alley != null && alley.Picking)
+            {
+                if (LookAt(alley.PickAt) < 1.5f && lastPrompt != "" && Now - promptAt > 0.5) PressE("チップを渡す");
+                return;
+            }
             if (GardenOn) Garden();
             else if (dive != null) Dive();
             else if (reunion != null && reunion.Current != ReunionDirector.Beat.Off && reunion.Current != ReunionDirector.Beat.Waiting) Reunion();
