@@ -43,7 +43,7 @@ namespace HalfAware
         /// <summary>吐いている長さ。素材の長さに合わせてある</summary>
         public const float BlowSeconds = 3.35f;
         /// <summary>吐き終わってから次に吸うまで</summary>
-        public const float RestSeconds = 1.60f;
+        public const float RestSeconds = 0.90f;
 
         /// <summary>何服で一本にするか。2026-09-28 にオーナーの指示で 3 から 2 に減らした（「吸う音吐く音は１回ずつ減らす」）</summary>
         public const int Drags = 2;
@@ -58,7 +58,7 @@ namespace HalfAware
         /// 最後の一服だけ、吸う前と吐く前に置く間。
         /// ここで一拍おくと、終わりに向かっているのが伝わる
         /// </summary>
-        public const float LastPauseSeconds = 1.70f;
+        public const float LastPauseSeconds = 0.80f;
 
         /// <summary>ジッポに火が点き、煙草に火が移った音を鳴らす時刻。煙もここから立ちはじめる</summary>
         public static float LitAt { get { return ZippoAt + StrikeInZippo; } }

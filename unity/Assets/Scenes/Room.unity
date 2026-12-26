@@ -19926,9 +19926,9 @@ MonoBehaviour:
   afterimageGhost: 0.25
   afterimageSeconds: 2
   holdSeconds: 2.9250002
-  aimSeconds: 2.5
+  aimSeconds: 1.6
   aimSettleSeconds: 0.4
-  liftSeconds: 2.9
+  liftSeconds: 1.8
   settleSeconds: 1.1
   flow: {fileID: 835399815}
   hud: {fileID: 230293359}

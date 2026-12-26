@@ -319,6 +319,23 @@ namespace HalfAware
             var interact = (player.InteractPressed || pendingInteract) && !frozen;
             // 止まっている間に届いた PressInteract は捨てずに持ち越す。実キー入力はその場限りなので落ちる
             if (!frozen) pendingInteract = false;
+            // 名を入れられずに枠の字が震え終えたら、次のページへ送る
+            if (naming && !frozen)
+            {
+                naming = false;
+                if (subtitles.IsTalking) subtitles.Advance();
+                interact = false;
+            }
+            else if (interact && ListFormat.OnlyBlankName(subtitles.Current))
+            {
+                naming = true;
+                interact = false;
+                if (hud.List != null) hud.List.Refuse();
+                Play(Refusal());
+                Freeze(ListView.RefuseSeconds);
+                frozen = true;
+            }
+            if (Strolled(Time.deltaTime) && !frozen) subtitles.Advance();
             if (subtitles.IsTalking && interact)
             {
                 subtitles.Advance();
@@ -356,9 +373,15 @@ namespace HalfAware
                 // 二択を持つ対象は、文を読み終えてから問う
                 asking = selected.Asks ? selected : null;
                 if (asking != null && !subtitles.IsTalking) OpenChoice();
+                strolling = false;
                 if (progress.Done.Contains(selected.Id) && Examined != null) Examined(selected);
                 attending = selected;
                 Attended();
+                if (strolling)
+                {
+                    strollTo = subtitles.Queued;
+                    strollFrom = attendLines = subtitles.PassedAfterLast(ListFormat.IsList);
+                }
             }
             Linger();
             // 調べた先の演出が Freeze を呼ぶので、止まっているかは調べた後に見直す
@@ -377,7 +400,81 @@ namespace HalfAware
         }
 
         /// <summary>空いた名の欄だけのページが出てから送れるようになるまでの秒。カーソルが2度点滅しても名が入らないのを見せる</summary>
-        const float BlankNameSeconds = 2f;
+        const float BlankNameSeconds = 1.2f;
+
+        /// <summary>名を入れようとして、枠の字が震えている間</summary>
+        bool naming;
+        AudioClip refusal;
+
+        /// <summary>名を入れられない時の、端末の短く低い二度の音。音源の素材を持たず、ここで作る</summary>
+        AudioClip Refusal()
+        {
+            if (refusal != null || foley == null) return refusal;
+            const int rate = 22050;
+            var data = new float[(int)(rate * 0.24f)];
+            for (var i = 0; i < data.Length; i++)
+            {
+                var t = (float)i / rate;
+                // 0.09 秒の音を 0.13 秒おいて二度
+                var at = t < 0.13f ? t : t - 0.13f;
+                if (at >= 0.09f) continue;
+                var gain = Mathf.Min(1f, Mathf.Min(at, 0.09f - at) / 0.006f);
+                data[i] = (Mathf.Sin(at * 165f * 2f * Mathf.PI) >= 0f ? 0.09f : -0.09f) * gain;
+            }
+            refusal = AudioClip.Create("NameRefused", data.Length, 1, rate, false);
+            refusal.SetData(data, 0);
+            return refusal;
+        }
+
+        // ---- 歩きながら読む独白 --------------------------------------------------
+
+        /// <summary>歩きながら読む独白の、1 ページに置く秒の下敷きと、1 字ごとに足す秒</summary>
+        const float StrollBase = 1.6f, StrollPerLetter = 0.13f;
+
+        bool strolling;
+        /// <summary>歩きながら読む行の範囲。<see cref="SubtitleQueue.Passed"/> がこの間にある間</summary>
+        int strollFrom, strollTo;
+        int strollLine = -1;
+        float strollTime;
+
+        /// <summary>
+        /// いま調べた物の独白を、歩きながら読む形にする。<see cref="Examined"/> の中で呼ぶ。
+        /// 画面の真ん中の枠（看板の文面）を読む間は今までどおり止まり、その後の独白の間は見回しと歩きを返す。
+        /// 独白は読む秒が過ぎると次へ進む。E を押せば早く送れる
+        /// </summary>
+        public void Stroll() => strolling = true;
+
+        /// <summary>歩きながら読んでいる行の、読む秒が過ぎたか</summary>
+        bool Strolled(float dt)
+        {
+            var at = subtitles.Passed;
+            if (!subtitles.IsTalking || at < strollFrom || at >= strollTo)
+            {
+                strollLine = -1;
+                return false;
+            }
+            if (at != strollLine)
+            {
+                strollLine = at;
+                strollTime = 0f;
+            }
+            strollTime += dt;
+            return strollTime >= StrollSeconds(subtitles.Current);
+        }
+
+        /// <summary>歩きながら読む 1 ページに置く秒。ルビの字は数えない</summary>
+        public static float StrollSeconds(string line)
+        {
+            var letters = 0;
+            var ruby = false;
+            foreach (var c in line ?? string.Empty)
+            {
+                if (c == '<') ruby = true;
+                else if (c == '>') ruby = false;
+                else if (!ruby) letters++;
+            }
+            return StrollBase + StrollPerLetter * letters;
+        }
 
         /// <summary>前のフレームに出ていた行</summary>
         string lingered;

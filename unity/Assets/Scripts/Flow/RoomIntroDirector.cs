@@ -90,11 +90,11 @@ namespace HalfAware
         [Tooltip("カードを出したまま止まっている秒数。読む時間（2026-09-28 にオーナーの指示で 1.95 秒の 1.5 倍に延ばした）")]
         [SerializeField] float holdSeconds = 2.925f;
         [Tooltip("ジッポの音と火が移った音が鳴りきり、煙草を取った 1 ページも送ってから、座り始めの向きへ向き直すのにかける秒数")]
-        [SerializeField] float aimSeconds = 2.5f;
+        [SerializeField] float aimSeconds = 1.6f;
         [Tooltip("向き直してから吸い始めるまでの一拍。秒")]
         [SerializeField] float aimSettleSeconds = 0.4f;
         [Tooltip("カードから明けるのにかける秒数。切り替えずに薄れさせて戻す")]
-        [SerializeField] float liftSeconds = 1.4f;
+        [SerializeField] float liftSeconds = 1.8f;
         [Tooltip("明けきってから独白までにおくひと呼吸。秒")]
         [SerializeField] float settleSeconds = 1.1f;
 
