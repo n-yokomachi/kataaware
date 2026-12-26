@@ -43,7 +43,8 @@ namespace HalfAware
 
         /// <summary>
         /// 1フレームの操作。押していれば吸い始める。離していれば吐く。moreがfalseなら新しく吸い始めない。
-        /// 案内は吸える間だけ出して吐いている間は消す。コンソールを開いている間は秒が止まっているので何もしない
+        /// 案内は吸い始められる間（<see cref="Cigarette.CanDraw"/>）だけ出す。煙草を口元へ運び始めてから吐き終わって次を吸えるようになるまでは出さない。
+        /// 右手が煙草を口元へ上げている間は、煙草の先が画面の真ん中の下に来て案内の字に重なる。コンソールを開いている間は秒が止まっているので何もしない
         /// </summary>
         public void Step(SceneFlow flow, Cigarette cigarette, bool more)
         {
@@ -54,7 +55,7 @@ namespace HalfAware
                 if (more && cigarette.CanDraw) cigarette.DrawIn();
             }
             else cigarette.LetOut();
-            flow.ActionPrompt = cigarette.Exhaling ? null : SmokeHold.Prompt;
+            flow.ActionPrompt = cigarette.CanDraw ? SmokeHold.Prompt : null;
         }
     }
 }
