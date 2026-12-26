@@ -9,7 +9,10 @@ namespace HalfAware
     /// どの帯も重さで真下へ下がり、腿や膝や足が外へ押した所だけ、押した点まで斜めに張る。
     /// 脚のボーンに付けた布は脚と一緒に折れて、腰から裾までが管のように曲がる。張った布は、腰から膝の先まで折れずに一本の線になる。
     ///
-    /// 裾の回りの長さは変わらないので、前後へ大きく張った分だけ脇を狭める。脚が離れた後は、少し遅れて下がる
+    /// 裾の回りの長さは変わらないので、前後へ大きく張った分だけ脇を狭める。脚が離れた後は、少し遅れて下がる。
+    ///
+    /// 腿が前へ上がると（椅子に掛けると）、真下へ下ろす形では膝の前で布が大きく張り出し、尻の後ろへ垂れる。
+    /// その時は、二本の腿をまとめて包んで膝から下だけを垂らす形（<see cref="Lap"/>）へ、腿の角に合わせて移す
     /// </summary>
     public sealed class SkirtHang
     {
@@ -30,15 +33,17 @@ namespace HalfAware
 
         /// <summary>帯の節。[段, 向き]。0 段目が腰、最後が裾</summary>
         public readonly Vector3[,] nodes = new Vector3[Down + 1, Around];
-        /// <summary>帯の外向き。水平</summary>
-        public readonly Vector3[] outward = new Vector3[Around];
-        /// <summary>裾が床に着く分だけ縮めた丈の割合</summary>
-        public readonly float[] squeeze = new float[Around];
+        /// <summary>帯の外向き。[段, 向き]。立っている間はどの段も水平で、腿に載せると載った段だけが上を向く</summary>
+        public readonly Vector3[,] outward = new Vector3[Down, Around];
+        /// <summary>元の丈への割合。[段, 向き]。裾が床に着く分だけ縮め、膝に載せる間は節と節の間に合わせる</summary>
+        public readonly float[,] squeeze = new float[Down, Around];
         /// <summary>脇の広がりの、元への割合</summary>
         public float Spread { get; private set; }
         /// <summary>遅れて下がる途中か</summary>
         public bool Falling { get; private set; }
 
+        /// <summary>腰の輪での、帯の外向き。水平</summary>
+        readonly Vector3[] facing = new Vector3[Around];
         readonly float[,] length = new float[Down, Around];
         /// <summary>何にも押されない時の、真下からの角。ラジアン</summary>
         readonly float[,] flare = new float[Down, Around];
@@ -95,7 +100,7 @@ namespace HalfAware
                 var d = waist[i] - center;
                 d.y = 0f;
                 d = d.sqrMagnitude > 1e-8f ? d.normalized : Way(i);
-                outward[i] = d;
+                facing[i] = d;
                 far[0, i] = Vector3.Dot(waist[i] - center, d);
                 deep[0, i] = 0f;
                 for (var j = 0; j < count; j++)
@@ -120,12 +125,16 @@ namespace HalfAware
             for (var g = 0; g < Down; g++)
                 for (var i = 0; i < Around; i++) was[g, i] = angle[g, i];
 
-            for (var i = 0; i < Around; i++) nodes[0, i] = waist[i];
+            for (var i = 0; i < Around; i++)
+            {
+                nodes[0, i] = waist[i];
+                for (var g = 0; g < Down; g++) outward[g, i] = facing[i];
+            }
             for (var g = 1; g <= Down; g++)
                 for (var i = 0; i < Around; i++)
                 {
-                    var side = Vector3.Cross(Vector3.up, outward[i]) * ((Slope(g, i) - Slope(0, i)) * Pull);
-                    var at = center + outward[i] * far[g, i] + side;
+                    var side = Vector3.Cross(Vector3.up, facing[i]) * ((Slope(g, i) - Slope(0, i)) * Pull);
+                    var at = center + facing[i] * far[g, i] + side;
                     at.y = waist[i].y - deep[g, i];
                     // 横へ寄せた分も含めて、布の丈は変えない
                     var from = nodes[g - 1, i];
@@ -133,12 +142,70 @@ namespace HalfAware
                 }
             for (var i = 0; i < Around; i++)
             {
-                squeeze[i] = 1f;
                 var low = nodes[Down, i].y;
-                if (low >= floor || waist[i].y <= floor) continue;
-                squeeze[i] = (waist[i].y - floor) / (waist[i].y - low);
-                for (var g = 1; g <= Down; g++) nodes[g, i] = waist[i] + (nodes[g, i] - waist[i]) * squeeze[i];
+                var by = low >= floor || waist[i].y <= floor ? 1f : (waist[i].y - floor) / (waist[i].y - low);
+                for (var g = 0; g < Down; g++) squeeze[g, i] = by;
+                if (by >= 1f) continue;
+                for (var g = 1; g <= Down; g++) nodes[g, i] = waist[i] + (nodes[g, i] - waist[i]) * by;
             }
+        }
+
+        /// <summary>膝に載せる形へ移り始める腿の角と、移りきる角。真下から前への度</summary>
+        const float LapFrom = 28f, LapTo = 68f;
+        /// <summary>腿の付け根の真ん中から、脇・前（腹と腿の間の折れ目）・後ろ（座面）の布まで。m</summary>
+        const float HipSide = 0.195f, HipFront = 0.115f, HipBack = 0.125f;
+        /// <summary>膝の外側から脇の布まで、膝の真ん中から前の上・裏の布まで。m</summary>
+        const float KneeSide = 0.075f, KneeFront = 0.105f, KneeBack = 0.085f;
+        /// <summary>膝から垂れる布の、外への開き。ラジアン</summary>
+        const float LapFlare = 0.10f;
+
+        /// <summary>
+        /// <see cref="Solve"/> の後に呼ぶ。腿が前へ上がっている分だけ、布を腿の上に載せて膝から垂らした形へ移す。
+        /// 左右の腿の付け根と膝、垂れる布を押す脛の点（points の first 番から）を、体の根から見た値で渡す。戻り値は移した割合
+        /// </summary>
+        public float Lap(Vector3 hipL, Vector3 hipR, Vector3 kneeL, Vector3 kneeR, Vector3[] points, float[] pads, int first, int count, float floor)
+        {
+            Vector3 hip = (hipL + hipR) * 0.5f, knee = (kneeL + kneeR) * 0.5f;
+            var along = (knee - hip).normalized;
+            var share = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(LapFrom, LapTo, Mathf.Atan2(along.z, -along.y) * Mathf.Rad2Deg));
+            if (share <= 0f) return 0f;
+            var right = hipR - hipL;
+            right.y = 0f;
+            right = right.x < 0f ? -right.normalized : right.normalized;
+            var ahead = Vector3.Cross(right, Vector3.up);
+            // 腿の上の面の向き。前へまっすぐ上げた腿では真上になる
+            var top = Vector3.Cross(along, right).normalized;
+            var fold = (ahead + top).normalized;
+            var spread = Mathf.Abs(Vector3.Dot(kneeR - kneeL, right)) * 0.5f + KneeSide;
+            for (var i = 0; i < Around; i++)
+            {
+                var a = i * 2f * Mathf.PI / Around;
+                float sin = Mathf.Sin(a), cos = Mathf.Cos(a);
+                var on = hip + right * (sin * HipSide) + fold * (cos * (cos > 0f ? HipFront : HipBack));
+                var over = knee + right * (sin * spread) + fold * (cos * (cos > 0f ? KneeFront : KneeBack));
+                var way = right * sin + ahead * cos;
+                // 膝から下は真下へ垂らし、脛と足が押す分だけ外へ開く
+                var lean = LapFlare;
+                var reach = length[2, i] + Beyond;
+                for (var j = first; j < count; j++)
+                {
+                    var down = over.y - points[j].y;
+                    if (down <= Below) continue;
+                    var wide = Vector3.Dot(points[j] - over, way) + pads[j];
+                    // 帯の脇に外れた点は押さない
+                    if (wide * wide + down * down > reach * reach) continue;
+                    lean = Mathf.Max(lean, Mathf.Atan2(wide, down));
+                }
+                var hang = over + (way * Mathf.Sin(lean) + Vector3.down * Mathf.Cos(lean)) * length[2, i];
+                if (hang.y < floor) hang = Vector3.Lerp(over, hang, (over.y - floor) / (over.y - hang.y));
+                nodes[1, i] = Vector3.Lerp(nodes[1, i], on, share);
+                nodes[2, i] = Vector3.Lerp(nodes[2, i], over, share);
+                nodes[3, i] = Vector3.Lerp(nodes[3, i], hang, share);
+                outward[1, i] = Vector3.Slerp(facing[i], right * sin + top * cos, share);
+                outward[2, i] = Vector3.Slerp(facing[i], way, share);
+                for (var g = 0; g < Down; g++) squeeze[g, i] = Vector3.Distance(nodes[g, i], nodes[g + 1, i]) / length[g, i];
+            }
+            return share;
         }
 
         /// <summary>隔たりの、向きに沿った変わり方。ラジアンあたり</summary>

@@ -11,13 +11,13 @@ namespace HalfAware
     /// <see cref="ReunionDirector"/> がモンタージュを閉じた所で <see cref="Begin"/> を呼び、毎フレーム <see cref="Step"/> を渡す。
     /// <see cref="Finished"/> になったら <see cref="ReunionDirector"/> が黒へ落とす。
     ///
-    /// - **呼ばれた名前**。片割れが名を呼び、右上の行の空いた鉤括弧へ名が入る。主人公が覚えていないと言うと、手が頬から離れて一歩下がる。
+    /// - **呼ばれた名前**。片割れが泣きながら名を呼び（<c>FamilyDirector.Cry.cs</c>）、右上の行の空いた鉤括弧へ名が入る。主人公が覚えていないと言うと、手が頬から離れて一歩下がる。
     ///   片割れは椅子を花のアーチの方へ向け、お茶を淹れに家へ戻る
     /// - **同じ椅子**。主人公が一人で椅子に座る（E）。座った所で、前の晩に同じ椅子から見た画が重なる
-    /// - **ケーブル**。お茶を淹れる間は黒で飛ばす。片割れが盆を卓へ出す。主人公の出したケーブルの片方を片割れが自分の手首へ挿し、もう片方を差し出す（E）
+    /// - **ケーブル**。お茶を淹れる間は黒で飛ばす。片割れが盆を卓へ出し、隣の椅子に腰掛ける（<c>FamilyDirector.Seat.cs</c>）。主人公の出したケーブルの片方を片割れが自分の手首へ挿し、もう片方を差し出す（E）
     /// - **片割れの記憶**。同じ夕方の庭を最後まで見る（<see cref="GardenMemoryDirector.BeginRecall"/>）。女性の顔から影が外れ、板に主人公の名が出る
     /// - **見つけた家族**。朝の庭へ戻る。場面 4 で潜った人たちの画を、独白の間だけ重ねる
-    /// - **出かける理由**。お茶を飲み（E）、差し出された手を取る（E）
+    /// - **出かける理由**。二人で一緒にお茶を飲み（E）、立ち上がった片割れの差し出す手を取る（E）
     ///
     /// **進行は一本の列挙子で書く。** 字を送る・歩き終える・押されるのを待つ所が並ぶだけなので、段の番号と時計を持つより、起きる順がそのまま読める。
     /// 待ちは全部 <see cref="Step"/> の dt で数える（エディタで撮る時は dt を渡して進める）。
@@ -26,7 +26,7 @@ namespace HalfAware
     /// 片割れの手にある間は持ち物もこまの頭でだけ動かす（間のフレームで持ち物だけが滑らない）
     /// </summary>
     [DefaultExecutionOrder(28)]
-    public sealed class FamilyDirector : MonoBehaviour
+    public sealed partial class FamilyDirector : MonoBehaviour
     {
         /// <summary>どこを流しているか。確認の道具が読む</summary>
         public enum Part { None, Name, Chair, Alone, Tea, Cable, Recall, Found, Leave, Done }
@@ -58,7 +58,7 @@ namespace HalfAware
         [Tooltip("差し出すジャックの置き場。動かすのはこの置き場")]
         [SerializeField] Transform offer;
         [Tooltip("ジャックを差し出す所。椅子の足元から見た値")]
-        [SerializeField] Vector3 offerAt = new Vector3(-0.32f, 1.0f, 0.51f);
+        [SerializeField] Vector3 offerAt = new Vector3(-0.46f, 0.95f, 0.25f);
         [Tooltip("差し出すジャック（置き場の子）")]
         [SerializeField] GameObject offeredJack;
         [Tooltip("二人の手首をつなぐケーブル")]
@@ -99,8 +99,6 @@ namespace HalfAware
         [Tooltip("盆を卓へ出す時に立つ所と、盆の真ん中を下ろす所")]
         [SerializeField] Vector3 trayStand;
         [SerializeField] Vector3 traySpot;
-        [Tooltip("座った主人公の前に立つ所。記憶の中の女性が歩き終える所と同じ")]
-        [SerializeField] Vector3 faceStand;
         [Tooltip("椅子の東と西。片割れが椅子を回す間、近すぎるプレイヤーを下がらせる所")]
         [SerializeField] Vector3 asideEast;
         [SerializeField] Vector3 asideWest;
@@ -244,6 +242,7 @@ namespace HalfAware
             if (twinJack != null) twinJack.SetActive(false);
             if (offeredJack != null) offeredJack.SetActive(false);
             if (cable != null) cable.SetActive(false);
+            ShowChair(false);
         }
 
         /// <summary>モンタージュが閉じた所から始める。片割れは手を頬に当てたまま、目は片割れの顔を追っている</summary>
@@ -263,6 +262,8 @@ namespace HalfAware
                 glance.SetParent(transform, false);
                 chairBack = new GameObject("FamilyChairBack").transform;
                 chairBack.SetParent(transform, false);
+                house = new GameObject("FamilyHouse").transform;
+                house.SetParent(transform, false);
             }
             if (veil == null) veil = new PictureVeil("FamilyVeil", gameObject.scene);
             twinRight = new Arm(new HandGuide(twin.GetComponentInChildren<Animator>(true), true), true);
@@ -276,6 +277,8 @@ namespace HalfAware
             moods[ReunionDirector.TouchMood] = wants[ReunionDirector.TouchMood] = 1f;
             cheek = 1f;
             twinTicks = -1;
+            ReadSeat();
+            DriesTears(0f);
             LookFace(PlayerController.FaceSeconds);
             main = new Thread(Play());
         }
@@ -306,9 +309,11 @@ namespace HalfAware
                 if (!side[i].Advance()) side.RemoveAt(i);
             if (!main.Advance()) { Finished = true; At = Part.Done; }
             if (lookAt != null) focus.position = lookAt();
-            var stood = Twin();
-            glance.position = stood.position + stood.rotation * GlanceAt;
+            var stood = Torso();
+            glance.position = stood.position + stood.rotation * GlanceAt + Vector3.up * (GlanceRise * perch);
             chairBack.position = ChairAt + Vector3.up * 0.9f;
+            if (homeward.Length > 0) house.position = homeward[homeward.Length - 1] + Vector3.up * 1.5f;
+            Aims();
             Turn(dt);
             Speak(dt);
         }
@@ -363,8 +368,12 @@ namespace HalfAware
             At = Part.Name;
             // 空いた名の欄。場面 1 の走査条件で点滅していた物と同じ
             Row(0);
-            yield return Wait(0.6f);
-            Want(ReunionDirector.NameMood, 1f);
+            // もう片方の手も頬へ添えて、両手で顔を包む
+            Weeps(0.7f, 0.5f);
+            Want(CryMood, 0.6f);
+            Reach(twinLeft, OtherCheek(), 1.0f);
+            yield return Wait(1.0f);
+            Want(CryMood, 0.8f);
             Mouthing(callSeconds, 2f);
             var length = RowType.NameLength(Reunion.Row);
             var shown = -1;
@@ -382,13 +391,27 @@ namespace HalfAware
             Row(length);
             if (hud != null) hud.SetSubtitle(Reunion.CallUpTo(length), SubtitleKind.Line, false);
             Sound(garden != null ? garden.Breath : null, 0.6f);
-            yield return Wait(callHold);
+            Weeps(1f, 1f);
+            Want(CryMood, 1f);
+            yield return Wait(callHold * 0.4f);
+            // 広い画角のままだと、涙も唇の震えも粗い画に残らない
+            Run(Zoom(cryView, crySeconds));
+            yield return Wait(callHold * 0.6f);
+            Run(TearsFall(0.6f));
             yield return Read(new[] { Reunion.CallLine });
-            Want(ReunionDirector.TouchMood, 1f);
-            yield return Read(Reunion.NameLines);
+            // 見つけた顔を見て、泣きながら笑う。覚えていないと聞いて、笑いが止まる
+            yield return Read(Reunion.NameLines, i =>
+            {
+                if (i == 0) { Want(CryMood, 0.35f); wants[GardenMemoryDirector.SmileMood] = 1f; Weeps(1f, 0.6f); }
+                else Cue(Falters());
+            });
+            Cue(null);
 
             // 手が頬から離れ、一歩下がって顔を見る
             Want(ReunionDirector.NoticeMood, 0.8f);
+            Weeps(0.9f, 0.3f);
+            Run(Zoom(wideView, doubtBack));
+            Drop(twinLeft, 0.9f);
             Run(Over(1.0f, k => cheek = 1f - k));
             yield return Wait(0.25f);
             yield return Retreat();
@@ -404,6 +427,15 @@ namespace HalfAware
             // 覚えていない、と首を横に振る
             yield return Shake();
             yield return Stunned();
+        }
+
+        /// <summary>「何も覚えてなくて」と聞く片割れ。笑いが消えて、息が止まる</summary>
+        IEnumerator Falters()
+        {
+            yield return Wait(1.2f);
+            Want(ReunionDirector.NoticeMood, 0.6f);
+            wants[CryMood] = 0.4f;
+            Weeps(1f, 0f);
         }
 
         /// <summary>「私だよ」と自分の胸に手を当て、返事を待つ間もそのまま主人公を見ている</summary>
@@ -425,7 +457,9 @@ namespace HalfAware
             // 手は主人公の頬の高さまで上げる。胸の高さで前へ出すと、立った主人公からは腹の前に手が垂れて見える
             Reach(twinRight, Grip(Twin, new Vector3(0.09f, 1.50f, 0.38f), new Vector3(-0.1f, 0.85f, 0.5f), new Vector3(0.85f, 0.1f, -0.35f), RightElbow, 0.3f, 0.2f, 1f), 0.9f);
             yield return Wait(1.3f);
-            Want(ReunionDirector.WellMood, 0.9f);
+            Want(ReunionDirector.WellMood, 0.6f);
+            wants[CryMood] = 0.5f;
+            Weeps(1f, 0.5f);
             Run(Over(0.5f, k => gasp = 1f - k));
             HandToChest(0.9f, 1.36f);
             CastDown();
@@ -563,6 +597,7 @@ namespace HalfAware
             FaceEye();
             LookFace(0.9f);
             Want(ReunionDirector.TouchMood, 0.8f);
+            Weeps(0.6f, 0f);
             yield return Wait(1.0f);
             // どこにも行かないで、と手のひらを主人公へ向ける。胸の高さまで上げる。腰の高さだと、手首が 85 度反った上に、手が画面の下へ外れて見えない
             Reach(twinRight, Grip(Twin, new Vector3(0.16f, 1.33f, 0.32f), new Vector3(-0.12f, 0.85f, 0.5f), new Vector3(0.1f, 0.5f, -0.85f), new Vector3(0.2f, -0.45f, -0.15f), 0.15f, 0.1f, 1f), 0.8f);
@@ -781,7 +816,7 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// お茶を淹れる間を黒で飛ばし、盆を持って卓の向こうから来た所で明ける。卓へ出し、座った主人公の前に立つ。
+        /// お茶を淹れる間を黒で飛ばし、盆を持って卓の向こうから来た所で明ける。卓へ出し、主人公の隣の椅子に腰掛ける。
         /// home は家へ戻る歩き。まだ着いていなければ黒の間にやめる
         /// </summary>
         IEnumerator BringsTea(Thread home)
@@ -800,10 +835,14 @@ namespace HalfAware
             Straight();
             Shown(true);
             Watch(null);
+            // お茶を淹れる間に顔を拭いてきたが、目のまわりはまだ赤い
+            DriesTears(0.25f);
             Want(GardenMemoryDirector.SmileMood, 1f);
             row = Reunion.TeaRow;
             Row(RowType.NameLength(row));
             tray.gameObject.SetActive(true);
+            // お茶を淹れる間に、自分の椅子も出しておいた
+            ShowChair(true);
             // 腕を伸ばさずに持てる、体に寄せた高さ。遠くに持つと、立ち止まるたびに体ごと前へ寄る
             Carry(tray, Twin, new Vector3(0f, 1.03f, 0.28f), Quaternion.identity, 0f);
             Reach(twinRight, TrayGrip(1f), 0f);
@@ -823,7 +862,7 @@ namespace HalfAware
             yield return Wait(0.6f);
             var turn = Quaternion.Euler(0f, Bearing(traySpot - trayStand), 0f);
             // 先に身を屈めきる手前まで屈めてから下ろす。同時に始めると、盆に手が置いていかれる
-            Run(Over(1.3f, k => bend = StoopMost * k));
+            Run(Bow(TrayBow, 1.3f));
             // 屈みながら、下から支えた手を短い辺の外へ持ち替える
             yield return Wait(0.4f);
             Reach(twinRight, TrayLowered(1f), 1.2f);
@@ -835,45 +874,12 @@ namespace HalfAware
             Drop(twinRight, 0.5f);
             Drop(twinLeft, 0.5f);
             LookFace(0.9f);
-            yield return Rises();
+            // 身を起こしながら主人公へ目を戻し、そのまま後ろの椅子へ腰を下ろす
+            Run(Bow(10f, 0.9f));
+            yield return Wait(0.3f);
             Watch(null);
-            yield return Sidle(faceStand, ToEye(faceStand));
-            FaceEye();
-        }
-
-        /// <summary>卓へ屈めた身を起こしながら、隣の椅子の主人公の方へ体を開く。移る前に開いておかないと、横顔と背中の側を見せたまま近づいてくる</summary>
-        IEnumerator Rises()
-        {
-            Run(Over(1.1f, k => bend = StoopMost * (1f - k)));
             yield return Wait(0.4f);
-            float from = twin.transform.eulerAngles.y, to = Mathf.LerpAngle(ToEye(faceStand), ToEye(trayStand), 0.35f);
-            yield return Over(0.8f, k => Face(Mathf.LerpAngle(from, to, k)));
-            yield return Wait(0.1f);
-        }
-
-        /// <summary>
-        /// すぐ隣の to まで横へ踏み替えて移りながら、体を goal の向きへ少しずつ回す。
-        /// 1 m も無い所を進む向きへ回って歩かせると、短い間に二度向きを変えて体が振られる
-        /// </summary>
-        IEnumerator Sidle(Vector3 to, float goal)
-        {
-            var from = twin.transform.position;
-            to.y = from.y;
-            var yaw = twin.transform.eulerAngles.y;
-            var seconds = Flat(to - from).magnitude / SidleSpeed;
-            leading = true;
-            twin.KeepFacing = true;
-            for (var t = 0f; t < seconds; t += delta)
-            {
-                var k = Steadily(t / seconds);
-                twin.transform.position = Vector3.Lerp(from, to, k);
-                Swing(Mathf.LerpAngle(yaw, goal, k), delta);
-                yield return null;
-            }
-            twin.transform.position = to;
-            Face(goal);
-            yield return Wait(2f * PersonMotion.Tick);
-            twin.KeepFacing = false;
+            yield return SitsDown();
         }
 
         /// <summary>横へ踏み替えて移る平均の速さ。m/秒</summary>
@@ -895,7 +901,7 @@ namespace HalfAware
         /// </summary>
         Hold TrayLowered(float side)
         {
-            return Grip(() => PoseOf(tray), new Vector3(side * 0.207f, 0.06f, -0.09f), new Vector3(-side * 0.1f, -0.6f, 0.79f), new Vector3(side, 0.3f, 0f),
+            return Grip(() => PoseOf(tray), new Vector3(side * 0.207f, 0.092f, -0.045f), new Vector3(-side * 0.1f, -0.88f, 0.45f), new Vector3(side, 0.3f, 0f),
                 new Vector3(side * 0.28f, -0.25f, -0.42f), 0.3f, 0.2f, 1f);
         }
 
@@ -904,10 +910,11 @@ namespace HalfAware
         IEnumerator Cabled()
         {
             At = Part.Cable;
-            LookFace(1.0f);
-            yield return Wait(0.5f);
-            Fold(0.98f, 0.8f);
-            yield return Wait(0.4f);
+            LookFace(1.0f, TalkLow);
+            // 同じ目の高さで向き合ったら、顔が大きく見えるまで寄せる。狙いを下げて、膝の上の手も画の下に残す
+            Run(Zoom(talkView, talkSeconds));
+            LapFold(0.8f);
+            yield return Wait(0.7f);
             yield return Read(Reunion.CableLines, i =>
             {
                 if (i == 0) { Want(ReunionDirector.NoticeMood, 0.45f); Lean(6f, 0f); }
@@ -928,10 +935,10 @@ namespace HalfAware
 
             // 主人公がジャケットの内からケーブルを出して渡す
             var pocket = new Vector3(-0.02f, 1.0f, 0.16f);
-            // 片割れの右手の前へ渡す。真ん中へ渡すと、片割れの腕が体の前を横切って肩が胸へ入り込む
-            var hand = new Vector3(-0.30f, 1.05f, 0.52f);
+            // 腰掛けた片割れの右手が、腕を伸ばしきらずに届く所へ渡す
+            var hand = new Vector3(-0.40f, 0.93f, 0.36f);
             Reach(heroineLeft, Grip(Chair, pocket, new Vector3(0.8f, 0.1f, -0.2f), new Vector3(0f, 0.1f, 1f), new Vector3(-0.4f, -0.35f, 0f), 0.6f, 0.4f), 0.7f);
-            Look(() => Vector3.Lerp(ChairFrame(new Vector3(-0.3f, 1.03f, 0.58f)), stage.Face(), 0.4f), 0.9f);
+            Look(() => Vector3.Lerp(ChairFrame(hand), stage.Face(), 0.5f), 0.9f);
             yield return Wait(0.95f);
             coil.gameObject.SetActive(true);
             Carry(coil, Chair, pocket, Quaternion.Euler(70f, 0f, 0f), 0f);
@@ -940,14 +947,19 @@ namespace HalfAware
             yield return Wait(0.55f);
             Watch(coil);
             // 受け取ってからもう片方を差し出すまで、浅く屈んだままでいる。一つ済むたびに背を起こすと、何度も前後に揺れる
-            Run(Bow(12f, 0.8f));
-            Reach(twinRight, Grip(CoilFrame, new Vector3(0f, -0.02f, 0.045f), new Vector3(0.7f, -0.3f, -0.65f), Vector3.down, TuckedElbow, 0.4f, 0.4f), 0.8f);
+            Run(Bow(15f, 0.8f));
+            twin.LookBack = GiveTwist;
+            Reach(twinRight, Grip(CoilFrame, new Vector3(0f, -0.02f, 0.045f), ReceiveFingers, Vector3.down, ReceiveElbow, 0.4f, 0.4f), 0.8f);
             yield return Wait(0.95f);
             Drop(heroineLeft, 0.8f);
 
             // 片割れが自分の左の手首へ片方を挿す
-            var wrist = Grip(Twin, new Vector3(0f, 1.10f, 0.33f), new Vector3(0.45f, 0.12f, 0.8f), new Vector3(0f, -1f, 0.1f), new Vector3(-0.4f, -0.35f, -0.05f), 0.25f, 0.15f);
+            Run(Bow(6f, 0.9f));
+            twin.LookBack = PerchTwist;
+            var wrist = Grip(Twin, new Vector3(-0.06f, 1.13f, 0.28f), new Vector3(0.55f, 0.1f, 0.8f), new Vector3(0f, -1f, 0.1f), new Vector3(-0.4f, -0.35f, -0.05f), 0.25f, 0.15f);
             Reach(twinLeft, wrist, 0.8f);
+            // 右手は束を上から摘まんで、左の手首へ運ぶ
+            Reach(twinRight, Grip(() => new Pose(coil.position, Twin().rotation), new Vector3(0.02f, 0.03f, 0.03f), new Vector3(-0.7f, -0.1f, 0.65f), new Vector3(0.3f, 0.95f, 0f), new Vector3(0.25f, -0.4f, -0.1f), 0.6f, 0.5f), 0.8f);
             Carry(coil, Twin, new Vector3(0.09f, 1.12f, 0.27f), Quaternion.Euler(10f, 0f, 0f), 0.8f, 0.03f);
             Look(() => Vector3.Lerp(twinLeft.guide.Hand.position, stage.Face(), 0.42f), 0.9f);
             yield return Wait(0.95f);
@@ -961,12 +973,17 @@ namespace HalfAware
             coil.gameObject.SetActive(false);
             offeredJack.SetActive(true);
             cable.SetActive(true);
-            var tail = Quaternion.LookRotation(new Vector3(-0.7f, 0.05f, 0.7f), Vector3.up);
-            Carry(offer, Twin, new Vector3(0.10f, 1.05f, 0.30f), Quaternion.Euler(0f, 90f, 0f), 0f);
+            var tail = Quaternion.LookRotation(new Vector3(-0.8f, 0.05f, 0.55f), Vector3.up);
+            // 束を摘まんでいた右手の指の間から始める
+            offer.position = Pinched(twinRight);
+            Clings(twinRight, OfferFrame);
+            Carry(offer, Twin, Quaternion.Inverse(Twin().rotation) * (offer.position - Twin().position), Quaternion.Euler(0f, 90f, 0f), 0f);
             Carry(offer, Chair, offerAt, tail, 0.9f, 0.02f);
             Reach(twinRight, OfferGrip(), 0.9f);
-            // 差し出す手と顔が同じ画に入るように、身を屈めて顔を下げる
-            Run(Bow(16f, 0.9f));
+            // 挿した左手は、手のひらを上へ向けたまま膝の上まで引く。胸の前に残すと、差し出す右腕と交差する
+            Reach(twinLeft, Grip(Twin, new Vector3(-0.08f, 1.09f, 0.27f), new Vector3(0.45f, 0.05f, 0.9f), new Vector3(0f, -1f, 0.1f), new Vector3(-0.35f, -0.4f, -0.15f), 0.25f, 0.15f), 0.9f);
+            Run(Bow(12f, 0.9f));
+            twin.LookBack = OfferTwist;
             Look(() => Vector3.Lerp(offer.position, stage.Face(), 0.5f), 1.0f);
             Watch(null);
             yield return Wait(0.95f);
@@ -982,14 +999,23 @@ namespace HalfAware
             for (; plugAt < PlugTimeline.Total; plugAt += delta)
             {
                 plug.Step(plugAt);
-                if (!given && PlugTimeline.Held(plugAt)) { given = true; Drop(twinRight, 0.8f); Run(Bow(0f, 1.0f)); }
+                if (!given && PlugTimeline.Held(plugAt))
+                {
+                    given = true;
+                    Drop(twinRight, 0.8f);
+                    // 主人公の手首へ挿さる所を待つ間に、自分の挿した手首も前へ上げて見せる
+                    Reach(twinLeft, Grip(Twin, new Vector3(-0.06f, 1.20f, 0.30f), new Vector3(0.55f, 0.1f, 0.8f), new Vector3(0f, -1f, 0.1f), new Vector3(-0.4f, -0.35f, -0.05f), 0.25f, 0.15f), 1.0f);
+                    Run(Bow(4f, 1.0f));
+                    twin.LookBack = PerchTwist;
+                }
                 if (!clicked && PlugTimeline.In(plugAt)) { clicked = true; Sound(plugClip, plugVolume); }
                 if (!shown && PlugTimeline.LetGo(plugAt))
                 {
-                    // 左手を戻す間も右の手首は下ろさず、二人の手首の間に渡ったケーブルを見る
+                    // 左手を戻す間も右の手首は下ろさず、二人の手首と間に渡ったケーブルを、片割れの顔と一緒に見る
                     shown = true;
                     Reach(heroineRight, WristShown(), PlugTimeline.ReturnSeconds);
-                    Look(() => Vector3.Lerp(port(), twinJack.transform.position, 0.22f), 1.0f);
+                    Look(() => Vector3.Lerp(Vector3.Lerp(port(), twinJack.transform.position, 0.42f), stage.Face(), 0.24f), 1.0f);
+                    Run(Zoom(pairView, 1.0f));
                 }
                 yield return null;
             }
@@ -1001,14 +1027,30 @@ namespace HalfAware
         Hold OfferGrip()
         {
             // 開いた手のひらに載せて差し出す
-            return Grip(() => new Pose(offer.position, ChairPose().rotation), new Vector3(-0.015f, -0.022f, 0.02f), new Vector3(0.55f, -0.25f, -0.8f), Vector3.down,
-                TuckedElbow, 0.3f, 0.25f, 1f);
+            return Grip(OfferFrame, new Vector3(-0.024f, -0.022f, 0.001f), new Vector3(0.9f, 0.1f, -0.4f), Vector3.down,
+                ReceiveElbow, 0.3f, 0.25f, 1f);
         }
+
+        /// <summary>差し出すジャック。向きは椅子の枠（手の置き所を、ジャックの向きに引きずられないように）</summary>
+        Pose OfferFrame() { return new Pose(offer.position, ChairPose().rotation); }
+
+        /// <summary>手が指の間に摘まんでいる所</summary>
+        Vector3 Pinched(Arm arm)
+        {
+            HandHold now;
+            if (!Now(arm, BodyOf(arm), out now)) return arm.guide.Hand.position;
+            return now.PalmPoint + now.fingers.normalized * 0.05f - now.back.normalized * 0.02f;
+        }
+
+        /// <summary>腰掛けた片割れが主人公から物を受け取る・差し出す右手の、指の向き（主人公の椅子から見て）と肘を寄せる向き。前腕が横から来るので、指もその続きへ向ける</summary>
+        static readonly Vector3 ReceiveFingers = new Vector3(0.95f, 0.1f, -0.05f), ReceiveElbow = new Vector3(0.25f, -0.42f, -0.12f);
+        /// <summary>主人公へ手を伸ばす間、上体をひねる角。度。ケーブルを差し出す所は自分の右の脇から出すので浅い</summary>
+        const float GiveTwist = -27f, OfferTwist = -22f;
 
         /// <summary>挿さった右の手首を、手のひらを上へ向けて目の前に見せておく形</summary>
         Hold WristShown()
         {
-            return Grip(Chair, new Vector3(-0.02f, 0.95f, 0.51f), new Vector3(-0.75f, 0.05f, 0.6f), new Vector3(0.15f, -1f, -0.1f), new Vector3(0.35f, -0.4f, -0.1f), 0.3f, 0.25f);
+            return Grip(Chair, new Vector3(-0.14f, 1.075f, 0.44f), new Vector3(-0.75f, 0.05f, 0.6f), new Vector3(0.15f, -1f, -0.1f), new Vector3(0.35f, -0.4f, -0.1f), 0.3f, 0.25f);
         }
 
         // ---- 片割れの記憶 ------------------------------------------------------------
@@ -1022,9 +1064,12 @@ namespace HalfAware
             Shown(false);
             if (heroine != null) heroine.SetActive(false);
             tray.gameObject.SetActive(false);
+            ShowChair(false);
             offeredJack.SetActive(false);
             cable.SetActive(false);
             plugAt = -1f;
+            // 記憶の庭は、場面 6 と同じ画角で始める
+            if (lens != null) CutTo(wideView);
             Recalling = true;
             garden.BeginRecall();
             ImplantConsole.SetPlace(ConsolePlace.Garden);
@@ -1097,42 +1142,53 @@ namespace HalfAware
         IEnumerator Found()
         {
             At = Part.Found;
-            // 記憶の中の主人公が立っていた所に、今の片割れが同じ大きさの顔で立っている。間を挟まずに切り替える
+            // 記憶の中の主人公の顔から、隣の椅子でカップを両手に包んで見ている今の片割れの顔へ、同じ大きさのまま間を挟まずに切り替える
             garden.EndRecall();
             Recalling = false;
             ImplantConsole.SetPlace(null);
             Row(RowType.NameLength(row));
             RowShade.Under(caption);
-            twin.transform.position = faceStand;
-            Drop(twinRight, 0f);
-            Drop(twinLeft, 0f);
+            ShowChair(true);
+            SitsAtOnce(4f);
             Drop(heroineRight, 0f);
-            bend = 0f;
+            HoldsCup(CupInLap, 0f);
             Straight();
             Lean(0f, 0f);
             // 眉を寄せたまま笑う。笑いを重ねないと、心配している顔に見えた
             Want(ReunionDirector.WellMood, 0.35f);
             wants[GardenMemoryDirector.SmileMood] = 1f;
             Array.Copy(wants, moods, moods.Length);
-            FaceEye();
+            // 自分の記憶を見ている主人公を待つ間に、また目が潤んでいる
+            DriesTears(0.7f);
+            Weeps(0.35f, 0f);
             Shown(true);
             tray.gameObject.SetActive(true);
             twinJack.SetActive(false);
             Sit();
-            LookFace(0f);
-            yield return Wait(1.6f);
+            // 椅子の正面から顔へ目を回させず、初めのこまから顔を映す。片割れの頭はこのこまの後で決まるので、一こま待ってから追う
+            player.StopFacing();
+            CutTo(foundView);
+            var first = Gaze.Angles(player.Eye.position, SeatedFace() + Vector3.down * (FaceDrop * FoundLow));
+            player.Yaw = first.x;
+            player.Pitch = first.y;
+            yield return Wait(2f * PersonMotion.Tick);
+            LookFace(0.4f, FoundLow);
+            yield return Wait(1.4f);
 
             var passing = true;
             Run(PeoplePass(() => passing));
             yield return Read(Reunion.FoundLines);
             passing = false;
-            Run(Zoom(wideView, truthBack));
+            Run(Zoom(talkView, truthBack));
+            LookFace(truthBack, TalkLow);
             yield return Wait(0.9f);
             yield return Read(Reunion.InviteLines, i =>
             {
                 if (i == 0) Cue(Asks());
                 else if (i == 1) Cue(Hears());
                 else if (i == 3) Cue(Eases());
+                else if (i == 4) Cue(Softens());
+                else if (i == 5) Cue(TellsOfMother());
                 else if (i == 6) Cue(Worries());
                 else if (i == 7) Cue(Invites());
                 else if (i == 8) Cue(Glad());
@@ -1141,9 +1197,6 @@ namespace HalfAware
             Cue(null);
             Lean(0f, 0f);
             Watch(null);
-            Run(Bow(0f, 0.6f));
-            Drop(twinRight, 0.9f);
-            Drop(twinLeft, 0.9f);
             Want(GardenMemoryDirector.SmileMood, 1f);
         }
 
@@ -1158,32 +1211,37 @@ namespace HalfAware
             cue = script != null ? Run(script) : null;
         }
 
-        /// <summary>背の前かがみを down 度まで動かす</summary>
+        /// <summary>背の前かがみを down 度まで動かす。前のかがみの途中なら、そこから続けて動かす（前の分はやめる）</summary>
         IEnumerator Bow(float down, float seconds)
         {
+            var mine = ++bowing;
             var from = bend;
-            return Over(seconds, k => bend = Mathf.Lerp(from, down, k));
+            for (var t = 0f; t < seconds; t += delta)
+            {
+                if (mine != bowing) yield break;
+                bend = Mathf.Lerp(from, down, Gaze.Ease(t / seconds));
+                yield return null;
+            }
+            if (mine == bowing) bend = down;
         }
 
-        /// <summary>片割れの肘を寄せる向き</summary>
-        static readonly Vector3 RightElbow = new Vector3(0.3f, -0.4f, -0.1f), LeftElbow = new Vector3(-0.3f, -0.4f, -0.1f);
+        /// <summary>いま動かしている前かがみと画角の番号。二つが重なると、間を往復して震える</summary>
+        int bowing, zooming;
+
+        /// <summary>片割れの右の肘を寄せる向き</summary>
+        static readonly Vector3 RightElbow = new Vector3(0.3f, -0.4f, -0.1f);
         /// <summary>前へ物や手を差し出す時の、右の肘を寄せる向き。脇へ付けて後ろへ引く。外へ張ると、前腕が横を向いて手首で折れる</summary>
         static readonly Vector3 TuckedElbow = new Vector3(0.1f, -0.45f, -0.25f);
-
-        /// <summary>
-        /// 両手を腹の前で重ねる。high は手のひらの高さ。
-        /// 肘は脇へ落とす。体から離して重ねて肘を張ると、腕が輪になって固まって見える
-        /// </summary>
-        void Fold(float high, float seconds)
-        {
-            var elbow = new Vector3(0.14f, -0.4f, -0.25f);
-            Reach(twinLeft, Grip(Twin, new Vector3(0.0f, high, 0.125f), new Vector3(0.92f, -0.1f, 0.3f), new Vector3(-0.15f, 0.2f, 1f), Vector3.Scale(elbow, new Vector3(-1f, 1f, 1f)), 0.3f, 0.2f, 1f), seconds);
-            Reach(twinRight, Grip(Twin, new Vector3(0.01f, high + 0.008f, 0.17f), new Vector3(-0.92f, -0.15f, 0.25f), new Vector3(0.15f, 0.25f, 1f), elbow, 0.5f, 0.3f, 1f), seconds);
-        }
 
         /// <summary>右手を自分の胸に当てる。high は手のひらの高さ。立った主人公は上から見るので、座った時より高く当てる</summary>
         void HandToChest(float seconds, float high = 1.29f)
         {
+            if (onSeat)
+            {
+                // 掛けている間は、上体をひねって前へ倒しているので、体の枠で決めると手が胸の脇に浮く
+                Reach(twinRight, Grip(Breast, new Vector3(-0.01f, -0.11f, 0.14f), new Vector3(-0.85f, 0.45f, 0.15f), new Vector3(0.1f, 0.15f, 1f), RightElbow, 0.35f, 0.25f, 1f), seconds);
+                return;
+            }
             Reach(twinRight, Grip(Twin, new Vector3(0.0f, high, 0.17f), new Vector3(-0.85f, 0.45f, 0.15f), new Vector3(0.1f, 0.15f, 1f), RightElbow, 0.35f, 0.25f, 1f), seconds);
         }
 
@@ -1196,18 +1254,22 @@ namespace HalfAware
 
         /// <summary>伏せた目が向く所。片割れの足元から見た値</summary>
         static readonly Vector3 GlanceAt = new Vector3(0.1f, 1.12f, 0.75f);
+        /// <summary>腰掛けている間、伏せた目が向く所を上げる高さ。m。立った時の高さのままだと、低い所の主人公からは髪で顔が隠れる</summary>
+        const float GlanceRise = 0.2f;
         Transform glance;
         /// <summary>椅子の背の高さ。椅子の足元を見せると、頭が落ちて顔が髪に隠れる</summary>
         Transform chairBack;
+        /// <summary>お茶を淹れに戻った家の戸口。目の高さ</summary>
+        Transform house;
 
-        /// <summary>「どうだった？」。手を重ねて、顔を覗き込む</summary>
+        /// <summary>「どうだった？」。カップを膝の上で包んだまま、顔を覗き込む</summary>
         IEnumerator Asks()
         {
             Want(ReunionDirector.NoticeMood, 0.25f);
             wants[ReunionDirector.WellMood] = 0.3f;
             wants[GardenMemoryDirector.SmileMood] = 1f;
-            Fold(1.00f, 0.8f);
-            Run(Bow(15f, 0.9f));
+            HoldsCup(CupInLap, 0.8f);
+            Run(Bow(12f, 0.9f));
             Lean(6f, 0f);
             yield break;
         }
@@ -1226,51 +1288,87 @@ namespace HalfAware
             Lean(0f, 0f);
         }
 
-        /// <summary>髪の色を聞かれて答える。伏せた目を上げて背を少し起こし、ほほえむ。手は重ねたまま</summary>
+        /// <summary>髪の色を聞かれて答える。伏せた目を上げて背を少し起こし、ほほえみながら右手で自分の髪に触れる。左手はカップを持ったまま</summary>
         IEnumerator Eases()
         {
             Watch(null);
             Lean(0f, 0f);
             Want(GardenMemoryDirector.SmileMood, 1f);
             Run(Bow(4f, 0.7f));
+            Reach(twinRight, OwnHair(), 0.9f);
+            yield return Wait(2.6f);
+            Reach(twinRight, Cradled(1f), 0.9f);
+        }
+
+        /// <summary>母のことを聞かれる。髪から離した手をカップへ戻し、笑いを収める</summary>
+        IEnumerator Softens()
+        {
+            Watch(null);
+            Lean(0f, 0f);
+            Want(GardenMemoryDirector.SmileMood, 0.5f);
+            HoldsCup(CupInLap, 0.8f);
             yield break;
         }
 
-        /// <summary>母が泣いていた話。ほほえみを弱めて眉を寄せ、頭を傾ける</summary>
+        /// <summary>はぐれた時のことと、今も探しに行く母の話。笑わずに眉を寄せ、途中で膝の上のカップの方へ目を伏せてから、主人公へ戻す</summary>
+        IEnumerator TellsOfMother()
+        {
+            Watch(null);
+            Lean(0f, 0f);
+            Want(ReunionDirector.WellMood, 0.4f);
+            wants[GardenMemoryDirector.SmileMood] = 0.15f;
+            HoldsCup(CupInLap, 0.8f);
+            yield return Wait(1.5f);
+            Want(ReunionDirector.WellMood, 0.7f);
+            CastDown();
+            Run(Bow(7f, 0.9f));
+            yield return Wait(2.4f);
+            Watch(null);
+            Lean(0f, 0f);
+        }
+
+        /// <summary>母が泣いていた話。お茶を淹れながら連絡した家の方へ一度目をやり、主人公へ戻して頭を傾ける</summary>
         IEnumerator Worries()
         {
-            Want(ReunionDirector.WellMood, 0.6f);
-            wants[GardenMemoryDirector.SmileMood] = 0.35f;
+            Lean(0f, 0f);
+            Want(ReunionDirector.WellMood, 0.7f);
+            HoldsCup(CupInLap, 0.8f);
+            Watch(house);
+            Run(Bow(3f, 0.8f));
+            yield return Wait(1.6f);
+            Watch(null);
+            yield return Wait(0.5f);
             Lean(5f, 0f);
-            yield break;
+            wants[GardenMemoryDirector.SmileMood] = 0.25f;
         }
 
-        /// <summary>「二人で出かけようよ」。背を起こして笑い、外を手で示す</summary>
+        /// <summary>自分の髪の先に触れる右手。体に近づけすぎると肘が畳みきれないので、頬の横の髪に触れる</summary>
+        Hold OwnHair()
+        {
+            return Grip(TwinFace, new Vector3(0.10f, -0.106f, -0.028f), new Vector3(-0.2f, 0.9f, -0.3f), new Vector3(0.9f, 0.2f, 0.35f), new Vector3(0.3f, -0.45f, 0f), 0.4f, 0.25f, 1f);
+        }
+
+        /// <summary>「二人で出かけようよ」。背を起こして笑い、包んだカップを胸の前へ上げる</summary>
         IEnumerator Invites()
         {
             Watch(null);
             Lean(0f, 0f);
             Want(GardenMemoryDirector.SmileMood, 1f);
             Run(Bow(0f, 0.7f));
-            Drop(twinLeft, 0.6f);
-            Reach(twinRight, Grip(Twin, new Vector3(0.34f, 1.14f, 0.30f), new Vector3(0.7f, 0.25f, 0.65f), new Vector3(0.35f, -0.9f, 0.1f), RightElbow, 0.2f, 0.1f, 1f), 0.7f);
+            HoldsCup(CupAtChest, 0.9f);
             yield return Wait(2.4f);
-            Fold(0.98f, 0.8f);
             Lean(5f, 0f);
         }
 
-        /// <summary>
-        /// 行きたいと聞いて、胸の前で両手を握り合わせて喜ぶ。広い画角なので、歯は見せずに眉を上げて顔を明るくする。
-        /// 指を揃えて伸ばしたまま合わせると、拝んで見える。指の向きを右は前、左は上へ分けて重ね、互いの手へ折り込む
-        /// </summary>
+        /// <summary>行きたいと聞いて、包んだカップを顎の下まで抱き寄せて喜ぶ。広い画角なので、歯は見せずに眉を上げて顔を明るくする</summary>
         IEnumerator Glad()
         {
+            Watch(null);
             Want(GardenMemoryDirector.SmileMood, 1f);
             wants[ReunionDirector.NoticeMood] = 0.4f;
             Lean(5f, 0f);
-            Reach(twinRight, Grip(Twin, new Vector3(0.003f, 1.24f, 0.25f), new Vector3(-0.3f, 0.3f, 0.9f), Vector3.right, RightElbow, 0.8f, 0.35f, 1f), 0.9f);
-            Reach(twinLeft, Grip(Twin, new Vector3(-0.003f, 1.24f, 0.25f), new Vector3(0.2f, 0.7f, 0.68f), Vector3.left, LeftElbow, 0.8f, 0.35f, 1f), 0.9f);
-            Run(Bow(5f, 0.5f));
+            HoldsCup(CupHugged, 0.8f);
+            Run(Bow(7f, 0.6f));
             yield break;
         }
 
@@ -1305,76 +1403,81 @@ namespace HalfAware
         IEnumerator Leaves()
         {
             At = Part.Leave;
-            // 盆のカップを取って戻り、主人公へ差し出す。合わせた手がほどけ始めてから歩き出す
+            // 自分のカップを盆へ戻した手で、主人公のカップを取って差し出す
             yield return Wait(0.35f);
-            var gone = Run(Sidle(trayStand, Bearing(traySpot - trayStand)));
-            // 片割れが離れ始めてから、目を盆の方へ移す。先に移すと、まだ目の前にいる片割れの頭が画面の上で切れる
-            yield return Wait(0.7f);
-            Watch(cup);
+            Run(Zoom(wideView, truthBack));
             Look(() => Vector3.Lerp(stage.Face(), cup.position, 0.4f), 1.0f);
-            while (side.Contains(gone)) yield return null;
-            Run(Over(1.2f, k => bend = StoopMost * k));
-            Reach(twinRight, CupTaken(), 1.2f);
-            yield return Wait(1.55f);
-            Carry(cup, Twin, new Vector3(0.13f, 1.05f, 0.25f), Quaternion.identity, 1.0f, 0.04f);
+            yield return PutsCupBack();
+            Watch(cup);
+            Reach(twinRight, CupTaken(cup, 10f), 0.6f);
+            yield return Wait(0.7f);
+            // カップと顔が同じ画に入る高さへ、身を起こしながら差し出す
+            Grabs(cup);
+            Carry(cup, Chair, CupOffered, Quaternion.identity, 1.5f, 0.09f);
             Run(Regrips());
-            yield return Rises();
+            Run(Bow(16f, 1.5f));
+            twin.LookBack = GiveTwist;
+            Look(() => Vector3.Lerp(stage.Face(), cup.position, 0.5f), 1.5f);
+            yield return Wait(0.6f);
             Watch(null);
-            // カップを持つ右手の側を主人公へ少し開いて立つ。正面を向くと、差し出す前腕が腰の前を斜めに横切る
-            var serve = ChairFrame(new Vector3(-0.38f, 0f, 0.76f));
-            yield return Sidle(serve, ToEye(serve) - ServeTurn);
-            // カップと顔が同じ画に入る高さへ差し出す
-            Carry(cup, Chair, new Vector3(-0.23f, 1.03f, 0.45f), Quaternion.identity, 0.9f);
-            Look(() => Vector3.Lerp(stage.Face(), cup.position, 0.5f), 0.9f);
-            yield return Over(0.9f, k => bend = 8f * k);
+            yield return Wait(1.0f);
             Want(GardenMemoryDirector.SmileMood, 1f);
             yield return Asked(Reunion.DrinkLabel);
 
             Reach(heroineRight, CupGrip(Chair), 0.7f);
-            Look(() => cup.position, 0.6f);
+            Look(() => Vector3.Lerp(cup.position, stage.Face(), 0.15f), 0.6f);
             yield return Wait(0.8f);
-            Drop(twinRight, 0.7f);
-            Carry(cup, Chair, new Vector3(0.05f, 0.95f, 0.36f), Quaternion.identity, 0.6f);
-            Run(Over(0.7f, k => bend = 8f * (1f - k)));
-            yield return Wait(0.5f);
-            // 飲む間、片割れは手を重ねて見ている
-            FaceEye();
-            Fold(0.98f, 0.9f);
+            // 受け取ったカップを胸の前で持って待つ間に、片割れも自分のカップを取る
+            LetGo(twinRight);
+            Run(TakesOwnCup());
+            // 自分のカップばかり見ていると、盆へ屈む片割れの頭が画面の端で切れる
+            Look(() => Vector3.Lerp(stage.Face(), cup.position, 0.3f), 0.8f);
+            Carry(cup, Chair, new Vector3(0.05f, 0.95f, 0.36f), Quaternion.identity, 0.7f);
+            yield return Wait(2.9f);
+            // 顔を見合わせて、二人で一緒に飲む
             LookFace(0.9f);
+            SipsTogether();
             Carry(cup, Mouth, Vector3.zero, Quaternion.identity, 0.9f);
             Reach(heroineRight, SipGrip(), 0.9f);
             yield return Wait(0.9f);
+            TipsCup();
             Carry(cup, Mouth, new Vector3(0f, 0.015f, 0f), Quaternion.Euler(-34f, 0f, 0f), 0.6f);
             yield return Wait(1.4f);
+            HoldsCup(CupInLap, 1.2f);
             // 飲んだカップを膝の上まで下ろして両手で包む。下ろし切る所まで目で追う
             Carry(cup, Chair, new Vector3(0.05f, 0.82f, 0.50f), Quaternion.identity, 1.3f);
             Reach(heroineRight, CupGrip(Chair), 1.2f);
-            Look(() => cup.position + Vector3.up * 0.08f, 1.2f);
+            // 飲み終えて笑う片割れの顔を見てから、自分のカップへ目を落とす
             yield return Wait(0.7f);
             Reach(heroineLeft, CupCradle(), 0.8f);
-            yield return Wait(1.0f);
+            yield return Wait(0.6f);
+            Look(() => cup.position + Vector3.up * 0.08f, 1.2f);
+            yield return Wait(0.7f);
+            var cleared = Run(ClearsCup());
             // 部屋の椅子の話はカップを見たまま、自分の目で見たいと思う所で顔を上げて、見回しを返す
             yield return Read(Reunion.LeaveLines, i =>
             {
                 if (i == 1) Cue(LooksUp());
             });
             Cue(null);
+            while (side.Contains(cleared)) yield return null;
 
-            // 差し出された右手を、主人公の左手が取る
+            // 立ち上がって前へ回った片割れの差し出す右手を、主人公の左手が取る
             Lean(0f, 0f);
-            Drop(twinLeft, 0.7f);
             // 寄るまでは口を閉じて笑う。広い画角で歯を見せると、暗い上唇の線だけが画素に残って髭に見える。
             // 手を取るまでは眉を上げて待ち、取った手を見て眉を寄せ、引き上げながらまた笑う。同じ顔のままだと固まって見える
             Want(GardenMemoryDirector.SmileMood, 1f);
             wants[ReunionDirector.NoticeMood] = 0.35f;
             LookFace(0.8f);
-            yield return Wait(0.5f);
-            // 半歩下がって腰から身をかがめ、座った主人公と目の高さを近づけて手を差し出す。近くに立ったままだと、手と顔が縦に離れて同じ画に入らない。
+            yield return Wait(0.3f);
+            yield return StandsUp();
+            yield return Rounds(ChairFrame(PassAt), ChairFrame(new Vector3(-0.38f, 0f, 0.95f)));
+            FaceEye();
+            // 腰から身をかがめ、座った主人公と目の高さを近づけて手を差し出す。近くに立ったままだと、手と顔が縦に離れて同じ画に入らない。
             // 重ねる所は、主人公が自分の手を上から見下ろせる近さ（遠いと、伸ばした袖が手を隠す）。
             // 片割れの右肩の前へ寄せ、指を前腕の続きの向きへ出す。主人公の真ん中へ寄せると、手首が横へ折れて手が垂れて見える
             var palm = new Vector3(-0.25f, 0.96f, 0.45f);
             var give = new Vector3(0.5f, -0.15f, -0.86f);
-            Run(Steps(ChairFrame(new Vector3(-0.38f, 0f, 0.95f)), 0.9f));
             Reach(twinRight, Palm(palm, give, 0.1f), 0.9f);
             Run(Bow(28f, 1.0f));
             Run(Sink(KneeOffer, 1.0f));
@@ -1410,6 +1513,7 @@ namespace HalfAware
             Lean(0f, -ChinUp);
             // 広い画角のままだと顔が画面の中で小さく、笑った口と目が粗い画に残らない。歯の見える大きさまで寄ってから、満面の笑みになる
             Run(Beams(closeSeconds * 0.5f));
+            Weeps(0.8f, 0f);
             yield return Zoom(closeView, closeSeconds);
             yield return Wait(closeHold);
         }
@@ -1424,7 +1528,14 @@ namespace HalfAware
         Camera lens;
         float wideView;
 
-        /// <summary>画角を view 度まで変える。初めて呼んだ時の画角を、戻す先（<see cref="wideView"/>）として覚える</summary>
+        /// <summary>画が切り替わる所で、画角を一度に替える。変えている途中の画角はやめる</summary>
+        void CutTo(float view)
+        {
+            zooming++;
+            if (lens != null) lens.fieldOfView = view;
+        }
+
+        /// <summary>画角を view 度まで変える。変えている途中で呼べば、そこから続ける。初めて呼んだ時の画角を、戻す先（<see cref="wideView"/>）として覚える</summary>
         IEnumerator Zoom(float view, float seconds)
         {
             if (lens == null)
@@ -1433,8 +1544,15 @@ namespace HalfAware
                 if (lens == null) yield break;
                 wideView = lens.fieldOfView;
             }
+            var mine = ++zooming;
             var from = lens.fieldOfView;
-            yield return Over(seconds, k => lens.fieldOfView = Mathf.Lerp(from, view, k));
+            for (var t = 0f; t < seconds; t += delta)
+            {
+                if (mine != zooming) yield break;
+                lens.fieldOfView = Mathf.Lerp(from, view, Gaze.Ease(t / seconds));
+                yield return null;
+            }
+            if (mine == zooming) lens.fieldOfView = view;
         }
 
         /// <summary>
@@ -1579,9 +1697,9 @@ namespace HalfAware
         /// 盆のカップを、屈んだ上から取る片割れの右手。人差し指と中指を主人公の側の脇に、親指を自分の側の縁の下に当てて挟む。
         /// 指の向きは、屈んで下ろした前腕から手首が 35 度より折れない所にする。指は盆より下へ出ない
         /// </summary>
-        Hold CupTaken()
+        Hold CupTaken(Transform item, float turn)
         {
-            return CupHeld(new Vector3(0.065f, 0.066f, -0.006f), new Vector3(-0.08f, -0.28f, 0.49f), new Vector3(0.49f, 0.19f, 0.49f), 0.48f,
+            return CupHeld(item, turn, ReceiveElbow, new Vector3(0.065f, 0.066f, -0.006f), new Vector3(-0.08f, -0.28f, 0.49f), new Vector3(0.49f, 0.19f, 0.49f), 0.48f,
                 new Vector3(-0.19f, 0.63f, 0.2f), new Vector3(-0.5f, 0.42f, 0.61f));
         }
 
@@ -1592,13 +1710,14 @@ namespace HalfAware
         /// </summary>
         Hold CupServed()
         {
-            return CupHeld(new Vector3(0.043f, 0.011f, 0.002f), new Vector3(-0.22f, -0.2f, 0.97f), new Vector3(1f, -0.29f, 0f), 0.6f,
+            return CupHeld(cup, ServeTurn, TuckedElbow, new Vector3(0.043f, 0.011f, 0.002f), new Vector3(-0.22f, -0.2f, 0.97f), new Vector3(1f, -0.29f, 0f), 0.6f,
                 new Vector3(-0.77f, 0.93f, 0.14f), new Vector3(-0.42f, 0.6f, 0.15f));
         }
 
-        Hold CupHeld(Vector3 palm, Vector3 fingers, Vector3 back, float curl, Vector3 thumb, Vector3 tip)
+        /// <summary>片割れの右手で item を持つ。turn は体の向きから手の枠を回す角。度</summary>
+        Hold CupHeld(Transform item, float turn, Vector3 elbow, Vector3 palm, Vector3 fingers, Vector3 back, float curl, Vector3 thumb, Vector3 tip)
         {
-            var hold = Grip(() => new Pose(cup.position, Twin().rotation), palm, fingers, back, TuckedElbow, curl, 0.2f, 1f);
+            var hold = Grip(() => new Pose(item.position, Twin().rotation * Quaternion.Euler(0f, turn, 0f)), palm, fingers, back, elbow, curl, 0.2f, 1f);
             hold.wrap = 1f;
             hold.thumb = thumb;
             hold.tip = tip;
@@ -1608,12 +1727,12 @@ namespace HalfAware
         /// <summary>カップが盆から離れた後、起き上がる間に、上から挟んだ手を胴の脇へ回す</summary>
         IEnumerator Regrips()
         {
-            yield return Wait(0.35f);
+            yield return Wait(0.15f);
             Reach(twinRight, CupServed(), 0.8f);
         }
 
-        /// <summary>カップを差し出す時に、片割れが主人公の目から体を逸らす角。度</summary>
-        const float ServeTurn = 12f;
+        /// <summary>カップを差し出す手の枠を、体の向きから主人公の方へ回す角。度</summary>
+        const float ServeTurn = -35f;
 
         Hold CupSide(Func<Pose> frame, float side, Vector3 pole)
         {
@@ -1697,11 +1816,11 @@ namespace HalfAware
             player.Follow(focus, Vector3.zero, seconds);
         }
 
-        /// <summary>片割れの顔を見る。椅子に座ってからは、見上げた顔が画面の上の三分の一に来るように狙いを下げる（<see cref="GardenMemoryDirector.SeatedDrop"/>）</summary>
-        void LookFace(float seconds)
+        /// <summary>片割れの顔を見る。椅子に座ってからは、見上げた顔が画面の上の三分の一に来るように狙いを下げる（<see cref="GardenMemoryDirector.SeatedDrop"/>）。low はその下げる長さの倍率</summary>
+        void LookFace(float seconds, float low = 1f)
         {
             var seated = heroine != null && heroine.activeSelf;
-            Look(() => stage.Face() + Vector3.down * (seated ? FaceDrop : 0f), seconds);
+            Look(() => stage.Face() + Vector3.down * (seated ? FaceDrop * low : 0f), seconds);
         }
 
         /// <summary>見回しを返す</summary>
@@ -1757,7 +1876,13 @@ namespace HalfAware
         const float TurnFirst = 40f;
 
         /// <summary>片割れの目を向ける先。null ならプレイヤーの目</summary>
-        void Watch(Transform at) { twin.Watch(at != null ? at : player.Eye); }
+        void Watch(Transform at)
+        {
+            watching = at != null ? at : player.Eye;
+            // 腰掛けている間は、下がった頭の分だけずらした所を渡す（Aims）
+            if (perch <= 0f) twin.Watch(watching);
+            else Aims();
+        }
 
         /// <summary>
         /// 点を順に通って歩く。端で速さを上げ下げし、角は丸めて通る。体は進む向きへ向く。後ろや横の点へは、その場で向き直ってから歩き出す
@@ -1836,7 +1961,7 @@ namespace HalfAware
         /// <summary>満面の笑み。目を細めて口角を大きく上げ、上の歯を見せる。片割れが行きたいと聞いた所と、手を取る所で使う</summary>
         public const int JoyMood = GardenMemoryDirector.SmileMood + 1;
 
-        const int Moods = JoyMood + 1;
+        const int Moods = CryMood + 1;
         readonly float[] moods = new float[Moods];
         readonly float[] wants = new float[Moods];
         float talk;
@@ -1872,12 +1997,13 @@ namespace HalfAware
             {
                 if (i == ReunionDirector.SpeakMood) continue;
                 moods[i] = Mathf.MoveTowards(moods[i], wants[i], step);
-                twin.Mood(i, Gaze.Ease(moods[i]));
+                twin.Mood(i, Gaze.Ease(moods[i]) * (i == CryMood ? Trembling() : 1f));
             }
             roll = Mathf.MoveTowards(roll, rollGoal, 10f * dt);
             bow = Mathf.MoveTowards(bow, bowGoal, 10f * dt);
             twin.Lean(roll, bow);
             twin.Eyes(1f);
+            WeepStep(dt);
             var open = mouthOpen * gasp;
             if (talkClock < talk)
             {
@@ -1897,11 +2023,11 @@ namespace HalfAware
 
         static Pose World() { return Pose.identity; }
 
-        /// <summary>片割れの、いま映っているこまの置き場。+z が体の前、+x が見た目の右</summary>
+        /// <summary>片割れの、いま映っているこまの置き場。+z が体の前、+x が見た目の右。腰掛けている間は、腰と一緒に後ろの下へ移る</summary>
         Pose Twin()
         {
             var body = twin.Body != null ? twin.Body : twin.transform;
-            return new Pose(new Vector3(body.position.x, twin.transform.position.y, body.position.z), Quaternion.Euler(0f, body.eulerAngles.y, 0f));
+            return new Pose(new Vector3(body.position.x, twin.transform.position.y, body.position.z) + Perched, Quaternion.Euler(0f, body.eulerAngles.y, 0f));
         }
 
         /// <summary>片割れの手首のジャックの受け口。手首は腕を寄せた後に決まるので、これに付く持ち物は腕の後に動かす（<see cref="Late"/>）</summary>
@@ -1945,6 +2071,8 @@ namespace HalfAware
             public bool ticked;
             /// <summary>片割れの手首に付くか。左腕を寄せた後で動かす</summary>
             public bool wrist;
+            /// <summary>片割れの口元に付くか。頭を置いた後で、手を寄せる前に動かす</summary>
+            public bool face;
         }
 
         readonly List<Thing> things = new List<Thing>();
@@ -1960,11 +2088,23 @@ namespace HalfAware
             var f = thing.from();
             var back = Quaternion.Inverse(f.rotation);
             thing.at = new Pose(back * (item.position - f.position), back * item.rotation);
-            thing.ticked = frame == (Func<Pose>)Twin || thing.from == (Func<Pose>)Twin;
+            thing.ticked = Bodily(frame) || Bodily(thing.from);
+            thing.face = frame == (Func<Pose>)TwinFace || thing.from == (Func<Pose>)TwinFace;
             thing.wrist = frame == (Func<Pose>)TwinWrist;
             things.Add(thing);
             if (seconds <= 0f) Place(thing);
         }
+
+        /// <summary>片割れが item を手に取る。ここからは片割れの手と同じこまで動く</summary>
+        void Grabs(Transform item)
+        {
+            var f = Twin();
+            var back = Quaternion.Inverse(f.rotation);
+            Carry(item, Twin, back * (item.position - f.position), back * item.rotation, 0f);
+        }
+
+        /// <summary>片割れの体に付いて動く枠か</summary>
+        bool Bodily(Func<Pose> frame) { return frame == (Func<Pose>)Twin || frame == (Func<Pose>)Torso || frame == (Func<Pose>)TwinFace; }
 
         static Pose Into(Pose frame, Pose local)
         {
@@ -2046,10 +2186,16 @@ namespace HalfAware
             if (seconds <= 0f) arm.weight = 1f;
         }
 
-        /// <summary>手を動きの置いた形へ戻す</summary>
+        /// <summary>手を動きの置いた形へ戻す。腰掛けている片割れの手は膝の上へ戻す</summary>
         void Drop(Arm arm, float seconds)
         {
             if (arm == null) return;
+            // 腰掛けている片割れの空いた手は、膝の上に置く
+            if (arm.twins && onSeat)
+            {
+                Reach(arm, LapRest(arm == twinRight ? 1f : -1f), seconds);
+                return;
+            }
             if (arm.weight > 0f) arm.to = Caught(arm, arm.to.frame);
             arm.from = arm.to;
             arm.moving = false;
@@ -2066,9 +2212,16 @@ namespace HalfAware
         /// </summary>
         Hold Caught(Arm arm, Func<Pose> frame)
         {
-            var body = arm.twins ? Twin().rotation : Chair().rotation;
             HandHold now;
-            if (!arm.moving || arm.K >= 1f || !Now(arm, body, out now)) return arm.to;
+            if (!arm.moving || arm.K >= 1f || !Now(arm, BodyOf(arm), out now)) return arm.to;
+            return Seen(now, frame, BodyOf(arm));
+        }
+
+        Quaternion BodyOf(Arm arm) { return arm.twins ? Twin().rotation : Chair().rotation; }
+
+        /// <summary>世界の手の置き所 now を、枠 frame から見た値に直す</summary>
+        static Hold Seen(HandHold now, Func<Pose> frame, Quaternion body)
+        {
             var f = frame();
             var back = Quaternion.Inverse(f.rotation);
             return new Hold
@@ -2080,6 +2233,24 @@ namespace HalfAware
                 pole = Quaternion.Inverse(body) * now.pole,
                 curl = now.curl, grip = now.grip, open = now.open, wrap = now.wrap, thumb = now.thumb, tip = now.tip,
             };
+        }
+
+        /// <summary>手が物を離す。離した所に残ってから次へ移る。離さないと、手の移り始めが、持って行かれる物に付いて行く</summary>
+        void LetGo(Arm arm)
+        {
+            HandHold now;
+            if (arm == null || !Now(arm, BodyOf(arm), out now)) return;
+            arm.to = Seen(now, World, BodyOf(arm));
+            arm.moving = false;
+        }
+
+        /// <summary>手の今の形を、これから動く物の枠 frame に付け直す。付け直さないと、物が先に進んで手から離れる</summary>
+        void Clings(Arm arm, Func<Pose> frame)
+        {
+            HandHold now;
+            if (arm == null || !Now(arm, BodyOf(arm), out now)) return;
+            arm.to = Seen(now, frame, BodyOf(arm));
+            arm.moving = false;
         }
 
         /// <summary>かがみと腕の動きの続きを切る。画が切り替わって、離れた形へ一度に移る時に呼ぶ</summary>
@@ -2158,8 +2329,10 @@ namespace HalfAware
         const float SwingLess = 0.5f;
         /// <summary>前かがみの角のうち、空いた腕を真下へ戻す割合</summary>
         const float HangShare = 0.9f;
-        /// <summary>卓の物を下ろす・取る時の前かがみと、手を届かせる時も含めた上限。度</summary>
-        const float StoopMost = 56f, BowMost = 62f;
+        /// <summary>手を届かせる時も含めた、前かがみの上限。度。腰掛けている間は <see cref="StoopLimit"/></summary>
+        const float BowMost = 62f;
+        /// <summary>立って盆を卓へ下ろす時の前かがみ。度</summary>
+        const float TrayBow = 48f;
         /// <summary>前かがみと一緒に腰を落とす角の幅（度）と、落としきった深さ（m）</summary>
         const float KneeFrom = 16f, KneeTo = 56f, KneeDrop = 0.04f;
         /// <summary>前かがみの角のうち、首で起こして元の向きへ戻す分の上限。度。戻さないと、人を見ている顔が下を向く</summary>
@@ -2168,7 +2341,7 @@ namespace HalfAware
         const float UpperMost = 25f, LowerMost = 30f, HandMost = 20f;
 
         /// <summary>degrees の前かがみで落とす腰。m</summary>
-        float Down(float degrees) { return sink + KneeDrop * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(KneeFrom, KneeTo, degrees)); }
+        float Down(float degrees) { return (sink + KneeDrop * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(KneeFrom, KneeTo, degrees))) * (1f - perch); }
 
         /// <summary>
         /// 片割れの手が置き所へ届くだけの前かがみを、かがむ前の姿勢から探す。人は腕だけを棒のように伸ばさず、体ごと寄せて物を渡す。
@@ -2178,6 +2351,7 @@ namespace HalfAware
         {
             const float Step = 2f;
             var need = 0f;
+            var most = StoopLimit;
             foreach (var arm in new[] { twinRight, twinLeft })
             {
                 if (arm == null || arm.weightTo <= 0f || arm.to.frame == null) continue;
@@ -2185,7 +2359,7 @@ namespace HalfAware
                 var shoulder = arm.guide.Shoulder;
                 var span = arm.guide.Span;
                 var over = float.MaxValue;
-                for (var at = 0f; at <= BowMost; at += Step)
+                for (var at = 0f; at <= most; at += Step)
                 {
                     var now = Vector3.Distance(hinge.Carried(shoulder, at, Down(at), Mathf.Min(at, LevelMost) * 0.5f), wrist) - span;
                     if (now <= 0f)
@@ -2196,7 +2370,7 @@ namespace HalfAware
                     // かがむほど遠くなる所（足元や真上）は、それ以上追わない
                     if (now > over) { need = Mathf.Max(need, at - Step); break; }
                     over = now;
-                    if (at + Step > BowMost) need = BowMost;
+                    if (at + Step > most) need = most;
                 }
             }
             if (need > stretch || need < stretch - StretchKeep || need <= 0f) stretch = need;
@@ -2210,7 +2384,7 @@ namespace HalfAware
         {
             var head = an.GetBoneTransform(HumanBodyBones.Head);
             if (head == null) return 0f;
-            var to = (twin.Watched != null ? twin.Watched : player.Eye).position;
+            var to = (watching != null ? watching : player.Eye).position;
             return Mathf.Clamp(Below(before, to) - Below(head.position, to), -SunkMost, SunkMost);
         }
 
@@ -2270,7 +2444,7 @@ namespace HalfAware
             {
                 if (t.item == null) continue;
                 t.clock += dt;
-                if (!t.wrist && (!t.ticked || ticked)) Place(t);
+                if (!t.wrist && !t.face && (!t.ticked || ticked)) Place(t);
             }
             foreach (var a in new[] { twinRight, twinLeft, heroineRight, heroineLeft })
                 if (a != null) a.clock += dt;
@@ -2278,12 +2452,13 @@ namespace HalfAware
             {
                 var an = twin.GetComponentInChildren<Animator>(true);
                 var body = Twin().rotation;
-                var hinge = HipHinge.Of(an, twin.Body);
+                Settle(an);
+                var hinge = HipHinge.Of(an, twin.Body, perch);
                 // 立つ形と歩く形では、かがむ前の背の傾きが10度ほど違う。替わり目でその分を差し引かないと、屈んだまま歩き出すこまだけ深く折れる
-                if (stoop > 0f) stoop = Mathf.Clamp(stoop - (hinge.Tilt - tiltWas), 0f, BowMost);
+                if (stoop > 0f) stoop = Mathf.Clamp(stoop - (hinge.Tilt - tiltWas), 0f, StoopLimit);
                 tiltWas = hinge.Tilt;
                 Stretch(body, hinge);
-                stoop = Mathf.SmoothDamp(stoop, Mathf.Min(Mathf.Max(bend, stretch), BowMost), ref stoopSpeed, StoopEase, StoopSpeed, twinSpan * PersonMotion.Tick);
+                stoop = Mathf.SmoothDamp(stoop, Mathf.Min(Mathf.Max(bend, stretch), StoopLimit), ref stoopSpeed, StoopEase, StoopSpeed, twinSpan * PersonMotion.Tick);
                 if (stoop < 0.05f && bend <= 0f && stretch <= 0f) stoop = stoopSpeed = 0f;
                 if (stoop > 0f || sink > 0f)
                 {
@@ -2298,9 +2473,13 @@ namespace HalfAware
                     foreach (var a in new[] { twinRight, twinLeft })
                         if (a != null) a.guide.Hang(twin.Body.right, stoop * HangShare);
                 }
+                else if (perch > 0f) twin.Reground();
                 softness = Mathf.MoveTowards(softness, leading ? SwingLess : 0f, SwingLess * twinSpan / 4f);
                 foreach (var a in new[] { twinRight, twinLeft })
                     if (a != null) a.guide.Soften(body * Vector3.forward, softness);
+                Sobs(an, twinSpan);
+                foreach (var t in things)
+                    if (t.face && t.item != null) Place(t);
                 Bend(twinLeft, body);
                 foreach (var t in things)
                     if (t.wrist && t.item != null) Place(t);

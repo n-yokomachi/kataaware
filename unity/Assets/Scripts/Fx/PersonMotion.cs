@@ -382,6 +382,7 @@ namespace HalfAware
         static readonly int LidShutId = Shader.PropertyToID("_LidShut");
         static readonly int LipColorId = Shader.PropertyToID("_LipColor");
         static readonly int LipPartId = Shader.PropertyToID("_LipPart");
+        static readonly int CryId = Shader.PropertyToID("_Cry");
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         /// <summary>瞬きの乱数の今の値</summary>
         uint blinkState;
@@ -1824,6 +1825,20 @@ namespace HalfAware
             PaintFace();
         }
 
+        /// <summary>
+        /// 泣き具合を頭のマテリアルへ渡す。x は目の潤みと瞼のまわりの赤み、y と z は左と右の目から流れた涙。どれも 0〜1。
+        /// 涙の通り道（<c>HalfAware/Person</c> の _CryAt）を持つ顔だけに出る。変わったときだけ書く
+        /// </summary>
+        public void Cry(Vector3 tears)
+        {
+            if (tears == cryShown || lidSkins.Length == 0) return;
+            cryShown = tears;
+            PaintFace();
+        }
+
+        /// <summary>いま出している涙。<see cref="Cry"/></summary>
+        Vector3 cryShown;
+
         void PaintFace()
         {
             if (lidPaint == null) lidPaint = new MaterialPropertyBlock();
@@ -1835,7 +1850,8 @@ namespace HalfAware
                 if (lidPaint.isEmpty) lidSkins[i].GetPropertyBlock(lidPaint);
                 lidPaint.SetVector(LidShutId, lidShown);
                 if (lipped) lidPaint.SetFloat(LipPartId, lipShown);
-                var alone = lidShown == Vector2.zero && lipShown <= 0f && !lidPaint.HasColor(BaseColorId);
+                lidPaint.SetVector(CryId, cryShown);
+                var alone = lidShown == Vector2.zero && lipShown <= 0f && cryShown == Vector3.zero && !lidPaint.HasColor(BaseColorId);
                 lidSkins[i].SetPropertyBlock(alone ? null : lidPaint, lidSlots[i]);
             }
         }
@@ -1861,6 +1877,7 @@ namespace HalfAware
             lidSlots = slots.ToArray();
             lidShown = Vector2.zero;
             lipShown = 0f;
+            cryShown = Vector3.zero;
         }
 
         // ---- 立っている時の揺れ -----------------------------------------------------
