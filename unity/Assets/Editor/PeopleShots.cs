@@ -1501,6 +1501,7 @@ namespace HalfAware.EditorTools
             {
                 motion.Step(dt);
                 motion.Late();
+                LongSkirt.FollowAll(dt);
             }
         }
 

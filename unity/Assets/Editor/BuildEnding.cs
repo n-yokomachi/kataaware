@@ -407,6 +407,8 @@ namespace HalfAware.EditorTools
             raw.color = new Color(0f, 0f, 0f, 0f);
             raw.raycastTarget = false;
             Stretch(raw.rectTransform);
+            // 列の幅の分だけ左へ張り出し、列の左の縁に来るまでに濃くなりきらせる。列の中だけで濃くすると、明るい空に縦の境が見える
+            raw.rectTransform.anchorMin = new Vector2(-1f, 0f);
             var content = Panel(column, "Content");
             var crispColumn = Panel(card.transform, "Credits");
             var crispContent = Panel(crispColumn, "Content");
@@ -469,7 +471,7 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>
-        /// クレジットの暗がりの絵。左の縁から 3 割で濃くなりきる横の段。列の縁に硬い線を引かない。
+        /// クレジットの暗がりの絵。左の縁から 6 割で濃くなりきる横の段。列の縁に線が見えないよう、列の左隣から薄く始める。
         /// 色は黒で、濃さは RawImage の色の α が持つ（<see cref="CreditRoll"/> が上げ下げする）
         /// </summary>
         static Texture2D ShadeTexture()
@@ -480,7 +482,7 @@ namespace HalfAware.EditorTools
             var px = new Color32[w * 4];
             for (var x = 0; x < w; x++)
             {
-                var k = Mathf.Clamp01(x / (w * 0.3f));
+                var k = Mathf.Clamp01(x / (w * 0.6f));
                 var a = (byte)Mathf.RoundToInt(255f * k * k * (3f - 2f * k));
                 for (var y = 0; y < 4; y++) px[y * w + x] = new Color32(255, 255, 255, a);
             }
@@ -568,7 +570,7 @@ namespace HalfAware.EditorTools
                 lineGap = 4f,
                 margin = 26f,
                 titleColor = new Color(1f, 1f, 1f, 1f),
-                headingColor = new Color(0.96f, 0.92f, 0.84f, 1f),
+                headingColor = new Color(1f, 0.97f, 0.90f, 1f),
                 lineColor = new Color(0.98f, 0.98f, 0.96f, 1f),
             };
         }

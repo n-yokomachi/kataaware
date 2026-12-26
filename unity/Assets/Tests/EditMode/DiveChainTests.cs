@@ -128,7 +128,7 @@ namespace HalfAware.Tests
             Assert.IsFalse(chain.CanCut);
         }
 
-        // 照合が1人も進んでいなくても、決めた回数だけ渡れば切断が押せるようになる。同じ2人の間を行き来した分も数える
+        // 照合が1人も進まないまま決めた回数だけ続けて渡れば切断が押せるようになる。同じ2人の間を行き来した分も数える
         [Test]
         public void TheCutOpensAfterEnoughHopsEvenWithNobodyCollated()
         {
@@ -141,6 +141,54 @@ namespace HalfAware.Tests
             Assert.AreEqual(2, chain.Opened, "頭を借りた人の数で覚える");
             Assert.AreEqual(0, chain.Beyond, "目の疲れは押せるようになった所から数える");
             Assert.AreEqual(1f, chain.CutSize, 1e-4f);
+        }
+
+        // 数えるのは照合した人が増えないまま続けて渡った分だけ。増えたら 0 から数え直す
+        [Test]
+        public void OnlyHopsInARowThatAddNobodyOpenTheCut()
+        {
+            var chain = Fresh();
+            for (var i = 1; i < DiveChain.Most; i++) chain.Hop(i);
+            chain.Settle(1);
+            Assert.AreEqual(0, chain.Barren);
+            for (var i = 1; i < DiveChain.Most; i++) chain.Hop(i);
+            Assert.IsFalse(chain.CanCut, "人が増えた後は数え直す");
+            chain.Settle(1);
+            Assert.AreEqual(DiveChain.Most - 1, chain.Barren, "照合しても人の増えない記憶では 0 へ戻さない");
+            chain.Hop(0);
+            Assert.IsTrue(chain.CanCut);
+        }
+
+        // どう遊んでも必ず開く。照合を待つか、どの人へ渡るかをでたらめに選んでも、決めた人数の一人ごとに Most 回より多くは渡らない
+        [Test]
+        public void HoweverSheWandersTheCutOpens()
+        {
+            for (var seed = 0; seed < 40; seed++)
+            {
+                var random = new System.Random(seed);
+                var chain = Fresh();
+                var hops = 0;
+                while (!chain.CanCut)
+                {
+                    chain.Hop(random.Next(16));
+                    hops++;
+                    if (random.Next(DiveChain.Most) == 0) chain.Settle(chain.People + random.Next(2));
+                    Assert.LessOrEqual(hops, DiveChain.Most * DiveChain.Goal, "種 " + seed + " で開かない");
+                }
+            }
+        }
+
+        // セーブから戻した後も、続けて渡った回数の続きから数える。辿り直した分は数えない
+        [Test]
+        public void TheHopsThatAddNobodyComeBackWhenTheTrailIsRetraced()
+        {
+            var chain = Fresh();
+            for (var i = 1; i <= 8; i++) chain.Follow(i);
+            chain.Collated(4);
+            chain.Reopen(-1, DiveChain.Most - 1);
+            Assert.IsFalse(chain.CanCut);
+            chain.Hop(9);
+            Assert.IsTrue(chain.CanCut);
         }
 
         [Test]
@@ -245,7 +293,7 @@ namespace HalfAware.Tests
             for (var i = 1; i <= 3; i++) early.Hop(i);
             early.Collated(DiveChain.Goal);
             var late = Fresh();
-            for (var i = 1; i <= 7; i++) late.Hop(i);
+            for (var i = 1; i <= 7; i++) { late.Hop(i); late.Settle(i); }
             late.Collated(DiveChain.Goal);
             for (var i = 0; i < 4; i++) { early.Hop(4 + i); late.Hop(8 + i); }
             Assert.AreEqual(0.5f, early.Past, 1e-4f, "8 人で出きる所の 4 人目");
@@ -262,12 +310,12 @@ namespace HalfAware.Tests
         public void TheDazeComesBackToWhereItWasWhenTheTrailIsRetraced()
         {
             var chain = Fresh();
-            for (var i = 1; i <= 6; i++) chain.Hop(i);
+            for (var i = 1; i <= 6; i++) chain.Follow(i);
             chain.Collated(DiveChain.Goal, 2);
             Assert.AreEqual(2, chain.Opened);
             Assert.AreEqual(0.5f, chain.Past, 1e-4f);
             var old = Fresh();
-            for (var i = 1; i <= 6; i++) old.Hop(i);
+            for (var i = 1; i <= 6; i++) old.Follow(i);
             old.Collated(DiveChain.Goal);
             Assert.AreEqual(6, old.Opened, "覚えていない時は今の人数から数える");
             Assert.AreEqual(0f, old.Past, 1e-4f);

@@ -230,7 +230,7 @@ namespace HalfAware
         [Tooltip("手を取ってから黒へ落とす秒")]
         [SerializeField] float blackSeconds = 2.2f;
         [Tooltip("黒のまま置いてから、エンディングを読むまでの秒。環境音と曲はここまで残し、エンディングを読む所で消えきる")]
-        [SerializeField] float blackHold = 0.8f;
+        [SerializeField] float blackHold = 0.2f;
         [Tooltip("暗転の後に読むシーン（エンディング、シナリオ設計書 13 節）。組み立ての一覧に無ければタイトルの画面へ戻る")]
         [SerializeField] string nextScene = EndingScene;
 
@@ -238,6 +238,8 @@ namespace HalfAware
         public const string EndingScene = "Ending";
 
         Beat beat = Beat.Off;
+        /// <summary>黒へ落とす間に読んでいるエンディング。切り替えは <see cref="Finish"/> で許す</summary>
+        AsyncOperation ahead;
         /// <summary>モンタージュの (b) で (a) と行き来した回数。2 で行き来し終えている</summary>
         int glances;
         float clock;
@@ -703,8 +705,10 @@ namespace HalfAware
             if (look.sqrMagnitude > 1e-6f) twin.transform.rotation = Quaternion.Euler(0f, Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg, 0f);
 
             // 口元を覆う手。一歩踏み出す間も覆ったまま
-            var mouth = gaspSeconds > 0f ? Mathf.Clamp01((clock - GaspAt) / gaspSeconds) : (clock >= GaspAt ? 1f : 0f);
-            twin.Pose(MouthPose, Gaze.Ease(mouth));
+            // 上がりきる時刻は変えずに少し早く動き出す。一こまに回る腕の角を抑える
+            var raise = gaspSeconds + GaspEarly;
+            var mouth = Mathf.Clamp01((clock - GaspAt + GaspEarly) / raise);
+            twin.Pose(MouthPose, Mathf.SmoothStep(0f, 1f, mouth));
 
             if (doorRead && clock >= ReleaseAt) Free();
         }
@@ -734,6 +738,9 @@ namespace HalfAware
 
         /// <summary>立ち止まる秒（場面 10 の頭から）</summary>
         public float StopAt { get { return comeOutAt + OutSpan; } }
+
+        /// <summary>口元を覆う手だけを、覆い始める秒より先に動かし出す秒</summary>
+        const float GaspEarly = 0.15f;
 
         /// <summary>口元を覆い始める秒</summary>
         public float GaspAt { get { return StopAt + gaspDelay; } }
@@ -864,6 +871,8 @@ namespace HalfAware
             var away = Flat(touchFrom - eye);
             away = away.sqrMagnitude > 1e-6f ? away.normalized : Vector3.forward;
             touchTo = new Vector3(eye.x, touchFrom.y, eye.z) + away * touchApart;
+            // 半歩は歩きではなく踏み替えで寄せる。歩きの前かがみが止まる時に起き、頭が目の前で行き過ぎて戻る
+            twin.KeepFacing = true;
         }
 
         /// <summary>もう半歩寄って、手を頬へ伸ばす。触れたまま少し置いてモンタージュへ。曲はまだ入れない</summary>
@@ -881,6 +890,7 @@ namespace HalfAware
             }
             if (beatClock >= stepInSeconds + reachSeconds + holdSeconds)
             {
+                if (twin != null) twin.KeepFacing = false;
                 beat = Beat.Montage;
                 beatClock = 0f;
                 page = -1;
@@ -1123,6 +1133,12 @@ namespace HalfAware
         {
             beat = Beat.Closing;
             beatClock = 0f;
+            // 黒へ落とす間にエンディングを読んでおく。黒になってから読むと、その秒だけ真っ黒が延びる
+            if (Application.isPlaying && ahead == null && Next != null)
+            {
+                ahead = SceneManager.LoadSceneAsync(Next);
+                if (ahead != null) ahead.allowSceneActivation = false;
+            }
             // 音を細くする動きが残っていてもここからは暗転の絞りだけが音源に書く
             thinClock = -1f;
             if (hud != null) hud.SetSubtitle(null);
@@ -1151,6 +1167,8 @@ namespace HalfAware
             // 黒へ落とす（場面 10 の終わりだけ暗転を使う。ゲーム設計 8 節）
             var k = blackSeconds > 0f ? Mathf.Clamp01(t / blackSeconds) : 1f;
             if (hud != null) hud.SetFade(k);
+            // 右上の行は黒い層より手前にあるので、同じ割合で薄くする。そのままだと字だけが明るく残り、真っ黒になる時に急に消える
+            if (caption != null) caption.alpha = 1f - k;
             var hush = EndAt > 0f ? Mathf.Clamp01(t / EndAt) : 1f;
             for (var i = 0; i < quieted.Count; i++)
                 if (quieted[i] != null) quieted[i].volume = quietFrom[i] * (1f - hush);
@@ -1181,6 +1199,11 @@ namespace HalfAware
                 SaveStore.MarkCleared();
             }
             if (!Application.isPlaying) return;
+            if (ahead != null)
+            {
+                ahead.allowSceneActivation = true;
+                return;
+            }
             var next = Next;
             if (next != null)
             {

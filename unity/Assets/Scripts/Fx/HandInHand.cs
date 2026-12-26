@@ -87,11 +87,13 @@ namespace HalfAware
         [Tooltip("着いた主の脇を抜けて待つ所へ出る時に、主の目から離れる長さ。m")]
         [SerializeField] float berth = 0.9f;
 
-        bool begun, ended, wants, turned, pulls, arrived, waits;
+        bool begun, ended, wants, turned, pulls, arrived, waits, taken;
         float was, link, pace, side, heading, still, away, along, pull, lead;
         Vector3 at, footWas, stride, wait;
         PlayerController host;
         HandGuide mine, theirs;
+        /// <summary>この部品を置く仕草。同じ物に付いている</summary>
+        Gesture gesture;
         float mineSize, theirsSize;
 
         /// <summary>手をつないでいる強さ。0〜1</summary>
@@ -108,6 +110,19 @@ namespace HalfAware
         public bool Arrived { get { return arrived; } }
         /// <summary>並び始めたか</summary>
         public bool Begun { get { return begun; } }
+
+        /// <summary>
+        /// 合図の行は出たのに、まだ主と手をつなぎきっていないか。出た行数は spoken。
+        /// 一度つなぎきった後、手を離した後、行き先に着いた後は false。other とつなぐ手は初めから false。
+        /// true の間、主は次の会話を始めずに待つ（<c>DiveDirector.Joining</c>）。
+        /// 待たずに次の会話を始めると主が動けなくなり、手をつながないまま、手をつないだ後の台詞が出る
+        /// </summary>
+        public bool Pending(int spoken)
+        {
+            if (other != null || taken || ended || arrived) return false;
+            if (gesture == null) gesture = GetComponent<Gesture>();
+            return gesture != null && gesture.Lasts(spoken);
+        }
 
         /// <summary>会話が終わり、主が歩けるか。歩けるまま会話の行を聞いている間（<see cref="PlayerController.Listening"/>）は、まだ終わっていない</summary>
         public static bool Free(PersonMotion who)
@@ -138,7 +153,7 @@ namespace HalfAware
 
         public override void Clear()
         {
-            begun = ended = wants = turned = pulls = arrived = waits = false;
+            begun = ended = wants = turned = pulls = arrived = waits = taken = false;
             link = pace = still = away = along = pull = 0f;
             FreshFetch();
             if (partner != null) partner.LookBack = 0f;
@@ -167,6 +182,7 @@ namespace HalfAware
             Walk(dt);
             wants = !ended && !turned && !arrived && !Fetching && (wants ? Gap < LetGoGap : Gap < TakeGap);
             link = Mathf.MoveTowards(link, wants ? 1f : 0f, dt / LinkSeconds);
+            taken |= link >= 1f;
             if (stowed != null) stowed.enabled = false;
         }
 

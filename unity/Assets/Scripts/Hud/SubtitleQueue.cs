@@ -22,6 +22,17 @@ namespace HalfAware
         /// <summary>これまでに送り終えた行の数。空にしたら積んだぶん全部を送り終えたことにする</summary>
         public int Passed { get; private set; }
 
+        /// <summary>
+        /// 待っている行のうち、hit に当たる最後の行までを送り終えた時の <see cref="Passed"/>。
+        /// 当たる行が無ければ今の行の手前（今の <see cref="Passed"/>）
+        /// </summary>
+        public int PassedAfterLast(System.Predicate<string> hit)
+        {
+            for (var i = lines.Count - 1; i >= index; i--)
+                if (hit(lines[i])) return Queued - lines.Count + i + 1;
+            return Passed;
+        }
+
         /// <summary>待っている行の後ろに積む。空なら何も変わらない</summary>
         public void Enqueue(IEnumerable<string> newLines)
         {

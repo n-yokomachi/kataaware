@@ -60,6 +60,27 @@ namespace HalfAware.Tests
         }
 
         [Test]
+        public void TheSignIsReadStandingAndTheRestWhileWalking()
+        {
+            // 看板の枠のページを送った所で見回しと歩きが戻り、残りの独白は歩きながら読める
+            var q = new SubtitleQueue();
+            q.Enqueue(new[] { ListFormat.SignMark + "Greville Street", "独白 1", "独白 2" });
+            var free = q.PassedAfterLast(ListFormat.IsList);
+            Assert.IsTrue(SceneFlow.StillAttending(q.Passed, free, false, 0f, 0f));
+            q.Advance();
+            Assert.IsTrue(q.IsTalking);
+            Assert.IsFalse(SceneFlow.StillAttending(q.Passed, free, false, 0f, 0f));
+            Assert.AreEqual(q.Passed, q.PassedAfterLast(ListFormat.IsList), "枠のページが残っていなければ、すぐ歩ける");
+        }
+
+        [Test]
+        public void AWalkingPageStaysLongEnoughToRead()
+        {
+            Assert.AreEqual(SceneFlow.StrollSeconds("倫敦"), SceneFlow.StrollSeconds("倫敦<ロンドン>"), 1e-4f, "ルビは数えない");
+            Assert.Greater(SceneFlow.StrollSeconds(new string('字', 100)), 14f);
+        }
+
+        [Test]
         public void EachHolderHasToLetGo()
         {
             var go = new GameObject("AttentionTests.Player");

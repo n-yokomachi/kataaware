@@ -693,6 +693,15 @@ namespace HalfAware
         /// </summary>
         public static readonly Rect PromptBand = new Rect(0.5f - 400f / 1280f, 0.5f - 60f / 720f, 800f / 1280f, 40f / 720f);
 
+        /// <summary>下げた案内（<see cref="HudView.SetPromptLow"/>）の出る帯</summary>
+        public static readonly Rect LowPromptBand = new Rect(PromptBand.x, 0.5f + (HudView.PromptLowY - 20f) / 720f, PromptBand.width, PromptBand.height);
+
+        /// <summary>この板が避ける案内の帯</summary>
+        Rect band = PromptBand;
+
+        /// <summary>案内を下げて出す場面（場面 4）で、避ける帯も下げる</summary>
+        public void PromptLow() { band = LowPromptBand; }
+
         /// <summary>帯から離す余白。画面の高さの割合</summary>
         public const float PromptMargin = 0.012f;
 
@@ -724,7 +733,7 @@ namespace HalfAware
         {
             Rect board;
             if (!Board(out board)) return;
-            var lift = Lift(board, PromptBand, PromptMargin);
+            var lift = Lift(board, band, PromptMargin);
             if (lift > 0f) Shift(new Vector2(0f, lift));
         }
 
@@ -843,6 +852,8 @@ namespace HalfAware
 
         /// <summary>板を掛けない四角（<see cref="KeepOff"/>）との重なりの重さ。相手の体（4）より重い。体に掛かった板は読めるが、字に掛かった板は読めない</summary>
         public const float OffWeight = 6f;
+        /// <summary>相手の顔と、案内の帯に残った重なりの重さ（<see cref="Choose"/>）。胴に掛かるより、顔と字を空ける方を採る</summary>
+        public const float FaceWeight = 12f, PromptWeight = 12f;
 
         /// <summary>二つの四角の重なりの面積。画面の割合</summary>
         public static float Overlap(Rect a, Rect b)
@@ -854,12 +865,16 @@ namespace HalfAware
 
         /// <summary>
         /// 相手の体の四角 host のまわりで、大きさ size の板を置く四角を選ぶ。prefer が正なら右を先に、負なら左を先に試し、上と下が続く。
-        /// どの案も画面の内へ詰めてから、相手（重さ 4）・ほかの人（重さ 2）・案内の帯（重さ 1）との重なりで比べ、いちばん少ない物を返す。
+        /// どの案も画面の内へ詰めてから、相手（重さ 4）・ほかの人（重さ 2）・案内の帯（重さ <see cref="PromptWeight"/>）との重なりで比べ、いちばん少ない物を返す。
+        /// 相手が目の前まで寄って体が画面を塞いでいれば、画面の左右の端と、案内の帯のすぐ下も試す。体に掛かるのは避けられないので、
+        /// 相手の顔 face（重さ <see cref="FaceWeight"/> を足す）と案内の字だけは空ける（記憶 13 で机の前に立つ先生）。
         /// y は横に置く時の板の真ん中の高さ（肩の脇）。
+        /// prompt は案内の帯。渡さなければ <see cref="PromptBand"/>。
         /// off は板を掛けない四角（<see cref="KeepOff"/>）。掛かる案はその下へ下げてから比べる。下げられずに残った重なりは相手より重く数える（<see cref="OffWeight"/>）
         /// </summary>
-        public static Rect Choose(Rect host, Rect[] others, Vector2 size, float y, float prefer, out float cost, Rect off = default(Rect))
+        public static Rect Choose(Rect host, Rect[] others, Vector2 size, float y, float prefer, out float cost, Rect off = default(Rect), Rect face = default(Rect), Rect prompt = default(Rect))
         {
+            if (prompt.width <= 0f) prompt = PromptBand;
             var g = BodyGap;
             var right = new Vector2(host.xMax + g + size.x * 0.5f, y);
             var left = new Vector2(host.xMin - g - size.x * 0.5f, y);
@@ -883,6 +898,14 @@ namespace HalfAware
                 tries.Add(prefer < 0f ? new Vector2(group.xMax + g + size.x * 0.5f, y) : new Vector2(group.xMin - g - size.x * 0.5f, y));
                 tries.Add(new Vector2(host.center.x, group.yMin - g - size.y * 0.5f));
             }
+            var high = prompt.yMax + PromptMargin + size.y * 0.5f;
+            var low = prompt.yMin - PromptMargin - size.y * 0.5f;
+            var first = prefer < 0f ? 0f : 1f;
+            tries.AddRange(new[]
+            {
+                new Vector2(first, Mathf.Max(y, high)), new Vector2(1f - first, Mathf.Max(y, high)),
+                new Vector2(first, low), new Vector2(1f - first, low), new Vector2(host.center.x, low), new Vector2(host.center.x, high),
+            });
             var best = new Rect();
             cost = float.MaxValue;
             foreach (var c in tries)
@@ -890,11 +913,11 @@ namespace HalfAware
                 var r = new Rect(c - size * 0.5f, size);
                 r.position += Inside(r, EdgeMargin);
                 // 案内の帯に掛かれば、帯の上へ持ち上げる（AvoidPrompt と同じ）
-                var lift = Lift(r, PromptBand, PromptMargin);
+                var lift = Lift(r, prompt, PromptMargin);
                 if (lift > 0f && r.yMax + lift <= 1f - EdgeMargin) r.y += lift;
                 var drop = Drop(r, off, PromptMargin);
                 if (drop > 0f && r.yMin - drop >= EdgeMargin) r.y -= drop;
-                var k = Overlap(r, host) * 4f + Overlap(r, PromptBand) + Overlap(r, off) * OffWeight;
+                var k = Overlap(r, host) * 4f + Overlap(r, face) * FaceWeight + Overlap(r, prompt) * PromptWeight + Overlap(r, off) * OffWeight;
                 if (others != null) foreach (var o in others) k += Overlap(r, o) * 2f;
                 if (k < cost - 1e-6f) { cost = k; best = r; }
                 if (cost <= 0f) break;
@@ -914,11 +937,28 @@ namespace HalfAware
         /// <summary>骨の点から外へ見る肉の厚み。m。頭の上はもう少し足す</summary>
         const float Flesh = 0.12f;
         const float Crown = 0.14f;
+        /// <summary>目からこれより近い点は、画面の上の所が大きく外れるので数えない。m</summary>
+        const float Behind = 0.15f;
+
+        /// <summary>その人の顔の画面の上の四角。頭のボーンが無いか目の後ろなら幅 0</summary>
+        Rect Face(Transform who)
+        {
+            var an = who.GetComponentInChildren<Animator>();
+            var head = an != null && an.isHuman ? an.GetBoneTransform(HumanBodyBones.Head) : null;
+            if (head == null) return new Rect();
+            // 頭のボーンは首の付け根寄りにある
+            var mid = lens.WorldToViewportPoint(head.position + Vector3.up * 0.07f);
+            if (mid.z <= Behind) return new Rect();
+            var tall = 2f * mid.z * Mathf.Tan(lens.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            var half = new Vector2(0.11f / (tall * lens.aspect), 0.14f / tall);
+            return new Rect((Vector2)mid - half, half * 2f);
+        }
 
         /// <summary>
         /// 人の体の画面の上の四角。骨の点（<see cref="Frame"/>）を肉の厚みだけ広げて写す。
         /// **レンダラーの広がりは使わない。** 組み立てで据えた広がりは立った形か座った形のままで、座る・立つ構えへ移った人や
-        /// 身を乗り出した人では体から大きく外れ、板が要らない所まで逃げた。骨が無ければレンダラーの広がり。目の後ろに点があれば false
+        /// 身を乗り出した人では体から大きく外れ、板が要らない所まで逃げた。骨が無ければレンダラーの広がり。
+        /// 目の後ろの点は数えない。すぐ前に立つ人は足が目の後ろへ回る。そこで測るのをやめていた頃は、板が顔と案内の字に重なった。頭が目の後ろなら false
         /// </summary>
         bool ScreenRect(Transform who, out Rect rect, out float near)
         {
@@ -951,7 +991,11 @@ namespace HalfAware
                 foreach (var d in new[] { cam.right * Flesh, -cam.right * Flesh, Vector3.up * top, Vector3.down * Flesh })
                 {
                     var v = lens.WorldToViewportPoint(points[i] + d);
-                    if (v.z <= lens.nearClipPlane) return false;
+                    if (v.z <= Mathf.Max(lens.nearClipPlane, Behind))
+                    {
+                        if (i == 0) return false;
+                        continue;
+                    }
                     near = Mathf.Min(near, v.z);
                     min = Vector2.Min(min, v);
                     max = Vector2.Max(max, v);
@@ -997,7 +1041,7 @@ namespace HalfAware
             var size = new Vector2(wide * span / broad, high * span / tall);
             var now = lens.WorldToViewportPoint(transform.position);
             float cost;
-            var at = Choose(body, others.ToArray(), size, now.y, side, out cost, off);
+            var at = Choose(body, others.ToArray(), size, now.y, side, out cost, off, Face(host), band);
             // 掛かりが残る体より手前へ引く。見かけの大きさは保つ
             if (cost > 0f)
             {

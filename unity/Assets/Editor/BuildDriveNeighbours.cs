@@ -550,7 +550,35 @@ namespace HalfAware.EditorTools
             }
             if (which >= 0 && NeighbourPlates[which].Length > 0)
                 NumberPlate(lens, dark, h.At(0f, m.sill + 0.165f, m.nose + 0.012f), fwd, NeighbourPlates[which]);
-            Panel3(steel, h, new Vector3(0f, m.sill + 0.020f, m.nose + 0.030f), new Vector3(m.half * 2f - 0.02f, 0.120f, 0.125f), 1f, 0.030f);
+            Guard(steel, h, 1f);
+        }
+
+        /// <summary>
+        /// 緩衝器。前か後ろの棒と、角を回って車輪の手前まで続く左右の端。way は前なら 1、後ろなら -1。
+        /// 車体は角へ向けて細くなるので、棒だけだと端が車体から離れて宙に浮く。左右の端は車体の中まで厚みを取って、角の隙間を埋める
+        /// </summary>
+        static void Guard(Bank steel, MotorSkin h, float way)
+        {
+            var m = h.M;
+            var end = way > 0f ? m.nose : m.tail;
+            var y = m.sill + 0.020f;
+            Panel3(steel, h, new Vector3(0f, y, end + way * 0.030f), new Vector3(m.half * 2f - 0.02f, 0.120f, 0.125f), way, 0.030f);
+            // 車輪の抜きには掛けない
+            var room = Mathf.Abs(end - (way > 0f ? m.axleF : m.axleR)) - h.Arch;
+            var front = end + way * 0.075f;
+            var back = end - way * Mathf.Min(0.34f, room - 0.04f);
+            var size = new Vector3(0.130f, 0.121f, Mathf.Abs(front - back));
+            for (var s = 0; s < 2; s++)
+            {
+                var side = s == 0 ? -1f : 1f;
+                var at = new Vector3(side * (m.half - 0.004f - size.x * 0.5f), y, (front + back) * 0.5f);
+                if (!m.near) { h.Box(steel, at, size); continue; }
+                new Cushion
+                {
+                    At = h.At(at), Size = new Vector3(size.z, size.x, size.y), Turn = h.Turn(Vector3.up, Vector3.right * side),
+                    Round = 0.030f, Corner = 0.030f, Crown = 0.002f, Plain = steel.Texel, Back = false
+                }.Into(steel);
+            }
         }
 
         /// <summary>尾灯・番号板・緩衝器・荷室の蓋の継ぎ目</summary>
@@ -570,7 +598,7 @@ namespace HalfAware.EditorTools
             }
             if (which >= 0 && NeighbourPlates[which].Length > 0)
                 NumberPlate(lens, dark, h.At(0f, m.sill + 0.200f, m.tail - 0.012f), aft, NeighbourPlates[which]);
-            Panel3(steel, h, new Vector3(0f, m.sill + 0.020f, m.tail - 0.030f), new Vector3(m.half * 2f - 0.02f, 0.120f, 0.125f), -1f, 0.030f);
+            Guard(steel, h, -1f);
         }
 
         /// <summary>前か後ろを向いた、縁の丸い板。size は x 幅、y 出、z 高さ</summary>

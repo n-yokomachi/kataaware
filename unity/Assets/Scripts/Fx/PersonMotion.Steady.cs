@@ -35,6 +35,13 @@ namespace HalfAware
         /// <summary>1こまでひねる上限。度</summary>
         const float TwistPerTick = 7f;
         float twisted;
+        /// <summary>いまひねっている角。度。<see cref="LookBack"/> へこまごとに追いつく</summary>
+        public float LookedBack { get { return twisted; } }
+        /// <summary>
+        /// <see cref="LookBack"/> でひねる間、脚を元の向きに残す。この骨組みでは腿が背骨の子なので、背をひねると脚も一緒に回る。
+        /// 立って歩く人は足を留め直すので目立たないが、腰掛けた人は膝が横へ振れてスカートが跳ねる
+        /// </summary>
+        public bool LegsStay { get; set; }
 
         /// <summary>
         /// 歩きや体の向きはそのままに、後ろの人を振り返る角。度。右が正。胸に <see cref="BackChest"/>、残りを首と頭に掛ける。
@@ -55,7 +62,18 @@ namespace HalfAware
                 Tilt(head, turnedBack * (1f - BackChest) * (neck != null ? 1f - NeckShare : 1f), Vector3.up);
             }
             twisted = Mathf.MoveTowards(twisted, LookBack, turnTicks * TwistPerTick);
-            if (Mathf.Abs(twisted) > 1e-3f) Tilt(talkSpine, twisted, Vector3.up);
+            if (Mathf.Abs(twisted) <= 1e-3f) return;
+            if (!LegsStay || lifeLegs.Length != 6)
+            {
+                Tilt(talkSpine, twisted, Vector3.up);
+                return;
+            }
+            Transform left = lifeLegs[0], right = lifeLegs[3];
+            Vector3 leftAt = left.position, rightAt = right.position;
+            Quaternion leftTurn = left.rotation, rightTurn = right.rotation;
+            Tilt(talkSpine, twisted, Vector3.up);
+            left.SetPositionAndRotation(leftAt, leftTurn);
+            right.SetPositionAndRotation(rightAt, rightTurn);
         }
 
         /// <summary>歩いている間だけ、肩の線の回りを胸で戻す。腕と頭は胸に付いて動く</summary>

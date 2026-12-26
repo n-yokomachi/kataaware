@@ -361,7 +361,7 @@ namespace HalfAware.EditorTools
             return "(d) 椅子に座った目 " + from.ToString("F2") + " から両手 → " + Shoot(from, Quaternion.LookRotation(FamilyDirector.HandsSeen(chair) - from, Vector3.up), BuildVillage.HandsShotPath);
         }
 
-        /// <summary>(e) 冒頭の回想のカット 8 で、つないだ手が離れて、姉妹が振り向いて手を伸ばすまで</summary>
+        /// <summary>(e) 冒頭の回想のカット 8 で、つないだ手が離れ、姉妹が振り向いて互いに手を伸ばすまで</summary>
         static string Parting()
         {
             var d = CheckPrologue.Open();
@@ -387,8 +387,8 @@ namespace HalfAware.EditorTools
             return sb.ToString();
         }
 
-        /// <summary>手が離れる直前の、カット 8 の頭からの秒</summary>
-        const float PartingFrom = 0.85f;
+        /// <summary>撮り始める、カット 8 の頭からの秒。つないだ手が何にも隠れずに見えるこまから始める</summary>
+        const float PartingFrom = 0.76f;
 
         /// <summary>場面の目を写したカメラで撮り、中の 320×180 を path に置く</summary>
         static string Shoot(Vector3 at, Quaternion turn, string path)

@@ -98,7 +98,7 @@ namespace HalfAware.EditorTools
                 fingers[i] = new SeatedPose.Bone { bone = bone, position = t.localPosition, rotation = arm.lips[at] };
             }
             // 挟む所は手のボーンの向きの枠で持つ。ボーンの縮尺を掛けない長さにする
-            hold = Quaternion.Inverse(hand.rotation) * (hand.TransformPoint(arm.holdLocal) - hand.position);
+            hold = Quaternion.Inverse(hand.rotation) * (hand.TransformPoint(arm.slimLocal) - hand.position);
             holdTurn = arm.holdTurn;
             return true;
         }

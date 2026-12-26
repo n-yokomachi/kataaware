@@ -930,8 +930,10 @@ namespace HalfAware.EditorTools
             for (var i = 0; i < banks.Length; i++) banks[i] = new CityBanks();
             // 種を決め打ちにして、組み直しても同じ街並みになるようにする
             var rnd = new System.Random(20260921);
+            CityShops.Clear();
             for (var s = 0; s < 2; s++)
             {
+                cityShops = 0;
                 var side = s == 0 ? -1f : 1f;
                 // 手前の列。街区の頭を看板より CityLead だけ手前へ出す
                 for (var k = 0; k < Mathf.RoundToInt(Span / CityBlock); k++)
@@ -1076,8 +1078,12 @@ namespace HalfAware.EditorTools
             var lit = 0.26f + (float)rnd.NextDouble() * 0.34f;
             var shop = row == 0 && rnd.NextDouble() < 0.55;
             var seed = rnd.Next();
+            var kind = shop ? CityShop(side) : -1;
+            if (shop) CityShops.Add(new CityLot { side = side, ring = ring, wide = wide, kind = kind });
+            // 店先のネオンの板（30 m ごと）が掛かる所。字はそこを避けて並べる
+            var neon = Mathf.Ceil((ring + 0.8f) / CityBlock) * CityBlock - ring;
             Put(banks, ring, (c, z) =>
-                Raise(c, new System.Random(seed), side, z, wide, from, deep, high, row, pick, lit, shop));
+                Raise(c, new System.Random(seed), side, z, wide, from, deep, high, row, pick, lit, kind, neon));
         }
 
         /// <summary>
@@ -1089,8 +1095,9 @@ namespace HalfAware.EditorTools
         /// 余裕は無い。壁の方を削らないのは、路地の口から裏が覗くため
         /// </summary>
         static void Raise(CityBanks c, System.Random rnd, float side, float z0, float wide,
-            float from, float deep, float high, int row, int pick, float lit, bool shop)
+            float from, float deep, float high, int row, int pick, float lit, int kind, float neon)
         {
+            var shop = kind >= 0;
             var z1 = z0 + wide;
             var xIn = Lane(from * side);
             var xOut = Lane((from + deep) * side);
@@ -1104,7 +1111,7 @@ namespace HalfAware.EditorTools
             var cz = (z0 + z1) * 0.5f;
             var open = row == 0 && shop && wide > ShopNarrow;
             if (!open) wall.Box(new Vector3(cx, (high + CitySink) * 0.5f, cz), new Vector3(x1 - x0, high - CitySink, wide));
-            else HollowShell(c, wall, side, xIn, xOut, z0, z1, high, (int)(z0 * 3f + from) & 7);
+            else HollowShell(c, wall, side, xIn, xOut, z0, z1, high, kind);
             cap.Box(new Vector3(cx, high + CityCap * 0.5f, cz),
                 new Vector3(x1 - x0 + 0.44f, CityCap, wide + 0.44f));
 
@@ -1128,18 +1135,34 @@ namespace HalfAware.EditorTools
                 var shut = new System.Random((int)(z0 * 13f) + 5);
                 var head = 2.75f;
                 var run = (wide - 1.6f - 0.8f) / 3f;
-                var pane = shop ? (rnd.NextDouble() < CityCool ? c.Cool : c.Warm) : c.Dark;
+                // 字と硝子の色は店の種類で決まる。上の階の並びを変えないよう、乱数だけは同じ数を引く
+                if (shop) rnd.NextDouble();
+                var pane = !shop ? c.Dark : CityCold(kind) ? c.Cool : c.Warm;
                 var glass = new List<Vector4>();
                 for (var p = 0; p < 3 && run > 0.4f; p++)
                 {
                     var b0 = z0 + 0.8f + p * (run + 0.40f);
                     glass.Add(new Vector4(b0, b0 + run, WalkY + 0.35f, head));
                     if (open) Mullion(c, xIn, side, b0, b0 + run, WalkY + 0.35f, head);
-                    else if (shop) ShopPane(c, face, look, b0, b0 + run, WalkY + 0.35f, head, (int)(z0 * 3f + from) & 7, p);
+                    else if (shop) ShopPane(c, face, look, b0, b0 + run, WalkY + 0.35f, head, CityFlat(kind), p);
                     else ShutPane(c, shut, face, look, b0, b0 + run, WalkY + 0.10f, head);
                 }
-                if (shop && glass.Count > 0) c.Leaks.Add(BuildAlley.ShopLeak(new Vector3(xIn, 0f, cz), look, (int)(z0 * 3f + from) & 7, glass));
-                if (shop) Lettering(pane, new System.Random((int)(z0 * 11f)), face - side * 0.012f, look, z0 + 0.8f, z1 - 0.8f, head + 0.20f, head + 0.56f);
+                if (shop && glass.Count > 0) c.Leaks.Add(BuildAlley.ShopLeak(new Vector3(xIn, 0f, cz), look, CityFlat(kind), glass));
+                if (shop)
+                {
+                    var t0 = z0 + 0.8f;
+                    var t1 = z1 - 0.8f;
+                    if (neon < wide)
+                    {
+                        // 板の前と後ろの、広い方へ寄せる
+                        var before = z0 + neon - NeonHalf;
+                        var after = z0 + neon + NeonHalf;
+                        if (t1 - after >= before - t0) t0 = after;
+                        else t1 = before;
+                    }
+                    // 上の端は、二階との境の帯（下の縁 3.22 m）より下に収める
+                    if (t1 - t0 > 2.4f) Lettering(pane, ShopWords[kind], face - side * 0.012f, look, t0, t1, head + 0.13f, head + 0.45f);
+                }
                 // 看板の地。**点いた硝子の帯をここで切る。**
                 // 店先を一階ぶんそのまま立ち上げると、隣り合う二軒が点いただけで
                 // 幅 20 m の光る板になり、店ではなく行燈に見える。
@@ -1226,7 +1249,11 @@ namespace HalfAware.EditorTools
                     var kind = (int)(Mathf.Abs(plane) * 7f) + r * 5 + k * 3 + (bank == c.Cool ? 3 : 0);
                     if (near && wallX && bank != c.Dark) RoomPane(c, plane, sign, b0, b0 + wide, y0, y0 + tall, kind);
                     else if (near && bank != c.Dark) RoomPaneZ(c, plane, b0, b0 + wide, y0, y0 + tall, kind);
-                    else if (wallX) bank.FaceX(plane, b0, b0 + wide, y0, y0 + tall, sign);
+                    else if (wallX)
+                    {
+                        bank.FaceX(plane, b0, b0 + wide, y0, y0 + tall, sign);
+                        if (near) Sash(c, plane, sign, b0, b0 + wide, y0, y0 + tall, kind);
+                    }
                     else bank.FaceZ(plane, b0, b0 + wide, y0, y0 + tall, sign);
                 }
             }
@@ -1415,11 +1442,11 @@ namespace HalfAware.EditorTools
 
         /// <summary>路上駐車の割り付けの刻み。m。180 を割り切る。一区画に 0〜3 台停める</summary>
         const float CityParkStep = 30f;
-        /// <summary>停めた車どうしの間合い。m。車の長さ（4.1〜4.8）より少しだけ広く</summary>
+        /// <summary>停めた車どうしの間合い。m。いちばん長い車（4.36）より少しだけ広く</summary>
         const float CityParkGap = 5.3f;
         /// <summary>
         /// 停めた車の中心の、道の中心からの距離。
-        /// 車幅 1.80 の半分を引いて 3.72。舗装の縁（3.5）まで 0.22 m 残る
+        /// 車幅 1.70 の半分と寄せる幅 0.10 を引いて 3.67。舗装の縁（3.5）まで 0.17 m 残る
         /// </summary>
         const float CityParkAt = 4.62f;
 
@@ -1438,13 +1465,13 @@ namespace HalfAware.EditorTools
             public readonly Bank Kerb = new Bank { Texel = 0.5f };
             /// <summary>路上駐車の帯と側溝。舗装より暗くして、走る幅と停める幅を分ける</summary>
             public readonly Bank Tar = new Bank { Texel = 0.3f };
-            /// <summary>街路の鉄。街灯の柱・幹・標識の柱・雨水枡の格子・停めた車のガラス</summary>
+            /// <summary>街路の鉄。街灯の柱・標識の柱・雨水枡の格子・木の根元の枡</summary>
             public readonly Bank Iron = new Bank { Texel = 0.5f };
-            /// <summary>街路樹の葉</summary>
+            /// <summary>街路樹の葉と幹。面ごとに法線を渡すので、<see cref="Bank.Skin"/> だけで溜める</summary>
             public readonly Bank Leaf = new Bank { Texel = 0.3f };
-            /// <summary>停めてある車の外板</summary>
+            /// <summary>停めてある車。uv は色の升（<see cref="Hue"/>）の一点</summary>
             public readonly Bank Shell = new Bank { Texel = 0.4f };
-            /// <summary>街灯の灯り</summary>
+            /// <summary>街灯の灯りと、タクシーの屋根の灯り</summary>
             public readonly Bank Lamp = new Bank { Texel = 0.5f };
             /// <summary>標識の札</summary>
             public readonly Bank Face = new Bank { Texel = 0.5f };
@@ -1503,15 +1530,14 @@ namespace HalfAware.EditorTools
             // 柱が読めるのは色ではなく、明るい歩道と壁を背にした影絵としてなので、
             // ここは暗いままでよい
             var iron = CityMat("CityIron", new Color(0.074f, 0.076f, 0.084f), 0.22f);
-            // 街路樹の葉。鉄より明るく、緑を残す。街灯の橙をわずかに返す面として置く
-            var leaf = CityMat("CityLeaf", new Color(0.130f, 0.148f, 0.104f), 0.06f);
-            // 停めてある車の外板。**天板だけが明るい。**
+            // 街路樹。葉と樹皮を一枚の絵から引く
+            var leaf = PlaneMat();
+            // 停めてある車。色は升の絵が持つ。
             //
-            // 0.196 で測ると天板が画面 16 で、歩道（12〜17）と見分けが付かなかった。
             // 濡れた夜の街路で停めてある車がそこにあると分かるのは、屋根とボンネットが
-            // 空と灯りを映して、路面より明るい面として並ぶからで、横腹は暗いままでよい。
-            // 0.30 なら天板が 26、横腹は立った面なので 13 に落ちる
-            var shell = CityMat("CityShell", new Color(0.300f, 0.306f, 0.322f), 0.52f);
+            // 空と灯りを映して、路面より明るい面として並ぶから。塗りの半分は明るい色（銀と生成り）にして、
+            // 歩道（画面で 12〜17）より屋根を明るくする
+            var shell = CityMat("CityShell", Color.white, 0.52f, "CityMotor");
             // 街灯の灯り。高速の頭（1.05）より落とす。市街にはネオンが並んでいるので、
             // 街灯まで同じ明るさにすると灯りの数だけが増えて、どれも目立たなくなる
             var lamp = Glow(CityLampHue, 0.92f);
@@ -1606,37 +1632,6 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>
-        /// 街路樹。幹と、四つの塊を重ねた樹冠。
-        ///
-        /// **樹冠は道の上へ張り出してよい。** 枝は <see cref="CheckDrive"/> の見る高さ
-        /// （2.10 m）より上にあるので、道に掛かっても知らせは出ない。
-        /// 実際の街路樹も車道の上へ出ている。幹だけは縁石の線から動かさない
-        /// </summary>
-        static void Streettree(StreetBanks c, System.Random rnd, float z, int k)
-        {
-            var side = LampSide(k);
-            var at = Lane(CityTreeAt * side);
-            var tall = 3.4f + (float)rnd.NextDouble() * 0.8f;
-            c.Iron.Box(new Vector3(at, WalkY + tall * 0.5f, z), new Vector3(0.26f, tall, 0.26f));
-            // 樹冠。**四つで足りる。** 夜の街路樹は灯りの上に乗る暗い塊で、
-            // 遠景の一本木（<see cref="LoneTree"/>）のように形を読ませるものではない。
-            //
-            // **広げすぎない。** 半幅と振れを足した 1.70 m が、壁のネオン（CityFace - 0.12
-            // ＝ 7.88、高さ 2.65〜3.75）へ届かない限界。越えると樹冠が看板を呑み込んで、
-            // 30 m ごとに流れるはずの灯りが一つ抜ける
-            var foot = WalkY + tall;
-            for (var i = 0; i < 4; i++)
-            {
-                var wide = 1.9f + (float)rnd.NextDouble() * 0.8f;
-                var dx = ((float)rnd.NextDouble() - 0.5f) * 0.7f;
-                var dz = ((float)rnd.NextDouble() - 0.5f) * 1.2f;
-                var up = foot + 0.35f + i * 0.52f + (float)rnd.NextDouble() * 0.3f;
-                c.Leaf.Box(new Vector3(at + dx, up, z + dz), new Vector3(wide, wide * 0.62f, wide * 0.84f),
-                    Quaternion.Euler(0f, (float)rnd.NextDouble() * 90f, 0f));
-            }
-        }
-
-        /// <summary>
         /// 標識。柱と札。**札は手前（-z）を向ける。**
         /// 標識は近づいてくる側へ向いているもので、真横を向いた札は通り過ぎる瞬間しか見えない
         /// </summary>
@@ -1671,38 +1666,6 @@ namespace HalfAware.EditorTools
                         (c, z) => Motorcar(c, new System.Random(seed), side, z));
                 }
             });
-        }
-
-        /// <summary>
-        /// 停めてある車 1 台。
-        ///
-        /// **道からの距離は道の側へしか振らない。** 外へ振ると縁石に乗り上げ、
-        /// 内へ振りすぎると舗装へ出て CheckDrive.OnRoad が知らせる。
-        /// <see cref="CityParkAt"/> から 0.10 m だけ道へ寄せる幅に留めてある
-        /// </summary>
-        static void Motorcar(StreetBanks c, System.Random rnd, float side, float z)
-        {
-            var away = CityParkAt - (float)rnd.NextDouble() * 0.10f;
-            var at = Lane(away * side);
-            var len = 4.10f + (float)rnd.NextDouble() * 0.70f;
-            var high = 1.32f + (float)rnd.NextDouble() * 0.28f;
-            const float wide = 1.80f;
-            c.Shell.Box(new Vector3(at, 0.60f, z), new Vector3(wide, 0.58f, len));
-            c.Shell.Box(new Vector3(at, 0.98f, z + 0.06f), new Vector3(wide - 0.07f, 0.34f, len - 0.34f));
-            var cab = len * 0.50f;
-            var cabZ = z + 0.18f;
-            c.Shell.Box(new Vector3(at, high - 0.20f, cabZ), new Vector3(wide - 0.26f, 0.44f, cab));
-            // 車輪まわり。形は要らない。床下を塞いで、車を地面に着けるためのもの
-            c.Iron.Box(new Vector3(at, 0.25f, z - len * 0.30f), new Vector3(wide + 0.04f, 0.50f, 0.64f));
-            c.Iron.Box(new Vector3(at, 0.25f, z + len * 0.30f), new Vector3(wide + 0.04f, 0.50f, 0.64f));
-            // 窓。客室の面から 2 cm 浮かせる。同じ面に置くと深度で削り合う
-            var half = (wide - 0.26f) * 0.5f + 0.02f;
-            var low = high - 0.36f;
-            var top = high - 0.02f;
-            c.Iron.FaceX(at - half, cabZ - cab * 0.5f + 0.12f, cabZ + cab * 0.5f - 0.12f, low, top, -1);
-            c.Iron.FaceX(at + half, cabZ - cab * 0.5f + 0.12f, cabZ + cab * 0.5f - 0.12f, low, top, 1);
-            c.Iron.FaceZ(cabZ - cab * 0.5f - 0.02f, at - half + 0.10f, at + half - 0.10f, low, top, -1);
-            c.Iron.FaceZ(cabZ + cab * 0.5f + 0.02f, at - half + 0.10f, at + half - 0.10f, low, top, 1);
         }
 
         /// <summary>街灯の橙。頭も溜まりも同じ色から出す</summary>

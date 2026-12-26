@@ -8,7 +8,7 @@ namespace HalfAware
     ///
     /// 秒は二つの時計で持つ。
     /// <list type="bullet">
-    /// <item>**場面の時計**: 場面を読んだ所から。黒のあいだ（鍵の音）だけ使う</item>
+    /// <item>**場面の時計**: 場面を読んだ所から。黒のあいだ（鍵の音）だけ使う。鍵の音の展開を待った分は進まない</item>
     /// <item>**走りの時計**: 明け始めた所から。目・景色の切り替え・クレジット・終わりのフェードをすべてこちらで数える。
     /// コンソールを開いている間は進まない</item>
     /// </list>
@@ -19,18 +19,18 @@ namespace HalfAware
     {
         [Header("黒のあいだ（場面の時計）")]
         [Tooltip("場面の頭から、イグニッションの音を鳴らすまで。秒。黒のまま音の無い間")]
-        public float ignitionAt = 0.2f;
-        [Tooltip("イグニッションの素材を、頭から何秒の所から鳴らすか。頭の 3 秒は鍵束の音だけなので飛ばす")]
-        public float ignitionFrom = 3.1f;
+        public float ignitionAt = 0f;
+        [Tooltip("イグニッションの素材を、頭から何秒の所から鳴らすか。頭の 3.8 秒は鍵束と鍵を差す音なので飛ばす")]
+        public float ignitionFrom = 3.8f;
         [Tooltip("イグニッションを鳴らしてから明け始めるまで。秒。走行音もここから鳴らし始める。" +
-            "Ignition.wav は 4.0 秒でエンジンが掛かり、6.5 秒から先は掛かったままの繰り返し")]
-        public float openAfter = 3.3f;
+            "Ignition.wav は 4.0 秒で鍵が回り、5.3〜6.2 秒でエンジンが吹き上がる。吹き上がりは明けていく絵に重ねる")]
+        public float openAfter = 1.0f;
         [Tooltip("明けてから、イグニッションの残りを消しきるまで。秒")]
-        public float ignitionFade = 1.5f;
+        public float ignitionFade = 2.5f;
 
         [Header("走りの時計（明け始めてからの秒）")]
         [Tooltip("黒から明けきるまで。秒")]
-        public float openFade = 2.0f;
+        public float openFade = 1.5f;
         [Tooltip("目が助手席の片割れへ向き始める秒（明けてから 5 秒）")]
         public float glanceAt = 5.0f;
         [Tooltip("目を回す秒。PlayerController.Face と同じ 1 秒のなめらかな回り")]

@@ -20,8 +20,11 @@ namespace HalfAware.EditorTools
 
         static Bank junk = new Bank();
         static Bank shops = new Bank();
-        /// <summary>店の中の部屋（<see cref="ShopInside"/>）。壁を組む間に溜める</summary>
-        static Bank insides = ShopInside.Fresh();
+        /// <summary>
+        /// 店の中の部屋（<see cref="ShopInside"/>）と、その窓の真ん中。壁を組む間に溜める。
+        /// 一軒ずつ別のメッシュにして、画面に入っていない店を描かずに済ませる（一つにまとめると、どこを向いていても全部の店が描かれる）
+        /// </summary>
+        static readonly List<KeyValuePair<Vector3, Bank>> insides = new List<KeyValuePair<Vector3, Bank>>();
         /// <summary>捨てる面の溜め先。乱数の進みを変えずに、前の作りの形だけを出さないために使う</summary>
         static Bank spare = new Bank();
         /// <summary>壁際に置いた大きな物。x・z・半径。ごみはここを避ける</summary>
@@ -30,19 +33,17 @@ namespace HalfAware.EditorTools
         static List<Leak> leaks = new List<Leak>();
         /// <summary>壁の貼り紙とシャッターの字。看板の場所が決まった後の <see cref="Dress"/> で、看板に掛からない物だけを貼る。null の間はその場で貼る</summary>
         static List<Paper> papers;
-        static int shopSeen;
         static int shutterSeen;
 
         static void BeginClutter()
         {
             junk = new Bank();
             shops = new Bank();
-            insides = ShopInside.Fresh();
+            insides.Clear();
             spare = new Bank();
             Claims.Clear();
             leaks = new List<Leak>();
             papers = new List<Paper>();
-            shopSeen = 0;
             shutterSeen = 0;
         }
 
@@ -58,7 +59,8 @@ namespace HalfAware.EditorTools
             foreach (var c in Claims) Occupy(c.x, c.y, c.z * 0.5f);
             junk.Emit(parent, "Junk", JunkMat(), false, Generated);
             shops.Emit(parent, "Shops", ShopMat(), false, Generated);
-            insides.Emit(parent, "ShopInside", ShopInside.Mat(Materials + "ShopInside.mat", new Color(0.95f, 0.95f, 0.95f)), false, Generated);
+            var inside = ShopInside.Mat(Materials + "ShopInside.mat", new Color(0.95f, 0.95f, 0.95f));
+            for (var i = 0; i < insides.Count; i++) insides[i].Value.Emit(parent, "ShopInside" + i, inside, false, Generated);
             for (var i = 0; i < leaks.Count; i++) Shine(parent, LeakName + i, leaks[i], leaks[i].tall ? 5f : 50f);
         }
 
@@ -314,6 +316,23 @@ namespace HalfAware.EditorTools
         const float StreetDeep = 2.6f;
         const float YardDeep = 2.3f;
 
+        /// <summary>窓の真ん中が middle にある店の溜め先。同じ窓の部屋と窓枠の内側は一つにまとめる</summary>
+        static Bank InsideOf(Vector3 middle)
+        {
+            foreach (var shop in insides)
+                if ((shop.Key - middle).sqrMagnitude < 0.25f) return shop.Value;
+            var bank = ShopInside.Fresh();
+            insides.Add(new KeyValuePair<Vector3, Bank>(middle, bank));
+            return bank;
+        }
+
+        /// <summary>面が axis の向きに一定の窓の、真ん中</summary>
+        static Vector3 Middle(int axis, float plane, float a0, float a1)
+        {
+            var a = (a0 + a1) * 0.5f;
+            return axis == 0 ? new Vector3(plane, 0f, a) : new Vector3(a, 0f, plane);
+        }
+
         /// <summary>
         /// 硝子の内側に、棚と台と人のある部屋を作る（<see cref="ShopInside"/>）。
         /// axis は 0 なら面が x 一定、2 なら z 一定。towards は見る人の居る側
@@ -325,7 +344,7 @@ namespace HalfAware.EditorTools
             // 見る人の左の端から右へ測る
             var left = (axis == 0 ? right.z : right.x) > 0f ? a0 : a1;
             var at = axis == 0 ? new Vector3(plane, 0f, left) : new Vector3(left, 0f, plane);
-            ShopInside.Draw(insides, at, -n, a1 - a0, y0, RoomFloor, y1 + RoomOver, deep, kind, 0, kind * 97 + (int)(a0 * 13f));
+            ShopInside.Draw(InsideOf(Middle(axis, plane, a0, a1)), at, -n, a1 - a0, y0, RoomFloor, y1 + RoomOver, deep, kind, 0, kind * 97 + (int)(a0 * 13f));
         }
 
         /// <summary>張り出した窓枠の内側（<see cref="ShopInside.Reveal"/>）。割り付けは <see cref="ShopRoom"/> と同じ</summary>
@@ -334,7 +353,7 @@ namespace HalfAware.EditorTools
             var n = axis == 0 ? new Vector3(towards, 0f, 0f) : new Vector3(0f, 0f, towards);
             var right = Vector3.Cross(n, Vector3.up);
             var left = (axis == 0 ? right.z : right.x) > 0f ? a0 : a1;
-            ShopInside.Reveal(insides, axis == 0 ? new Vector3(plane, 0f, left) : new Vector3(left, 0f, plane), -n, a1 - a0, y0, y1, proud);
+            ShopInside.Reveal(InsideOf(Middle(axis, plane, a0, a1)), axis == 0 ? new Vector3(plane, 0f, left) : new Vector3(left, 0f, plane), -n, a1 - a0, y0, y1, proud);
         }
 
         /// <summary>
@@ -358,11 +377,20 @@ namespace HalfAware.EditorTools
             Stuck(shops, at, n, Vector3.up, o.y - o.x, o.w - o.z, ShopWindow(pick));
         }
 
+        /// <summary>
+        /// 通りの店の種類。隣に掛かる板とネオンの字に合わせ、同じ内装が並ばないように決める。
+        /// 西は南から修理、古着、薬（HOLBORN CHEMIST の板）、古本、食料。東は酒場（BAR のネオン）、洗濯
+        /// </summary>
+        static int ShopKind(int inward, float z)
+        {
+            if (inward < 0) return z < 40f ? 4 : 6;
+            return z < -10f ? 1 : z < 4.5f ? 3 : z < 13f ? 2 : z < 30f ? 7 : 5;
+        }
+
         /// <summary>通りの店先。部屋の奥行きと、日除けの布と、店によって表へ出した台</summary>
         static void ShopStreet(float wx, float z0, float z1, float gz0, float gz1, float y0, float y1, int inward, float deep)
         {
-            var kind = (shopSeen * 3 + (inward > 0 ? 1 : 5)) % 8;
-            shopSeen++;
+            var kind = ShopKind(inward, (z0 + z1) * 0.5f);
             ShopRoom(0, wx, inward, gz0, gz1, y0, y1, deep, kind);
             leaks.Add(ShopLeak(new Vector3(wx, 0f, (gz0 + gz1) * 0.5f), inward, kind, Glazed(gz0, gz1, y0 + 0.06f, y1, 1.2f)));
 

@@ -101,7 +101,9 @@ namespace HalfAware.Tests
             Assert.AreEqual(0f, b.IgnitionTail(b.ignitionFade), 1e-5f);
             Assert.AreEqual(b.ignitionAt + b.openAfter, b.OpenAt, 1e-5f);
             Assert.Less(b.ignitionFrom, 3.85f, "鍵を回す音の前から鳴らす");
-            Assert.AreEqual(6.4f, b.ignitionFrom + b.openAfter, 0.1f, "エンジンが掛かりきった所で明ける");
+            Assert.Greater(b.ignitionFrom + b.openAfter, 4.5f, "鍵を回す音は黒の中で鳴る");
+            Assert.Greater(b.IgnitionTail(6.0f - b.ignitionFrom - b.openAfter), 0.4f, "エンジンの吹き上がり（素材の 5.3〜6.2 秒）が、明けていく間に聞こえる");
+            Assert.LessOrEqual(b.OpenAt, 1.2f, "真っ黒を長く見せない");
         }
     }
 }

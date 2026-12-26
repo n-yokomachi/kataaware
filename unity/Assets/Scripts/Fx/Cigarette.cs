@@ -59,14 +59,19 @@ namespace HalfAware
         AudioSource blowVoice;
         /// <summary>コンソールを開いている間の吸う音と吐く音を止めているか</summary>
         bool hushed;
-        /// <summary>指に挟んだ煙草の火の芯と縁。無ければ明るさを変えない</summary>
+        /// <summary>指に挟んだ煙草の火の芯。無ければ明るさを変えない</summary>
         Renderer ember;
-        Renderer emberEdge;
         /// <summary>火の強まり。0は吸っていない時で1はいちばん強まった時</summary>
         float heat;
         MaterialPropertyBlock block;
         static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
-        /// <summary>吸い始めてから火が強まりきるまでの秒と吸い終えてから戻りきるまでの秒。色と同じく映り込みの煙草（<see cref="MirrorSmoking"/>）と揃える</summary>
+        /// <summary>
+        /// 目の前の煙草（手に持つ物とくわえた物）の火の色。吸っていない時と、吸っていちばん強まった時。灰の隙間から見える火の芯の、いちばん明るい所の色になる。
+        /// 吸っていない時は赤黒く沈め、吸う時だけ橙に光らせる。これより黄へ寄せると、現実のロンドンで色を薄める処理（LostColor）で薄い茶になる
+        /// </summary>
+        public static readonly Color EmberDim = new Color(0.50f, 0.18f, 0.07f);
+        public static readonly Color EmberHot = new Color(1.00f, 0.42f, 0.16f);
+        /// <summary>吸い始めてから火が強まりきるまでの秒と吸い終えてから戻りきるまでの秒。映り込みの煙草（<see cref="MirrorSmoking"/>）と揃える</summary>
         const float EmberRise = 0.4f;
         const float EmberFall = 0.8f;
 
@@ -162,7 +167,6 @@ namespace HalfAware
             Quit();
             open = true;
             ember = Part(held, "Ember");
-            emberEdge = Part(held, "EmberEdge");
         }
 
         /// <summary>操作を受けるのを終える。吸っている途中なら吐いて終わる。口元の煙は時刻表の一服と同じ間を置いて止まる</summary>
@@ -344,24 +348,15 @@ namespace HalfAware
         /// <summary>火の色を hot（0〜1）の強さにする。0ならマテリアルの色に戻す</summary>
         void Paint(float hot)
         {
-            Paint(ember, MirrorSmoking.EmberHot, hot);
-            // 縁は吸っていない時に芯と同じマテリアルの色へ戻る。強まった時だけ映り込みの煙草の縁と同じ暗い橙にする
-            var edge = MirrorSmoking.EmberHot * 0.55f;
-            edge.a = 1f;
-            Paint(emberEdge, edge, hot);
-        }
-
-        void Paint(Renderer part, Color full, float hot)
-        {
-            if (part == null) return;
+            if (ember == null) return;
             if (hot <= 0f)
             {
-                part.SetPropertyBlock(null);
+                ember.SetPropertyBlock(null);
                 return;
             }
             if (block == null) block = new MaterialPropertyBlock();
-            block.SetColor(BaseColor, Color.Lerp(MirrorSmoking.EmberDim, full, hot));
-            part.SetPropertyBlock(block);
+            block.SetColor(BaseColor, Color.Lerp(EmberDim, EmberHot, hot));
+            ember.SetPropertyBlock(block);
         }
 
         /// <summary>途中で止める</summary>

@@ -4,17 +4,29 @@ using UnityEngine;
 namespace HalfAware.EditorTools
 {
     /// <summary>
-    /// 一人称の右手の指に持たせる小さな煙草（場面 5 と場面 7）。形とマテリアルは場面 1 のモニターの映り込みの煙草
-    /// （<see cref="PlaceProtagonist"/>（PlaceProtagonistMirrorArm.cs） の長さ・太さと MirrorCigarette* のマテリアル）を使い回す。
-    /// 人差し指と中指の中節のあいだに挟み、先に火の色を入れる。指の骨の子に置くので、座った形でも腕の演出でも指に付いて動く。
-    /// 映り込みと違って目のカメラが撮る層（Default）に置く。場面 5・7 にはモニターの映り込みが無いので二重には映らない。
-    /// 出し入れは演出（RestDirector・NoticeDirector）がする。組み立てでは伏せておく
+    /// 一人称の煙草。右手の指に持たせる物（場面 5 と場面 7）と、運転席でくわえる物（場面 8）。形と絵は HandCigaretteShape.cs が作り、三つの場面で同じ太さと色にする。
+    /// 場面 1 のモニターの映り込みの煙草（PlaceProtagonistMirrorArm.cs）は遠くに小さく映るので、別に作る。
+    /// 手の煙草は人差し指と中指の中節のあいだに挟む。指のボーンの子に置くので、座った形でも腕の演出でも指に付いて動く。
+    /// 出し入れは演出（RestDirector・NoticeDirector・DriveDirector）がする。組み立てでは伏せておく
     /// </summary>
-    public static class HandCigarette
+    public static partial class HandCigarette
     {
         public const string Name = "HandCigarette";
         /// <summary>火の先の置き場の名前。演出が煙を立てる所として探す</summary>
-        public const string TipName = "Tip";
+        public const string TipName = SmokePuffs.TipName;
+
+        /// <summary>
+        /// くわえた煙草（場面 8）の火の先。目から見た右・上・前（m）。計器盤の右の端に重なり、画面の下の縁から 12% ほど上に来る。
+        /// これより左へ出すと、警告灯と走行距離の数字が隠れる。近いほど太く映るので、口元の実際の距離より前へ出す
+        /// </summary>
+        static readonly Vector3 LipTip = new Vector3(0.1195f, -0.0875f, 0.165f);
+        /// <summary>
+        /// くわえた煙草の向き。唇の右の端から、右前へ斜めに出す。横から見えるので、紙と火と灰の順が分かる。
+        /// 唇の側の端は画面の下に隠し、カメラの近い面（0.1 m）より奥に収める（面に切られると中の空洞が見える）
+        /// </summary>
+        static readonly Vector3 LipAxis = new Vector3(0.055f, 0.018f, 0.032f);
+        /// <summary>くわえた煙草に寄せるジッポの火。目から見た右・上・前（m）。火の先のすぐ下の奥</summary>
+        public static readonly Vector3 LipFlame = LipTip + new Vector3(-0.010f, -0.020f, 0.030f);
 
         /// <summary>煙草の向きの混ぜ具合。指を横切る向き（体の右）、指先の向き、上</summary>
         const float AcrossFinger = 0.8f;
@@ -22,7 +34,7 @@ namespace HalfAware.EditorTools
         const float Lift = 0.2f;
 
         /// <summary>
-        /// 主人公の右手に煙草を作る（あれば作り直す）。座った形（SeatedPose）を一度当てて、挟む所と向きを測ってから、骨の向きを元へ戻す。
+        /// 主人公の右手に煙草を作る（あれば作り直す）。座った形（SeatedPose）を一度当てて、挟む所と向きを測ってから、ボーンの向きを元へ戻す。
         /// 返すのは煙草の根（伏せてある）
         /// </summary>
         public static GameObject Build(Transform protagonist)
@@ -34,12 +46,12 @@ namespace HalfAware.EditorTools
             var indexTip = an.GetBoneTransform(HumanBodyBones.RightIndexDistal);
             var middle = an.GetBoneTransform(HumanBodyBones.RightMiddleIntermediate);
             var middleTip = an.GetBoneTransform(HumanBodyBones.RightMiddleDistal);
-            if (index == null || indexTip == null || middle == null || middleTip == null) { Debug.LogWarning("右手の指の骨が無い。手の煙草を作れない"); return null; }
+            if (index == null || indexTip == null || middle == null || middleTip == null) { Debug.LogWarning("右手の指のボーンが無い。手の煙草を作れない"); return null; }
 
             var old = index.Find(Name);
             if (old != null) Object.DestroyImmediate(old.gameObject);
 
-            // 座った形で測る。骨の向きは測った後に戻す（組み立てで場面の骨を書き換えない）
+            // 座った形で測る。ボーンの向きは測った後に戻す（組み立てで場面のボーンを書き換えない）
             var bones = an.GetComponentsInChildren<Transform>(true);
             var keepPos = new Vector3[bones.Length];
             var keepRot = new Quaternion[bones.Length];
@@ -55,8 +67,7 @@ namespace HalfAware.EditorTools
                 // 煙草は指を横切って体の外（右）へ出し、少し指先の側と上へ振る。指に沿わせると一人称の目からは端しか見えない
                 var side = Vector3.ProjectOnPlane(protagonist.right, finger).normalized;
                 axis = (side * AcrossFinger + finger * AlongFinger + Vector3.up * Lift).normalized;
-                var go = Make(index, hold, axis);
-                return go;
+                return Make(Name, index, Nestle(an, SkinPoint.BodyOf(an), hold, axis), axis, HandLength, Paper(false));
             }
             finally
             {
@@ -64,53 +75,63 @@ namespace HalfAware.EditorTools
             }
         }
 
-        /// <summary>挟む所 hold から、唇の側の端が後ろ（−axis）、火の先が前（+axis）になるよう、映り込みの煙草と同じ部品で組む</summary>
-        static GameObject Make(Transform bone, Vector3 hold, Vector3 axis)
+        /// <summary>
+        /// 目 eye の前にくわえた煙草を作る（場面 8。あれば作り直す）。返すのは伏せてある <see cref="LipCigarette"/>。ジッポの火の光は呼んだ側が付ける
+        /// </summary>
+        public static LipCigarette Lips(Transform eye)
         {
-            var go = new GameObject(Name);
+            const string name = "LipCigarette";
+            var old = eye.Find(name);
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+            var axis = LipAxis.normalized;
+            var hold = LipTip - axis * (LipLength - PlaceProtagonist.HoldFromEnd);
+            var go = Make(name, eye, eye.TransformPoint(hold), eye.TransformDirection(axis), LipLength, Paper(true));
+            var lips = go.AddComponent<LipCigarette>();
+            var so = new SerializedObject(lips);
+            so.FindProperty("tip").objectReferenceValue = go.transform.Find(TipName);
+            so.FindProperty("ember").objectReferenceValue = go.transform.Find("Ember").GetComponent<Renderer>();
+            so.FindProperty("ash").objectReferenceValue = go.transform.Find("Ash").GetComponent<Renderer>();
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return lips;
+        }
+
+        /// <summary>挟む所 hold から、唇の側の端が後ろ（−axis）、火の先が前（+axis）になるよう組む。length は唇の側の端から火の先まで（m）。paper は紙と灰のマテリアル</summary>
+        static GameObject Make(string name, Transform bone, Vector3 hold, Vector3 axis, float length, Material paper)
+        {
+            var go = new GameObject(name);
             go.transform.SetParent(bone, false);
             go.transform.position = hold;
             go.transform.rotation = Quaternion.FromToRotation(Vector3.up, axis);
             go.transform.localScale = Vector3.one;
-            // 骨の大きさが 1 でないとき（模型の取り込みの倍率）でも、煙草は実寸にする
+            // ボーンの大きさが 1 でないとき（模型の取り込みの倍率）でも、煙草は実寸にする
             var s = bone.lossyScale;
             if (s.x > 1e-6f && s.y > 1e-6f && s.z > 1e-6f) go.transform.localScale = new Vector3(1f / s.x, 1f / s.y, 1f / s.z);
 
-            var cylinder = Resources.GetBuiltinResource<Mesh>("Cylinder.fbx");
-            var d = PlaceProtagonist.CigaretteRadius * 2f;
             var start = -PlaceProtagonist.HoldFromEnd;
-            var length = PlaceProtagonist.CigaretteLength;
-            var filterLength = PlaceProtagonist.FilterLength;
-            var emberLength = PlaceProtagonist.EmberLength;
-            var paperLength = length - filterLength - emberLength;
-            var end = start + length;
-            System.Action<string, float, float, float, string> part = (name, from, len, wide, path) =>
-            {
-                var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
-                if (mat == null) Debug.LogWarning("煙草のマテリアルが無い: " + path);
-                var t = new GameObject(name).transform;
-                t.SetParent(go.transform, false);
-                t.localPosition = new Vector3(0f, from + len * 0.5f, 0f);
-                t.localScale = new Vector3(wide, len * 0.5f, wide);
-                t.gameObject.AddComponent<MeshFilter>().sharedMesh = cylinder;
-                var r = t.gameObject.AddComponent<MeshRenderer>();
-                r.sharedMaterial = mat;
-                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                r.receiveShadows = false;
-                r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
-                r.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
-            };
-            part("Filter", start, filterLength, d, PlaceProtagonist.MirrorFilterMaterial);
-            part("Paper", start + filterLength, paperLength, d, PlaceProtagonist.MirrorPaperMaterial);
-            part("Ash", end - emberLength, emberLength, d * 0.98f, PlaceProtagonist.MirrorAshMaterial);
-            part("EmberEdge", end - emberLength * 0.5f, emberLength * 0.5f + PlaceProtagonist.EmberProud * 0.4f, d * PlaceProtagonist.EmberEdge, PlaceProtagonist.MirrorEmberMaterial);
-            part("Ember", end - emberLength * 0.5f, emberLength * 0.5f + PlaceProtagonist.EmberProud, d * PlaceProtagonist.EmberCore, PlaceProtagonist.MirrorEmberMaterial);
+            var burn = start + length - BurnLength;
+            Part(go.transform, "Body", start, ProcMesh.Save(Body(length - BurnLength), Generated + name + "Body.asset"), paper);
+            Part(go.transform, "Ash", burn, ProcMesh.Save(Ash(), Generated + "HandCigaretteAsh.asset"), paper);
+            Part(go.transform, "Ember", burn, ProcMesh.Save(Ember(), Generated + "HandCigaretteEmber.asset"), Fire());
             // 火の先。指先の煙（SmokePuffs の一筋）をここから立てる。大きさ 1 のまま置く（煙は置き場の子に作られる）
             var tip = new GameObject(TipName).transform;
             tip.SetParent(go.transform, false);
-            tip.localPosition = new Vector3(0f, end + 0.002f, 0f);
+            tip.localPosition = new Vector3(0f, start + length + 0.001f, 0f);
             go.SetActive(false);
             return go;
+        }
+
+        static void Part(Transform root, string name, float at, Mesh mesh, Material mat)
+        {
+            var t = new GameObject(name).transform;
+            t.SetParent(root, false);
+            t.localPosition = new Vector3(0f, at, 0f);
+            t.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = t.gameObject.AddComponent<MeshRenderer>();
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+            r.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
         }
     }
 }

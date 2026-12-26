@@ -11,7 +11,8 @@ namespace HalfAware
     /// メッシュのアセットは書き換えず、初めて使う時に写しを作る。
     ///
     /// 布は、体のボーンが置き終わった後に、体が動いたこまでだけ置き直す。再生中は自分で行い（<see cref="PersonMotion"/> と <see cref="FamilyDirector"/> より後）、
-    /// エディタの確認の道具は <see cref="FollowAll"/> を呼ぶ。座る人には付けない（膝の上に広がる形は別に作ってある）
+    /// エディタの確認の道具は <see cref="FollowAll"/> を呼ぶ。
+    /// 腿が前へ上がって椅子に掛ける時は、布を腿の上に載せて膝から垂らす形へ移る（<see cref="SkirtHang.Lap"/>）。座ったままの人の、焼いた形（場面 6 の主など）には付けない
     /// </summary>
     [DisallowMultipleComponent]
     [DefaultExecutionOrder(90)]
@@ -95,6 +96,7 @@ namespace HalfAware
             clock = 0f;
             Read();
             hang.Solve(waist, points, pads, points.Length, floor + HemGap, fresh ? 0 : Mathf.Max(1, ticks));
+            hang.Lap(Bone(1), Bone(2), Bone(3), Bone(4), points, pads, ring.Length + thighs.Length, points.Length, floor + HemGap);
             fresh = false;
             Lay();
         }
@@ -118,6 +120,9 @@ namespace HalfAware
             }
             return changed;
         }
+
+        /// <summary><see cref="watched"/> の i 番のボーンの、体の根から見た所</summary>
+        Vector3 Bone(int i) { return root.InverseTransformPoint(watched[i].position); }
 
         void Read()
         {
@@ -145,8 +150,8 @@ namespace HalfAware
                 {
                     var t = strips[g * SkirtHang.Around + i];
                     t.localPosition = hang.nodes[g, i];
-                    t.localRotation = Along(hang.nodes[g, i], hang.nodes[g + 1, i], hang.outward[i]);
-                    t.localScale = new Vector3(1f, hang.squeeze[i], 1f);
+                    t.localRotation = Along(hang.nodes[g, i], hang.nodes[g + 1, i], hang.outward[g, i]);
+                    t.localScale = new Vector3(1f, hang.squeeze[g, i], 1f);
                 }
         }
 

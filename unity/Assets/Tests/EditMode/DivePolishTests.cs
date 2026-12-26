@@ -63,6 +63,61 @@ namespace HalfAware.Tests
             Assert.That(DiveDirector.WearHeight(seated, 9f), Is.EqualTo(1.2f).Within(1e-4f));
         }
 
+        // 仕草は、行の数で見ると、合図の行から終わりの行の前まで続く。終わりの行を持たなければ、合図の後はずっと続く。
+        // 続いている間だけ、寄って来る人を流れる行が待ち（Gesture.Coming）、手をつなぎきるまで次の会話が待つ（HandInHand.Pending）
+        [TestCase(8, 9, 0, false)]
+        [TestCase(9, 9, 0, true)]
+        [TestCase(30, 9, 0, true)]
+        [TestCase(5, 6, 7, false)]
+        [TestCase(6, 6, 7, true)]
+        [TestCase(7, 6, 7, false)]
+        public void AGestureLastsFromItsCueUntilItsLastLine(int spoken, int cue, int until, bool lasting)
+        {
+            Assert.AreEqual(lasting, Gesture.Lasting(spoken, cue, until));
+        }
+
+        // 主のそばへ寄る仕草は、合図の行から手を出しきるまでが寄って来る途中。寄らない仕草と、終わりの行が出た仕草は途中に数えない
+        [Test]
+        public void SomeoneComingOverIsOnTheWayUntilTheHandIsOut()
+        {
+            var comer = new GameObject("comer");
+            var stayer = new GameObject("stayer");
+            var late = new GameObject("late");
+            try
+            {
+                System.Func<GameObject, float, Gesture> make = (go, near) =>
+                {
+                    var g = go.AddComponent<Gesture>();
+                    var so = new SerializedObject(g);
+                    so.FindProperty("cue").intValue = 8;
+                    so.FindProperty("until").intValue = 10;
+                    so.FindProperty("at").floatValue = 0f;
+                    so.FindProperty("rise").floatValue = 0.4f;
+                    so.FindProperty("near").floatValue = near;
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                    return g;
+                };
+                var coming = make(comer, 1f);
+                var staying = make(stayer, 0f);
+                Assert.IsFalse(coming.Coming(7), "合図の行が出る前から途中に数えている");
+                Assert.IsTrue(coming.Coming(8), "合図の行が出たのに途中に数えていない");
+                Assert.IsFalse(staying.Coming(8), "寄らない仕草を途中に数えている");
+                // 主の目を渡していない仕草は寄る先が無く、その場で手を出す
+                coming.Show(8, 5f, true);
+                coming.Show(8, 5.2f, true);
+                Assert.IsTrue(coming.Coming(8), "手を出しきる前に済んだ事にしている");
+                coming.Show(9, 5.5f, true);
+                Assert.IsFalse(coming.Coming(9), "手を出しきった後も途中に数えている");
+                Assert.IsFalse(make(late, 1f).Coming(10), "終わりの行が出た後も途中に数えている");
+            }
+            finally
+            {
+                Object.DestroyImmediate(comer);
+                Object.DestroyImmediate(stayer);
+                Object.DestroyImmediate(late);
+            }
+        }
+
         // 仕草は合図から at 秒で動き出し、rise 秒で掛かりきり、hold の後に戻る。hold が 0 なら戻らない
         // 受け取る物は、合図の行が出ても、手を出しきるまで手に現れない
         [Test]
@@ -93,10 +148,15 @@ namespace HalfAware.Tests
                     return bag.enabled;
                 };
                 Assert.IsFalse(seen(6, 10f));
+                Assert.IsFalse(handed.Reaching(6), "合図の行が出る前から待たせている");
                 Assert.IsFalse(seen(7, 11f), "合図の行と同時に現れた");
                 Assert.IsFalse(seen(7, 11.3f), "手を出しきる前に現れた");
+                // 手を出しきるまでの間は、秒で流れる行を待たせる（DiveDirector.Handing）
+                Assert.IsTrue(handed.Reaching(7), "手を出しきる前なのに待たせていない");
                 Assert.IsTrue(seen(7, 11.5f));
+                Assert.IsFalse(handed.Reaching(7), "手に現れた後も待たせている");
                 Assert.IsTrue(seen(8, 20f), "手を戻した後に消えた");
+                Assert.IsFalse(handed.Reaching(8));
             }
             finally
             {
@@ -182,6 +242,25 @@ namespace HalfAware.Tests
             var kept = HoloPanel.Choose(body, new Rect[0], size, 0.6f, 1f, out cost, rows);
             Assert.That(HoloPanel.Overlap(kept, rows), Is.EqualTo(0f));
             Assert.That(kept.yMax, Is.LessThanOrEqualTo(rows.yMin));
+        }
+
+        // 目の前に立つ人は画面のほとんどを塞ぐ。体に掛かるのは避けられないが、顔と案内の字は空ける
+        [Test]
+        public void ABoardForSomeoneFillingTheScreenLeavesTheFaceAndThePromptClear()
+        {
+            float cost;
+            var body = Rect.MinMaxRect(0.1f, -0.4f, 0.9f, 1.05f);
+            var face = Rect.MinMaxRect(0.36f, 0.55f, 0.64f, 0.95f);
+            foreach (var prefer in new[] { 1f, -1f })
+            {
+                var at = HoloPanel.Choose(body, new Rect[0], new Vector2(0.34f, 0.2f), 0.45f, prefer, out cost, default(Rect), face);
+                Assert.AreEqual(0f, HoloPanel.Overlap(at, face), 1e-5f, "顔に掛かる " + at);
+                Assert.AreEqual(0f, HoloPanel.Overlap(at, HoloPanel.PromptBand), 1e-5f, "案内の字に掛かる " + at);
+                // 案内を下げて出す場面 4
+                at = HoloPanel.Choose(body, new Rect[0], new Vector2(0.34f, 0.2f), 0.45f, prefer, out cost, default(Rect), face, HoloPanel.LowPromptBand);
+                Assert.AreEqual(0f, HoloPanel.Overlap(at, face), 1e-5f, "顔に掛かる " + at);
+                Assert.AreEqual(0f, HoloPanel.Overlap(at, HoloPanel.LowPromptBand), 1e-5f, "下げた案内の字に掛かる " + at);
+            }
         }
 
         // 行に掛かる板は行の下へ下げる。掛からない板と、渡していない時は動かさない

@@ -182,6 +182,17 @@ namespace HalfAware.Tests
             Assert.IsFalse(SightPins.Within(new Vector3(0f, 0f, -1f), 60f, 16f / 9f), "目の後ろ");
         }
 
+        // 照合が進む人が後ろに居ても、どちらへ向けばよいかが画面から分かる
+        [Test]
+        public void ThePersonWhoAddsTheMostStandsOutEvenOffScreen()
+        {
+            // 画面の内に別の人のピンがあっても、照合の進む人のピンは端に大きく出る
+            var shown = Shown(Ahead(false), new DivePins.Spot { at = new Vector3(1f, 0f, -5f), pull = true });
+            Assert.IsTrue(shown[1].enabled);
+            Assert.AreEqual(SightPins.Size.y, shown[1].rectTransform.sizeDelta.y, 1e-3f);
+            Assert.AreEqual(SightPins.Size.y * DivePins.Small, shown[0].rectTransform.sizeDelta.y, 1e-3f);
+        }
+
         // 行き先が真後ろにある時に、ピンが上の端で真上を指すと、振り向けばよいと分からない
         [Test]
         public void ASpotBehindGoesToTheSideEdgeAndPointsTheWayToTurn()

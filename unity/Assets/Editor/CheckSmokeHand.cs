@@ -213,10 +213,10 @@ namespace HalfAware.EditorTools
                 if (puffs != null)
                 {
                     var tip = cig.Find(HandCigarette.TipName);
-                    var wisp = puffs.MakeWisp(tip != null ? tip : cig);
-                    wisp.Simulate(wisp.main.startLifetime.constantMax, true, true);
+                    var strands = puffs.MakeStrands(tip != null ? tip : cig, eye.position);
+                    foreach (var strand in strands) strand.Simulate(strand.main.startLifetime.constantMax, true, true);
                     log.AppendLine(CheckRoom.Shoot(Path.Combine(dir, tag + "_w100_wisp.png"), null));
-                    UnityEngine.Object.DestroyImmediate(wisp.gameObject);
+                    foreach (var strand in strands) UnityEngine.Object.DestroyImmediate(strand.gameObject);
                     var mouthSmoke = new SerializedObject(puffs).FindProperty("puffs").objectReferenceValue as ParticleSystem;
                     if (mouthSmoke != null)
                     {

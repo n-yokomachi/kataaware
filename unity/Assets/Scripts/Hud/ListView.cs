@@ -21,6 +21,13 @@ namespace HalfAware
     {
         public const string RootName = "List";
 
+        /// <summary>空いた名の欄だけのページで、送りの印の後ろに添える操作の名。押しても名は入らない（<see cref="Refuse"/>）</summary>
+        public const string NameLabel = "名前を入れる";
+        /// <summary>名を入れられずに枠の字が震える秒</summary>
+        public const float RefuseSeconds = 0.9f;
+        /// <summary>震えの幅。HUD の単位</summary>
+        const float RefuseSpan = 14f;
+
         /// <summary>送りの印の色。字幕の送りの印と同じ（白を 0.6 の濃さで）</summary>
         static readonly Color HintColor = ImplantConsole.Tint(new Color(1f, 1f, 1f, 0.6f));
 
@@ -34,6 +41,8 @@ namespace HalfAware
         string editFrom, editShown;
         float editStarted;
         TextCursor cursor;
+        /// <summary>名を入れようとした時刻。負なら入れようとしていない</summary>
+        float refused = -1f;
 
         /// <summary>空いた名の欄。粗い画面で中のカーソルが鉤括弧に付かない広さにする</summary>
         const string OpenBlank = "『<space=1.4em>』";
@@ -104,8 +113,37 @@ namespace HalfAware
                 }
             }
             if (Editing) Edit(Time.time - editStarted);
+            Shake();
             advance &= !Editing;
             if (hint.gameObject.activeSelf != advance) hint.gameObject.SetActive(advance);
+        }
+
+        /// <summary>
+        /// 空いた名の欄に名を入れようとした。欄は空のまま、字が左右に二度震えて戻る。
+        /// 自分の名を知らないために入れられないのを、押した手応えで分からせる
+        /// </summary>
+        public void Refuse()
+        {
+            refused = Time.time;
+            Shake();
+        }
+
+        void Shake()
+        {
+            if (refused < 0f) return;
+            var t = Time.time - refused;
+            var at = frame.table;
+            if (t >= RefuseSeconds) refused = -1f;
+            else at.x += RefuseOffset(t);
+            ChoiceView.Place(table.rectTransform, at);
+        }
+
+        /// <summary>入れようとしてから t 秒の、字の横のずれ。二度震えて、半分の秒で止まる</summary>
+        public static float RefuseOffset(float t)
+        {
+            var span = RefuseSeconds * 0.5f;
+            if (t <= 0f || t >= span) return 0f;
+            return Mathf.Sin(t / span * Mathf.PI * 4f) * RefuseSpan * (1f - t / span);
         }
 
         void Rewrite(string text, float now)
@@ -181,12 +219,15 @@ namespace HalfAware
         void Arrange(string text)
         {
             laid = text;
+            refused = -1f;
+            var sending = ListFormat.OnlyBlankName(text) ? HudView.Advance + "　" + NameLabel : HudView.Advance;
+            if (hint.text != sending) hint.text = sending;
             float least;
             var composed = Composed(text, out least);
             table.text = composed;
             var size = table.GetPreferredValues(composed);
             size.x = Mathf.Max(size.x, least);
-            var mark = hint.GetPreferredValues(HudView.Advance);
+            var mark = hint.GetPreferredValues(sending);
             frame = ListLayout.Lay(size.x, size.y, mark.x);
             root.sizeDelta = frame.size;
             ChoiceView.Place(table.rectTransform, frame.table);
