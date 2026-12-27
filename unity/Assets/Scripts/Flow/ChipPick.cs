@@ -5,7 +5,7 @@ namespace HalfAware
 {
     /// <summary>
     /// 場面 2 の露店で、買い手に渡すチップを卓から選ぶ所の計算（<see cref="AlleyDirector"/>）。
-    /// 目を向けたチップを少し持ち上げて案内に札を出し、合うチップで押すと買い手の方へ差し出す。
+    /// 目を向けたチップを少し持ち上げて案内に札を出し、合うチップで押すと買い手の方へ差し出して、買い手が手を伸ばして取る。
     /// 違うチップで押すと、差し出しかけて卓へ戻す
     /// </summary>
     public static class ChipPick
@@ -21,13 +21,20 @@ namespace HalfAware
         public const float Lift = 0.022f;
         /// <summary>持ち上げる・下ろすのにかける秒</summary>
         public const float LiftSeconds = 0.14f;
-        /// <summary>渡すチップを買い手の方へ押し出す距離。m。卓の買い手の側の縁の内に収まる</summary>
-        public const float Offer = 0.10f;
+        /// <summary>渡すチップを買い手の方へ押し出す距離。m。卓の向こうに立つ買い手が上体を倒して右手で届く所で、卓の買い手の側の縁の内に収まる</summary>
+        public const float Offer = 0.35f;
         /// <summary>押し出すのにかける秒</summary>
-        public const float OfferSeconds = 0.4f;
+        public const float OfferSeconds = 0.5f;
 
-        /// <summary>違うチップを差し出しかける距離。m。合うチップを押し出す距離の半分</summary>
-        public const float RefuseOut = 0.05f;
+        /// <summary>買い手の手の伸び（0〜1）がここを越えてから、チップを卓の上から手のつまむ所まで動かす。手が届ききらない数 cm を埋める</summary>
+        public const float TakeNear = 0.5f;
+        /// <summary>買い手が手を戻す間、手の伸びがここを下回った所でチップを伏せる。組んだ腕の陰に入る所</summary>
+        public const float TakeHide = 0.2f;
+        /// <summary>買い手の手が届くのを待つ秒と、手に付けたチップを伏せるまで待つ秒の上限。過ぎたら待たずに先へ進む</summary>
+        public const float TakeWait = 2.5f;
+
+        /// <summary>違うチップを差し出しかける距離。m。合うチップを押し出す距離の四分の一に届かない</summary>
+        public const float RefuseOut = 0.08f;
         /// <summary>違うチップを差し出しかけるのにかける秒</summary>
         public const float RefuseOutSeconds = 0.14f;
         /// <summary>差し出しかけた所で止める秒。買い手が受け取らないのを見る間</summary>
@@ -38,6 +45,23 @@ namespace HalfAware
         public const float RefuseRest = 0.25f;
         /// <summary>違うチップを押してから、持ち上げ直せるようになるまでの秒</summary>
         public const float RefuseSeconds = RefuseOutSeconds + RefuseHold + RefuseBackSeconds + RefuseRest;
+
+        /// <summary>違うチップを押した時に、首を振る買い手の顔を見せる画面の高さ（下の縁が 0、上の縁が 1）。チップを狙っている間、買い手の顔は画面の上の縁に切れる</summary>
+        public const float GlanceHeight = 0.86f;
+        /// <summary>そのために目を上げる角の上限。度。これより上げると、戻すチップが画面の下へ外れる</summary>
+        public const float GlanceMost = 16f;
+        /// <summary>目を上げるのにかける秒、上げたままにする秒、戻すのにかける秒。買い手が首を振り終えるまで上げておく</summary>
+        public const float GlanceUp = 0.2f, GlanceHold = 0.7f, GlanceDown = 0.3f;
+
+        /// <summary>
+        /// 買い手の顔を画面の高さ <see cref="GlanceHeight"/> まで下ろすのに、目を上げる角。度。0〜<see cref="GlanceMost"/>。
+        /// pitch は今の目の上下の向き、facePitch は目から買い手の顔への上下の向き（どちらも下が正）、fov は縦の画角。
+        /// 顔がもうその高さより下に見えていれば 0
+        /// </summary>
+        public static float GlanceNeed(float pitch, float facePitch, float fov)
+        {
+            return Mathf.Clamp(pitch - facePitch - Gaze.Rise(GlanceHeight, fov), 0f, GlanceMost);
+        }
 
         /// <summary>
         /// 目 eye が forward を向いている時に、目を向けているチップの番号。spots はチップの置いてある所、shown は卓に出ているか。
@@ -80,6 +104,15 @@ namespace HalfAware
         {
             var k = Gaze.Ease(OfferSeconds > 0f ? t / OfferSeconds : 1f);
             return rest + toward * (Offer * k) + Vector3.up * (Lift * Gaze.Ease(lifted) * (1f - k));
+        }
+
+        /// <summary>
+        /// 買い手が手を伸ばしている間の、差し出したチップの置き場所。rest は押し出した先の卓の上、pinch は買い手の手のつまむ所、
+        /// taking は手の伸び（0〜1）。<see cref="TakeNear"/> までは卓の上に置いたままで、そこから手が届くまでにつまむ所へ着く
+        /// </summary>
+        public static Vector3 Taken(Vector3 rest, Vector3 pinch, float taking)
+        {
+            return Vector3.Lerp(rest, pinch, Mathf.InverseLerp(TakeNear, 1f, taking));
         }
 
         /// <summary>
