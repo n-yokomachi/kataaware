@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using UnityEngine;
 
 namespace HalfAware.Tests
 {
@@ -164,6 +165,18 @@ namespace HalfAware.Tests
         public void AHastenedWalkStaysBelowTheRun()
         {
             Assert.IsTrue(DiveOverhear.FlowStride * 1.2f < PersonMotion.RunEnter);
+        }
+
+        // 主のそばへ寄る人のいちばん速い所（Gesture.PaceTop）は、寄る道のりの進み（Mover.Brisk）のいちばん急な所と合う。
+        // 流れている間に寄る人を速める倍は、この速さから決める
+        [Test]
+        public void AnApproachPeaksAtTheSteepestOfItsEase()
+        {
+            const int steps = 1000;
+            var steepest = 0f;
+            for (var i = 0; i < steps; i++)
+                steepest = Mathf.Max(steepest, (Mover.Brisk((i + 1f) / steps, Gesture.PaceEdge) - Mover.Brisk((float)i / steps, Gesture.PaceEdge)) * steps);
+            Assert.AreEqual(steepest * Gesture.Pace, Gesture.PaceTop, 0.01f);
         }
 
         // 会話の途中の行を待たせている間にやめても、残りの行は出ない

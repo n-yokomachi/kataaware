@@ -1211,7 +1211,22 @@ namespace HalfAware
             for (var i = 0; i < handed.Length; i++)
                 if (handed[i] != null) handed[i].Show(spoken);
             for (var i = 0; i < gestures.Length; i++)
-                if (gestures[i] != null) gestures[i].Show(spoken, clock);
+            {
+                if (gestures[i] == null) continue;
+                gestures[i].Hurry = passing.Flowing ? Hurry(gestures[i]) : 1f;
+                gestures[i].Show(spoken, clock);
+            }
+        }
+
+        /// <summary>
+        /// 聞いた会話が流れている間に主のそばへ寄る人の、寄る速さへ掛ける倍。寄らない仕草は 1。
+        /// 歩き出した人を速める時（<see cref="Hasten"/>）と同じ上限で、寄る途中のいちばん速い所が
+        /// その人の自然な歩きの <see cref="DiveOverhear.FlowStride"/> 倍を超えない所まで。元からそれを超える人は速めない
+        /// </summary>
+        static float Hurry(Gesture gesture)
+        {
+            var walker = gesture.Near > 0f ? gesture.GetComponent<PersonMotion>() : null;
+            return walker != null ? DiveOverhear.Pace(Gesture.PaceTop, walker.Natural) : 1f;
         }
 
         /// <summary>i 番目の動く物の、二本目の線の合図からの秒。合図がまだなら負（<see cref="Mover.Play(float, float)"/> の after）</summary>
