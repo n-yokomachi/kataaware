@@ -41,6 +41,8 @@ namespace HalfAware
         public const float KitchenWall = -0.05f, LoungeWall = -2.8f;
         /// <summary>台所の戸口と居間の戸口の真ん中。x</summary>
         public const float KitchenDoor = 0f, LoungeDoor = -0.3f;
+        /// <summary>台所の家の階段の下。段の手前の廊下で、階段の幅の真ん中</summary>
+        const float StairX = 1.9f, StairFoot = -0.55f;
         /// <summary>戸口をくぐる前と後に立つ所の、壁からの隔たり。m</summary>
         const float DoorStep = 0.5f;
         /// <summary>戸口の真ん中からこれより横にいる間は、先に戸口の正面へ向かわせる。m</summary>
@@ -73,16 +75,22 @@ namespace HalfAware
         /// <summary>台所の家。行き先が隣の部屋なら、まず戸口の正面、次に戸口の向こう側を指す</summary>
         static Vector3 Door(Vector3 foot, Vector3 goal)
         {
+            // 階段と二階は廊下からしか行けない。下りる時は先に階段の下へ向かわせ、上がる時は廊下に出るまで階段の下を行き先にする
+            var above = foot.y > Slack;
+            if (above && goal.y > Slack) return goal;
+            if (above) return new Vector3(StairX, 0f, StairFoot);
+            var climb = goal.y > Slack;
             var from = Room(foot.z);
-            var to = Room(goal.z);
-            if (from == to) return goal;
+            var to = climb ? 1 : Room(goal.z);
+            if (from == to)
+                return climb && Mathf.Abs(foot.x - StairX) > 0.4f ? new Vector3(StairX, 0f, StairFoot) : goal;
             // 台所 0、廊下 1、居間 2。一つずつ通る
             var south = to > from;
             var kitchen = from == 0 || (from == 1 && !south);
             var wall = kitchen ? KitchenWall : LoungeWall;
             var x = kitchen ? KitchenDoor : LoungeDoor;
             var side = Mathf.Abs(foot.x - x) > DoorAside ? 1f : -1f;
-            return new Vector3(x, goal.y, wall + (south ? 1f : -1f) * side * DoorStep);
+            return new Vector3(x, 0f, wall + (south ? 1f : -1f) * side * DoorStep);
         }
 
         static int Room(float z)

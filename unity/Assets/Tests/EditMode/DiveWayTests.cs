@@ -60,6 +60,20 @@ namespace HalfAware.Tests
             Through(new Vector3(-1.4f, 0f, -4.4f), new Vector3(0.8f, 0f, 0.9f));
         }
 
+        // 記憶12のダニエルは二階から始まる。奥行きだけで部屋を分けると、一階の居間の戸口を指した
+        [Test]
+        public void FromUpstairsThePinLeadsDownTheStair()
+        {
+            var top = new Vector3(1.9f, 2.6f, -4.5f);
+            var at = DiveWay.Toward(DiveIds.Kitchen, top, new Vector3(0.6f, 0f, 1.2f));
+            Assert.AreEqual(0f, at.y);
+            Assert.AreEqual(1.9f, at.x, 1e-4f);
+            Assert.Greater(at.z, -0.95f, "段の下の廊下");
+            Assert.Less(at.z, DiveWay.KitchenWall);
+            var up = DiveWay.Toward(DiveIds.Kitchen, new Vector3(-1f, 0f, 1.6f), top);
+            Assert.Greater(up.z, DiveWay.KitchenWall, "台所からは先に戸口の正面へ");
+        }
+
         /// <summary>ピンの方へ進み続けて、壁を越える所がいつも戸口の内で、行き先に着く</summary>
         static void Through(Vector3 foot, Vector3 goal)
         {
