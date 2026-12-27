@@ -269,6 +269,9 @@ namespace HalfAware
             var pins = FindAnyObjectByType<PinMarkers>();
             picking = true;
             PickAt = spots[want];
+            // 行を送り終えたフレームには、目の先にある物（露店の看板）の案内がもう出ている。目を落とす間は案内を出さない
+            flow.Freeze(0.25f);
+            hud.SetPrompt(null);
             try
             {
                 player.Face(ChipPick.Middle(spots, shown, spots[want]));
