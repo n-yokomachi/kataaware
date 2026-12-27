@@ -2412,7 +2412,7 @@ namespace HalfAware
                 led = next;
                 // まだ話せない相手のピンは薄くする。着いているのに話せない時と、次の会話をまだ始めさせない間（Holding）
                 var held = came == done || Holding(next);
-                spots.Add(new DivePins.Spot { at = Above(next), lead = true, faint = held && !Talkable(next) });
+                spots.Add(new DivePins.Spot { at = Guide(next), lead = true, faint = held && !Talkable(next) });
             }
             // 照合の結果が出るまでは薄いまま。結果を待たずに潜ると、その記憶の人は照合した数に入らない
             var early = next != null ? waited < diveAfter : !match.Told && !chain.CanCut;
@@ -2421,17 +2421,30 @@ namespace HalfAware
             {
                 var who = people[i];
                 if (who == null || who == shown || who == led || !who.gameObject.activeInHierarchy || !Divable(who)) continue;
-                spots.Add(new DivePins.Spot { at = Above(who), faint = early, pull = !early && next == null && toward >= 0 && Target(who) == toward });
+                var pull = !early && next == null && toward >= 0 && Target(who) == toward;
+                spots.Add(new DivePins.Spot { at = pull ? Guide(who) : Above(who), faint = early, pull = pull });
             }
             pins.Show(lens, spots, CaptionBox(caption), panel != null ? panel.Box : new Rect(), CaptionBox(hud.PromptShown));
         }
 
-        /// <summary>行き先 stop が上の階なら、そこへ上がる階段の次の曲がり角（<see cref="DiveClimb"/>）。同じ階なら stop のまま。ワールド</summary>
+        /// <summary>行き先 stop が上の階なら、そこへ上がる階段の次の曲がり角（<see cref="DiveWay"/>）。同じ階なら stop のまま。ワールド</summary>
         Vector3 Way(Vector3 stop)
         {
             var foot = player.transform.position - Vector3.up * lift;
-            if (place == null) return DiveClimb.Toward(entry.place, foot, stop);
-            return place.TransformPoint(DiveClimb.Toward(entry.place, place.InverseTransformPoint(foot), place.InverseTransformPoint(stop)));
+            if (place == null) return DiveWay.Toward(entry.place, foot, stop);
+            return place.TransformPoint(DiveWay.Toward(entry.place, place.InverseTransformPoint(foot), place.InverseTransformPoint(stop)));
+        }
+
+        /// <summary>
+        /// その人の所へ向かわせるピンの先。ふだんは頭の上。台所の家で、間に戸口か階段があれば、そこを先に指す。
+        /// 見えているかどうかでは替えない。手すりの隙間や戸口の枠のそばで見え隠れするたびに、ピンが二か所を行き来する。
+        /// 壁の向こうの頭を指すと、まっすぐ従った時に戸口の端で止まる（記憶 6 の廊下のダニエル、2026-12-27 の再生の評価）
+        /// </summary>
+        Vector3 Guide(Transform who)
+        {
+            if (entry.place != DiveIds.Kitchen) return Above(who);
+            var way = Way(who.position);
+            return (way - who.position).sqrMagnitude < 0.01f ? Above(who) : way + Vector3.up * stopPin;
         }
 
         /// <summary>その人のピンの先が指す所。顔の少し上</summary>

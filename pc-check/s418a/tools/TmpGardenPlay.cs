@@ -6,27 +6,22 @@ using UnityEngine;
 
 namespace HalfAware.EditorTools
 {
-    /// <summary>使い捨て。明るい場面を再生して、案内の字を出したまま見回した絵を撮る。音は消す。コミットしない</summary>
-    public static class TmpPromptPlay
+    /// <summary>使い捨て。場面6を再生して、目の回り方と口元へ寄る画角と右上の行とピンの絵を撮る。音は消す。コミットしない</summary>
+    public static class TmpGardenPlay
     {
-        const string Out = "TmpPromptPlay.out";
+        const string Out = "TmpGardenPlay.out";
 
         public static void Go()
         {
-            var dir = Path.Combine(Path.GetTempPath(), "TmpPromptPlay");
-            var mode = "village";
+            var dir = Path.Combine(Path.GetTempPath(), "TmpGardenPlay");
             var args = Environment.GetCommandLineArgs();
             for (var i = 0; i + 1 < args.Length; i++)
-            {
                 if (args[i] == "-shots") dir = args[i + 1];
-                if (args[i] == "-mode") mode = args[i + 1];
-            }
             Directory.CreateDirectory(dir);
             EditorUtility.audioMasterMute = true;
             SessionState.SetString(Out, dir);
-            SessionState.SetString(Out + ".mode", mode);
-            EditorSceneManager.OpenScene("Assets/Scenes/" + (mode == "drive" ? "Drive" : "Village") + ".unity", OpenSceneMode.Single);
-            Debug.Log("TmpPromptPlay: 再生へ入る。mode " + mode + " 出力は " + dir);
+            EditorSceneManager.OpenScene("Assets/Scenes/Village.unity", OpenSceneMode.Single);
+            Debug.Log("TmpGardenPlay: 再生へ入る。出力は " + dir);
             EditorApplication.EnterPlaymode();
         }
 
@@ -36,18 +31,17 @@ namespace HalfAware.EditorTools
             var dir = SessionState.GetString(Out, "");
             if (dir == "") return;
             SessionState.EraseString(Out);
-            var mode = SessionState.GetString(Out + ".mode", "village");
             EditorUtility.audioMasterMute = true;
             SaveStore.Box = new MemoryBox();
             GameSettings.Box = new MemoryBox();
-            GardenHandoff.Pending = mode == "garden";
-            TmpPromptRunner.Blend = (scene, rt, w, h) =>
+            GardenHandoff.Pending = true;
+            TmpGardenRunner.Blend = (scene, rt, w, h) =>
             {
                 var ui = ConsoleShot.Read(rt);
                 try { return ConsoleShot.Blend(scene, ui, w, h); }
                 finally { UnityEngine.Object.DestroyImmediate(ui); }
             };
-            TmpPromptRunner.Launch(dir, mode);
+            TmpGardenRunner.Launch(dir);
         }
     }
 }

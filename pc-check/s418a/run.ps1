@@ -1,14 +1,14 @@
-# Bright scenes on the work clone. Plays the morning village and the garden memory with a sample prompt forced on, looks around in 8 directions and writes pictures, to judge how readable the prompt is. Also runs the EditMode tests that cover the last commit on main. Batchmode only, editor muted by TmpMute.cs. Nothing is committed or pushed.
+# Scene 2 signs read from three distances, the refused chip, and the scene 6 name timing. Base: the commit that goes to main. Batchmode only, editor muted by TmpMute.cs. Nothing is committed or pushed.
 $ErrorActionPreference = 'Continue'
 $repo = 'D:\work\kataaware-direction'
-$kit = "$repo\logs\s417e"
+$kit = "$repo\logs\s418a"
 $u = 'D:\Unity\Hub\Editor\6000.3.24f1\Editor\Unity.exe'
 $out = "$kit\out"
 $assets = "$repo\unity\Assets"
-$base = '72967ff5c0a12b16ff141e9ecd4dac991cdda8d6'
+$base = '449eeed82d76667ca0a3953597c1e1ff69a55497'
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 New-Item -ItemType Directory -Force $out | Out-Null
-foreach ($d in 'village','garden') { New-Item -ItemType Directory -Force "$out\$d" | Out-Null }
+foreach ($d in 'sale','signs085','signs120','signs240','garden') { New-Item -ItemType Directory -Force "$out\$d" | Out-Null }
 $sum = "$out\summary.txt"
 function Say([string]$t) { $t | Out-File -FilePath $sum -Append -Encoding utf8; Write-Host $t }
 
@@ -58,7 +58,6 @@ function Run-Play([string]$name, [string]$method, [string[]]$extra, [int]$minute
   Say ("$name error CS lines: " + (($cs | Measure-Object).Count))
   $cs | Select-Object -First 20 | ForEach-Object { Say ("  " + $_) }
   if (Test-Path $log) { Say ("$name mute lines: " + ((Select-String -Path $log -Pattern 'TmpMute: audioMasterMute=True' | Measure-Object).Count)) }
-  if (Test-Path $log) { Select-String -Path $log -Pattern '^TmpPromptPlay: ' -Encoding UTF8 | Select-Object -ExpandProperty Line -Unique | Select-Object -First 6 | ForEach-Object { Say ("  " + $_) } }
   Say ("$name pictures: " + ((Get-ChildItem $dir -Filter *.png -ErrorAction SilentlyContinue | Measure-Object).Count))
   if (Test-Path "$dir\play.log") {
     Say ("$name play.log lines: " + ((Get-Content "$dir\play.log" | Measure-Object).Count))
@@ -72,27 +71,29 @@ git fetch origin main claude/project-thread-7pe785 2>&1 | Out-Null
 git cat-file -e ($base + '^{commit}') 2>&1 | Out-Null
 if ($LASTEXITCODE -ne 0) { Say ('!! the commit to check is not in this clone: ' + $base); exit 8 }
 
-function Use-Commit([string]$hash) {
-  git checkout -f --detach $hash 2>&1 | Out-Null
-  git clean -fd -- unity/Assets 2>&1 | Out-Null
-  Copy-Item "$kit\tools\TmpMute.cs" "$assets\Editor\TmpMute.cs" -Force
-  Say ("== " + (git log -1 --format='%h %s'))
-}
-function Add-Tools {
-  Copy-Item "$kit\tools\TmpPromptPlay.cs" "$assets\Editor\TmpPromptPlay.cs" -Force
-  Copy-Item "$kit\tools\TmpPromptRunner.cs" "$assets\Scripts\TmpPromptRunner.cs" -Force
-}
+git checkout -f --detach $base 2>&1 | Out-Null
+git clean -fd -- unity/Assets 2>&1 | Out-Null
+Copy-Item "$kit\tools\TmpMute.cs" "$assets\Editor\TmpMute.cs" -Force
+Say ("== " + (git log -1 --format='%h %s'))
+Say ("changed: " + ((git status --short -- unity/Assets) -join ' | '))
 
-Use-Commit $base
-$errors = Run-Tests 'flow' 'DiveOverhearTests;DivePolishTests;HandInHandTests;DiveEntryTests'
+$errors = Run-Tests 'fixes' 'MarketSaleTests;ChipPickTests;AlleyPlateTests;GazeTests;ListLayoutTests;GardenMemoryTests'
 if ($errors -eq 0) {
-  Add-Tools
-  Run-Play 'village' 'HalfAware.EditorTools.TmpPromptPlay.Go' @('-mode','village') 8
-  Run-Play 'garden' 'HalfAware.EditorTools.TmpPromptPlay.Go' @('-mode','garden') 8
-} else { Say 'compile errors. the play was skipped' }
+  Copy-Item "$kit\tools\TmpAlleyPlay.cs" "$assets\Editor\TmpAlleyPlay.cs" -Force
+  Copy-Item "$kit\tools\TmpAlleyRunner.cs" "$assets\Scripts\TmpAlleyRunner.cs" -Force
+  Copy-Item "$kit\tools\TmpGardenPlay.cs" "$assets\Editor\TmpGardenPlay.cs" -Force
+  Copy-Item "$kit\tools\TmpGardenRunner.cs" "$assets\Scripts\TmpGardenRunner.cs" -Force
+  # The alley scene copy under Assets/Models/generated/alley is reused when it is newer than the scene and the builders. Otherwise it is built again (up to 40 min).
+  Run-Play 'signs120' 'HalfAware.EditorTools.TmpAlleyPlay.Go' @('-mode','signs','-far','1.2') 40
+  if (Test-Path "$out\signs120-editor.log") { Select-String -Path "$out\signs120-editor.log" -Pattern 'TmpAlleyPlay:' | Select-Object -First 6 | ForEach-Object { Say ("  " + $_.Line) } }
+  Run-Play 'signs085' 'HalfAware.EditorTools.TmpAlleyPlay.Go' @('-mode','signs','-far','0.85') 15
+  Run-Play 'signs240' 'HalfAware.EditorTools.TmpAlleyPlay.Go' @('-mode','signs','-far','2.4') 15
+  Run-Play 'sale' 'HalfAware.EditorTools.TmpAlleyPlay.Go' @('-mode','sale') 15
+  Run-Play 'garden' 'HalfAware.EditorTools.TmpGardenPlay.Go' @() 10
+} else { Say 'compile errors. the plays were skipped' }
 
 # cleanup: throwaway scripts out, working tree back to the commit as it is in git
 git checkout -f --detach $base 2>&1 | Out-Null
 git clean -fd -- unity/Assets 2>&1 | Out-Null
 Say ("status after cleanup: " + ((git status --short) -join ' | '))
-Say ("scene diff after cleanup: " + ((git status --short -- unity/Assets/Scenes) -join ' | '))
+Say "kit s418a finished"
