@@ -58,7 +58,7 @@ namespace HalfAware
         /// <summary>歩き出しでこれより大きく回るなら、小さく踏み替えながら回り、残りがこれより小さくなってから足を前へ出す。度</summary>
         const float SpinFrom = 60f, SpinTo = 25f;
         /// <summary>踏み替えながら回る間の、一こまで向きを変える上限。度</summary>
-        const float SpinPerTick = 25f;
+        const float SpinPerTick = 22f;
         /// <summary>踏み替えながら回る間に、留めた足が次のこまで体よりこれだけ後ろへ残るなら、残りの向きは歩きながら回す。m</summary>
         const float SpinBack = 0.35f;
         /// <summary>回りながら前へ出す足を、着いている足よりこれだけ外側に通す。m</summary>
@@ -329,7 +329,7 @@ namespace HalfAware
         /// </summary>
         float OnTheMove(float gap)
         {
-            return Steps && gait == Gait.Walk && act == null && Mathf.Abs(gap) < 80f ? Mathf.Min(WalkTurnPerTick, Mathf.Abs(gap) * 0.5f + 4f) : TurnPerTick;
+            return Steps && gait == Gait.Walk && act == null ? Mathf.Min(WalkTurnPerTick, Mathf.Abs(gap) * 0.5f + 4f) : TurnPerTick;
         }
 
         /// <summary>体を toward へ回す。立っている人は頭が先に向き、体は遅れてゆっくり回る</summary>
