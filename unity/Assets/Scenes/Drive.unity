@@ -13271,6 +13271,11 @@ MonoBehaviour:
     wet: 0.45
     signs: 0.9
     ground: {r: 0, g: 0, b: 0, a: 0}
+    road: {r: 0, g: 0, b: 0, a: 0}
+    trees: {r: 0, g: 0, b: 0, a: 0}
+    paint: 1
+    lane: 1.75
+    edge: -1.5699999
   - hue: {r: 2.2, g: 0.7803226, b: 0.1119274, a: 2.2}
     step: 36
     side: 3.42
@@ -13278,6 +13283,11 @@ MonoBehaviour:
     wet: 0.6
     signs: 0
     ground: {r: 0, g: 0, b: 0, a: 0}
+    road: {r: 0, g: 0, b: 0, a: 0}
+    trees: {r: 0, g: 0, b: 0, a: 0}
+    paint: 1
+    lane: 1.75
+    edge: -1.5699999
   - hue: {r: 0, g: 0, b: 0, a: 1}
     step: 36
     side: 3.4
@@ -13285,6 +13295,11 @@ MonoBehaviour:
     wet: 0
     signs: 0
     ground: {r: 0.72, g: 0.56, b: 0.28, a: 1}
+    road: {r: 0.5, g: 0.385, b: 0.27, a: 1}
+    trees: {r: 0, g: 0, b: 0, a: 0}
+    paint: 0
+    lane: 1.75
+    edge: -1.5699999
 --- !u!23 &400880512
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -19626,6 +19641,11 @@ MonoBehaviour:
     wet: 0.45
     signs: 0.9
     ground: {r: 0, g: 0, b: 0, a: 0}
+    road: {r: 0, g: 0, b: 0, a: 0}
+    trees: {r: 0, g: 0, b: 0, a: 0}
+    paint: 1
+    lane: 1.75
+    edge: -1.5699999
   - hue: {r: 2.2, g: 0.7803226, b: 0.1119274, a: 2.2}
     step: 36
     side: 3.42
@@ -19633,6 +19653,11 @@ MonoBehaviour:
     wet: 0.6
     signs: 0
     ground: {r: 0, g: 0, b: 0, a: 0}
+    road: {r: 0, g: 0, b: 0, a: 0}
+    trees: {r: 0, g: 0, b: 0, a: 0}
+    paint: 1
+    lane: 1.75
+    edge: -1.5699999
   - hue: {r: 0, g: 0, b: 0, a: 1}
     step: 36
     side: 3.4
@@ -19640,6 +19665,11 @@ MonoBehaviour:
     wet: 0
     signs: 0
     ground: {r: 0.72, g: 0.56, b: 0.28, a: 1}
+    road: {r: 0.5, g: 0.385, b: 0.27, a: 1}
+    trees: {r: 0, g: 0, b: 0, a: 0}
+    paint: 0
+    lane: 1.75
+    edge: -1.5699999
 --- !u!23 &638392372
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -54382,6 +54412,11 @@ MonoBehaviour:
     wet: 0.45
     signs: 0.9
     ground: {r: 0, g: 0, b: 0, a: 0}
+    road: {r: 0, g: 0, b: 0, a: 0}
+    trees: {r: 0, g: 0, b: 0, a: 0}
+    paint: 1
+    lane: 1.75
+    edge: -1.5699999
   - hue: {r: 2.2, g: 0.7803226, b: 0.1119274, a: 2.2}
     step: 36
     side: 3.42
@@ -54389,6 +54424,11 @@ MonoBehaviour:
     wet: 0.6
     signs: 0
     ground: {r: 0, g: 0, b: 0, a: 0}
+    road: {r: 0, g: 0, b: 0, a: 0}
+    trees: {r: 0, g: 0, b: 0, a: 0}
+    paint: 1
+    lane: 1.75
+    edge: -1.5699999
   - hue: {r: 0, g: 0, b: 0, a: 1}
     step: 36
     side: 3.4
@@ -54396,6 +54436,11 @@ MonoBehaviour:
     wet: 0
     signs: 0
     ground: {r: 0.72, g: 0.56, b: 0.28, a: 1}
+    road: {r: 0.5, g: 0.385, b: 0.27, a: 1}
+    trees: {r: 0, g: 0, b: 0, a: 0}
+    paint: 0
+    lane: 1.75
+    edge: -1.5699999
 --- !u!23 &1633467890
 MeshRenderer:
   m_ObjectHideFlags: 0
