@@ -84,9 +84,9 @@ namespace HalfAware
         const float LeaveSeconds = 1.6f;
 
         /// <summary>寄る速さ。m/s</summary>
-        const float Pace = 0.8f;
+        public const float Pace = 0.8f;
         /// <summary>寄る道のりの両端で速さを上げ下げする割合（<see cref="Mover.Brisk"/> の edge）</summary>
-        const float PaceEdge = 0.3f;
+        public const float PaceEdge = 0.3f;
         /// <summary>寄る途中のいちばん速い所の速さ。m/s。両端で速さを上げ下げするので <see cref="Pace"/> より速い</summary>
         public const float PaceTop = Pace / (1f - PaceEdge);
         /// <summary>着く前に手を出し始める秒</summary>
@@ -119,7 +119,7 @@ namespace HalfAware
         public float Near { get { return near; } }
 
         /// <summary>
-        /// 寄る速さへ掛ける倍。寄り始めた時の値で着くまでの秒が決まる。
+        /// 寄る速さへ掛ける倍。寄り始めた時の値で着くまでの秒が決まる。主に近すぎて下がる時には掛けない。
         /// 聞いた会話が流れている間は DiveDirector が 1 より大きくする
         /// </summary>
         public float Hurry { get; set; } = 1f;
@@ -292,7 +292,7 @@ namespace HalfAware
                 var far = away.magnitude;
                 backs = far < near - Close;
                 paceTo = far > near ? paceFrom - away * ((far - near) / far) : backs ? Room(eye.position, paceFrom, away) : paceFrom;
-                paced = Vector3.Distance(paceFrom, paceTo) / (Pace * Mathf.Max(1f, Hurry));
+                paced = Vector3.Distance(paceFrom, paceTo) / (backs ? Pace : Pace * Mathf.Max(1f, Hurry));
             }
             if (mover != null && !wasMoving && mover.Started)
             {

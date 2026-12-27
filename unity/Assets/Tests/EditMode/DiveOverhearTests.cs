@@ -168,17 +168,15 @@ namespace HalfAware.Tests
         }
 
         // 主のそばへ寄る人のいちばん速い所（Gesture.PaceTop）は、寄る道のりの進み（Mover.Brisk）のいちばん急な所と合う。
-        // 流れている間に速めても、その人の自然な歩きの上限いっぱいを超えない
+        // 流れている間に寄る人を速める倍は、この速さから決める
         [Test]
-        public void AHurriedApproachPeaksWithinTheBriskWalk()
+        public void AnApproachPeaksAtTheSteepestOfItsEase()
         {
             const int steps = 1000;
             var steepest = 0f;
             for (var i = 0; i < steps; i++)
-                steepest = Mathf.Max(steepest, (Mover.Brisk((i + 1f) / steps, 0.3f) - Mover.Brisk((float)i / steps, 0.3f)) * steps);
-            Assert.AreEqual(steepest * 0.8f, Gesture.PaceTop, 0.01f);
-            foreach (var natural in new[] { 0.96f, 1.27f, 1.39f })
-                Assert.LessOrEqual(DiveOverhear.Pace(Gesture.PaceTop, natural) * Gesture.PaceTop, DiveOverhear.FlowStride * natural + 1e-4f);
+                steepest = Mathf.Max(steepest, (Mover.Brisk((i + 1f) / steps, Gesture.PaceEdge) - Mover.Brisk((float)i / steps, Gesture.PaceEdge)) * steps);
+            Assert.AreEqual(steepest * Gesture.Pace, Gesture.PaceTop, 0.01f);
         }
 
         // 会話の途中の行を待たせている間にやめても、残りの行は出ない

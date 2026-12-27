@@ -209,8 +209,6 @@ namespace HalfAware
         Handed[] handed = new Handed[0];
         /// <summary>台詞の合図で一度だけする仕草（座る・立つ・イヤホンを押し込む・戸を叩く）</summary>
         Gesture[] gestures = new Gesture[0];
-        /// <summary>仕草ごとの、聞いた会話が流れている間に寄る速さへ掛ける倍（<see cref="Hurry"/>）。<see cref="gestures"/> と同じ並び</summary>
-        float[] hurry = new float[0];
         /// <summary>手をつなぐ二人。主とつなぐ手が合図からつなぎきるまで、次の会話を待たせる（<see cref="Joining"/>）</summary>
         HandInHand[] joins = new HandInHand[0];
         /// <summary>会話を全部終えた記憶。一覧の番号。戻った時は名を呼ぶ声だけを流して板を始めから出す（設計書 3.2 節の 2）</summary>
@@ -606,8 +604,6 @@ namespace HalfAware
             moverNames = Names(take.transform, movers);
             handed = take.GetComponentsInChildren<Handed>(true);
             gestures = take.GetComponentsInChildren<Gesture>(true);
-            hurry = new float[gestures.Length];
-            for (var g = 0; g < gestures.Length; g++) hurry[g] = Hurry(gestures[g]);
             joins = take.GetComponentsInChildren<HandInHand>(true);
             handing = joining = 0f;
             cued = new float[movers.Length];
@@ -1217,7 +1213,7 @@ namespace HalfAware
             for (var i = 0; i < gestures.Length; i++)
             {
                 if (gestures[i] == null) continue;
-                gestures[i].Hurry = passing.Flowing ? hurry[i] : 1f;
+                gestures[i].Hurry = passing.Flowing ? Hurry(gestures[i]) : 1f;
                 gestures[i].Show(spoken, clock);
             }
         }
@@ -1225,11 +1221,11 @@ namespace HalfAware
         /// <summary>
         /// 聞いた会話が流れている間に主のそばへ寄る人の、寄る速さへ掛ける倍。寄らない仕草は 1。
         /// 歩き出した人を速める時（<see cref="Hasten"/>）と同じ上限で、寄る途中のいちばん速い所が
-        /// その人の自然な歩きの <see cref="DiveOverhear.FlowStride"/> 倍を超えない
+        /// その人の自然な歩きの <see cref="DiveOverhear.FlowStride"/> 倍を超えない所まで。元からそれを超える人は速めない
         /// </summary>
         static float Hurry(Gesture gesture)
         {
-            var walker = gesture != null && gesture.Near > 0f ? gesture.GetComponent<PersonMotion>() : null;
+            var walker = gesture.Near > 0f ? gesture.GetComponent<PersonMotion>() : null;
             return walker != null ? DiveOverhear.Pace(Gesture.PaceTop, walker.Natural) : 1f;
         }
 
