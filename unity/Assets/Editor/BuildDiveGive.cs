@@ -161,8 +161,9 @@ namespace HalfAware.EditorTools
             var teacher = take.Find("Teacher");
             var stood = new Vector3(0.88f, 0f, 0.78f);
             var top = DeskY + 0.02f;
-            Touch(teacher, stood, 220f, true, new Vector3(DeskX[2] + 0.06f, top + 0.02f, DeskZ[1] + 0.06f), 3, 4, 0);
-            Touch(teacher, stood, 220f, false, new Vector3(DeskX[2] + 0.32f, top + 0.01f, DeskZ[1] + 0.20f), 9, 10, 2);
+            // 指すのは、開いたノートの字の一行目。先生の右手の側で、机の奥の縁に近い
+            Touch(teacher, stood, 220f, true, new Vector3(DeskX[2] - 0.07f, DeskY + 0.03f, DeskZ[1] + 0.10f), 3, 4, 0);
+            Touch(teacher, stood, 220f, false, new Vector3(DeskX[2] + 0.22f, top + 0.01f, DeskZ[1] + 0.20f), 9, 10, 2);
             Wake(take.Find("Neighbour"), 10, 12, 14, false);
             UnposeFigures(take);
 
@@ -204,11 +205,15 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>胸を前へ倒す一段と上限。度</summary>
-        const float TouchStep = 2f, TouchMost = 36f;
+        const float TouchStep = 2f, TouchMost = 44f;
+        /// <summary>指先を下へ向ける傾き（横へ 1 進む間に下がる量）。この中から、指先が届いて手首が折れすぎない傾きを選ぶ</summary>
+        static readonly float[] TouchSteep = { 0.4f, 0.6f, 0.87f, 1.4f, 2.2f, 3.4f };
+        /// <summary>手首の曲げの目安。度</summary>
+        const float TouchBend = 45f;
 
         /// <summary>
         /// stood に yaw で立つ人が、指先を天板の上の at（Take のローカル）へ下ろす仕草。cue の行で伸ばし、until の行で戻す。
-        /// 腕が届くまで胸を前へ倒す。raps が正なら、伸ばしきった後にその回数だけ叩く
+        /// 腕が届くまで胸を前へ倒す。raps が正なら、伸ばしきった後にその回数だけ平手で叩く。0 なら人差し指で指す
         /// </summary>
         static void Touch(Transform who, Vector3 stood, float yaw, bool right, Vector3 at, int cue, int until, int raps)
         {
@@ -223,30 +228,67 @@ namespace HalfAware.EditorTools
                 var upper = an.GetBoneTransform(left ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
                 var lower = an.GetBoneTransform(left ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
                 var hand = an.GetBoneTransform(left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
-                var end = an.GetBoneTransform(left ? HumanBodyBones.LeftMiddleDistal : HumanBodyBones.RightMiddleDistal);
+                var points = raps == 0;
+                if (points) HandAim.Of(an, !left, right).Point(1f);
+                var end = points
+                    ? an.GetBoneTransform(left ? HumanBodyBones.LeftIndexDistal : HumanBodyBones.RightIndexDistal)
+                    : an.GetBoneTransform(left ? HumanBodyBones.LeftMiddleDistal : HumanBodyBones.RightMiddleDistal);
+                // 先の節には先の点が無いので、手前の節と同じ向きに 2 cm 伸びているとみなす
+                System.Func<Vector3> tipOf = () => end.position + (end.position - end.parent.position).normalized * 0.02f;
                 var length = Vector3.Distance(upper.position, lower.position) + Vector3.Distance(lower.position, hand.position);
-                var reach = Vector3.Distance(hand.position, end.position) + 0.02f;
-                var away = Vector3.ProjectOnPlane(tip - upper.position, Vector3.up).normalized;
-                var fingers = (away * 0.75f + Vector3.down * 0.65f).normalized;
-                var wrist = tip - fingers * reach;
+                var reach = Vector3.Distance(hand.position, tipOf());
                 // 倒す軸は、手を伸ばす方へ
                 var axis = Vector3.Cross(Vector3.up, Vector3.ProjectOnPlane(tip, Vector3.up).normalized);
-                var lean = 0f;
-                for (; lean < TouchMost && Vector3.Distance(upper.position, wrist) > length * 0.95f; lean += TouchStep)
-                {
-                    var both = over != null;
-                    FigureTurnBone(chest, axis, both ? TouchStep * 0.5f : TouchStep);
-                    if (both) FigureTurnBone(over, axis, TouchStep * 0.5f);
-                }
-                Debug.Log(string.Format("{0} が机へ手を伸ばす: 胸 {1:0} 度、届かない長さ {2:0.000} m", who.name, lean, Vector3.Distance(upper.position, wrist) - length * 0.95f));
+                Quaternion upright = chest.rotation, uprightOver = over != null ? over.rotation : Quaternion.identity;
                 var sign = right ? 1f : -1f;
-                BodyPoser.Arm(an, left, wrist, upper.position + new Vector3(sign * 0.5f, -0.4f, -0.2f), fingers, Vector3.down);
+                float lean = 0f, miss = 0f, bend = 0f;
+                System.Action<float> take = steep =>
+                {
+                    chest.rotation = upright;
+                    if (over != null) over.rotation = uprightOver;
+                    Vector3 fingers, wrist;
+                    for (lean = 0f; ; lean += TouchStep)
+                    {
+                        fingers = (Vector3.ProjectOnPlane(tip - upper.position, Vector3.up).normalized + Vector3.down * steep).normalized;
+                        wrist = tip - fingers * reach;
+                        if (lean >= TouchMost || Vector3.Distance(upper.position, wrist) <= length * 0.95f) break;
+                        var both = over != null;
+                        FigureTurnBone(chest, axis, both ? TouchStep * 0.5f : TouchStep);
+                        if (both) FigureTurnBone(over, axis, TouchStep * 0.5f);
+                    }
+                    // 指先は手の向きの線から外れているので、その分だけ手首をずらして合わせ直す
+                    for (var i = 0; i < 5; i++)
+                    {
+                        BodyPoser.Arm(an, left, wrist, upper.position + new Vector3(sign * 0.5f, -0.4f, -0.2f), fingers, Vector3.down);
+                        wrist += tip - tipOf();
+                    }
+                    miss = Vector3.Distance(tipOf(), tip);
+                    bend = Vector3.Angle(hand.position - lower.position, BodyPoser.FingerDir(an, left));
+                };
+                // 指先が届き、手首が折れすぎない傾きを選ぶ
+                float best = float.MaxValue, chosen = TouchSteep[0];
+                foreach (var steep in TouchSteep)
+                {
+                    take(steep);
+                    var cost = Mathf.Max(0f, miss - 0.01f) * 1000f + Mathf.Max(0f, bend - TouchBend) + lean * 0.1f;
+                    if (cost >= best) continue;
+                    best = cost;
+                    chosen = steep;
+                }
+                take(chosen);
+                Debug.Log(string.Format("{0} が机へ手を伸ばす: 傾き {1:0.0}、胸 {2:0} 度、指先と狙いの差 {3:0.000} m、手首の曲げ {4:0} 度", who.name, chosen, lean, miss, bend));
                 var back = Quaternion.Inverse(an.transform.rotation);
                 Put(who, index, 0, new[] { back * chest.rotation, over != null ? back * over.rotation : Quaternion.identity });
                 Put(who, index, right ? 2 : 5, new[] { back * upper.rotation, back * lower.rotation, back * hand.rotation });
             });
             var g = AddGesture(who, cue, 0.15f, 0.5f, 0f, index, false, 0f);
             Until(g, until);
+            if (raps == 0)
+            {
+                var so = new SerializedObject(who.gameObject.AddComponent<PointFinger>());
+                so.FindProperty("pose").intValue = index;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
             if (raps > 0) Rap(g, 1.0f, raps, 0.34f, 0.18f);
         }
 
