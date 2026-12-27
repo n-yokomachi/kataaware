@@ -30,10 +30,10 @@ namespace HalfAware
         public const float TakeNear = 0.5f;
         /// <summary>買い手が手を戻す間、手の伸びがここを下回った所でチップを伏せる。組んだ腕の陰に入る所</summary>
         public const float TakeHide = 0.2f;
-        /// <summary>買い手の手が届くのを待つ秒と、手に付けたチップを伏せるまで待つ秒の上限。過ぎたら待たずに先へ進む</summary>
+        /// <summary>買い手が手を伸ばし始めてから戻しきるまでを待つ秒の上限。過ぎたら待たずに先へ進む</summary>
         public const float TakeWait = 2.5f;
 
-        /// <summary>違うチップを差し出しかける距離。m。合うチップを押し出す距離の四分の一に届かない</summary>
+        /// <summary>違うチップを差し出しかける距離。m</summary>
         public const float RefuseOut = 0.08f;
         /// <summary>違うチップを差し出しかけるのにかける秒</summary>
         public const float RefuseOutSeconds = 0.14f;
@@ -46,12 +46,15 @@ namespace HalfAware
         /// <summary>違うチップを押してから、持ち上げ直せるようになるまでの秒</summary>
         public const float RefuseSeconds = RefuseOutSeconds + RefuseHold + RefuseBackSeconds + RefuseRest;
 
-        /// <summary>違うチップを押した時に、首を振る買い手の顔を見せる画面の高さ（下の縁が 0、上の縁が 1）。チップを狙っている間、買い手の顔は画面の上の縁に切れる</summary>
-        public const float GlanceHeight = 0.86f;
+        /// <summary>
+        /// 違うチップを押した時に、首を振る買い手の顔を見せる画面の高さ（下の縁が 0、上の縁が 1）。チップを狙っている間、買い手の顔は画面の上の縁に切れる。
+        /// この高さまで目を上げると、卓のチップは案内の字の帯のすぐ下に見える
+        /// </summary>
+        public const float GlanceHeight = 0.80f;
         /// <summary>そのために目を上げる角の上限。度。これより上げると、戻すチップが画面の下へ外れる</summary>
         public const float GlanceMost = 16f;
-        /// <summary>目を上げるのにかける秒、上げたままにする秒、戻すのにかける秒。買い手が首を振り終えるまで上げておく</summary>
-        public const float GlanceUp = 0.2f, GlanceHold = 0.7f, GlanceDown = 0.3f;
+        /// <summary>目を上げるのにかける秒、上げたままにする秒、戻すのにかける秒。買い手が顔を売り手へ向けて首を振る間、上げておく</summary>
+        public const float GlanceUp = 0.2f, GlanceHold = 0.9f, GlanceDown = 0.3f;
 
         /// <summary>
         /// 買い手の顔を画面の高さ <see cref="GlanceHeight"/> まで下ろすのに、目を上げる角。度。0〜<see cref="GlanceMost"/>。

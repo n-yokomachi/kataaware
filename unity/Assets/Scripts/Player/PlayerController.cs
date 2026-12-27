@@ -327,6 +327,12 @@ namespace HalfAware
         /// <summary>目の向きに上乗せする傾き。x が上下、y が左右。度。眩暈の漂いが毎フレーム入れる</summary>
         public Vector2 EyeTilt { get; set; }
 
+        /// <summary>
+        /// 演出が目を上へ上げる角。度。見回しの向き（<see cref="Pitch"/>）は変えずに、目の向きへ上乗せする。
+        /// 眩暈の漂い（<see cref="EyeTilt"/>）は毎フレーム書き直されるので、別に持つ。入れた演出が 0 へ戻す
+        /// </summary>
+        public float EyeRaise { get; set; }
+
         // ---- 調べた物へ目を向ける ----------------------------------------------
         //
         // 調べる操作は視線から 0.7 rad（40 度）の内の物を拾うので、調べた物が画面の真ん中から外れていることがある。
@@ -579,7 +585,7 @@ namespace HalfAware
         void Aim()
         {
             eye.localPosition = new Vector3(0f, EyeHeight, eyeLead) + EyeOffset;
-            eye.localRotation = Quaternion.Euler(pitch + EyeTilt.x, head.Yaw + EyeTilt.y, 0f);
+            eye.localRotation = Quaternion.Euler(pitch + EyeTilt.x - EyeRaise, head.Yaw + EyeTilt.y, 0f);
         }
 
         /// <summary>

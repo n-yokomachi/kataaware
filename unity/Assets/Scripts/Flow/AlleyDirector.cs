@@ -182,12 +182,10 @@ namespace HalfAware
                 }
                 else flow.Say(lines);
                 yield return Spoken(i, lines, MarketSale.PutsSmokes(script, i), MarketSale.Smokes(i), offered);
-                // チップを取った手を戻しきるまでは歩き出させない
-                while (taking)
-                {
-                    flow.Freeze(0.25f);
-                    yield return null;
-                }
+                // チップを取った手を戻しきるまでは歩き出させない。字幕が無い間なので、歩く間と同じに調べる操作と進行を止めておく
+                holding = taking;
+                while (taking) yield return null;
+                holding = false;
                 // 買い手が去る。歩き出すところで、持っていったぶんが卓から減る
                 Lay(i);
                 yield return Depart(i);
@@ -259,7 +257,7 @@ namespace HalfAware
         /// 待つ間、買い手は卓のチップと売り手の目を交互に見る（<see cref="PersonMotion.Browse"/>）。
         /// 合うチップで押すと、買い手の前まで差し出して終わる。買い手は差し出されたチップを見て、自分の返事の行で手を伸ばして取る（<see cref="Take"/>）。
         /// 違うチップでは案内の字が震え、チップが差し出しかけた所から卓へ戻り（<see cref="ChipPick.Refused"/>）、買い手が小さく首を横に振る。
-        /// チップを狙っている間は買い手の顔が画面の上の縁に切れるので、首を振る間だけ目を少し上げる（<see cref="Glance"/>）。札は出たまま読み比べられる。何度でも選び直せる。
+        /// チップを狙っている間は買い手の顔が画面の上の縁に切れるので、首を振る間だけ目を少し上げる（<see cref="Refuse"/>、<see cref="Glance"/>）。札は出たまま読み比べられる。何度でも選び直せる。
         /// 選ぶ間は調べる操作を止め（<see cref="Update"/>）、押す操作はここで読む。目を落としきるまでは受けない
         /// （買い手の行を送った一押しで渡さない）
         /// </summary>
@@ -296,7 +294,9 @@ namespace HalfAware
                 player.Face(middle);
                 if (buyer != null)
                 {
-                    browsed = new GameObject("ChipsBrowsed") { hideFlags = HideFlags.DontSave }.transform;
+                    // 買い手に見させる所。この演出の子に置くので、選んでいる途中で場面が閉じても一緒に消える
+                    browsed = new GameObject("ChipsBrowsed").transform;
+                    browsed.SetParent(transform, false);
                     browsed.position = middle;
                     buyer.Browse(browsed);
                 }
@@ -308,7 +308,7 @@ namespace HalfAware
                 {
                     var open = ImplantConsole.IsOpen;
                     // 目を上げている間も、狙いは上げる前の向きで決める
-                    var look = Quaternion.AngleAxis(-player.EyeTilt.x, player.Eye.right) * player.Eye.forward;
+                    var look = Quaternion.AngleAxis(player.EyeRaise, player.Eye.right) * player.Eye.forward;
                     var aimed = open ? -1 : ChipPick.Aimed(player.Eye.position, look, spots, shown, ChipPick.Within);
                     Raise(spots, shown, lifted, refused, aimed);
                     if (pins != null) pins.ExtraPick = aimed >= 0 ? pin[aimed] : -1;
@@ -321,12 +321,7 @@ namespace HalfAware
                     {
                         hud.RefusePrompt();
                         refused[aimed] = 0f;
-                        if (buyer != null)
-                        {
-                            buyer.Shake();
-                            if (glance <= 0f) glanceBy = ChipPick.GlanceNeed(player.Pitch, Gaze.Angles(player.Eye.position, FaceOf(after + 1)).y, lens != null ? lens.fieldOfView : 70f);
-                            glanceLeft = ChipPick.GlanceUp + ChipPick.GlanceHold;
-                        }
+                        if (buyer != null) Refuse(buyer, after + 1, lens);
                     }
                     Glance();
                     yield return null;
@@ -335,8 +330,14 @@ namespace HalfAware
                 flow.ActionPrompt = null;
                 hud.SetPrompt(null);
                 Unpin(pins);
-                // 買い手は差し出されるチップを見る
-                if (buyer != null) buyer.Browse(chips[want].transform);
+                // 買い手は差し出されるチップを見る。直前の違うチップに首を振っている途中なら取りやめさせる
+                // （Nod は Shake を置き換える。回数が 0 なので、うなずきは起きない）。上げていた目も差し出す間に戻す
+                if (buyer != null)
+                {
+                    buyer.Nod(0f, 0);
+                    buyer.Browse(chips[want].transform);
+                }
+                glanceLeft = 0f;
                 // 渡すチップを買い手の方へ差し出す。ほかのチップは卓へ下ろす
                 var toward = Away(spots[want]);
                 var from = lifted[want];
@@ -355,7 +356,7 @@ namespace HalfAware
             {
                 picking = false;
                 glance = glanceLeft = 0f;
-                if (player != null) player.EyeTilt = Vector2.zero;
+                if (player != null) player.EyeRaise = 0f;
                 if (flow != null) flow.ActionPrompt = null;
                 Unpin(pins);
                 // 選び終える前に止められた時は、ここで消す物を買い手に見させたままにしない
@@ -368,15 +369,26 @@ namespace HalfAware
         float glance, glanceLeft, glanceBy;
 
         /// <summary>
+        /// 違うチップを押した時の、who 人目の買い手 buyer の返事。小さく首を横に振る。
+        /// その顔が画面に入る所まで目を上げ始める（<see cref="Glance"/>）。もう上げている途中なら、上げる角は替えずに上げておく秒だけ延ばす
+        /// </summary>
+        void Refuse(PersonMotion buyer, int who, Camera lens)
+        {
+            buyer.Shake();
+            if (glance <= 0f) glanceBy = ChipPick.GlanceNeed(player.Pitch, Gaze.Angles(player.Eye.position, FaceOf(who)).y, lens != null ? lens.fieldOfView : 70f);
+            glanceLeft = ChipPick.GlanceUp + ChipPick.GlanceHold;
+        }
+
+        /// <summary>
         /// 目を上げる動きの一フレーム分。上げたままにする秒が残っている間は上げ、無くなったら戻す。
-        /// 見回しの向きへ上乗せするだけで（<see cref="PlayerController.EyeTilt"/>）、遊ぶ人の向きと狙いは変えない
+        /// 見回しの向きへ上乗せするだけで（<see cref="PlayerController.EyeRaise"/>）、遊ぶ人の向きと狙いは変えない
         /// </summary>
         void Glance()
         {
             glanceLeft -= Time.deltaTime;
             var up = glanceLeft > 0f;
             glance = Mathf.MoveTowards(glance, up ? 1f : 0f, Time.deltaTime / (up ? ChipPick.GlanceUp : ChipPick.GlanceDown));
-            player.EyeTilt = new Vector2(-glanceBy * Gaze.Ease(glance), 0f);
+            player.EyeRaise = glanceBy * Gaze.Ease(glance);
         }
 
         /// <summary>i 人目の買い手の顔の所。頭のボーンが無ければ、立っている所から 1.55 m 上</summary>
@@ -399,7 +411,7 @@ namespace HalfAware
         /// 差し出したチップ chip を、買い手 buyer が右手を伸ばして取る（<see cref="PersonMotion.TakeFrom"/>）。
         /// 手が届く手前で、チップを卓の上から手のつまむ所まで動かし（<see cref="ChipPick.Taken"/>）、届いたフレームで手に付ける。
         /// 手を戻す間に、組んだ腕の陰に入る所（<see cref="ChipPick.TakeHide"/>）でチップを伏せ、手が戻りきった所で終わる。
-        /// 買い手が手を伸ばせない時と、<see cref="ChipPick.TakeWait"/> 秒待っても届かない時は、チップを卓に残して終わる
+        /// 買い手が手を伸ばせない時と、<see cref="ChipPick.TakeWait"/> 秒の内に届かない時は、チップを卓に残して終わる
         /// </summary>
         IEnumerator Take(PersonMotion buyer, Transform chip)
         {
@@ -410,9 +422,16 @@ namespace HalfAware
                 if (buyer != null) buyer.Browse(null);
                 var pinch = buyer != null ? buyer.TakeFrom(rest) : null;
                 if (pinch == null) yield break;
-                for (var t = 0f; buyer.Taking < 1f; t += Time.deltaTime)
+                var left = ChipPick.TakeWait;
+                // 待てる間か。秒の上限を過ぎた時と、買い手が伏せられた時は待たない
+                bool Going()
                 {
-                    if (t > ChipPick.TakeWait || pinch == null || !buyer.isActiveAndEnabled)
+                    left -= Time.deltaTime;
+                    return left > 0f && pinch != null && buyer.isActiveAndEnabled;
+                }
+                while (buyer.Taking < 1f)
+                {
+                    if (!Going())
                     {
                         chip.position = rest;
                         yield break;
@@ -428,11 +447,9 @@ namespace HalfAware
                 carriedSize = chip.localScale;
                 chip.SetParent(pinch, true);
                 chip.position = pinch.position;
-                for (var t = 0f; t < ChipPick.TakeWait && carried != null && buyer.isActiveAndEnabled && buyer.Taking >= ChipPick.TakeHide; t += Time.deltaTime)
-                    yield return null;
+                while (carried != null && Going() && buyer.Taking >= ChipPick.TakeHide) yield return null;
                 Pocket();
-                for (var t = 0f; t < ChipPick.TakeWait && buyer.isActiveAndEnabled && buyer.Taking > 0f; t += Time.deltaTime)
-                    yield return null;
+                while (Going() && buyer.Taking > 0f) yield return null;
             }
             finally
             {

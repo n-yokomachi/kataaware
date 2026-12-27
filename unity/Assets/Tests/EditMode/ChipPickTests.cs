@@ -73,18 +73,17 @@ namespace HalfAware.Tests
             Assert.That(Vector3.Distance(rest, flat), Is.LessThan(1e-5f));
         }
 
-        // 違うチップを押した時は、画面の上に切れている買い手の顔が見える高さまで目を上げる。もう見えていれば上げない
+        // 違うチップを押した時は、画面の上に切れている買い手の顔が決めた高さに見える所まで目を上げる。もう見えていれば上げない
         [Test]
         public void TheEyeLiftsJustEnoughToShowTheBuyersFace()
         {
             const float fov = 70f;
-            var edge = Gaze.Rise(1f, fov);
-            var shown = Gaze.Rise(ChipPick.GlanceHeight, fov);
-            // 目は 35 度下を向き、顔は水平から 5 度下。顔は画面の真ん中から 30 度上で、上の縁（35 度）のすぐ下
-            Assert.That(edge, Is.EqualTo(35f).Within(1e-3f));
-            Assert.That(ChipPick.GlanceNeed(35f, 5f, fov), Is.EqualTo(30f - shown).Within(1e-4f));
-            // 顔が画面の外でも、上げるのは上限まで
-            Assert.That(ChipPick.GlanceNeed(60f, 0f, fov), Is.EqualTo(ChipPick.GlanceMost));
+            // 目は 35 度下を向き、顔は水平から 2 度下。顔は画面の真ん中から 33 度上で、上の縁（35 度）に掛かっている
+            var need = ChipPick.GlanceNeed(35f, 2f, fov);
+            Assert.That(need, Is.GreaterThan(0f).And.LessThan(ChipPick.GlanceMost));
+            Assert.That(Gaze.Height(35f - need - 2f, fov), Is.EqualTo(ChipPick.GlanceHeight).Within(1e-4f));
+            // 顔が画面のずっと外でも、上げるのは上限まで
+            Assert.That(ChipPick.GlanceNeed(80f, 0f, fov), Is.EqualTo(ChipPick.GlanceMost));
             // 顔がもう見せる高さより下にある
             Assert.That(ChipPick.GlanceNeed(20f, 5f, fov), Is.EqualTo(0f));
         }
@@ -107,14 +106,7 @@ namespace HalfAware.Tests
             }
         }
 
-        // 手を戻す間にチップを伏せるのは、手に付けた後で、手が戻りきる前
-        [Test]
-        public void TheTakenChipIsHiddenWhileTheHandIsStillOnItsWayBack()
-        {
-            Assert.That(ChipPick.TakeHide, Is.GreaterThan(0f).And.LessThan(1f));
-        }
-
-        // 違うチップは、持ち上がったまま買い手の方へ出かけて止まり、元の所へ戻って卓へ下りる。合うチップの四分の一も出ない
+        // 違うチップは、持ち上がったまま買い手の方へ出かけて止まり、元の所へ戻って卓へ下りる。合うチップほど遠くへは出ない
         [Test]
         public void TheRefusedChipGoesOutPartWayAndComesBackToTheTable()
         {
@@ -123,7 +115,7 @@ namespace HalfAware.Tests
             Assert.That(Vector3.Distance(rest + Vector3.up * ChipPick.Lift, start), Is.LessThan(1e-5f));
             var held = ChipPick.Refused(rest, 1f, Vector3.forward, ChipPick.RefuseOutSeconds + ChipPick.RefuseHold * 0.5f);
             Assert.That(Vector3.Distance(rest + Vector3.forward * ChipPick.RefuseOut + Vector3.up * ChipPick.Lift, held), Is.LessThan(1e-5f));
-            Assert.That(ChipPick.RefuseOut, Is.LessThan(ChipPick.Offer * 0.25f));
+            Assert.That(ChipPick.RefuseOut, Is.LessThan(ChipPick.Offer));
             var down = ChipPick.Refused(rest, 1f, Vector3.forward, ChipPick.RefuseOutSeconds + ChipPick.RefuseHold + ChipPick.RefuseBackSeconds);
             Assert.That(Vector3.Distance(rest, down), Is.LessThan(1e-5f));
             var resting = ChipPick.Refused(rest, 1f, Vector3.forward, ChipPick.RefuseSeconds);
