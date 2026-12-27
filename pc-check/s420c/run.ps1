@@ -1,11 +1,11 @@
 # The click icon of the prompt with a dark backing: make it with the tool, then show the prompt in front of the bright street signs. Base: main plus the tool change. Batchmode only, editor muted by TmpMute.cs. Nothing is committed or pushed.
 $ErrorActionPreference = 'Continue'
 $repo = 'D:\work\kataaware-direction'
-$kit = "$repo\logs\s420b"
+$kit = "$repo\logs\s420c"
 $u = 'D:\Unity\Hub\Editor\6000.3.24f1\Editor\Unity.exe'
 $out = "$kit\out"
 $assets = "$repo\unity\Assets"
-$base = 'ae5466bf8cd542aa620c5342559a6a732debea07'
+$base = '1d6bc58cfe186adad9bc92e6005c5b5de5e296c8'
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 New-Item -ItemType Directory -Force $out | Out-Null
 foreach ($d in 'signs','made') { New-Item -ItemType Directory -Force "$out\$d" | Out-Null }
@@ -121,4 +121,4 @@ git checkout -f --detach $base 2>&1 | Out-Null
 git clean -fd -- unity/Assets 2>&1 | Out-Null
 Say ("status after cleanup: " + ((git status --short) -join ' | '))
 List-Unity 'after'
-Say "kit s420b finished"
+Say "kit s420c finished"
