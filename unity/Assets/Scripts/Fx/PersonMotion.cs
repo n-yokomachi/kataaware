@@ -1249,7 +1249,7 @@ namespace HalfAware
             if (living) Talk();
             if (!Moved) Shifting();
             Posed();
-            if (living) HeldTalk();
+            if (living) { HeldLife(); HeldTalk(); }
             AimPosed();
             // 首と頭は持ち物より先に回す（イヤホンは頭に付いてくる）
             Gaze();
@@ -2029,7 +2029,12 @@ namespace HalfAware
             if (Upright) swaying = CanSway();
             // 形を掛けた人と、もう一つの構えへ移る人は、その効きの分だけ体の揺れを引く。移り始めの一こまで外すと腰が跳ぶ
             if (swaying && act == null) Swaying(w * (pose >= 0 ? 1f - poseWeight : 1f) * (shifted.Length > 0 ? 1f - shift : 1f));
+            Breathing(w);
+        }
 
+        /// <summary>息で胸を起こし、頭を小さく振る。w は効き</summary>
+        void Breathing(float w)
+        {
             Vector3 right = body.right, up = body.up;
             // 曲げは正が前なので、吸うと胸が後ろへ起きる
             var breath = -BreathChest * (Breath(Mathf.Repeat(lifeClock * Tick / breathSpan + breathStart, 1f)) - 0.5f) * w;
