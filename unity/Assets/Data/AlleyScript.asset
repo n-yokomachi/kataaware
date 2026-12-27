@@ -138,6 +138,48 @@ MonoBehaviour:
     choice:
       question: "\u30E1\u30E2\u30EA\u30FC\u30C1\u30C3\u30D7\u3092\u7F6E\u304F"
       afterYes: []
+  - id: stall.chip0
+    label: "#1\u3000Male\u300041\u300032m40s\u3000\u300EDiego\u300F\u3092\u6E21\u3059"
+    lines: []
+    hints: []
+    choice:
+      question: 
+      afterYes: []
+  - id: stall.chip1
+    label: "#2\u3000Female\u300023\u300016m05s\u3000\u300EMia\u300F\u3092\u6E21\u3059"
+    lines: []
+    hints: []
+    choice:
+      question: 
+      afterYes: []
+  - id: stall.chip2
+    label: "#3\u3000Male\u30008\u300024m38s\u3000\u300E\u512A\u6597\u300F\u3092\u6E21\u3059"
+    lines: []
+    hints: []
+    choice:
+      question: 
+      afterYes: []
+  - id: stall.chip3
+    label: "#4\u3000Female\u300035\u300056m26s\u3000\u300E\u963F\u660E\u300F\u3092\u6E21\u3059"
+    lines: []
+    hints: []
+    choice:
+      question: 
+      afterYes: []
+  - id: stall.chip4
+    label: "#5\u3000Male\u300019\u30003m32s\u3000\u300ELiam\u300F\u3092\u6E21\u3059"
+    lines: []
+    hints: []
+    choice:
+      question: 
+      afterYes: []
+  - id: stall.chip5
+    label: "#6\u3000Female\u300052\u300048m55s\u3000\u300EMathilde\u300F\u3092\u6E21\u3059"
+    lines: []
+    hints: []
+    choice:
+      question: 
+      afterYes: []
   - id: sale.buyer0
     label: 
     lines:

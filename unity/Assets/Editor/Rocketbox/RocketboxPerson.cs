@@ -41,6 +41,7 @@ namespace HalfAware.EditorTools.Rocketbox
         /// <summary>
         /// 顔の絵の唇の範囲（UV の真ん中と半径）と、口を開いた時の唇の色（<c>HalfAware/Person</c> の _LipAt と _LipColor）。
         /// 絵の上唇には閉じた口の合わせ目の影が描いてあり、口を開いても縁に残って口ひげに見える。範囲が 0 の人は替えない
+        /// 範囲を持つ人は、口の中の黒も暗い赤茶へ明るくする（<see cref="RocketboxPaint.LiftMouth"/>）
         /// </summary>
         public Vector4 LipAt;
         public Color LipColor = Color.clear;
