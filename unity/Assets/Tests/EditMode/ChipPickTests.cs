@@ -72,5 +72,45 @@ namespace HalfAware.Tests
             var flat = ChipPick.Offered(rest, 0f, Vector3.forward, 0f);
             Assert.That(Vector3.Distance(rest, flat), Is.LessThan(1e-5f));
         }
+
+        // 違うチップは、持ち上がったまま買い手の方へ出かけて止まり、元の所へ戻って卓へ下りる。合うチップほど遠くへは出ない
+        [Test]
+        public void TheRefusedChipGoesOutPartWayAndComesBackToTheTable()
+        {
+            var rest = Spots[1];
+            var start = ChipPick.Refused(rest, 1f, Vector3.forward, 0f);
+            Assert.That(Vector3.Distance(rest + Vector3.up * ChipPick.Lift, start), Is.LessThan(1e-5f));
+            var held = ChipPick.Refused(rest, 1f, Vector3.forward, ChipPick.RefuseOutSeconds + ChipPick.RefuseHold * 0.5f);
+            Assert.That(Vector3.Distance(rest + Vector3.forward * ChipPick.RefuseOut + Vector3.up * ChipPick.Lift, held), Is.LessThan(1e-5f));
+            Assert.That(ChipPick.RefuseOut, Is.LessThan(ChipPick.Offer));
+            var down = ChipPick.Refused(rest, 1f, Vector3.forward, ChipPick.RefuseOutSeconds + ChipPick.RefuseHold + ChipPick.RefuseBackSeconds);
+            Assert.That(Vector3.Distance(rest, down), Is.LessThan(1e-5f));
+            var resting = ChipPick.Refused(rest, 1f, Vector3.forward, ChipPick.RefuseSeconds);
+            Assert.That(Vector3.Distance(rest, resting), Is.LessThan(1e-5f));
+        }
+
+        // 持ち上がる前に押したチップも、卓の上を滑らずに、出る間に持ち上がりきる
+        [Test]
+        public void AChipPressedBeforeItRoseStillLiftsOnItsWayOut()
+        {
+            var rest = Spots[1];
+            var start = ChipPick.Refused(rest, 0f, Vector3.forward, 0f);
+            Assert.That(Vector3.Distance(rest, start), Is.LessThan(1e-5f));
+            var held = ChipPick.Refused(rest, 0f, Vector3.forward, ChipPick.RefuseOutSeconds);
+            Assert.That(Vector3.Distance(rest + Vector3.forward * ChipPick.RefuseOut + Vector3.up * ChipPick.Lift, held), Is.LessThan(1e-5f));
+        }
+
+        // 出かけてから戻るまで、チップは卓より下へ沈まず、元の所より手前へも来ない
+        [Test]
+        public void TheRefusedChipNeverSinksOrPassesItsPlace()
+        {
+            var rest = Spots[1];
+            for (var t = 0f; t <= ChipPick.RefuseSeconds; t += 0.01f)
+            {
+                var at = ChipPick.Refused(rest, 1f, Vector3.forward, t) - rest;
+                Assert.That(at.y, Is.GreaterThanOrEqualTo(-1e-6f).And.LessThanOrEqualTo(ChipPick.Lift + 1e-6f));
+                Assert.That(at.z, Is.GreaterThanOrEqualTo(-1e-6f).And.LessThanOrEqualTo(ChipPick.RefuseOut + 1e-6f));
+            }
+        }
     }
 }
