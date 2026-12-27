@@ -70,7 +70,7 @@ namespace HalfAware.EditorTools
             // 場面3のリストで選んだ相手。tour はメイ（0）、lee はリー（7）、lurch はエミリー（4）
             var mode = SessionState.GetString(Out + ".mode", "tour");
             TmpTallyRunner.Short = mode == "flowk";
-            TmpTallyRunner.Hands = mode == "flowa";
+            TmpTallyRunner.Comers = mode == "flowa";
             if (mode == "flowk" || mode == "flowa") mode = "flow";
             TmpTallyRunner.Mode = mode;
             DiveHandoff.First = mode == "lee" ? 7 : mode == "lurch" ? 4 : 0;

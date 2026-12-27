@@ -2416,12 +2416,12 @@ namespace HalfAware
         /// <summary>true なら、出ていく人の振り返りを見る2つだけを走らせる</summary>
         public static bool Short;
         /// <summary>true なら、主のそばへ寄る人の出る4つだけを走らせる</summary>
-        public static bool Hands;
+        public static bool Comers;
 
         IEnumerator FlowCheck()
         {
             Time.captureFramerate = 30;
-            if (Hands)
+            if (Comers)
             {
                 yield return Part("A 記憶3（ソフィア）: アルベルトの後。立ったまま祖父を見る", QA());
                 yield return Part("B 記憶3: アルベルトの後。祖父に付いて歩く", QB());
