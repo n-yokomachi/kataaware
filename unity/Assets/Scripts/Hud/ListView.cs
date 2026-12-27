@@ -35,6 +35,7 @@ namespace HalfAware
         TMP_Text table;
         TMP_Text hint;
         ListLayout.Frame frame;
+        int drop;
         /// <summary>いま並べている文。同じ文のあいだは並べ直さない</summary>
         string laid;
         /// <summary>打ち直している間の、元の文と始めた時刻と出している字。元の文がnullなら打ち直していない</summary>
@@ -55,6 +56,18 @@ namespace HalfAware
 
         /// <summary>いまの並び。矩形は板の中の座標</summary>
         public ListLayout.Frame Frame { get { return frame; } }
+
+        /// <summary>板を元の所（<see cref="ListLayout.Lift"/>）から下げている幅。Dot。看板の板を枠の上に見せる時に下げる</summary>
+        public int Drop
+        {
+            get { return drop; }
+            set
+            {
+                if (drop == value) return;
+                drop = value;
+                root.anchoredPosition = new Vector2(0f, ListLayout.Lift - drop * ListLayout.Dot);
+            }
+        }
 
         /// <summary>表の字。動作確認から読む</summary>
         public TMP_Text Table { get { return table; } }

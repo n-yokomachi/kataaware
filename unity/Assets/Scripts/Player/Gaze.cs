@@ -69,18 +69,42 @@ namespace HalfAware
         }
 
         /// <summary>
+        /// 画面の真ん中から上へ degrees 度の向きが、画面のどの高さに見えるか（下の縁が 0、上の縁が 1）。<see cref="Rise"/> の逆。fov は縦の画角
+        /// </summary>
+        public static float Height(float degrees, float fov)
+        {
+            return 0.5f + Mathf.Tan(Mathf.Clamp(degrees, -89f, 89f) * Mathf.Deg2Rad) / (2f * Mathf.Tan(Mathf.Clamp(fov, 1f, 179f) * 0.5f * Mathf.Deg2Rad));
+        }
+
+        /// <summary>eye から見た物 thing の見かけの高さ。度。下の縁と上の縁の上下の角の差</summary>
+        public static float Tall(Vector3 eye, Bounds thing)
+        {
+            // 上下の角は下向きが正なので、下の縁の角から上の縁の角を引く
+            return Angles(eye, thing.center + Vector3.down * thing.extents.y).y - Angles(eye, thing.center + Vector3.up * thing.extents.y).y;
+        }
+
+        /// <summary>
+        /// eye から見て、物 thing の上の縁を画面の高さ to に見せた時に、下の縁が見える画面の高さ（下の縁が 0、上の縁が 1）。fov は縦の画角。
+        /// 帯の下の縁がこれより上にあると、物は帯に収まらない（<see cref="Between"/>）。左右の向きは物の真ん中
+        /// </summary>
+        public static float Foot(Vector3 eye, Bounds thing, float to, float fov)
+        {
+            return Height(Rise(to, fov) - Tall(eye, thing), fov);
+        }
+
+        /// <summary>
         /// eye から見て、物 thing を、画面の高さ from から to まで（下の縁が 0、上の縁が 1）の帯に見せる時に、画面の真ん中に来る所。fov は縦の画角。
-        /// 帯に収まる物は、下の縁を帯の下の縁に合わせる。帯より高く見える物は、真ん中を帯の真ん中に合わせる（上と下が同じだけはみ出す）。
+        /// 帯に収まる物（見かけの高さ <see cref="Tall"/> が帯の高さ以下）は、下の縁を帯の下の縁に合わせる。
+        /// 帯より高く見える物は、真ん中を帯の真ん中に合わせる。看板の字は板の真ん中に寄せてあるので、上と下の余白からはみ出す。
         /// 左右の向きは物の真ん中。画面の真ん中に枠を出したまま、読んでいる看板を枠の上の空きに見せるのに使う
         /// </summary>
         public static Vector3 Between(Vector3 eye, Bounds thing, float from, float to, float fov)
         {
             var low = Rise(from, fov);
             var high = Rise(to, fov);
-            var fit = Under(eye, thing.center + Vector3.down * thing.extents.y, low);
-            var mid = Under(eye, thing.center, (low + high) * 0.5f);
-            // 目を向ける所が高いほど、物は画面の下に見える。収まる物は fit の方が高く、収まらない物は mid の方が高い
-            return fit.y >= mid.y ? fit : mid;
+            // 帯の高さちょうどの物を、数の誤差で収まらない側へ落とさない
+            if (Tall(eye, thing) <= high - low + 1e-3f) return Under(eye, thing.center + Vector3.down * thing.extents.y, low);
+            return Under(eye, thing.center, (low + high) * 0.5f);
         }
 
         /// <summary>
