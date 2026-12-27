@@ -60,7 +60,7 @@ namespace HalfAware
         /// <summary>踏み替えながら回る間の、一こまで向きを変える上限。度</summary>
         const float SpinPerTick = 22f;
         /// <summary>踏み替えながら回る間に、留めた足が次のこまで体よりこれだけ後ろへ残るなら、残りの向きは歩きながら回す。m</summary>
-        const float SpinBack = 0.35f;
+        const float SpinBack = 0.45f;
         /// <summary>回りながら前へ出す足を、着いている足よりこれだけ外側に通す。m</summary>
         const float SpinClear = 0.02f;
         /// <summary>踏み替える先が体より前へ出てよい上限。立ちの高さの腰から脚が届く所まで。m</summary>
