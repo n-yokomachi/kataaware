@@ -152,7 +152,8 @@ namespace HalfAware
         ///
         /// 看板のページは画面の真ん中の枠に出す。調べた物は画面の真ん中へ向ける（<see cref="PlayerController.Face"/>）ので、
         /// そのままでは訳の枠が、読んでいる看板そのものを隠す。枠は真ん中に出したまま、目の方を少し下げて、
-        /// 看板を枠の上の空きに見せる（<see cref="Gaze.Between"/>）。調べる所（ピン）は看板から読む側へ引き出してあるので、
+        /// 看板を枠の上の空きに見せる（<see cref="Gaze.Between"/>）。すぐ前で読む看板は空きより高く見えるので、
+        /// 足りない分だけ枠を下げて空きを広げる（<see cref="HudView.LowerList"/>）。調べる所（ピン）は看板から読む側へ引き出してあるので、
         /// 渡すのは調べる所ではなく、看板の板そのものの占める所
         /// </summary>
         public void ShowAbove(Bounds board)
@@ -647,7 +648,11 @@ namespace HalfAware
             if (top <= 0f) return;
             var lens = player.Eye.GetComponent<Camera>();
             if (lens == null) return;
-            player.Face(Gaze.Between(player.Eye.position, board, top + SignClear, 1f - SignClear, lens.fieldOfView));
+            var eye = player.Eye.position;
+            var high = 1f - SignClear;
+            // すぐ前で読む看板は枠の上の空きより高く見える。足りない分だけ枠を下げて、空きを広げる
+            hud.LowerList(top + SignClear - Gaze.Foot(eye, board, high, lens.fieldOfView));
+            player.Face(Gaze.Between(eye, board, hud.ListTop + SignClear, high, lens.fieldOfView));
         }
 
         /// <summary>調べている物の文を読み終え、二択も閉じ、止まりも過ぎたら、見回しを返す</summary>
