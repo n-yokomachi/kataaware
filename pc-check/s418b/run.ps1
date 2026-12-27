@@ -1,16 +1,30 @@
-# Scene 2 signs read from three distances, the refused chip, and the scene 6 name timing. Base: the commit that goes to main. Batchmode only, editor muted by TmpMute.cs. Nothing is committed or pushed.
+# Final form after the review fixes: tests, scene 2 signs read close, and the refused chip. Base: the commit that goes to main. Batchmode only, editor muted by TmpMute.cs. Nothing is committed or pushed.
 $ErrorActionPreference = 'Continue'
 $repo = 'D:\work\kataaware-direction'
-$kit = "$repo\logs\s418a"
+$kit = "$repo\logs\s418b"
 $u = 'D:\Unity\Hub\Editor\6000.3.24f1\Editor\Unity.exe'
 $out = "$kit\out"
 $assets = "$repo\unity\Assets"
-$base = '449eeed82d76667ca0a3953597c1e1ff69a55497'
+$base = '5db5dcd88e584193e2a2ef39f8cfeb4dd0243791'
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 New-Item -ItemType Directory -Force $out | Out-Null
-foreach ($d in 'sale','signs085','signs120','signs240','garden') { New-Item -ItemType Directory -Force "$out\$d" | Out-Null }
+foreach ($d in 'sale','signs120') { New-Item -ItemType Directory -Force "$out\$d" | Out-Null }
 $sum = "$out\summary.txt"
 function Say([string]$t) { $t | Out-File -FilePath $sum -Append -Encoding utf8; Write-Host $t }
+
+# Writes every Unity.exe on this PC (id, start time, project) so that before and after can be compared. Read only: nothing is stopped here.
+function List-Unity([string]$when) {
+  $all = @(Get-CimInstance Win32_Process -Filter "Name='Unity.exe'" -ErrorAction SilentlyContinue)
+  Say ("unity processes " + $when + ": " + $all.Count)
+  foreach ($q in $all) {
+    $proj = ''
+    if ($q.CommandLine -match '(?i)-projectpath\s+"?([^"]+?)"?(\s+-|$)') { $proj = $Matches[1] }
+    $kind = 'editor'
+    if ($q.CommandLine -match '(?i)-batchmode') { $kind = 'batchmode' }
+    if ($q.CommandLine -match '(?i)AssetImportWorker') { $kind = 'import worker' }
+    Say ("  id " + $q.ProcessId + " parent " + $q.ParentProcessId + " started " + $q.CreationDate.ToString('HH:mm:ss') + " " + $kind + " " + $proj)
+  }
+}
 
 # Runs Unity once. A run that does not end within $minutes is stopped (only the process started here) and tried once more.
 function Run-Unity([string[]]$unityArgs, [int]$minutes, [string]$log) {
@@ -66,6 +80,7 @@ function Run-Play([string]$name, [string]$method, [string[]]$extra, [int]$minute
 }
 
 Set-Location $repo
+List-Unity 'before'
 if (Get-Process -Name Unity -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -like '*kataaware-direction*' }) { Say 'A Unity editor already has this clone open. Stop.'; exit 9 }
 git fetch origin main claude/project-thread-7pe785 2>&1 | Out-Null
 git cat-file -e ($base + '^{commit}') 2>&1 | Out-Null
@@ -81,19 +96,15 @@ $errors = Run-Tests 'fixes' 'MarketSaleTests;ChipPickTests;AlleyPlateTests;GazeT
 if ($errors -eq 0) {
   Copy-Item "$kit\tools\TmpAlleyPlay.cs" "$assets\Editor\TmpAlleyPlay.cs" -Force
   Copy-Item "$kit\tools\TmpAlleyRunner.cs" "$assets\Scripts\TmpAlleyRunner.cs" -Force
-  Copy-Item "$kit\tools\TmpGardenPlay.cs" "$assets\Editor\TmpGardenPlay.cs" -Force
-  Copy-Item "$kit\tools\TmpGardenRunner.cs" "$assets\Scripts\TmpGardenRunner.cs" -Force
   # The alley scene copy under Assets/Models/generated/alley is reused when it is newer than the scene and the builders. Otherwise it is built again (up to 40 min).
   Run-Play 'signs120' 'HalfAware.EditorTools.TmpAlleyPlay.Go' @('-mode','signs','-far','1.2') 40
   if (Test-Path "$out\signs120-editor.log") { Select-String -Path "$out\signs120-editor.log" -Pattern 'TmpAlleyPlay:' | Select-Object -First 6 | ForEach-Object { Say ("  " + $_.Line) } }
-  Run-Play 'signs085' 'HalfAware.EditorTools.TmpAlleyPlay.Go' @('-mode','signs','-far','0.85') 15
-  Run-Play 'signs240' 'HalfAware.EditorTools.TmpAlleyPlay.Go' @('-mode','signs','-far','2.4') 15
   Run-Play 'sale' 'HalfAware.EditorTools.TmpAlleyPlay.Go' @('-mode','sale') 15
-  Run-Play 'garden' 'HalfAware.EditorTools.TmpGardenPlay.Go' @() 10
 } else { Say 'compile errors. the plays were skipped' }
 
 # cleanup: throwaway scripts out, working tree back to the commit as it is in git
 git checkout -f --detach $base 2>&1 | Out-Null
 git clean -fd -- unity/Assets 2>&1 | Out-Null
 Say ("status after cleanup: " + ((git status --short) -join ' | '))
-Say "kit s418a finished"
+List-Unity 'after'
+Say "kit s418b finished"

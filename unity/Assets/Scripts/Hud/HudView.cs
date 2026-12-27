@@ -183,13 +183,14 @@ namespace HalfAware
         public float ListTop => listOn && listView != null ? ListLayout.Top(listView.Frame, listView.Drop) : 0f;
 
         /// <summary>
-        /// 出ている看板のページの枠を、画面の高さに対する割合 want だけ下げる（下げられる幅は <see cref="ListLayout.Drop"/> まで）。
+        /// 出ている看板のページの枠を、上の縁が画面の高さ under（下の縁が 0、上の縁が 1）より上へ出ない所まで下げる。
+        /// 幅は元の所から測り、下げられるのは <see cref="ListLayout.Drop"/> まで。元の所でもう under より下なら下げない。
         /// すぐ前で読む看板は枠の上の空きより高く見えるので、枠を下げて空きを広げる。下げた後の <see cref="ListTop"/> は下げた所を返す。
         /// 看板のページを出している間だけ下がったままで、ほかの文へ替わるか閉じると元の所へ戻る
         /// </summary>
-        public void LowerList(float want)
+        public void LowerList(float under)
         {
-            if (listOn && listView != null) listView.Drop = ListLayout.Drop(listView.Frame, want);
+            if (listOn && listView != null) listView.Drop = ListLayout.Drop(listView.Frame, ListLayout.Top(listView.Frame) - under);
         }
 
         /// <summary>リストの枠で1行の値を打ち直している途中か。この間はページを送らせない</summary>
@@ -338,11 +339,11 @@ namespace HalfAware
             if (list)
             {
                 if (listView == null) listView = MakeList();
-                if (!ListFormat.IsSign(text)) listView.Drop = 0;
                 listView.Show(text, advance);
-                text = null;
             }
-            else if (listView != null) listView.Drop = 0;
+            // 枠を下げたままにするのは、看板のページを出している間だけ
+            if (listView != null && !(list && ListFormat.IsSign(text))) listView.Drop = 0;
+            if (list) text = null;
             subtitleOn = text != null;
             shownText = text;
             shownKind = kind;

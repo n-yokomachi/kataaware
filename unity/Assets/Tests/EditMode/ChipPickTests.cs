@@ -89,6 +89,17 @@ namespace HalfAware.Tests
             Assert.That(Vector3.Distance(rest, resting), Is.LessThan(1e-5f));
         }
 
+        // 持ち上がる前に押したチップも、卓の上を滑らずに、出る間に持ち上がりきる
+        [Test]
+        public void AChipPressedBeforeItRoseStillLiftsOnItsWayOut()
+        {
+            var rest = Spots[1];
+            var start = ChipPick.Refused(rest, 0f, Vector3.forward, 0f);
+            Assert.That(Vector3.Distance(rest, start), Is.LessThan(1e-5f));
+            var held = ChipPick.Refused(rest, 0f, Vector3.forward, ChipPick.RefuseOutSeconds);
+            Assert.That(Vector3.Distance(rest + Vector3.forward * ChipPick.RefuseOut + Vector3.up * ChipPick.Lift, held), Is.LessThan(1e-5f));
+        }
+
         // 出かけてから戻るまで、チップは卓より下へ沈まず、元の所より手前へも来ない
         [Test]
         public void TheRefusedChipNeverSinksOrPassesItsPlace()

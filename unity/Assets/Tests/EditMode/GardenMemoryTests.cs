@@ -187,23 +187,22 @@ namespace HalfAware.Tests
             Assert.IsNotNull(last);
         }
 
-        // 女性が気づくのは板を boardNeed 秒見せた後で、水を止めるのがその stopAfter 秒後。名はその 0.3 秒より前に入れ終える
+        // 女性が気づくのは板を boardNeed 秒見せた後で、水を止めるのがその stopAfter 秒後。名はその 0.3 秒より前に入れ終える。
+        // 秒はゲームが使うシーンの値で見る
         [Test]
         public void TheNameSettlesBeforeTheWomanStopsTheWater()
         {
-            var go = new GameObject("GardenMemoryDirector");
-            try
-            {
-                var d = go.AddComponent<GardenMemoryDirector>();
-                var hid = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
-                var boardNeed = (float)typeof(GardenMemoryDirector).GetField("boardNeed", hid).GetValue(d);
-                var stopAfter = (float)typeof(GardenMemoryDirector).GetField("stopAfter", hid).GetValue(d);
-                Assert.That(GardenMemory.NameAfter + GardenMemory.NameScramble, Is.LessThan(boardNeed + stopAfter - 0.3f));
-            }
-            finally
-            {
-                Object.DestroyImmediate(go);
-            }
+            var scene = System.IO.File.ReadAllText("Assets/Scenes/Village.unity");
+            var earliest = Stored(scene, "boardNeed") + Stored(scene, "stopAfter");
+            Assert.That(GardenMemory.NameAfter + GardenMemory.NameScramble, Is.LessThan(earliest - 0.3f));
+        }
+
+        /// <summary>シーンのファイルに1つだけある「名前: 数」の数</summary>
+        static float Stored(string scene, string name)
+        {
+            var found = System.Text.RegularExpressions.Regex.Matches(scene, @"^\s*" + name + @":\s*([-0-9.eE]+)\s*$", System.Text.RegularExpressions.RegexOptions.Multiline);
+            Assert.AreEqual(1, found.Count, name + " がシーンに1つだけある");
+            return float.Parse(found[0].Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
         }
 
         [Test]

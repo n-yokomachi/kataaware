@@ -30,7 +30,7 @@ namespace HalfAware
         public const float RefuseOut = 0.05f;
         /// <summary>違うチップを差し出しかけるのにかける秒</summary>
         public const float RefuseOutSeconds = 0.14f;
-        /// <summary>差し出しかけた所で止める秒。買い手が首を振るのを見る間</summary>
+        /// <summary>差し出しかけた所で止める秒。買い手が受け取らないのを見る間</summary>
         public const float RefuseHold = 0.16f;
         /// <summary>元の所へ引いて卓へ下ろすのにかける秒</summary>
         public const float RefuseBackSeconds = 0.2f;
@@ -84,16 +84,19 @@ namespace HalfAware
 
         /// <summary>
         /// 違うチップを押して t 秒の時の置き場所。rest は卓の上の元の所、lifted は押した時の持ち上がり（0〜1）、toward は買い手の方（水平の単位の向き）。
-        /// 持ち上がったまま買い手の方へ <see cref="RefuseOut"/> だけ出て止まり、元の所へ引いて卓へ下ろす。
+        /// 持ち上げきりながら買い手の方へ <see cref="RefuseOut"/> だけ出て止まり、元の所へ引いて卓へ下ろす。
+        /// 持ち上がる前に押した時も、出る間に <see cref="Lift"/> まで上がる（卓の上を滑らせない）。
         /// 合うチップと同じ動き出しで、買い手が受け取らずに戻ってくる形にする。<see cref="RefuseSeconds"/> を過ぎるまでは卓の上
         /// </summary>
         public static Vector3 Refused(Vector3 rest, float lifted, Vector3 toward, float t)
         {
-            var high = Lift * Gaze.Ease(lifted);
             if (t < RefuseOutSeconds + RefuseHold)
-                return rest + toward * (RefuseOut * Gaze.Ease(RefuseOutSeconds > 0f ? t / RefuseOutSeconds : 1f)) + Vector3.up * high;
+            {
+                var k = Gaze.Ease(RefuseOutSeconds > 0f ? t / RefuseOutSeconds : 1f);
+                return rest + toward * (RefuseOut * k) + Vector3.up * (Lift * Mathf.Lerp(Gaze.Ease(lifted), 1f, k));
+            }
             var back = Gaze.Ease(RefuseBackSeconds > 0f ? (t - RefuseOutSeconds - RefuseHold) / RefuseBackSeconds : 1f);
-            return rest + toward * (RefuseOut * (1f - back)) + Vector3.up * (high * (1f - back));
+            return rest + (toward * RefuseOut + Vector3.up * Lift) * (1f - back);
         }
     }
 }
