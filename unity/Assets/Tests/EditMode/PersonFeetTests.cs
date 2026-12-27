@@ -306,6 +306,30 @@ namespace HalfAware.Tests
             });
         }
 
+        // 手をつないで歩く人の体は、こまの間も根に付いて動く。着いた足は一緒に動かない
+        [Test]
+        public void TheFeetOfALedPersonStayPutBetweenTicks()
+        {
+            With(go =>
+            {
+                var rig = Person(go);
+                rig.motion.Led = true;
+                const int frames = 5;
+                for (var i = 0; i < 60; i++)
+                {
+                    var ticks = rig.motion.Ticks;
+                    var was = Array.ConvertAll(Soles, k => rig.animator.GetBoneTransform(k).position);
+                    go.transform.position += go.transform.forward * (Pace * PersonMotion.Tick / frames);
+                    rig.motion.Step(PersonMotion.Tick / frames);
+                    rig.motion.Late();
+                    if (i < 20 || rig.motion.Ticks != ticks) continue;
+                    for (var k = 0; k < Soles.Length; k++)
+                        Assert.That(Vector3.Distance(rig.animator.GetBoneTransform(Soles[k]).position, was[k]), Is.LessThan(0.01f), Soles[k] + " " + i);
+                }
+                rig.Dispose();
+            });
+        }
+
         [Test]
         public void ModelsWithReattachedAnklesAreLeftAlone()
         {

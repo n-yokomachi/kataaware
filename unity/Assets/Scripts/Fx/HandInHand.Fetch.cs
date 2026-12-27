@@ -20,8 +20,8 @@ namespace HalfAware
         /// <summary>立ち止まる所の、主の足元から前への長さ。m</summary>
         /// <remarks>1.2 m では、背の低い子どもの頭が目の 31 度下になり、主が前を見ていると画面の下へ外れる</remarks>
         const float FrontOut = 1.7f;
-        /// <summary>主の前で立ち止まる秒と、主が歩いてきてこれより近づいたら待たずに脇を抜ける長さ。初めの 0.4 秒は振り返るのに使う</summary>
-        const float FrontSeconds = 2f, FrontClose = 1f;
+        /// <summary>主の前で立ち止まる秒と、主が歩いてきてこれより近づいたら待たずに脇を抜ける長さ。初めの 1 秒余りは振り返るのに使う</summary>
+        const float FrontSeconds = 2.6f, FrontClose = 1f;
         /// <summary>主が歩いて近づいてきても、顔を見せるために前に居続ける秒と、それでも脇を抜ける長さ。秒と m</summary>
         const float FrontLeast = 1.5f, FrontTouch = 0.6f;
         /// <summary>立つ所を、主の足元からの長さの短い方へどこまで探すか。m</summary>
@@ -36,14 +36,12 @@ namespace HalfAware
         const float UnseenMost = 6f;
         /// <summary>主が歩き続けるか向きを変えたら、主を向いたまま前へ付いて下がる速さ。m/s。ずれがこの度の内で、離れが足りていれば動かない</summary>
         const float FrontPace = 1.5f, FrontSlack = 12f;
-        /// <summary>主の前へ出てから振り返るまでの速さの上限と、振り返り始める時の速さの上限。走ったまま止まると、足が滑って見える。m/s</summary>
-        const float FrontSlow = 2.4f, FrontEnter = 1.6f;
+        /// <summary>主の前へ出てから振り返るまでの速さの上限（m/s）と、振り返る前に緩めながら進む長さ、主を向いて踏み替え始める残り（m）。走ったまま一度に止まると、両足が一緒に床を滑る</summary>
+        const float FrontSlow = 2.4f, FrontCoast = 0.45f, FrontStop = 0.12f;
         /// <summary>行き先の近くとみなす長さ（着く長さの外へ）と、そこで違う方へ歩く間の秒の進み方。通り過ぎると主はすぐ園の外へ向かう。m</summary>
         const float NearGoal = 1.5f, NearRate = 10f;
         /// <summary>歩いている主の進む線が、行き先からこれより横へ外れていれば、着いたとはみなさない。m</summary>
         public const float MissMost = 1f;
-        /// <summary>立ち止まって主へ振り返る速さ。度/秒。根を少しずつ回すと、体と足の踏み替えが速く付いてくる</summary>
-        const float FrontSpin = 330f;
         /// <summary>回り込む・先に行く時の速さの上限。m/s。子どもの走りの速さ</summary>
         const float DashPace = 3.4f;
         /// <summary>主の体をよけて抜ける横の長さ。m。並んで歩く人がいて狭ければ、その人の外を回る</summary>
@@ -56,8 +54,10 @@ namespace HalfAware
         enum Fetch { None, Round, Front, Ahead, Wait }
 
         Fetch fetch;
-        float nearest = -1f, lost, fetchFor, beckon, spin, passed, unseen;
+        float nearest = -1f, lost, fetchFor, beckon, passed, unseen;
         Vector3 fetchTo;
+        /// <summary>主の前へ出て、振り返る前に歩みを緩めているか</summary>
+        bool brakes;
         HandGuide waves;
         PersonMotion[] others = new PersonMotion[0];
 
@@ -231,14 +231,22 @@ namespace HalfAware
                 // 主の前へ出たら、真ん前まで行き切る前に振り返る。歩き続ける主は待っていてくれない
                 var gap = Flat(at - foot);
                 var ahead = gap.magnitude > FrontMeet && Vector3.Angle(gap, Onward()) < FrontTurn;
-                if (ahead || Flat(front - at).magnitude < 0.25f || fetchFor > 4f) { fetch = Fetch.Front; fetchFor = 0f; spin = partner.Body.eulerAngles.y; pace = Mathf.Min(pace, FrontEnter); }
+                if (ahead || Flat(front - at).magnitude < 0.25f || fetchFor > 4f)
+                {
+                    fetch = Fetch.Front;
+                    fetchFor = 0f;
+                    brakes = true;
+                    fetchTo = Vector3.MoveTowards(at, front, FrontCoast);
+                }
             }
             else if (fetch == Fetch.Front)
             {
-                partner.KeepFacing = true;
+                brakes &= Flat(fetchTo - at).magnitude > FrontStop && fetchFor < 1f;
+                partner.KeepFacing = !brakes;
                 var apart = Flat(at - foot);
                 var close = apart.magnitude < FrontOut - 0.1f && speed > Strolls;
-                Go(close || Vector3.Angle(apart, Onward()) > FrontSlack ? Clear(foot, Onward(), Mathf.Max(apart.magnitude, FrontOut)) : at, foot, 0f, FrontPace, dt);
+                if (brakes) Go(fetchTo, foot, 0f, FrontSlow, dt);
+                else Go(close || Vector3.Angle(apart, Onward()) > FrontSlack ? Clear(foot, Onward(), Mathf.Max(apart.magnitude, FrontOut)) : at, foot, 0f, FrontPace, dt);
                 var left = Flat(at - foot).magnitude;
                 if (fetchFor > FrontSeconds || left < (fetchFor > FrontLeast ? FrontClose : FrontTouch))
                 {
@@ -266,11 +274,6 @@ namespace HalfAware
             }
             var face = Flat(partner.Watched.position - at);
             var looks = face.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(face) : Way;
-            if (fetch == Fetch.Front)
-            {
-                spin = Mathf.MoveTowardsAngle(spin, looks.eulerAngles.y, FrontSpin * dt);
-                looks = Quaternion.Euler(0f, spin, 0f);
-            }
             partner.transform.SetPositionAndRotation(at, looks);
         }
 

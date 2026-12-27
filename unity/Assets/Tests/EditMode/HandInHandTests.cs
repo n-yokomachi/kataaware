@@ -123,6 +123,26 @@ namespace HalfAware.Tests
             Assert.That(HandInHand.Beckoning(1.3f), Is.EqualTo(0f));
         }
 
+        // 主の右に居る相手は左手でつなぐ。つなぐ所が相手の体の右か後ろへ回ったら、腕が胴を通る。体の前へ十分出ていれば通らない
+        [TestCase(-0.3f, 0.1f, 1f, false)]
+        [TestCase(0.1f, 0.1f, 1f, true)]
+        [TestCase(0f, -0.2f, 1f, true)]
+        [TestCase(0.1f, 0.35f, 1f, false)]
+        [TestCase(0.3f, 0.1f, -1f, false)]
+        [TestCase(-0.1f, 0.1f, -1f, true)]
+        public void TheArmCrossesTheBodyWhenThePalmIsOnTheOtherSide(float x, float z, float side, bool crosses)
+        {
+            Assert.That(HandInHand.Crosses(new Vector3(x, 0.8f, z), side), Is.EqualTo(crosses));
+        }
+
+        [Test]
+        public void TallPeopleStayFurtherFromTheEyesThanChildren()
+        {
+            Assert.That(HandInHand.Clearance(0f), Is.GreaterThanOrEqualTo(0.45f));
+            Assert.That(HandInHand.Clearance(0.45f), Is.InRange(0.2f, 0.4f));
+            Assert.That(HandInHand.Clearance(1f), Is.EqualTo(0f));
+        }
+
         // 着いたかは水平の距離で見る。行き先の無い手つなぎ（0）は着かない
         [TestCase(1.6f, 1.7f, true)]
         [TestCase(1.8f, 1.7f, false)]
@@ -181,6 +201,15 @@ namespace HalfAware.Tests
                 Object.DestroyImmediate(person);
                 Object.DestroyImmediate(go);
             }
+        }
+
+        [Test]
+        public void TheFollowerSlowsDownOnlyWhenMovingSidewaysOrBackwards()
+        {
+            Assert.AreEqual(1f, HandInHand.Askew(0f, 0.3f), 1e-4f);
+            Assert.AreEqual(1f, HandInHand.Askew(45f, 0.3f), 1e-4f, "角を曲がる間は緩めない");
+            Assert.That(HandInHand.Askew(90f, 0.3f), Is.InRange(0.4f, 0.8f));
+            Assert.AreEqual(0.3f, HandInHand.Askew(180f, 0.3f), 1e-4f);
         }
 
         // 差し出した手を下ろすのも手をつなぐのも、会話が終わってから。歩けるまま行が流れている間（場面4の聞いた会話）は、まだ終わっていない

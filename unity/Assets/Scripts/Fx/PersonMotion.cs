@@ -537,6 +537,12 @@ namespace HalfAware
 
         /// <summary>据えた形が立ち方で、歩くあいだだけ解くか</summary>
         public bool Stance { get { return stance; } }
+        /// <summary>
+        /// 根の向きが速く変わっても、立ったままの体は <see cref="StandTurnPerTick"/> より速く回さない。
+        /// 主の方へ向き直るだけで、手を物へ届かせる演出の無い人のため（<see cref="HandInHand"/>）
+        /// </summary>
+        public bool Unhurried { get; set; }
+
         /// <summary>据えた形をどれだけ解いたか。0 で据えたまま、1 で動きのまま</summary>
         public float Released { get { return letGo; } }
         /// <summary>今の首と頭の向けぶん（度。x 横・右が正、y 縦・下が正）</summary>
@@ -1078,6 +1084,7 @@ namespace HalfAware
             // 演出が人を離れた所へ移した時は、歩いた事にしない。向きもその場で合わせる
             if (Mover == null && (transform.position - shownRoot).magnitude > FarGap * n)
             {
+            if (Led) Regrip();
                 travelled = 0f;
                 moved = Vector3.zero;
                 heldYaw = transform.eulerAngles.y;
@@ -1264,6 +1271,7 @@ namespace HalfAware
         /// 動きを置いたあとの上書き。縮尺 → 背の曲げ → 据えた向き → 足首の順。
         /// 据えた腕は背を曲げたあとに置くので、背の丸みにつられない。
         /// 足首は脚が決まったあとで脛の先へ付け直す。
+            regripped = 0f;
         /// 立っている時の揺れは、その姿勢へ重ねる。再生の流れから来た時だけで、直に呼んだ時は揺らさない。話す人の手（<see cref="Talk"/>）も同じ
         /// </summary>
         public void Settle()
