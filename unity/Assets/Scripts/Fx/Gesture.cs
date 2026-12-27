@@ -85,6 +85,10 @@ namespace HalfAware
 
         /// <summary>寄る速さ。m/s</summary>
         const float Pace = 0.8f;
+        /// <summary>寄る道のりの両端で速さを上げ下げする割合（<see cref="Mover.Brisk"/> の edge）</summary>
+        const float PaceEdge = 0.3f;
+        /// <summary>寄る途中のいちばん速い所の速さ。m/s。両端で速さを上げ下げするので <see cref="Pace"/> より速い</summary>
+        public const float PaceTop = Pace / (1f - PaceEdge);
         /// <summary>着く前に手を出し始める秒</summary>
         const float PaceLead = 0.3f;
         /// <summary>near より近くても、この差までは下がらない。m</summary>
@@ -113,6 +117,12 @@ namespace HalfAware
         /// <summary>この行数で戻り始める。0 なら秒で戻る</summary>
         public int Until { get { return until; } }
         public float Near { get { return near; } }
+
+        /// <summary>
+        /// 寄る速さへ掛ける倍。寄り始めた時の値で着くまでの秒が決まる。
+        /// 聞いた会話が流れている間は DiveDirector が 1 より大きくする
+        /// </summary>
+        public float Hurry { get; set; } = 1f;
 
         /// <summary>
         /// 出た行の数が spoken の時に、cue の行がもう出ていて、until の行がまだ出ていないか。until が 0 以下なら、cue の行から後はずっと true。
@@ -282,7 +292,7 @@ namespace HalfAware
                 var far = away.magnitude;
                 backs = far < near - Close;
                 paceTo = far > near ? paceFrom - away * ((far - near) / far) : backs ? Room(eye.position, paceFrom, away) : paceFrom;
-                paced = Vector3.Distance(paceFrom, paceTo) / Pace;
+                paced = Vector3.Distance(paceFrom, paceTo) / (Pace * Mathf.Max(1f, Hurry));
             }
             if (mover != null && !wasMoving && mover.Started)
             {
@@ -293,7 +303,7 @@ namespace HalfAware
             }
             // 下がる間は向きを変えずに、足を踏み替える
             if (backs) motion.KeepFacing = t < paced + PaceLead;
-            transform.position = Vector3.Lerp(paceFrom, paceTo, paced > 0f ? Mover.Brisk(t / paced, 0.3f) : 1f);
+            transform.position = Vector3.Lerp(paceFrom, paceTo, paced > 0f ? Mover.Brisk(t / paced, PaceEdge) : 1f);
             if (eye == null) return;
             var face = eye.position - paceTo;
             face.y = 0f;
