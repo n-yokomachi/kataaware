@@ -58,7 +58,7 @@ namespace HalfAware.EditorTools
             var signs = 0;
             for (var i = 0; i < BuildAlley.StreetSignCount && i < AlleyIds.Signs; i++)
             {
-                var board = Find(root, "Boards/StreetSign" + i);
+                var board = Find(root, AlleyIds.Plate(i));
                 if (board == null) continue;
                 // 一度読んだ板はそれで終わり。段は 5 つしか無いので、
                 // 同じ板を何度も読めると最後の段を繰り返すだけになる
@@ -68,7 +68,7 @@ namespace HalfAware.EditorTools
 
             // 小路の口の表示板。ピンは板の正面ではなく、
             // 小路の内側へ飛び出す位置に置く。正面だと板の裏になって見えない
-            var yardBoard = Find(root, "Boards/SignYardArrow");
+            var yardBoard = Find(root, AlleyIds.ArrowPlate);
             if (yardBoard != null)
                 Put(parent, "YardBoard", yardBoard.position + LaneSide,
                     script, AlleyIds.Board, BoardRadius, false, true);

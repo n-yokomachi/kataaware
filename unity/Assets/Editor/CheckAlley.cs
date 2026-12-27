@@ -542,20 +542,20 @@ namespace HalfAware.EditorTools
                 // 看板の枠。三行の看板（薬局・質屋）と、ナーヴ・ターミナル、案内板
                 foreach (var i in new[] { 1, 3, 2, 0, 4 })
                 {
-                    var board = root.Find("Boards/StreetSign" + i);
+                    var board = root.Find(AlleyIds.Plate(i));
                     var page = script.Find(AlleyIds.Sign(i)).Lines[0];
                     Face(player, board);
                     log.AppendLine(CheckRoom.Shoot(System.IO.Path.Combine(dir, "sign" + i + ".png"), h => h.SetSubtitle(page, SubtitleKind.Line, true)));
                     log.AppendLine(Frame("看板 " + i));
                 }
-                var arrow = root.Find("Boards/SignYardArrow");
+                var arrow = root.Find(AlleyIds.ArrowPlate);
                 var yard = script.Find(AlleyIds.Board);
                 Face(player, arrow);
                 log.AppendLine(CheckRoom.Shoot(System.IO.Path.Combine(dir, "board.png"), h => h.SetSubtitle(yard.Lines[0], SubtitleKind.Line, true)));
                 log.AppendLine(Frame("案内板"));
                 // 英字のルビのある字幕（最小の生活基盤<Minimum Infrastructure>）
                 var nerve = script.Find(AlleyIds.Page(2)).Lines[1];
-                Face(player, root.Find("Boards/StreetSign2"));
+                Face(player, root.Find(AlleyIds.Plate(2)));
                 log.AppendLine(CheckRoom.Shoot(System.IO.Path.Combine(dir, "subtitle_latin_ruby.png"), h => h.SetSubtitle(nerve, SubtitleKind.Line, true)));
 
                 // 売り買い。露店の内側から、買い手 C（3 人目）が視界の左の外から歩いてくる途中と、止まった所
