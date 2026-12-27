@@ -587,6 +587,8 @@ namespace HalfAware
                 yield return null;
             }
             Push(chair, from, turn, 1f, way);
+            // 背を向けている間に涙を拭う。向き直った顔は日なたで遠く、頬の筋が白い線に見える
+            DriesTears(tears.x);
             yield return Wait(2f * PersonMotion.Tick);
             twin.KeepFacing = false;
             Watch(null);
@@ -784,7 +786,11 @@ namespace HalfAware
         void Sit()
         {
             var seat = garden.SeatSpot;
-            if (heroine != null) heroine.SetActive(true);
+            if (heroine != null)
+            {
+                heroine.SetActive(true);
+                DropsHeadShade();
+            }
             if (heroineRight == null && heroineSeat != null)
             {
                 heroineSeat.Bind();
@@ -1640,14 +1646,17 @@ namespace HalfAware
             return hold;
         }
 
-        /// <summary>つないだ手（<see cref="Held"/> と <see cref="Clasp"/>）を上から包む、片割れの左手。主人公の指の側から、手の甲に載せる</summary>
+        /// <summary>
+        /// つないだ手（<see cref="Held"/> と <see cref="Clasp"/>）を上から包む、片割れの左手。主人公の手の甲から手首へ斜めに掛け、指先を袖口へ載せる。
+        /// 手の甲だけに載せると、下から握り返す右手の指と互い違いに並び、三つの手が一つの塊に見える。黒い袖の上なら指の形が残る
+        /// </summary>
         Hold Cover(Vector3 palm, Vector3 give)
         {
             give = give.normalized;
             var up = -Vector3.ProjectOnPlane(PalmBack, give).normalized;
             var across = Vector3.Cross(up, give);
             if (across.x < 0f) across = -across;
-            return Grip(Chair, palm + up * 0.052f - give * 0.03f + across * 0.035f, -across * 0.75f + give * 0.65f, up, new Vector3(-0.4f, -0.35f, -0.2f), 0.4f, 0.25f, 1f);
+            return Grip(Chair, palm + up * 0.055f - across * 0.01f, -across * 0.85f + give * 0.5f, up, new Vector3(-0.4f, -0.35f, -0.2f), 0.4f, 0.25f, 1f);
         }
 
         /// <summary>

@@ -8,6 +8,21 @@ namespace HalfAware.Tests
     {
         const float Dot = ListLayout.Dot;
 
+        // 板は画面の真ん中から少し上（Lift）に浮かぶ。上の縁の高さは、板が高いほど上がる。
+        // 看板のページでは、読んでいる看板をこの縁の上に見せる（SceneFlow.ShowAbove）
+        [Test]
+        public void TheTopOfTheBoardRisesWithItsHeight()
+        {
+            var low = ListLayout.Lay(300f, 40f, 60f);
+            var high = ListLayout.Lay(300f, 160f, 60f);
+            Assert.That(ListLayout.Top(low), Is.GreaterThan(0.5f).And.LessThan(1f));
+            Assert.That(ListLayout.Top(high), Is.GreaterThan(ListLayout.Top(low)).And.LessThan(1f));
+            // 高さの無い板の上の縁は、板の真ん中の高さ。キャンバスは縦 720 なので、縦 360 の板の上の縁はそこから画面の高さの 4 分の 1 上
+            var middle = ListLayout.Top(new ListLayout.Frame());
+            Assert.AreEqual(0.5f + ListLayout.Lift / 720f, middle, 1e-5f);
+            Assert.AreEqual(middle + 0.25f, ListLayout.Top(new ListLayout.Frame { size = new Vector2(300f, 360f) }), 1e-5f);
+        }
+
         /// <summary>英語に日本語訳のルビを振ったリストの見本（2026-09-28 の原稿の形。2026-09-29 にオーナーが日本語へ戻したが、ルビの付いた表の組み方を見るのに使う）</summary>
         const string Chips =
             "08/15  #1  Male<男>    41  32m40s  『Diego』\n" +
