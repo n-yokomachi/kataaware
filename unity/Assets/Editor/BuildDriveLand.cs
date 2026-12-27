@@ -2866,6 +2866,7 @@ namespace HalfAware.EditorTools
                 Piece(slices[i], "WheatShade", shade, shadeMat).GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
                 Vapour(slices[i], i);
             }
+            Stems(slices);
             Crofts(slices);
             Landmark(slices);
         }
