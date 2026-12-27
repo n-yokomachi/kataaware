@@ -122,6 +122,7 @@ namespace HalfAware
                 // 見出しは粗くしない。先に別の Canvas へ移してから、残りを粗い画面へ渡す
                 Unblur(centerText);
                 UiLens.Adopt(GetComponent<Canvas>(), 0);
+                if (promptText != null) promptText.fontSharedMaterial = Haloed(promptText.fontSharedMaterial);
             }
             Frame();
             SetSubtitle(null);
@@ -542,6 +543,30 @@ namespace HalfAware
             promptText.text = text ?? string.Empty;
             PromptShake();
             PlatePlace(text);
+        }
+
+        /// <summary>案内の字の縁の影の色と濃さ</summary>
+        static readonly Color PromptHalo = Color.black;
+        /// <summary>
+        /// 案内の字の縁の影のぼかしと太さ（TMP の下敷きの値。0〜1）。字体のアトラスの余白（字の高さの 9%）までしか縁は出せないので、
+        /// ぼかさずに余白のほぼ全部を縁に使う。粗い画面で 1.4 画素ほどの縁になる。ぼかしを 0.45、太さを 0.75 にすると縁が薄く、
+        /// 白い看板の前で字が読めない
+        /// </summary>
+        const float PromptHaloSoftness = 0.1f, PromptHaloDilate = 0.9f;
+
+        static Material haloed, haloedFrom;
+
+        /// <summary>
+        /// from の写しに字の縁の影（TMP の下敷き）を付けた物。案内は白い字を地なしで景色に重ねるので、明るい物（白い看板、点いた画面）の前では
+        /// 字が景色に溶ける。縁を暗くして読めるようにする。作った写しを 1 つ覚えておき、同じマテリアルからなら場面をまたいで使い回す。再生中だけ（シーンのファイルに写しを書き残さない）
+        /// </summary>
+        static Material Haloed(Material from)
+        {
+            if (from == null) return null;
+            if (haloed != null && haloedFrom == from) return haloed;
+            haloedFrom = from;
+            haloed = TextUnderlay.Copy(from, from.name + " PromptHalo", PromptHalo, PromptHaloSoftness, PromptHaloDilate, 0f, true);
+            return haloed;
         }
 
         /// <summary>案内の字の後ろに敷く帯の濃さ</summary>
