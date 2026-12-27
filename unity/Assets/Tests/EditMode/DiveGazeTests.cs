@@ -25,6 +25,15 @@ namespace HalfAware.Tests
         }
 
         [Test]
+        public void TheHeadTurnsWithTheBodyWhenTheBodyTurnsTowardTheFace()
+        {
+            Assert.AreEqual(22f, PersonMotion.Undone(22f, -40f), 1e-4f, "主から離れる向きに回る時は、回った分を全部戻す");
+            Assert.AreEqual(PersonMotion.GazePerTick, PersonMotion.Undone(22f, 100f), 1e-4f, "主へ向き直る時は、首が回す分だけ戻す");
+            Assert.AreEqual(-17f, PersonMotion.Undone(-22f, -5f), 1e-4f, "主を行き過ぎる分は戻す");
+            Assert.AreEqual(6f, PersonMotion.Undone(6f, 100f), 1e-4f, "体がゆっくり回る時は、首が追い付く");
+        }
+
+        [Test]
         public void AFaceTheGazeCanReachIsLeftAlone()
         {
             var toward = new Vector3(0.3f, -0.4f, 1.5f);

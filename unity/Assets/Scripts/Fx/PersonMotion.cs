@@ -748,6 +748,18 @@ namespace HalfAware
             return Mathf.Clamp(rest + look - swung, -most, most) - rest;
         }
 
+        /// <summary>
+        /// 体が swung 度回った時に、首で逆へ戻す角。gap は、回る前の頭から主までの横の角。
+        /// 主へ向き直る時は、首がこのこまで回す分（<see cref="GazePerTick"/>）だけを戻して、頭を体と一緒に回す。
+        /// 全部を戻すと、体が先に向いて頭が後から付いてくる。主を行き過ぎる分は戻す
+        /// </summary>
+        public static float Undone(float swung, float gap)
+        {
+            if (swung * gap <= 0f) return swung;
+            var most = Mathf.Abs(swung);
+            return Mathf.Sign(swung) * Mathf.Max(Mathf.Min(most, GazePerTick), most - Mathf.Abs(gap));
+        }
+
         /// <summary>一こまに首と頭を回す角。gap は向ける先までの残り、last は前のこまに回した角（どちらも度）</summary>
         public static float GazeStep(float gap, float last)
         {
@@ -1706,9 +1718,10 @@ namespace HalfAware
             // 一度きりの動きは首と頭も動かす。向けた分は戻しておく
             if (act != null) want = Vector2.zero;
             want.x = Mathf.DeltaAngle(0f, want.x);
-            // 体は一こまに首より大きく回る。回った分だけ首を逆へ戻して、見ている間の頭の向きを保つ。
+            // 体は一こまに首より大きく回る。回った分を首で逆へ戻して、見ている間の頭の向きを保つ。
             // 戻さないと、曲がる間に頭が体に連れられて主から外れ、遅れて向き直る
-            if (act == null && budget < 360f && Sees(toEye, gazeUpRelease)) look.x = Steadied(look.x, rest.x - turned.x, swung);
+            if (act == null && budget < 360f && Sees(toEye, gazeUpRelease))
+                look.x = Steadied(look.x, rest.x - turned.x, Undone(swung, Mathf.DeltaAngle(rest.x + look.x - swung, toEye.x + turned.x)));
             var before = look;
             if (span <= 0 || budget >= 360f)
             {
