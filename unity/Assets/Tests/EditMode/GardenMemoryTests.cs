@@ -156,9 +156,9 @@ namespace HalfAware.Tests
             }
         }
 
-        // 女性の名は、板を閉じて 0.6 秒たつまで右上へ入れない。入れ始めは字の並びを回した形で、0.5 秒たつと文字化けの形で止まる
+        // 女性の名は、板が初めて出て 0.9 秒たつまで右上へ入れない。入れ始めは字の並びを回した形で、0.5 秒たつと文字化けの形で止まる
         [Test]
-        public void TheWomansNameEntersTheRowAfterTheBoardCloses()
+        public void TheWomansNameEntersTheRowAfterTheBoardIsRead()
         {
             Assert.IsNull(GardenMemory.NameAt(0f));
             Assert.IsNull(GardenMemory.NameAt(GardenMemory.NameAfter - 0.01f));
@@ -187,14 +187,23 @@ namespace HalfAware.Tests
             Assert.IsNotNull(last);
         }
 
-        // 名を入れ始める前に板がもう一度出たら、閉じ直した所から数え直す。入れ始めた後は板が出ても進む
+        // 女性が気づくのは板を boardNeed 秒見せた後で、水を止めるのがその stopAfter 秒後。名はその 0.3 秒より前に入れ終える
         [Test]
-        public void TheNameWaitsWhileTheBoardIsBackUp()
+        public void TheNameSettlesBeforeTheWomanStopsTheWater()
         {
-            Assert.AreEqual(0.4f, GardenMemory.NameClock(0.3f, false, 0.1f), 1e-5f);
-            Assert.AreEqual(0f, GardenMemory.NameClock(0.3f, true, 0.1f), 1e-5f);
-            var begun = GardenMemory.NameAfter + 0.1f;
-            Assert.AreEqual(begun + 0.1f, GardenMemory.NameClock(begun, true, 0.1f), 1e-5f);
+            var go = new GameObject("GardenMemoryDirector");
+            try
+            {
+                var d = go.AddComponent<GardenMemoryDirector>();
+                var hid = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+                var boardNeed = (float)typeof(GardenMemoryDirector).GetField("boardNeed", hid).GetValue(d);
+                var stopAfter = (float)typeof(GardenMemoryDirector).GetField("stopAfter", hid).GetValue(d);
+                Assert.That(GardenMemory.NameAfter + GardenMemory.NameScramble, Is.LessThan(boardNeed + stopAfter - 0.3f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
         }
 
         [Test]
@@ -507,7 +516,7 @@ namespace HalfAware.Tests
             }
         }
 
-        // 右上は場面 4 と同じ三行。女性の名は入れるまで空で、入れると鉤括弧の中にその字が入る（板を閉じた後。入れ替えている間の並びも同じ所に入る）。
+        // 右上は場面 4 と同じ三行。女性の名は入れるまで空で、入れると鉤括弧の中にその字が入る（板が出た後。入れ替えている間の並びも同じ所に入る）。
         // 利用者の行は空の名だけで、結果は付かない
         [Test]
         public void TheRowsShowTheWomanOnlyAfterHerBoardAndNeverAVerdict()
