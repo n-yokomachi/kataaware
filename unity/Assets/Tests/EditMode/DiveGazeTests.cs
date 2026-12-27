@@ -34,6 +34,26 @@ namespace HalfAware.Tests
         }
 
         [Test]
+        public void TheHeadNeverTurnsFasterThanItsLimitInTheWorld()
+        {
+            const float most = PersonMotion.GazePerTick;
+            Assert.AreEqual(most - 22f, PersonMotion.Slowed(0f, 0f, 22f, 0f, most), 1e-4f, "体が速く回る分だけ、首は逆へ残る");
+            Assert.AreEqual(20f + most - 22f, PersonMotion.Slowed(33f, 0f, 22f, 20f, most), 1e-4f, "首も同じ側へ回る時は、合わせて上限まで");
+            Assert.AreEqual(5f, PersonMotion.Slowed(5f, 0f, 6f, 0f, most), 1e-4f, "上限の内なら変えない");
+            Assert.AreEqual(-PersonMotion.GazeSide, PersonMotion.Slowed(-40f, 0f, 22f, -50f, most), 1e-4f, "首の回る範囲で止まる");
+        }
+
+        [Test]
+        public void ThingsOnTheTableAreLookedAtNoSteeperThanTheLimit()
+        {
+            var from = new Vector3(0f, 1.6f, 0f);
+            var low = PersonMotion.Dipped(new Vector3(0f, 0.8f, 1f), from, PersonMotion.BrowseDown);
+            Assert.AreEqual(PersonMotion.BrowseDown, Mathf.Atan2(from.y - low.y, low.z) * Mathf.Rad2Deg, 0.01f);
+            var level = new Vector3(0f, 1.5f, 1f);
+            Assert.AreEqual(level, PersonMotion.Dipped(level, from, PersonMotion.BrowseDown), "届く所はそのまま");
+        }
+
+        [Test]
         public void AFaceTheGazeCanReachIsLeftAlone()
         {
             var toward = new Vector3(0.3f, -0.4f, 1.5f);

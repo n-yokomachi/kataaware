@@ -512,6 +512,180 @@ namespace HalfAware.Tests
             }
         }
 
+        // 待つ間は卓の物と相手の目を行き来して見る。一こまの角と下向きは上限の内で、やめると元の向きへ戻る
+        [Test]
+        public void ABrowserLooksAtTheTableAndTheEyesInTurn()
+        {
+            var go = new GameObject(Who);
+            var rig = Stander(go);
+            var eye = new GameObject("eye");
+            var chips = new GameObject("chips");
+            try
+            {
+                Fold(rig);
+                Begin(rig);
+                rig.motion.Pose(0, 1f);
+                OneTick(rig);
+                var head = rig.animator.GetBoneTransform(HumanBodyBones.Head);
+                var body = rig.motion.Body;
+                var aim = Quaternion.Inverse(head.rotation) * body.forward;
+                eye.transform.position = new Vector3(head.position.x, head.position.y, head.position.z) + body.forward * 1.4f;
+                chips.transform.position = eye.transform.position - body.forward * 0.6f + Vector3.down * 0.8f;
+                rig.motion.Watch(eye.transform);
+                rig.motion.Browse(chips.transform);
+                float low = 0f, step = 0f;
+                int turns = 0, was = 0;
+                var last = head.rotation;
+                for (var i = 0; i < 180; i++)
+                {
+                    OneTick(rig);
+                    var down = -Mathf.Asin(Mathf.Clamp((head.rotation * aim).normalized.y, -1f, 1f)) * Mathf.Rad2Deg;
+                    low = Mathf.Max(low, down);
+                    step = Mathf.Max(step, Quaternion.Angle(last, head.rotation));
+                    last = head.rotation;
+                    var now = down > 18f ? 1 : down < 6f ? -1 : was;
+                    if (now != was) turns++;
+                    was = now;
+                }
+                Assert.That(low, Is.InRange(18f, 26f));
+                Assert.That(step, Is.LessThanOrEqualTo(PersonMotion.GazePerTick + 0.5f));
+                Assert.That(turns, Is.InRange(4, 10), "行き来していない");
+                rig.motion.Browse(null);
+                for (var i = 0; i < 90; i++)
+                {
+                    OneTick(rig);
+                    if (i > 24) Assert.That(Vector3.Angle(head.rotation * aim, eye.transform.position - head.position), Is.LessThan(8f), "相手の目から外れた");
+                }
+            }
+            finally
+            {
+                rig.Dispose();
+                Object.DestroyImmediate(chips);
+                Object.DestroyImmediate(eye);
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        /// <summary>腕を据えて立つ人を、主の目の前で用意する</summary>
+        static ActRig Waiter(GameObject go, GameObject eye, out Transform head, out Vector3 aim)
+        {
+            var rig = Stander(go);
+            Fold(rig);
+            Begin(rig);
+            rig.motion.Pose(0, 1f);
+            OneTick(rig);
+            head = rig.animator.GetBoneTransform(HumanBodyBones.Head);
+            aim = Quaternion.Inverse(head.rotation) * rig.motion.Body.forward;
+            eye.transform.position = head.position + rig.motion.Body.forward * 1.4f;
+            rig.motion.Watch(eye.transform);
+            return rig;
+        }
+
+        // 首振りは相手の方を向いてから左右へ一往復し、物を見る途中で頼んでも、うなずきや話す拍と重なっても一こまの角は上限の内
+        [Test]
+        public void AShakeFacesTheHostAndSwingsBothWays()
+        {
+            var go = new GameObject(Who);
+            var eye = new GameObject("eye");
+            var chips = new GameObject("chips");
+            ActRig rig = null;
+            try
+            {
+                Transform head;
+                Vector3 aim;
+                rig = Waiter(go, eye, out head, out aim);
+                var body = rig.motion.Body;
+                var hand = rig.animator.GetBoneTransform(HumanBodyBones.RightHand);
+                var held = hand.position;
+                chips.transform.position = eye.transform.position - body.forward * 0.6f + Vector3.down * 0.8f;
+                rig.motion.Browse(chips.transform);
+                for (var i = 0; i < 20; i++) OneTick(rig);
+                Assert.That(Vector3.Distance(hand.position, held), Is.LessThan(0.02f), "頭を下げると手まで動いた");
+                rig.motion.Speak(3f);
+                rig.motion.Nod();
+                for (var i = 0; i < 2; i++) OneTick(rig);
+                rig.motion.Shake();
+                float left = 0f, right = 0f, step = 0f, low = 0f;
+                var last = head.rotation;
+                for (var i = 0; i < 20; i++)
+                {
+                    OneTick(rig);
+                    var face = head.rotation * aim;
+                    var yaw = Vector3.SignedAngle(body.forward, Vector3.ProjectOnPlane(face, Vector3.up), Vector3.up);
+                    if (yaw > right) right = yaw;
+                    if (yaw < left) left = yaw;
+                    if (Mathf.Abs(yaw) > 7f) low = Mathf.Max(low, -Mathf.Asin(face.normalized.y) * Mathf.Rad2Deg);
+                    step = Mathf.Max(step, Quaternion.Angle(last, head.rotation));
+                    last = head.rotation;
+                }
+                Assert.That(right, Is.InRange(7f, 12f));
+                Assert.That(-left, Is.InRange(7f, 12f));
+                Assert.That(low, Is.LessThan(12f), "物を見たまま振った");
+                Assert.That(step, Is.LessThanOrEqualTo(PersonMotion.GazePerTick + 0.5f));
+            }
+            finally
+            {
+                if (rig != null) rig.Dispose();
+                Object.DestroyImmediate(eye);
+                Object.DestroyImmediate(chips);
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void TheSecondShakeIsSmallerAndEndsAtTheCentre()
+        {
+            float first = 0f, second = 0f;
+            for (var i = 1; i < PersonMotion.ShakeTicks * 2; i++)
+                if (i < PersonMotion.ShakeTicks) first = Mathf.Max(first, Mathf.Abs(PersonMotion.Shaking(i, 2)));
+                else second = Mathf.Max(second, Mathf.Abs(PersonMotion.Shaking(i, 2)));
+            Assert.That(first * PersonMotion.ShakeSide, Is.InRange(8f, 10f));
+            Assert.That(second, Is.LessThan(first).And.GreaterThan(0f));
+            Assert.AreEqual(0f, PersonMotion.Shaking(PersonMotion.ShakeTicks * 2, 2));
+        }
+
+        // 手は点へ届いて元の構えへ戻り、左手は構えに残る。遠い点では手前で止まり、残りの長さを返す
+        [Test]
+        public void TakingReachesThePointAndComesBack([Values(0.35f, 1.6f)] float far)
+        {
+            var go = new GameObject(Who);
+            var eye = new GameObject("eye");
+            ActRig rig = null;
+            try
+            {
+                Transform head;
+                Vector3 aim;
+                rig = Waiter(go, eye, out head, out aim);
+                var body = rig.motion.Body;
+                var hand = rig.animator.GetBoneTransform(HumanBodyBones.RightHand);
+                var other = rig.animator.GetBoneTransform(HumanBodyBones.LeftHand);
+                var foot = rig.animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+                Vector3 rested = hand.position, kept = other.position - body.position, stood = foot.position;
+                var at = new Vector3(head.position.x, 0.9f, head.position.z) + body.forward * far;
+                var tip = rig.motion.TakeFrom(at);
+                Assert.IsNotNull(tip);
+                var least = float.MaxValue;
+                for (var i = 0; i < 20; i++)
+                {
+                    OneTick(rig);
+                    if (rig.motion.Taking >= 1f) least = Mathf.Min(least, Vector3.Distance(tip.position, at));
+                    Assert.That(Vector3.Distance(foot.position, stood), Is.LessThan(0.02f), "足が動いた");
+                }
+                Assert.That(least, Is.EqualTo(rig.motion.TakeShort).Within(0.02f));
+                if (far < 1f) Assert.AreEqual(0f, rig.motion.TakeShort);
+                else Assert.That(rig.motion.TakeShort, Is.GreaterThan(0.2f));
+                Assert.AreEqual(0f, rig.motion.Taking);
+                Assert.That(Vector3.Distance(hand.position, rested), Is.LessThan(0.02f), "構えへ戻らない");
+                Assert.That(Vector3.Distance(other.position - body.position, kept), Is.LessThan(0.02f), "左手が残らない");
+            }
+            finally
+            {
+                if (rig != null) rig.Dispose();
+                Object.DestroyImmediate(eye);
+                Object.DestroyImmediate(go);
+            }
+        }
+
         // 胸から上を据えて立つ人は、話すと組んだ手が 2〜4 cm 上がって戻る。話さない間は息と揺れの分しか動かない
         [Test]
         public void AHeldTalkerLiftsBothHandsAndLowersThem()
@@ -537,6 +711,48 @@ namespace HalfAware.Tests
             finally
             {
                 rig.Dispose();
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        // 主がほぼ真後ろに居る時は、向きの僅かな差で左右が替わらず、決めた側へ振り返る。脇に居れば近い側へ
+        [Test]
+        public void ALeaverAlwaysLooksBackOverTheChosenShoulder([Values(1, -1)] int side)
+        {
+            foreach (var to in new[] { 180f, 176f, -176f, 157f, -157f })
+                Assert.AreEqual(85f * side, LooksBack.Share(to, 85f, side), 1e-3f, to + " 度");
+            Assert.AreEqual(85f, LooksBack.Share(120f, 85f, side), 1e-3f);
+            Assert.AreEqual(-60f, LooksBack.Share(-60f, 85f, side), 1e-3f);
+        }
+
+        // 後ろの主を見ながら振り返っても、振り返る角と見る角が重なって首が回り過ぎない
+        [Test]
+        public void LookingBackAtTheHostDoesNotTwistTheNeckTwice()
+        {
+            var go = new GameObject(Who);
+            var eye = new GameObject("eye");
+            var rig = Stander(go);
+            try
+            {
+                var head = Head(rig);
+                var body = rig.motion.Body;
+                var aim = Quaternion.Inverse(head.rotation) * body.forward;
+                eye.transform.position = head.position + Quaternion.AngleAxis(140f, Vector3.up) * body.forward * 2f;
+                rig.motion.Watch(eye.transform);
+                rig.motion.TurnBack = 85f;
+                var most = 0f;
+                for (var i = 0; i < 24; i++)
+                {
+                    OneTick(rig);
+                    var to = Vector3.ProjectOnPlane(head.rotation * aim, Vector3.up);
+                    most = Mathf.Max(most, Mathf.Abs(Vector3.SignedAngle(body.forward, to, Vector3.up)));
+                }
+                Assert.That(most, Is.InRange(75f, 95f));
+            }
+            finally
+            {
+                rig.Dispose();
+                Object.DestroyImmediate(eye);
                 Object.DestroyImmediate(go);
             }
         }
