@@ -82,7 +82,25 @@ namespace HalfAware
         {
             tears.x = Mathf.MoveTowards(tears.x, wetGoal, WetSpeed * dt);
             sob = Mathf.MoveTowards(sob, sobGoal, SobSpeed * dt);
-            twin.Cry(tears);
+            twin.Cry(tears, TearBreadth());
+        }
+
+        /// <summary>涙を素の太さで見せる、顔の所での画面の高さの半分（m）と、離れた時に太くする上限</summary>
+        const float TearNear = 0.28f, TearMost = 1.8f;
+        Camera eyeLens;
+
+        /// <summary>
+        /// 涙の太さ。顔が画面の中で小さくなった分だけ太くする。
+        /// 素の太さは寄った画に合わせてあり、頬から手を離して下がった顔では、頬の筋が画素より細くなって一度に消えて見えた
+        /// </summary>
+        float TearBreadth()
+        {
+            // 流れていなければ、瞼の赤みと潤みだけなので素のまま
+            if (tears.y <= 0f && tears.z <= 0f) return 1f;
+            if (eyeLens == null) eyeLens = player.Eye.GetComponent<Camera>();
+            if (eyeLens == null) return 1f;
+            var half = Vector3.Distance(player.Eye.position, stage.Face()) * Mathf.Tan(eyeLens.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            return Mathf.Clamp(half / TearNear, 1f, TearMost);
         }
 
         /// <summary>左の目、少し遅れて右の目から、涙が頬を流れる</summary>

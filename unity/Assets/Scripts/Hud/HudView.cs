@@ -122,6 +122,7 @@ namespace HalfAware
                 // 見出しは粗くしない。先に別の Canvas へ移してから、残りを粗い画面へ渡す
                 Unblur(centerText);
                 UiLens.Adopt(GetComponent<Canvas>(), 0);
+                if (promptText != null) promptText.fontSharedMaterial = Haloed(promptText.fontSharedMaterial);
             }
             Frame();
             SetSubtitle(null);
@@ -167,6 +168,7 @@ namespace HalfAware
         {
             if (subtitleBand != null) subtitleBand.SetActive(subtitleOn && !hidden);
             if (promptText != null) promptText.gameObject.SetActive(promptOn && !hidden);
+            if (promptPlate != null) promptPlate.gameObject.SetActive(promptPlateOn && promptOn && !hidden);
             if (centerText != null) centerText.gameObject.SetActive(centerOn && !hidden);
             if (choiceView != null) choiceView.Visible = choiceOn && !hidden;
             if (listView != null) listView.Visible = listOn && !hidden;
@@ -174,6 +176,9 @@ namespace HalfAware
 
         /// <summary>リストの枠。まだ一度もリストのページを出していなければ null。動作確認から読む</summary>
         public ListView List => listView;
+
+        /// <summary>出しているリストの枠の上の縁の、画面での高さ（下の縁が 0、上の縁が 1）。枠を出していなければ 0</summary>
+        public float ListTop => listOn && listView != null ? ListLayout.Top(listView.Frame) : 0f;
 
         /// <summary>リストの枠で1行の値を打ち直している途中か。この間はページを送らせない</summary>
         public bool Rewriting => listOn && listView != null && listView.Editing;
@@ -536,6 +541,104 @@ namespace HalfAware
             Sync();
             if (promptText.textWrappingMode != TextWrappingModes.NoWrap) promptText.textWrappingMode = TextWrappingModes.NoWrap;
             promptText.text = text ?? string.Empty;
+            PromptShake();
+            PlatePlace(text);
+        }
+
+        /// <summary>案内の字の縁の影の色と濃さ</summary>
+        static readonly Color PromptHalo = Color.black;
+        /// <summary>
+        /// 案内の字の縁の影のぼかしと太さ（TMP の下敷きの値。0〜1）。字体のアトラスの余白（字の高さの 9%）までしか縁は出せないので、
+        /// ぼかさずに余白のほぼ全部を縁に使う。粗い画面で 1.4 画素ほどの縁になる。ぼかしを 0.45、太さを 0.75 にすると縁が薄く、
+        /// 白い看板の前で字が読めない
+        /// </summary>
+        const float PromptHaloSoftness = 0.1f, PromptHaloDilate = 0.9f;
+
+        static Material haloed, haloedFrom;
+
+        /// <summary>
+        /// from の写しに字の縁の影（TMP の下敷き）を付けた物。案内は白い字を地なしで景色に重ねるので、明るい物（白い看板、点いた画面）の前では
+        /// 字が景色に溶ける。縁を暗くして読めるようにする。作った写しを 1 つ覚えておき、同じマテリアルからなら場面をまたいで使い回す。再生中だけ（シーンのファイルに写しを書き残さない）
+        /// </summary>
+        static Material Haloed(Material from)
+        {
+            if (from == null) return null;
+            if (haloed != null && haloedFrom == from) return haloed;
+            haloedFrom = from;
+            haloed = TextUnderlay.Copy(from, from.name + " PromptHalo", PromptHalo, PromptHaloSoftness, PromptHaloDilate, 0f, true);
+            return haloed;
+        }
+
+        /// <summary>案内の字の後ろに敷く帯の濃さ</summary>
+        const float PromptPlateDepth = 0.62f;
+        /// <summary>帯が字の左右と上下に取る余白。HUD の単位</summary>
+        const float PromptPlatePadX = 22f, PromptPlatePadY = 5f;
+
+        Image promptPlate;
+        bool promptPlateOn;
+        string promptPlateFor;
+
+        /// <summary>
+        /// 案内の字の後ろに暗い帯を敷くか。案内の字を読み比べて選ぶ所（場面 2 の卓のチップの札）で、字が後ろに並ぶ物に紛れないようにする。
+        /// 帯は案内が出ている間だけ出て、字の幅に合わせ、字と一緒に動く（<see cref="RefusePrompt"/> の震えも）。
+        /// 再生中に作り、シーンのファイルには入れない
+        /// </summary>
+        public void SetPromptPlate(bool on)
+        {
+            promptPlateOn = on;
+            if (on && promptPlate == null && promptText != null) promptPlate = MakePromptPlate();
+            Sync();
+            PlatePlace(promptOn ? promptText.text : null);
+        }
+
+        /// <summary>帯を案内の字のすぐ後ろ（一つ前の兄弟）に作る</summary>
+        Image MakePromptPlate()
+        {
+            var text = promptText.rectTransform;
+            var image = ChoiceView.Solid(text.parent, "PromptPlate", new Color(0f, 0f, 0f, PromptPlateDepth));
+            image.gameObject.hideFlags = HideFlags.DontSave;
+            image.transform.SetSiblingIndex(text.GetSiblingIndex());
+            var rect = image.rectTransform;
+            rect.anchorMin = text.anchorMin;
+            rect.anchorMax = text.anchorMax;
+            rect.pivot = text.pivot;
+            image.gameObject.SetActive(false);
+            return image;
+        }
+
+        /// <summary>帯を案内の字 text の幅と今の位置に合わせる。幅を測るのは字が変わった時だけ</summary>
+        void PlatePlace(string text)
+        {
+            if (promptPlate == null || !promptPlateOn || string.IsNullOrEmpty(text)) return;
+            var from = promptText.rectTransform;
+            var rect = promptPlate.rectTransform;
+            rect.anchoredPosition = from.anchoredPosition;
+            if (text == promptPlateFor) return;
+            promptPlateFor = text;
+            rect.sizeDelta = new Vector2(promptText.GetPreferredValues(text).x + PromptPlatePadX * 2f, from.sizeDelta.y + PromptPlatePadY * 2f);
+        }
+
+        float promptRefused = -1f;
+        float promptX;
+
+        /// <summary>
+        /// 出ている案内の字を左右に二度震わせて戻す。押した操作が通らない事を、文を出さずに手応えで見せる
+        /// （リストの空いた名の欄と同じ震え。<see cref="ListView.RefuseOffset"/>）。字は出したままなので、読み比べられる
+        /// </summary>
+        public void RefusePrompt()
+        {
+            if (promptRefused < 0f) promptX = promptText.rectTransform.anchoredPosition.x;
+            promptRefused = Time.time;
+        }
+
+        /// <summary>案内の字を震えの分だけ横へずらす。案内は毎フレーム入れ直されるので、そこから呼ぶ</summary>
+        void PromptShake()
+        {
+            if (promptRefused < 0f) return;
+            var rect = promptText.rectTransform;
+            var t = Time.time - promptRefused;
+            if (t >= ListView.RefuseSeconds) promptRefused = -1f;
+            rect.anchoredPosition = new Vector2(promptX + (promptRefused < 0f ? 0f : ListView.RefuseOffset(t)), rect.anchoredPosition.y);
         }
 
         /// <summary>null で隠す</summary>
