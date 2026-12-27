@@ -567,7 +567,7 @@ namespace HalfAware.EditorTools
                 var chips = dso.FindProperty("chips");
                 var smokes = dso.FindProperty("smokes");
                 for (var k = 0; k < chips.arraySize; k++)
-                    ((GameObject)chips.GetArrayElementAtIndex(k).objectReferenceValue).SetActive(k < MarketSale.Left(1));
+                    ((GameObject)chips.GetArrayElementAtIndex(k).objectReferenceValue).SetActive(MarketSale.OnTable(1, k));
                 for (var k = 0; k < smokes.arraySize; k++)
                     ((GameObject)smokes.GetArrayElementAtIndex(k).objectReferenceValue).SetActive(k < MarketSale.SmokesBefore(2));
                 var c = (GameObject)buyers.GetArrayElementAtIndex(2).objectReferenceValue;

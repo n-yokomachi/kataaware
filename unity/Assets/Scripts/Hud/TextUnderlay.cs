@@ -5,7 +5,8 @@ namespace HalfAware
 {
     /// <summary>
     /// 字のマテリアルに下敷き（TMP の underlay）を付ける。
-    /// タイトルの題の光と影（<see cref="TitleScreen"/>）と、エンディングのクレジットの字の縁の影（<see cref="CreditRoll"/>）が使う
+    /// タイトルの題の光と影（<see cref="TitleScreen"/>）、エンディングのクレジットの字の縁の影（<see cref="CreditRoll"/>）、
+    /// 案内の字の縁の影（<see cref="HudView"/>）が使う
     /// </summary>
     public static class TextUnderlay
     {
@@ -21,7 +22,7 @@ namespace HalfAware
             if (!m.HasProperty(ShaderUtilities.ID_UnderlayColor)) return m;
             // 書き出しでは、ビルドに入るマテリアルのどれも使っていないシェーダーのバリアント（キーワードの組み合わせ）は落とされる。
             // UNDERLAY_ON だけのバリアントは Assets/Resources/MinchoUnderlay.mat に持たせて残している。
-            // あのマテリアルを消すと、書き出した物でだけ題の光と影とクレジットの字の縁の影が消える（エディタでは消えない）
+            // あのマテリアルを消すと、書き出した物でだけ題の光と影とクレジットの字と案内の字の縁の影が消える（エディタでは消えない）
             m.EnableKeyword(ShaderUtilities.Keyword_Underlay);
             m.SetColor(ShaderUtilities.ID_UnderlayColor, color);
             m.SetFloat(ShaderUtilities.ID_UnderlaySoftness, softness);
