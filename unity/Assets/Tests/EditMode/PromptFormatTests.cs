@@ -47,34 +47,62 @@ namespace HalfAware.Tests
             Assert.AreEqual(FilterMode.Point, asset.spriteSheet.filterMode, "画素絵はぼかさない");
         }
 
-        // 絵（large は 15 画素、small は 10 画素）の高さが字の 0.91 em。スプライトは、絵の上下に黒い下地の縁を 1 画素ずつ足した高さになる
+        // 絵（large は 15 画素、small は 10 画素）の高さが字の 0.91 em で、下の端は漢字の下の端（ベースラインの 0.08 em 下）。
+        // large のスプライトは、絵の上下に黒い下地の縁を 1 画素ずつ追加した高さになる
         [Test]
         public void BothIconsStandAsTallAsTheText()
         {
             var asset = Resources.Load<TMP_SpriteAsset>(TMP_Settings.defaultSpriteAssetPath + HudView.ClickAsset);
             Assume.That(asset, Is.Not.Null);
             var point = asset.faceInfo.pointSize;
-            foreach (var name in new[] { "large", "small" })
+            foreach (var (name, rows, rim) in new[] { ("large", 15, 1), ("small", 10, 0) })
             {
-                var rows = name == "large" ? 15 : 10;
                 var c = asset.spriteCharacterTable[asset.GetSpriteIndexFromName(name)];
                 var glyph = (TMP_SpriteGlyph)c.glyph;
-                var em = glyph.metrics.height * glyph.scale * c.scale / point;
-                Assert.AreEqual(0.91f * (rows + 2) / rows, em, 0.01f, name + " の高さ（em）");
+                var em = glyph.scale * c.scale / point;
+                Assert.AreEqual(0.91f * (rows + rim * 2) / rows, glyph.metrics.height * em, 0.01f, name + " の高さ（em）");
+                Assert.AreEqual(-(0.08f + 0.91f * rim / rows), (glyph.metrics.horizontalBearingY - glyph.metrics.height) * em, 0.01f, name + " の下の端（em）");
             }
         }
 
-        // 黒い下地の縁は絵の左右の空きに出るので、送り幅は絵の幅に左右 1 画素ずつを足した幅のまま
+        // large の黒い下地の縁は絵の左右の空きに出るので、送り幅は絵の幅に左右 1 画素ずつを追加した幅のまま
         [Test]
-        public void TheDarkRimDoesNotWidenTheIcons()
+        public void TheDarkRimDoesNotWidenTheLargeIcon()
         {
             var asset = Resources.Load<TMP_SpriteAsset>(TMP_Settings.defaultSpriteAssetPath + HudView.ClickAsset);
             Assume.That(asset, Is.Not.Null);
-            foreach (var name in new[] { "large", "small" })
+            var glyph = (TMP_SpriteGlyph)asset.spriteCharacterTable[asset.GetSpriteIndexFromName("large")].glyph;
+            Assert.AreEqual(glyph.metrics.width, glyph.metrics.horizontalAdvance, 0.001f, "送り幅は縁を入れた絵の幅と同じ");
+            Assert.AreEqual(0f, glyph.metrics.horizontalBearingX, 0.001f, "縁は送り幅の左の端から始まる");
+        }
+
+        // 案内の large には、絵のまわりと絵に囲まれた内側に透けない黒い下地がある。字幕の窓や枠の上に出る small には無い
+        [Test]
+        public void OnlyTheLargeIconCarriesADarkBacking()
+        {
+            var asset = Resources.Load<TMP_SpriteAsset>(TMP_Settings.defaultSpriteAssetPath + HudView.ClickAsset);
+            Assume.That(asset, Is.Not.Null);
+            var sheet = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            try
             {
-                var glyph = (TMP_SpriteGlyph)asset.spriteCharacterTable[asset.GetSpriteIndexFromName(name)].glyph;
-                Assert.AreEqual(glyph.metrics.width, glyph.metrics.horizontalAdvance, 0.001f, name + " の送り幅は縁を入れた絵の幅と同じ");
-                Assert.AreEqual(0f, glyph.metrics.horizontalBearingX, 0.001f, name + " の縁は送り幅の左の端から始まる");
+                Assert.That(sheet.LoadImage(System.IO.File.ReadAllBytes("Assets/Textures/Hud/MouseLeft.png")), Is.True);
+                var large = ((TMP_SpriteGlyph)asset.spriteCharacterTable[asset.GetSpriteIndexFromName("large")].glyph).glyphRect;
+                var small = ((TMP_SpriteGlyph)asset.spriteCharacterTable[asset.GetSpriteIndexFromName("small")].glyph).glyphRect;
+                // 左の縁の真ん中の高さと、胴の内側
+                foreach (var at in new[] { new Vector2Int(large.x + 2, large.y + large.height / 2), new Vector2Int(large.x + large.width / 2, large.y + large.height / 3) })
+                {
+                    var c = (Color32)sheet.GetPixel(at.x, at.y);
+                    Assert.That(c.a, Is.EqualTo(255), "large の " + at + " は下地");
+                    Assert.That(c.r + c.g + c.b, Is.EqualTo(0), "large の " + at + " は黒");
+                }
+                // 縁より外の隅は透けたまま
+                Assert.That(((Color32)sheet.GetPixel(large.x + 1, large.y + 1)).a, Is.EqualTo(0));
+                // small の胴の内側は透けたまま
+                Assert.That(((Color32)sheet.GetPixel(small.x + small.width / 2, small.y + small.height / 3)).a, Is.EqualTo(0));
+            }
+            finally
+            {
+                Object.DestroyImmediate(sheet);
             }
         }
     }
