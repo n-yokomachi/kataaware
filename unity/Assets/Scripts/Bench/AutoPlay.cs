@@ -121,6 +121,19 @@ namespace HalfAware
         static bool click;
         static float wheel;
         static int lastFrame = -1;
+        static int collected = -1;
+
+        /// <summary>
+        /// 前のフレームに GC が走り、フレームが 40 ms を超えたら残す。止まったフレームの表と見比べて、GC が原因の停止を分ける。
+        /// Web の GC はフレームの終わりに一度で走りきるので、次のフレームの間隔に出る
+        /// </summary>
+        static void Watch()
+        {
+            var n = GC.CollectionCount(0);
+            if (collected >= 0 && n != collected && Time.unscaledDeltaTime > 0.04f)
+                Log("GC " + n + " 回目。フレーム " + (Time.unscaledDeltaTime * 1000f).ToString("0") + " ms、使っているヒープ " + (GC.GetTotalMemory(false) / 1048576f).ToString("0.0") + " MB");
+            collected = n;
+        }
 
         static void Feed()
         {
@@ -130,6 +143,7 @@ namespace HalfAware
             turn = Vector2.zero;
             click = false;
             wheel = 0f;
+            Watch();
             try { Think(); }
             catch (Exception e) { Log("!! think " + e.Message + " " + e.StackTrace.Split('\n').FirstOrDefault()); }
             var ks = new KeyboardState();
