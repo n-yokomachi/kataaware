@@ -68,9 +68,9 @@ namespace HalfAware.EditorTools
                 var z = spots[k].x;
                 // 株の芯に背の高い草を二つか三つ。株ごとに主な種類を替える
                 var main = (kind * 2 + k) % 5;
-                var tall = main == 1 ? (kind == 0 ? BuildVillage.Wild.Willowherb : BuildVillage.Wild.Meadowsweet)
+                var tall = main == 1 ? BuildVillage.Wild.Meadowsweet
                     : main == 2 ? BuildVillage.Wild.Parsley : BuildVillage.Wild.GrassTall;
-                // 花は一本だけで、桃色のヤナギランは三つの並びのうち一つにだけ置く。束ねると麦の中で桃色の塊が立つ。
+                // 花は一本だけ。桃色のヤナギランは一本でも麦の中で色の塊になって目を引くので使わない。
                 // 株は道に沿って長く散らす。一か所へ寄せると、前から見て丸く刈った低木が並んで見える
                 var n = 2 + rnd.Next(2);
                 var apart = f(0.32f, 0.62f);
