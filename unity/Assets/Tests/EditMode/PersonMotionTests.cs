@@ -179,6 +179,74 @@ namespace HalfAware.Tests
             return motion;
         }
 
+        // 一こまに入るフレームの数は fps と揺れで変わる。一定の速さで動く人の測った速さは、それで揺れない
+        [Test]
+        public void TheMeasuredSpeedDoesNotDependOnTheFrameRate([Values(30, 60, 0)] int fps)
+        {
+            GameObject go;
+            var motion = Walker(out go);
+            try
+            {
+                motion.Restart();
+                motion.Late();
+                var random = new System.Random(1);
+                const float speed = 1.5f;
+                for (var i = 0; i < 300; i++)
+                {
+                    var dt = fps > 0 ? 1f / fps : 0.02f + 0.03f * (float)random.NextDouble();
+                    var ticks = motion.Ticks;
+                    go.transform.position += Vector3.forward * (speed * dt);
+                    motion.Step(dt);
+                    motion.Late();
+                    if (motion.Ticks != ticks) Assert.That(motion.Speed, Is.EqualTo(speed).Within(speed * 0.05f), i + " フレーム目");
+                }
+            }
+            finally
+            {
+                motion.Close();
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        // 境目の速さを行き来しても、歩きと走りは続けて入れ替わらない
+        [Test]
+        public void RunningIsKeptForAFewTicksOnceItStarts()
+        {
+            GameObject go;
+            var motion = Walker(out go);
+            try
+            {
+                var so = new SerializedObject(motion);
+                so.FindProperty("run").objectReferenceValue = Clip(0.8f);
+                so.FindProperty("runStride").floatValue = 2.4f;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                motion.Restart();
+                motion.Late();
+                var was = motion.Current;
+                int kept = 0, flips = 0;
+                for (var i = 0; i < 40; i++)
+                {
+                    var speed = motion.Natural * (i % 2 == 0 ? PersonMotion.RunEnter + 0.2f : PersonMotion.RunLeave - 0.2f);
+                    go.transform.position += Vector3.forward * (speed * PersonMotion.Tick);
+                    motion.Step(PersonMotion.Tick);
+                    motion.Late();
+                    kept++;
+                    if (PersonMotion.Flips(was, motion.Current))
+                    {
+                        if (flips++ > 0) Assert.That(kept, Is.GreaterThanOrEqualTo(PersonMotion.GaitHold));
+                        kept = 0;
+                    }
+                    was = motion.Current;
+                }
+                Assert.That(flips, Is.GreaterThan(1), "境目を跨いでいない");
+            }
+            finally
+            {
+                motion.Close();
+                Object.DestroyImmediate(go);
+            }
+        }
+
         // 走りへも歩きへも一こまでは替わらず、三こま以上かけて混ざる
         [Test]
         public void RunningComesAndGoesOverSeveralTicks()

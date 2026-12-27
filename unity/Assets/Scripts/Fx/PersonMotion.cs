@@ -332,6 +332,10 @@ namespace HalfAware
         Vector3 last;
         Vector3 moved;
         float travelled;
+        /// <summary>travelled を貯めた秒。一こまに入るフレームの数は fps で変わるので、こま数から逆算すると速さが揺れる</summary>
+        float elapsed;
+        /// <summary>歩きと走りの間を最後に替わってからのこま数</summary>
+        int gaitFor = GaitHold;
         Vector3 heldAt;
         float heldYaw;
         int ticks;
@@ -517,6 +521,8 @@ namespace HalfAware
         public Gait Current { get { return gait; } }
         /// <summary>走りへどれだけ移ったか。0で歩きか立ち、1で走り</summary>
         public float Running { get { return running; } }
+        /// <summary>最後のこまで測った、根の動く速さ。m/s</summary>
+        public float Speed { get { return paceNow; } }
         public float Phase { get { return phase; } }
         public float Reach { get { return reach; } }
         public float IdleTime { get { return idleTime; } }
@@ -715,6 +721,21 @@ namespace HalfAware
 
         /// <summary>
         /// 歩幅の度合い。自然な速さより遅く歩く人は、歩数を落とすだけでなく歩幅も詰める。
+        /// <summary>歩きと走りが一度替わったら、このこま数は保つ</summary>
+        public const int GaitHold = 4;
+
+        /// <summary>歩きから走り、走りから歩きへ替わるか</summary>
+        public static bool Flips(Gait was, Gait next)
+        {
+            return was != next && was != Gait.Stand && next != Gait.Stand;
+        }
+
+        /// <summary>far m を seconds 秒で動いた速さ。m/s</summary>
+        public static float Pace(float far, float seconds)
+        {
+            return seconds > 1e-4f ? far / seconds : 0f;
+        }
+
         /// 平方根にするのは、人が遅く歩くとき歩幅と歩数の両方を少しずつ落とすから
         /// </summary>
         public static float ReachOf(float speed, float natural)
@@ -979,7 +1000,8 @@ namespace HalfAware
             reach = 1f;
             running = 0f;
             clock = lag * Tick;
-            travelled = 0f;
+            travelled = elapsed = 0f;
+            gaitFor = GaitHold;
             moved = Vector3.zero;
             ticks = 0;
             fresh = true;
@@ -1038,6 +1060,7 @@ namespace HalfAware
             }
             Place();
         }
+            elapsed += dt;
 
         /// <summary>根の今の置き場を、模型を据える所として掴む</summary>
         void Hold()
@@ -1059,14 +1082,22 @@ namespace HalfAware
                 moved = Vector3.zero;
                 heldYaw = transform.eulerAngles.y;
             }
-            var speed = seated ? 0f : travelled / span;
+            var speed = seated ? 0f : Pace(travelled, elapsed);
+            elapsed = 0f;
             paceNow = speed;
             var natural = Natural;
             var stood = Upright;
             // 後ろへ小さく下がる間は立ちのまま、足の踏み替えで付いて行かせる
             Glide(n);
             backing = Steps && act == null && (KeepFacing ? glide != Vector3.zero : Mover != null && mover.Backing);
-            gait = walk == null || seated || backing ? Gait.Stand : Choose(speed, natural, gait, run != null);
+            var next = walk == null || seated || backing ? Gait.Stand : Choose(speed, natural, gait, run != null);
+            gaitFor += n;
+            if (Flips(gait, next))
+            {
+                if (gaitFor < GaitHold) next = gait;
+                else gaitFor = 0;
+            }
+            gait = next;
             running = Mathf.MoveTowards(running, gait == Gait.Run ? 1f : 0f, n / (float)RunBlendTicks);
             if (Steps && act == null && stood != Upright)
             {
@@ -1456,7 +1487,7 @@ namespace HalfAware
             landShift = Vector3.zero;
             landTurn = 0f;
             if (landAt.HasValue || landYaw.HasValue) Land(landAt, landYaw);
-            travelled = 0f;
+            travelled = elapsed = 0f;
             moved = Vector3.zero;
             last = transform.position;
         }
