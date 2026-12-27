@@ -587,6 +587,8 @@ namespace HalfAware
                 yield return null;
             }
             Push(chair, from, turn, 1f, way);
+            // 背を向けている間に涙を拭う。向き直った顔は日なたで遠く、頬の筋が白い線に見える
+            DriesTears(tears.x);
             yield return Wait(2f * PersonMotion.Tick);
             twin.KeepFacing = false;
             Watch(null);
