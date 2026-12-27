@@ -230,6 +230,10 @@ namespace HalfAware
         float[] cued = new float[0];
         /// <summary>二本目の線に別の合図を持つ者が、二本目を数え始めた時刻。まだなら負</summary>
         float[] cued2 = new float[0];
+        /// <summary>動く物ごとの、同じ物に付いた人。鳩など人でない物は null</summary>
+        PersonMotion[] walkers = new PersonMotion[0];
+        /// <summary>動く物ごとの、聞いた会話の行で歩き出した人か。その人は速く歩かせる（<see cref="Hasten"/>）</summary>
+        bool[] hasty = new bool[0];
         CharacterController hull;
         /// <summary>目のカメラ。人が画面に映っているかを見るのに要る</summary>
         Camera lens;
@@ -501,6 +505,7 @@ namespace HalfAware
             // この時計が運ぶのは人と鳩の動き（Mover）と、名前を呼ぶ声の頭だけで、
             // 速さを掛けると設計書の秒数で書かれたその二つが早回しになる
             clock += dt;
+            Hasten(dt);
             Drift();
             Yield(dt);
             Wearing();
@@ -601,7 +606,14 @@ namespace HalfAware
             handing = joining = 0f;
             cued = new float[movers.Length];
             cued2 = new float[movers.Length];
-            for (var m = 0; m < cued.Length; m++) { cued[m] = -1f; cued2[m] = -1f; }
+            walkers = new PersonMotion[movers.Length];
+            hasty = new bool[movers.Length];
+            for (var m = 0; m < cued.Length; m++)
+            {
+                cued[m] = -1f;
+                cued2[m] = -1f;
+                walkers[m] = movers[m] != null ? movers[m].GetComponent<PersonMotion>() : null;
+            }
 
             if (body != null) body.Apply(entry);
             RowShade.Under(caption);
@@ -1177,8 +1189,12 @@ namespace HalfAware
             {
                 if (movers[i] == null) continue;
                 // 二本目に別の合図を持つ者は、その行が出てから二本目を数え始める（記憶 10 の孫息子）
-                if (movers[i].NextCue >= 0 && cued2[i] < 0f && spoken >= movers[i].NextCue) cued2[i] = clock;
-                var after = cued2[i] < 0f ? -1f : clock - cued2[i];
+                if (movers[i].NextCue >= 0 && cued2[i] < 0f && spoken >= movers[i].NextCue)
+                {
+                    cued2[i] = clock;
+                    hasty[i] = passing.Flowing && walkers[i] != null;
+                }
+                var after = After(i);
                 // 合図を持たない者は記憶の時計で動く。鳩の飛び立ちのように、
                 // 会話と関わりなく起きる出来事はこちら
                 if (movers[i].Cue < 0) { movers[i].Play(clock, after); continue; }
@@ -1186,6 +1202,7 @@ namespace HalfAware
                 {
                     if (spoken < movers[i].Cue) { movers[i].Play(0f, after); continue; }
                     cued[i] = clock;
+                    hasty[i] = passing.Flowing && walkers[i] != null;
                 }
                 movers[i].Play(clock - cued[i], after);
             }
@@ -1193,6 +1210,62 @@ namespace HalfAware
                 if (handed[i] != null) handed[i].Show(spoken);
             for (var i = 0; i < gestures.Length; i++)
                 if (gestures[i] != null) gestures[i].Show(spoken, clock);
+        }
+
+        /// <summary>i 番目の動く物の、二本目の線の合図からの秒。合図がまだなら負（<see cref="Mover.Play(float, float)"/> の after）</summary>
+        float After(int i)
+        {
+            return cued2[i] < 0f ? -1f : clock - cued2[i];
+        }
+
+        /// <summary>歩いている人のいまの速さを、線の上のこの秒だけ前と先の所から測る（<see cref="Speed"/>）</summary>
+        const float Glimpse = 0.1f;
+
+        /// <summary>
+        /// 聞いた会話を流している間に合図が来て歩き出した人（<see cref="hasty"/>）を、歩いている間だけ速く進める（<see cref="DiveOverhear.Pace"/>）。
+        /// 知っている会話が流れる間に、歩いて行く人を待つ秒を縮める。相手を選んで読む会話で歩き出した人と、鳩は速めない。
+        /// 合図の秒（<see cref="cued"/>）を前へずらして進める。歩き出すまでの間、歩き終えた後、歩く途中の一度きりの動き（<see cref="PersonMotion.Acting"/>）の間は進めない。
+        /// 走っている人も速めない。合図の秒は 0 より前へはずらさない（負はまだ合図が来ていない印）
+        /// </summary>
+        void Hasten(float dt)
+        {
+            for (var i = 0; i < movers.Length; i++)
+            {
+                if (movers[i] == null || !hasty[i] || cued[i] < 0f || walkers[i].Acting) continue;
+                if (walkers[i].Current == PersonMotion.Gait.Run || !movers[i].Moving(clock - cued[i], After(i))) continue;
+                var gain = dt * (DiveOverhear.Pace(Speed(i), walkers[i].Natural) - 1f);
+                cued[i] = Mathf.Max(0f, cued[i] - gain);
+                if (cued2[i] >= 0f) cued2[i] = Mathf.Max(0f, cued2[i] - gain);
+            }
+        }
+
+        /// <summary>
+        /// i 番目の動く物が、速めない時にいま線の上を進む速さ。m/s。線の上の <see cref="Glimpse"/> 秒前と先の所までの隔たりの大きい方から測る。
+        /// 歩き出しと歩き終わりで低く測ると、速めすぎて走りの動きに移る
+        /// </summary>
+        float Speed(int i)
+        {
+            var here = Along(i, 0f);
+            var step = Mathf.Max(Flat(Along(i, Glimpse) - here), Flat(here - Along(i, -Glimpse)));
+            return step / Glimpse;
+        }
+
+        /// <summary>i 番目の動く物の、いまから ahead 秒先（負なら前）の線の上の所。ワールド</summary>
+        Vector3 Along(int i, float ahead)
+        {
+            var mover = movers[i];
+            var t = clock - cued[i] + ahead;
+            var after = After(i);
+            var at = mover.NextCue < 0 ? mover.Where(t) : mover.Where(t, after < 0f ? after : Mathf.Max(0f, after + ahead));
+            var parent = mover.transform.parent;
+            return parent != null ? parent.TransformPoint(at) : at;
+        }
+
+        /// <summary>床に沿った長さ。人の歩く速さは高さの差を入れずに測る（<see cref="PersonMotion.Step"/>）</summary>
+        static float Flat(Vector3 step)
+        {
+            step.y = 0f;
+            return step.magnitude;
         }
 
         /// <summary>
@@ -1203,10 +1276,9 @@ namespace HalfAware
             for (var i = 0; i < movers.Length; i++)
             {
                 if (movers[i] == null || movers[i].transform != who) continue;
-                var after = cued2[i] < 0f ? -1f : clock - cued2[i];
-                if (movers[i].Cue < 0) return movers[i].Moving(clock, after);
+                if (movers[i].Cue < 0) return movers[i].Moving(clock, After(i));
                 if (cued[i] < 0f) return false;
-                return movers[i].Moving(clock - cued[i], after);
+                return movers[i].Moving(clock - cued[i], After(i));
             }
             return false;
         }
