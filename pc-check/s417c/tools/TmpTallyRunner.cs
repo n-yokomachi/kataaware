@@ -1957,8 +1957,19 @@ namespace HalfAware
                 {
                     turns[who] = m.TurnBack;
                     Note("    振り返り " + who.name + ": " + m.TurnBack.ToString("0") + " 度 歩き=" + now + (flowing ? "（流れている間）" : ""));
+                    if (Mathf.Abs(m.TurnBack) > 0.5f) StartCoroutine(TurnSnap(who.name));
                 }
             }
+        }
+
+        /// <summary>振り返り始めてから 0.45 秒の所（回りきって戻す前）を撮る</summary>
+        IEnumerator TurnSnap(string who)
+        {
+            var from = Time.time;
+            while (Time.time - from < 0.45f) yield return null;
+            while (pending != null) yield return null;
+            Note("    振り返りの絵 turn_" + who + " " + People());
+            pending = "turn_" + who;
         }
 
         IEnumerator Live(int i, string tag, Plan plan)
@@ -2401,9 +2412,18 @@ namespace HalfAware
 
         // ---- 流れる会話（修正と流す形を入れたコミットで見る） ----
 
+        /// <summary>true なら、出ていく人の振り返りを見る2つだけを走らせる</summary>
+        public static bool Short;
+
         IEnumerator FlowCheck()
         {
             Time.captureFramerate = 30;
+            if (Short)
+            {
+                yield return Part("K 記憶6（リンダ）: 行を全部読んだ後。会話が全部流れる。出ていく夫と息子の振り返り", QK());
+                yield return Part("L 記憶1（ハンナ）: 行を全部読んだ後。会話が全部流れる。駆け戻るメイの振り返り", QL());
+                yield break;
+            }
             yield return Part("A 記憶3（ソフィア）: アルベルトの後。立ったまま祖父を見る", QA());
             yield return Part("B 記憶3: アルベルトの後。祖父に付いて歩く", QB());
             yield return Part("C 記憶3: 行を全部読んだ後。会話が3つとも流れる。立ったまま祖父を見る", QC());
@@ -2452,6 +2472,16 @@ namespace HalfAware
             Forget(6);
             Jump(6);
             yield return Live(6, "k_m6", new Plan { shoot = true, watch = "Son" });
+            if (abort) yield break;
+            yield return Wait(0.6f);
+            Note("  流れ終えた後: " + People());
+        }
+
+        IEnumerator QL()
+        {
+            Forget(1);
+            Jump(1);
+            yield return Live(1, "l_m1", new Plan { shoot = true, watch = "Daughter" });
             if (abort) yield break;
             yield return Wait(0.6f);
             Note("  流れ終えた後: " + People());

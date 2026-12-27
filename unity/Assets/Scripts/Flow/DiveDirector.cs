@@ -1603,7 +1603,7 @@ namespace HalfAware
         /// <summary>
         /// 出た行の数が count になると、歩いている相手 who が着いていないと出せない合図が来るか。
         /// 人の仕草と持ち物の合図、who をもう一度歩かせる合図。鳩やほかの人が動き出すだけの行は false。
-        /// 出ていく人が振り返る仕草（<see cref="LooksBack"/>）の行も待つ。歩き出してすぐに出すと、体がまだ主の方を向いていて振り返りが小さい
+        /// 出ていく人が歩きを止めずに振り返る仕草（<see cref="Midstride"/>）の行は false。着くのを待つと、立ち止まった後に振り返る
         /// </summary>
         bool Cues(int count, Transform who)
         {
@@ -1613,10 +1613,19 @@ namespace HalfAware
                 if (DiveOverhear.Comes(movers[i].Cue, spoken, count) || DiveOverhear.Comes(movers[i].NextCue, spoken, count)) return true;
             }
             for (var i = 0; i < gestures.Length; i++)
-                if (gestures[i] != null && DiveOverhear.Comes(gestures[i].Cue, spoken, count)) return true;
+                if (gestures[i] != null && !Midstride(gestures[i]) && DiveOverhear.Comes(gestures[i].Cue, spoken, count)) return true;
             for (var i = 0; i < handed.Length; i++)
                 if (handed[i] != null && DiveOverhear.Comes(handed[i].Cue, spoken, count)) return true;
             return false;
+        }
+
+        /// <summary>
+        /// 歩いている途中に出す仕草か。背を向けて出ていく人が主を一度振り返る仕草（<see cref="LooksBack"/>）は、歩きを止めずに出す。
+        /// リンダの記憶のダニエルは、玄関へ歩きながら「いってきます」で振り返る
+        /// </summary>
+        static bool Midstride(Gesture gesture)
+        {
+            return gesture.GetComponent<LooksBack>() != null;
         }
 
         /// <summary>

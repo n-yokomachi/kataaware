@@ -24,9 +24,38 @@ namespace HalfAware.EditorTools
             Directory.CreateDirectory(dir);
             EditorUtility.audioMasterMute = true;
             SessionState.SetString(Out, dir);
-            EditorSceneManager.OpenScene("Assets/Scenes/Dive.unity", OpenSceneMode.Single);
+            var scene = EditorSceneManager.OpenScene("Assets/Scenes/Dive.unity", OpenSceneMode.Single);
+            Leavers(scene);
             Debug.Log("TmpTallyPlay: 再生へ入る。出力は " + dir);
             EditorApplication.EnterPlaymode();
+        }
+
+        /// <summary>
+        /// 出ていく人の振り返りの部品（LooksBack）がシーンに無ければ、ビルダーの Leavers で入れる。シーンは保存しない。
+        /// 再生は開いているシーンから始まるので、入れた部品はその再生の間だけ有る
+        /// </summary>
+        static void Leavers(UnityEngine.SceneManagement.Scene scene)
+        {
+            Transform takes = null;
+            foreach (var root in scene.GetRootGameObjects())
+            {
+                foreach (var t in root.GetComponentsInChildren<Transform>(true))
+                    if (t.name == "Takes") { takes = t; break; }
+                if (takes != null) break;
+            }
+            if (takes == null) { Debug.Log("TmpTallyPlay: !! Takes が無い"); return; }
+            var had = takes.GetComponentsInChildren<LooksBack>(true).Length;
+            if (had > 0) { Debug.Log("TmpTallyPlay: 振り返りの部品はシーンにもう有る: " + had); return; }
+            try
+            {
+                var m = typeof(BuildDive).GetMethod("Leavers", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+                m.Invoke(null, new object[] { takes });
+                var all = takes.GetComponentsInChildren<LooksBack>(true);
+                var names = "";
+                foreach (var b in all) names += " " + b.transform.parent.name + "/" + b.name;
+                Debug.Log("TmpTallyPlay: 振り返りの部品をシーンへ入れた（保存しない）: " + all.Length + names);
+            }
+            catch (Exception e) { Debug.Log("TmpTallyPlay: !! 振り返りの部品を入れられない: " + e); }
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -40,6 +69,8 @@ namespace HalfAware.EditorTools
             GameSettings.Box = new MemoryBox();
             // 場面3のリストで選んだ相手。tour はメイ（0）、lee はリー（7）、lurch はエミリー（4）
             var mode = SessionState.GetString(Out + ".mode", "tour");
+            TmpTallyRunner.Short = mode == "flowk";
+            if (mode == "flowk") mode = "flow";
             TmpTallyRunner.Mode = mode;
             DiveHandoff.First = mode == "lee" ? 7 : mode == "lurch" ? 4 : 0;
             TmpTallyRunner.Blend = (scene, rt, w, h) =>
