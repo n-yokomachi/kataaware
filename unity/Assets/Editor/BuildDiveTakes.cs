@@ -448,35 +448,6 @@ namespace HalfAware.EditorTools
         // 鳩の群れ（形・色・置き方）は BuildDivePigeon.cs にある。場所ではなく記憶の側に置くのは、
         // 飛び立つ秒が記憶ごとに違い、時刻（15:47 と 15:50）で数と居場所が違うため
 
-        /// <summary>
-        /// 餌の紙袋。手の骨に付ける小さな紙袋で、口を折った茶色の箱。
-        /// <paramref name="arrives"/> なら合図で現れ、切れば合図で消える（<see cref="Handed"/>）。
-        /// 記憶 10・11 のカルラの手から孫の手へ渡る
-        /// </summary>
-        static void FeedBag(Transform who, bool right, int cue, bool arrives)
-        {
-            var k = FigureSpan(who);
-            var hand = right ? HumanBodyBones.RightHand : HumanBodyBones.LeftHand;
-            var wrist = FigureAt(who, hand);
-            var sign = wrist.x < 0f ? -1f : 1f;
-            // 握った指の少し下に、袋の口を持つ形で提げる
-            var at = new Vector3(wrist.x + sign * 0.02f * k, wrist.y - 0.14f * k, wrist.z + 0.02f * k);
-            var mesh = Shape("FeedBag" + Stamp(at) + Mathf.RoundToInt(k * 100f), 0.5f, b =>
-            {
-                b.Box(at, new Vector3(0.09f, 0.16f, 0.06f) * k);
-                // 折った口
-                b.Box(at + new Vector3(0f, 0.09f * k, 0f), new Vector3(0.095f, 0.02f, 0.065f) * k);
-            });
-            var bag = FigureAttach(who, hand, "FeedBag", mesh, Mat("Paper"));
-            if (bag == null) return;
-            var handed = bag.gameObject.AddComponent<Handed>();
-            var so = new SerializedObject(handed);
-            so.FindProperty("cue").intValue = cue;
-            so.FindProperty("arrives").boolValue = arrives;
-            so.ApplyModifiedPropertiesWithoutUndo();
-            handed.Show(0);
-        }
-
         // ---- 0. 女 6『メイ』 団地の外階段。60 秒 ---------------------------------
 
         /// <summary>
@@ -668,8 +639,9 @@ namespace HalfAware.EditorTools
             // ベンチに掛けていて、「よっこらしょ」（三行目）で立つ。根は立った所
             var oldFrom = new Vector3(0.45f, 0f, 0.42f);
             var oldTo = new Vector3(-0.46f, 0f, 5.04f);
-            var old = Cast(take, "Grandfather", oldFrom, 0f, 3);
-            Rises(old, 3, 0.42f, 3, 1.3f);
+            // 手は後ろで組ませない。歩いて体がひねると、背中に回した前腕がベストの中に沈む
+            var old = Cast(take, "Grandfather", oldFrom, 0f, 0);
+            Rises(old, 0, 0.42f, 3, 1.3f);
             Move(old, oldFrom, oldTo, 0.5f, 8f, true, true, 5);
             // 池の縁では、ベンチの方から来るソフィアの方を向く
             Face(old, Toward(oldFrom, oldTo), 200f);
@@ -697,8 +669,9 @@ namespace HalfAware.EditorTools
             Earphones(teen);
             // 会話を全部終えた後（最後の行、ソフィア「引っぱってないよ…」）、水飲み場の脇でイヤホンを耳に押し込む。
             // 歩いて着く前（13 秒）には始めない。最後の行の間は主の目がつないだ手にあるので、目がこの人へ向くのを待って上げる。
-            // 目が着いた時に手が耳まで来ているように、待った後はすぐ上げ始めて 0.5 秒で上げ、1.5 秒は耳に当てておく
-            Seen(ArmGesture(teen, Arm.Ear, 11, 0f, 0.5f, 1.5f, 13.5f), 20f);
+            // 目が着いた時に手が耳まで来ているように、待った後はすぐ上げ始める。
+            // 手首が一こまに 20 度より大きく回らないよう 1.7 秒で上げ、1.5 秒は耳に当てておく
+            Seen(ArmGesture(teen, Arm.Ear, 11, 0f, 1.7f, 1.5f, 13.5f), 20f);
             Move(teen, outside, gap, 3f, 2.4f, false);
             Then(teen, stop, 5.4f, 7.6f);
             Face(teen, Toward(outside, gap), Toward(outside, gap), Toward(gap, stop));
@@ -947,7 +920,7 @@ namespace HalfAware.EditorTools
             Face(boy, Toward(home, pond), Toward(home, pond), 65f);
             // **餌の袋はカルラの手から孫の手へ。** 「餌の袋持ってて」（七行目）が出たら、孫の右手に紙袋が現れる。
             // 主の手は描かないので、渡すところは見えない
-            FeedBag(boy, true, 7, true);
+            FeedBag(boy, 7, true);
             // 〔区切り〕の行き先は、夫の方を向いて立っていた所。孫が戻ってくるのを待つ
             Stop(0.6f, 0f, 6.35f);
             // 夫は右手を門の西の柱に置き、体を開いて妻の方を振り返っている（手は HandOver で付ける）
@@ -984,9 +957,10 @@ namespace HalfAware.EditorTools
             // 祖母は呼んでいる相手（池の縁のルーカスと、袋を渡しに戻ってくる所）の方を向く。
             // 餌の袋を右手に提げていて、「餌の袋持ってて」（三行目）が出たら手から消える（主の手へ渡った）
             var gran = Cast(take, "Grandmother", new Vector3(0.95f, 0f, 6.3f), 240f, 0);
-            FeedBag(gran, true, 3, false);
+            FeedBag(gran, 3, false);
             // 祖父は門の西の柱に右手を掛け、体を開いて門の前の孫を振り返る（手は HandOver で付ける）
-            Cast(take, "Grandfather", new Vector3(-0.37f, 0f, 8.80f), 195f, 0);
+            // 柱に付けた手が体に隠れないよう、柱から東へ離れて立つ
+            Cast(take, "Grandfather", new Vector3(-0.26f, 0f, 8.82f), 200f, 0);
             // **鳩は追いかけられて飛び立ち、門の前で撒くと足元へ寄ってくる**（設計書 6 節の 11）。
             // 寄ってくるのは区切りの後の最初の行（六行目、ルーカス「うわっ！　全部こっち来た」）が出てから
             var gate = new Vector3(0.4f, 0f, 7.75f);
@@ -1100,13 +1074,15 @@ namespace HalfAware.EditorTools
             // **先生は机の間の通路を歩いてくる。** ホワイトボードの前から一直線に結んでいた頃は、アイシャの前の列の机と椅子を
             // 突き抜けて歩いていた。ホワイトボードの前から通路（x 0 の列の間）を下り、アイシャの机の向こう側へ横に入る。
             // 教壇は置かないので、歩き始めも床の高さ
-            // 止まる所は机の奥の縁（z 0.62）から 20 cm 先。机に体が掛からない
+            // 止まる所は机の奥の縁（z 0.62）から 16 cm 先。机に体が掛からない
             // **歩き出すのは名を呼んでから**（設計書 7 節の「人も台詞で動き出す」）。一行目（リー「アイシャ、どこだ。見せてみろ」）が
             // 出て 1 秒で歩き出す。会話は先生が歩き終えてから（DiveDirector は歩いている相手と話し始めない）
-            var aisle = new Vector3(0.1f, 0f, 1.0f);
-            var teacher = Cast(take, "Teacher", new Vector3(0.9f, 0f, 0.82f), 220f, 0);
+            // 通路からは机へ斜めに寄る。横へまっすぐ入ると、アイシャが体の横の首の回る範囲の外へ出て、着く前に顔が外れる
+            var aisle = new Vector3(0.1f, 0f, 1.3f);
+            var teacher = Cast(take, "Teacher", new Vector3(0.88f, 0f, 0.78f), 220f, 0);
             Move(teacher, new Vector3(0.45f, 0f, 3.9f), aisle, 1.0f, 6.5f, true, true, 1);
-            Then(teacher, new Vector3(0.9f, 0f, 0.82f), 7.5f, 2.5f);
+            Then(teacher, new Vector3(0.88f, 0f, 0.78f), 7.5f, 2.5f);
+            By(teacher, null, new[] { new Vector3(0.30f, 0f, 1.24f), new Vector3(0.47f, 0f, 1.16f), new Vector3(0.63f, 0f, 1.06f), new Vector3(0.77f, 0f, 0.93f) });
             Face(teacher, Toward(new Vector3(0.45f, 0f, 3.9f), aisle), 187f, 220f);
             // 隣（マテオ）は机に伏せて眠っている
             Aside(Cast(take, "Neighbour", new Vector3(DeskX[3], 0f, DeskZ[1] - 0.56f), 355f, 6));

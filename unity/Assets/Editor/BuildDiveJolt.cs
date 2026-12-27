@@ -31,18 +31,22 @@ namespace HalfAware.EditorTools
         static void Leavers(Transform takes)
         {
             // メイは行が出てから 0.35 秒で駆け出すので、背を向けきってから振り返る
-            Leaver(takes.GetChild(1).Find("Daughter"), 14, 0.9f);
+            // メイとダニエルは西へ出ていくので、開いた北（中庭と台所）の側の右へ振り返る。左は壁
+            Leaver(takes.GetChild(1).Find("Daughter"), 14, 0.9f, 1);
             var kitchen = takes.GetChild(6);
-            Leaver(kitchen.Find("Husband"), 15, 0.15f);
-            Leaver(kitchen.Find("Son"), 16, 0.15f);
+            // マークは戸口でリンダを左に見て通り過ぎるので、見ていた側の左へ振り返る
+            Leaver(kitchen.Find("Husband"), 15, 0.15f, -1);
+            Leaver(kitchen.Find("Son"), 16, 0.15f, 1);
         }
 
-        static void Leaver(Transform who, int cue, float at)
+        /// <summary>cue の行の at 秒後に主を振り返る仕草。side は主が真後ろに居る時に回る側（右が 1、左が -1）</summary>
+        static void Leaver(Transform who, int cue, float at, int side)
         {
             var go = new GameObject(who.name + "LooksBack").transform;
             go.SetParent(who.parent, false);
             var so = new SerializedObject(go.gameObject.AddComponent<LooksBack>());
             so.FindProperty("who").objectReferenceValue = who.GetComponent<PersonMotion>();
+            so.FindProperty("side").intValue = side;
             so.ApplyModifiedPropertiesWithoutUndo();
             AddGesture(go, cue, at, 0.01f, 0f, -1, false, 0f);
         }

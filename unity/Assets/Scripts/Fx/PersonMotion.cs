@@ -332,6 +332,10 @@ namespace HalfAware
         Vector3 last;
         Vector3 moved;
         float travelled;
+        /// <summary>travelled を貯めた秒。一こまに入るフレームの数は fps で変わるので、こま数から逆算すると速さが揺れる</summary>
+        float elapsed;
+        /// <summary>歩きと走りの間を最後に替わってからのこま数</summary>
+        int gaitFor = GaitHold;
         Vector3 heldAt;
         float heldYaw;
         int ticks;
@@ -343,6 +347,10 @@ namespace HalfAware
         float gazeBudget;
         /// <summary>前のこまに首と頭を回した角。度</summary>
         float gazePace;
+        /// <summary>首と頭を前に向けた時の、体の向き。度</summary>
+        float gazeYaw;
+        /// <summary>前のこまの頭の、世界での横の向き。度</summary>
+        float headYaw;
         /// <summary>据えた形をどれだけ解いたか。0 で据えたまま、1 で動きのまま（letsGo）</summary>
         float letGo;
         /// <summary>据えた骨の、動きが置いた向き。解くあいだの混ぜに使う</summary>
@@ -352,6 +360,7 @@ namespace HalfAware
         /// <summary>演出が掛けている形の番号（-1 で掛けない）と効き</summary>
         int pose = -1;
         float poseWeight;
+        Quaternion[] poseFrom = new Quaternion[0];
         /// <summary>表情ごとの効き（<see cref="Mood"/>）</summary>
         float[] moods = new float[0];
         /// <summary>頭の傾け（度。顔の向きを軸に、正で本人の右の耳が下がる）と伏せ（度。正で下を向く）</summary>
@@ -512,6 +521,8 @@ namespace HalfAware
         public float[] Strides { get { return strides; } }
         public float RunStride { get { return runStride; } }
         public Gait Current { get { return gait; } }
+        /// <summary>最後のこまで測った、根の動く速さ。m/s</summary>
+        public float Speed { get { return paceNow; } }
         /// <summary>走りへどれだけ移ったか。0で歩きか立ち、1で走り</summary>
         public float Running { get { return running; } }
         public float Phase { get { return phase; } }
@@ -525,6 +536,12 @@ namespace HalfAware
         /// 進む向きへ体を回さない。後ずさりに使う。向きと逆へ進む間は歩きの周期を逆に進める（足が前へ滑らない）
         /// </summary>
         public bool KeepFacing { get; set; }
+
+        /// <summary>
+        /// 根の向きが速く変わっても、立ったままの体は <see cref="StandTurnPerTick"/> より速く回さない。
+        /// 主の方へ向き直るだけで、手を物へ届かせる演出の無い人のため（<see cref="HandInHand"/>）
+        /// </summary>
+        public bool Unhurried { get; set; }
 
         /// <summary>据えた形が立ち方で、歩くあいだだけ解くか</summary>
         public bool Stance { get { return stance; } }
@@ -598,6 +615,9 @@ namespace HalfAware
             }
         }
 
+        /// <summary>瞼を下ろしておく割合。0 で開き、1 で閉じたまま。瞬きはこの上に重ねる。眠っている人のため（<see cref="Dozes"/>）</summary>
+        public float LidsDown { get; set; }
+
         /// <summary>今の瞬きの効き。0 で開いたまま、1 で閉じ切る。こまの頭でだけ変わる</summary>
         public float Blinking { get { return blinkWeight; } }
 
@@ -647,6 +667,9 @@ namespace HalfAware
         {
             nodStart = talkClock + Mathf.Max(1, Mathf.RoundToInt(delay * Fps));
             nodTimes = times;
+            // 後から呼んだ方に置き換える
+            shakeTimes = 0;
+            shook = true;
         }
 
         /// <summary>頭を傾ける（roll、度。顔の向きを軸に、正で本人の右の耳が下がる）と、伏せる（bow、度。正で下を向く）。主の目へ向けた後に重ねる</summary>
@@ -698,6 +721,21 @@ namespace HalfAware
 
         // ---- 決まり（試験から呼ぶ） ------------------------------------------------
 
+        /// <summary>歩きと走りが一度替わったら、このこま数は保つ</summary>
+        public const int GaitHold = 4;
+
+        /// <summary>歩きから走り、走りから歩きへ替わるか</summary>
+        public static bool Flips(Gait was, Gait next)
+        {
+            return was != next && was != Gait.Stand && next != Gait.Stand;
+        }
+
+        /// <summary>far m を seconds 秒で動いた速さ。m/s</summary>
+        public static float Pace(float far, float seconds)
+        {
+            return seconds > 1e-4f ? far / seconds : 0f;
+        }
+
         /// <summary>速さから、立つ・歩く・走るを選ぶ。走りから戻る速さは移る速さより低い</summary>
         public static Gait Choose(float speed, float natural, Gait was, bool canRun)
         {
@@ -723,8 +761,47 @@ namespace HalfAware
         /// </summary>
         public static Vector2 GazeAt(Vector2 target, Vector2 rest, float up = GazeUp, float release = GazeUpRelease)
         {
-            if (Mathf.Abs(target.x) > GazeSideRelease || target.y < -release) return rest;
+            if (!Sees(target, release)) return rest;
             return new Vector2(Mathf.Clamp(target.x, -GazeSide, GazeSide), Mathf.Clamp(target.y, -up, GazeDown));
+        }
+
+        /// <summary>体から見て target（度）にいる主を見ている範囲か。外なら見るのをやめて姿勢のままの頭へ戻る</summary>
+        static bool Sees(Vector2 target, float release)
+        {
+            return Mathf.Abs(target.x) <= GazeSideRelease && target.y >= -release;
+        }
+
+        /// <summary>
+        /// 体が swung 度回った後も頭の世界での向きを保つ、首の横の角。look は回る前の首の角、rest は姿勢のままの頭の横の角。
+        /// 首を回せる範囲（<see cref="GazeSide"/>）より先へは戻さない
+        /// </summary>
+        public static float Steadied(float look, float rest, float swung)
+        {
+            var most = Mathf.Max(GazeSide, Mathf.Abs(rest + look));
+            return Mathf.Clamp(rest + look - swung, -most, most) - rest;
+        }
+
+        /// <summary>
+        /// 体が swung 度回った時に、首で逆へ戻す角。gap は、回る前の頭から主までの横の角。
+        /// 主へ向き直る時は、首がこのこまで回す分（<see cref="GazePerTick"/>）だけを戻して、頭を体と一緒に回す。
+        /// 全部を戻すと、体が先に向いて頭が後から付いてくる。主を行き過ぎる分は戻す
+        /// </summary>
+        public static float Undone(float swung, float gap)
+        {
+            if (swung * gap <= 0f) return swung;
+            var most = Mathf.Abs(swung);
+            return Mathf.Sign(swung) * Mathf.Max(Mathf.Min(most, GazePerTick), most - Mathf.Abs(gap));
+        }
+
+        /// <summary>
+        /// 頭の世界での向きを、前のこまの was から most 度までしか変えない時の、首の横の角。
+        /// look は向けたい首の角、rest は姿勢のままの頭の横の角、yaw は体の向き。首を回せる範囲（<see cref="GazeSide"/>）の外へは出さない
+        /// </summary>
+        public static float Slowed(float look, float rest, float yaw, float was, float most)
+        {
+            var side = Mathf.Max(GazeSide, Mathf.Abs(rest + look));
+            var step = Mathf.Clamp(Mathf.DeltaAngle(was, yaw + rest + look), -most, most);
+            return Mathf.Clamp(Mathf.DeltaAngle(yaw, was + step), -side, side) - rest;
         }
 
         /// <summary>一こまに首と頭を回す角。gap は向ける先までの残り、last は前のこまに回した角（どちらも度）</summary>
@@ -934,6 +1011,8 @@ namespace HalfAware
             letGo = 0f;
             laden = new float[ladenBy.Length];
             Burden(LadenSeconds);
+            DropSight();
+            DropTake();
             DropLids();
             FindLids();
             FindLife();
@@ -945,7 +1024,8 @@ namespace HalfAware
             reach = 1f;
             running = 0f;
             clock = lag * Tick;
-            travelled = 0f;
+            travelled = elapsed = 0f;
+            gaitFor = GaitHold;
             moved = Vector3.zero;
             ticks = 0;
             fresh = true;
@@ -980,6 +1060,7 @@ namespace HalfAware
             }
 
             clock += dt;
+            elapsed += dt;
             var n = TicksIn(clock);
             if (n == 0) return;
             clock -= n * Tick;
@@ -1003,6 +1084,7 @@ namespace HalfAware
                 return;
             }
             Place();
+            if (Led) Regrip();
         }
 
         /// <summary>根の今の置き場を、模型を据える所として掴む</summary>
@@ -1025,14 +1107,22 @@ namespace HalfAware
                 moved = Vector3.zero;
                 heldYaw = transform.eulerAngles.y;
             }
-            var speed = seated ? 0f : travelled / span;
+            var speed = seated ? 0f : Pace(travelled, elapsed);
+            elapsed = 0f;
             paceNow = speed;
             var natural = Natural;
             var stood = Upright;
             // 後ろへ小さく下がる間は立ちのまま、足の踏み替えで付いて行かせる
             Glide(n);
             backing = Steps && act == null && (KeepFacing ? glide != Vector3.zero : Mover != null && mover.Backing);
-            gait = walk == null || seated || backing ? Gait.Stand : Choose(speed, natural, gait, run != null);
+            var next = walk == null || seated || backing ? Gait.Stand : Choose(speed, natural, gait, run != null);
+            gaitFor += n;
+            if (Flips(gait, next))
+            {
+                if (gaitFor < GaitHold) next = gait;
+                else gaitFor = 0;
+            }
+            gait = next;
             running = Mathf.MoveTowards(running, gait == Gait.Run ? 1f : 0f, n / (float)RunBlendTicks);
             if (Steps && act == null && stood != Upright)
             {
@@ -1079,8 +1169,11 @@ namespace HalfAware
             gazeBudget = GazePerTick * n;
             turnTicks = n;
             TickBlink(n);
+            TickBrowse(n);
             TickLife(span, n);
             TickTalk(n);
+            TickShake(n);
+            TickTake(n);
             // 歩き出したら、据えた形をこまごとに少しずつ解く
             if (stance) letGo = Mathf.MoveTowards(letGo, Upright ? 0f : 1f, span / (Upright ? LetGoSeconds : StanceOffSeconds));
             else if (LetGo()) letGo = Mathf.Min(1f, letGo + span / LetGoSeconds);
@@ -1178,6 +1271,7 @@ namespace HalfAware
                 if (act != null) acting.SetTime(actTime);
             }
             graph.Evaluate(0f);
+            regripped = 0f;
             living = true;
             Settle();
             living = false;
@@ -1215,8 +1309,9 @@ namespace HalfAware
             if (living) Talk();
             if (!Moved) Shifting();
             Posed();
-            if (living) HeldTalk();
+            if (living) { HeldLife(); HeldTalk(); }
             AimPosed();
+            Take();
             // 首と頭は持ち物より先に回す（イヤホンは頭に付いてくる）
             Gaze();
             Face();
@@ -1261,19 +1356,21 @@ namespace HalfAware
 
         /// <summary>
         /// 演出が掛けている形（<see cref="Pose"/>）を置く。親の骨から順に、動きが置いた向きから形の向きへ効きの分だけ寄せる。
-        /// 子の骨は親を回した後の向きから寄せるので、効き 1 なら形のまま、途中なら動きと形のあいだ
+        /// 寄せる元は、親を回す前の向き。親を回した後の向きから寄せると、途中で角が半周を越えた所で近道が裏返り、手首が一こまで反転する
         /// </summary>
         void Posed()
         {
             if (pose < 0 || poseWeight <= 0f || body == null || posed.Length == 0) return;
             var n = posed.Length;
             var frame = body.rotation;
+            if (poseFrom.Length != n) poseFrom = new Quaternion[n];
+            for (var i = 0; i < n; i++) if (posed[i] != null) poseFrom[i] = posed[i].rotation;
             for (var i = 0; i < n; i++)
             {
                 var k = pose * n + i;
                 if (posed[i] == null || k >= poses.Length) continue;
                 var want = frame * poses[k];
-                posed[i].rotation = poseWeight >= 1f ? want : Quaternion.Slerp(posed[i].rotation, want, poseWeight);
+                posed[i].rotation = poseWeight >= 1f ? want : Quaternion.Slerp(poseFrom[i], want, poseWeight);
             }
         }
 
@@ -1420,7 +1517,7 @@ namespace HalfAware
             landShift = Vector3.zero;
             landTurn = 0f;
             if (landAt.HasValue || landYaw.HasValue) Land(landAt, landYaw);
-            travelled = 0f;
+            travelled = elapsed = 0f;
             moved = Vector3.zero;
             last = transform.position;
         }
@@ -1558,6 +1655,8 @@ namespace HalfAware
         {
             if (blend <= 0 || blend > blendFor) return;
             var w = blend / (blendFor + 1f);
+            var skull = act == null && living && body != null ? head != null ? head : talkSkull : null;
+            var faces = skull != null ? skull.rotation : Quaternion.identity;
             for (var i = 1; i < bones.Length; i++)
             {
                 bones[i].localPosition = Vector3.Lerp(fromAt[i], bones[i].localPosition, w);
@@ -1565,6 +1664,12 @@ namespace HalfAware
             }
             if (bones.Length > 0)
                 bones[0].SetPositionAndRotation(Vector3.Lerp(fromHips + shownRoot - fromRoot, bones[0].position, w), Quaternion.Slerp(fromHipsTurn, bones[0].rotation, w));
+            if (skull == null) return;
+            // 顔の横の向きは視線が決めた所に留める。取っておいた姿勢と混ぜると、移りの間だけ頭が余分に回って戻る
+            var off = skull.rotation * Quaternion.Inverse(faces);
+            var turn = -ArmReach.TwistAngle(off, body.up);
+            if (neck != null) Tilt(neck, turn * NeckShare, body.up);
+            Tilt(skull, turn * (neck != null ? 1f - NeckShare : 1f), body.up);
         }
 
         /// <summary>動きを混ぜ機の四本目へ繋ぐ</summary>
@@ -1669,18 +1774,38 @@ namespace HalfAware
         {
             var budget = gazeBudget;
             var span = turnTicks;
+            var swung = body != null ? Mathf.DeltaAngle(gazeYaw, body.eulerAngles.y) : 0f;
             gazeBudget = 0f;
             turnTicks = 0;
-            if (!attends || gaze == null || body == null || head == null) return;
-            var eye = head.position + body.up * (EyeAbove * body.lossyScale.y);
-            var rest = AnglesOf(head.rotation * headAim);
-            // 上体をひねった分だけ、首を回せる範囲も回る
-            var turned = new Vector2(twisted + turnedBack, 0f);
-            var want = GazeAt(AnglesOf(gaze.position - eye) - turned, rest - turned, gazeUp, gazeUpRelease) + turned - rest;
+            if (body != null) gazeYaw = body.eulerAngles.y;
+            if (body == null) return;
+            if (head == null) Browsed(budget, span, swung);
+            // 見るのをやめた後は、向けた分を戻し切るまで続ける。一度に外すと、頭が一こまで前へ跳ぶ
+            else if (gaze != null && (attends || look.sqrMagnitude > 1e-6f)) TurnHead(head, neck, headAim, Reaching ? pinch.position : gaze.position, attends, budget, span, swung);
+            var skull = head != null ? head : talkSkull;
+            if (skull != null) headYaw = body.eulerAngles.y + AnglesOf(skull.rotation * (head != null ? headAim : browseAim)).x;
+        }
+
+        /// <summary>首と頭を target へ向ける。looks でなければ、向けた分を戻していく</summary>
+        void TurnHead(Transform skull, Transform nape, Vector3 aimed, Vector3 target, bool looks, float budget, int span, float swung)
+        {
+            var eye = skull.position + body.up * (EyeAbove * body.lossyScale.y);
+            var rest = AnglesOf(skull.rotation * aimed);
+            // 上体をひねった分だけ、首を回せる範囲も回る。振り返りで首と頭に掛けた分は、首の角のうちに数える
+            var turned = new Vector2(twisted + turnedBack * BackChest, 0f);
+            var toEye = AnglesOf(target - eye) - turned;
+            var sees = looks && Sees(toEye, gazeUpRelease);
+            var want = looks ? GazeAt(toEye, rest - turned, gazeUp, gazeUpRelease) + turned - rest : Vector2.zero;
+            // 見る先が後ろにあって体を回している途中は、顔を体の行き先へ先に向ける
+            if (!sees && looks && act == null) want.x += Mathf.Clamp(Mathf.DeltaAngle(heldYaw, turnTo), -GazeSide, GazeSide);
             // 一度きりの動きは首と頭も動かす。向けた分は戻しておく
             if (act != null) want = Vector2.zero;
             want.x = Mathf.DeltaAngle(0f, want.x);
+            // 体は一こまに首より大きく回る。回った分を首で逆へ戻して、見ている間の頭の向きを保つ。
+            // 戻さないと、曲がる間に頭が体に連れられて主から外れ、遅れて向き直る
             var before = look;
+            if (act == null && budget < 360f && sees)
+                look.x = Steadied(look.x, rest.x - turned.x, Undone(swung, Mathf.DeltaAngle(rest.x + look.x - swung, toEye.x + turned.x)));
             if (span <= 0 || budget >= 360f)
             {
                 // こまを進めない置き直しと、向け切る置き直し（gazeBudget 360）は、今までどおり一度に詰める。
@@ -1694,14 +1819,17 @@ namespace HalfAware
                     gazePace = GazeStep((want - look).magnitude, gazePace);
                     look = Vector2.MoveTowards(look, want, gazePace);
                 }
+            // 体が速く回るこまも、頭の世界での向きは GazePerTick までしか変えない。首を回せる範囲を越える分は体に付いて行く
+            if (span > 0 && budget < 360f && act == null) look.x = Slowed(look.x, rest.x, body.eulerAngles.y, headYaw, GazePerTick * span);
+            lookGap = (want - look).magnitude;
             // こまを進めない置き直し（起こした直後の向け切り、Refresh）では瞬かない
             if (span > 0) Glance((look - before).magnitude / span);
             if (look.sqrMagnitude < 1e-6f) return;
-            var face = head.rotation * headAim;
+            var face = skull.rotation * aimed;
             var aim = DirectionOf(rest + look);
             // 首は、向ける角のうち NeckShare だけを同じ回し方で受け持つ
-            if (neck != null) neck.rotation = LevelTurn(face, DirectionOf(rest + look * NeckShare), body.up) * neck.rotation;
-            head.rotation = LevelTurn(head.rotation * headAim, aim, body.up) * head.rotation;
+            if (nape != null) nape.rotation = LevelTurn(face, DirectionOf(rest + look * NeckShare), body.up) * nape.rotation;
+            skull.rotation = LevelTurn(skull.rotation * aimed, aim, body.up) * skull.rotation;
         }
 
         /// <summary>
@@ -1722,6 +1850,7 @@ namespace HalfAware
             // 組み立てで頭を渡していない人（路地の買い手）も、話す拍とうなずきでは動かす。顔の向きは体の前とみなす
             else if (living && head == null && body != null && talkSkull != null && (Mathf.Abs(talkRoll) > 1e-3f || Mathf.Abs(talkBow) > 1e-3f))
                 talkSkull.rotation = Quaternion.AngleAxis(-talkRoll, body.forward) * Quaternion.AngleAxis(talkBow, body.right) * talkSkull.rotation;
+            if (living && body != null && Mathf.Abs(shakeNow) > 1e-3f) Tilt(head != null ? head : talkSkull, shakeNow, body.up);
             Features();
             Stare();
             Mouth();
@@ -1755,16 +1884,23 @@ namespace HalfAware
         /// <summary>目の玉を主の目へ向ける。素の向きから絶対の値で書く</summary>
         void Stare()
         {
-            if (head == null || eyeRest.Length != eyes.Length) return;
+            if (head == null) { BrowseStare(); return; }
+            if (eyeRest.Length != eyes.Length) return;
             var aim = head.rotation * headAim;
             for (var i = 0; i < eyes.Length; i++)
             {
                 if (eyes[i] == null) continue;
                 eyes[i].localRotation = eyeRest[i];
                 if (gaze == null || eyeShare <= 0f) continue;
-                var turn = Quaternion.FromToRotation(aim, gaze.position - eyes[i].position);
-                eyes[i].rotation = Quaternion.RotateTowards(Quaternion.identity, Quaternion.Slerp(Quaternion.identity, turn, eyeShare), EyeMost) * eyes[i].rotation;
+                Turn(eyes[i], aim, gaze.position, eyeShare);
             }
+        }
+
+        /// <summary>顔の向きが aim の時に、目の玉 ball を target へ share の割合だけ回す</summary>
+        static void Turn(Transform ball, Vector3 aim, Vector3 target, float share)
+        {
+            var turn = Quaternion.FromToRotation(aim, target - ball.position);
+            ball.rotation = Quaternion.RotateTowards(Quaternion.identity, Quaternion.Slerp(Quaternion.identity, turn, share), EyeMost) * ball.rotation;
         }
 
         /// <summary>表情のボーンと瞼を置く。瞼は素の位置（表情が動かす人は、表情を掛けた位置）から閉じ切る位置へ、瞬きの効きの分だけ寄せる</summary>
@@ -1986,7 +2122,12 @@ namespace HalfAware
             if (Upright) swaying = CanSway();
             // 形を掛けた人と、もう一つの構えへ移る人は、その効きの分だけ体の揺れを引く。移り始めの一こまで外すと腰が跳ぶ
             if (swaying && act == null) Swaying(w * (pose >= 0 ? 1f - poseWeight : 1f) * (shifted.Length > 0 ? 1f - shift : 1f));
+            Breathing(w);
+        }
 
+        /// <summary>息で胸を起こし、頭を小さく振る。w は効き</summary>
+        void Breathing(float w)
+        {
             Vector3 right = body.right, up = body.up;
             // 曲げは正が前なので、吸うと胸が後ろへ起きる
             var breath = -BreathChest * (Breath(Mathf.Repeat(lifeClock * Tick / breathSpan + breathStart, 1f)) - 0.5f) * w;
@@ -2200,7 +2341,8 @@ namespace HalfAware
             if (act != null) handStart = NoBeat;
             var beat = Beat(talkClock - beatStart, NodDown, NodBack);
             talkRoll = beatRoll * beat;
-            talkBow = TalkNod * beat + NodBow * Nodding(talkClock - nodStart, nodTimes);
+            nodNow = Mathf.MoveTowards(nodNow, NodBow * Nodding(talkClock - nodStart, nodTimes), NodEase * n);
+            talkBow = TalkNod * beat + nodNow;
         }
 
         /// <summary>
@@ -2347,7 +2489,7 @@ namespace HalfAware
                 if (!blinks) PlanBlink();
                 else if (blinkClock >= blinkHush) StartBlink(blinkTwice);
             }
-            blinkWeight = BlinkWeight(blinkClock - blinkStart, blinkShut);
+            blinkWeight = Mathf.Max(LidsDown, BlinkWeight(blinkClock - blinkStart, blinkShut));
         }
 
         /// <summary>このこまで瞬きを始め、次の予定を立てる。twice なら次はすぐ続けて瞬く</summary>

@@ -103,7 +103,7 @@ namespace HalfAware.EditorTools
 
         static bool IsSeated(int pose)
         {
-            return pose == 5 || pose == 6 || pose == Armchair || pose == ArmchairSmall;
+            return pose == 5 || pose == 6 || pose == DeskUp || pose == Armchair || pose == ArmchairSmall;
         }
 
         /// <summary>
@@ -587,6 +587,7 @@ namespace HalfAware.EditorTools
                 case 3: HandsBehind(an, skin); break;
                 case 4: BuildAlleyCrowd.Apply(an, BuildAlleyCrowd.Pose.Turn); break;
                 case 6: LeanOnDesk(an); break;
+                case DeskUp: SitAtDesk(an); break;
                 case 7: LeanOverRail(an); break;
                 case Armchair: SitArmchair(an); break;
                 case ArmchairSmall: SitArmchairSmall(an); break;
@@ -903,7 +904,7 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>手を後ろで組む形で、手首を背中の皮からどれだけ後ろ・腰の骨からどれだけ上に置くか（m）</summary>
-        const float BehindOff = 0.05f;
+        const float BehindOff = 0.07f;
         const float BehindUp = 0.12f;
 
         /// <summary>
@@ -918,7 +919,9 @@ namespace HalfAware.EditorTools
         {
             var hips = an.GetBoneTransform(HumanBodyBones.Hips).position;
             var y = hips.y + BehindUp;
-            // 手首の高さの背中の面（背骨の線の近く、横 0.15 m の内でいちばん後ろ）。模型は原点に置いてあるので世界の座がそのまま根の座
+            var elbow = an.GetBoneTransform(HumanBodyBones.LeftLowerArm).position.y;
+            // 手首から肘までの高さの、背中のいちばん後ろの面（横 0.15 m の内）。前腕はこの高さを斜めに渡るので、
+            // 手首の高さだけを見ると、背の丸い人では前腕がベストの中に沈む。模型は原点にあるので世界の座がそのまま根の座
             var back = hips.z - 0.15f;
             var tmp = new Mesh();
             try
@@ -929,7 +932,7 @@ namespace HalfAware.EditorTools
                 foreach (var v in tmp.vertices)
                 {
                     var p = at.MultiplyPoint3x4(v);
-                    if (Mathf.Abs(p.y - y) > 0.05f || Mathf.Abs(p.x) > 0.15f) continue;
+                    if (p.y < y - 0.05f || p.y > Mathf.Max(elbow, y) + 0.05f || Mathf.Abs(p.x) > 0.15f) continue;
                     if (first || p.z < back) { back = p.z; first = false; }
                 }
             }
@@ -937,7 +940,6 @@ namespace HalfAware.EditorTools
             {
                 Object.DestroyImmediate(tmp);
             }
-            var elbow = an.GetBoneTransform(HumanBodyBones.LeftLowerArm).position.y;
             BodyPoser.Arm(an, true, new Vector3(-0.05f, y, back - BehindOff), new Vector3(-0.45f, elbow, back - 0.35f),
                 new Vector3(0.6f, -0.6f, -0.2f), new Vector3(0f, 0f, 1f));
             BodyPoser.Arm(an, false, new Vector3(0.05f, y + 0.01f, back - BehindOff - 0.01f), new Vector3(0.45f, elbow, back - 0.35f),

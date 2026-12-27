@@ -26,6 +26,22 @@ namespace HalfAware
             }
         }
 
+        /// <summary>
+        /// 据えた形が消した息、頭の揺れ、重心の移りを、形の効きの分だけ掛け直す。
+        /// 掛け直さないと、話していない間は瞬きのほかに何も動かず、固まって見える。
+        /// 組んだ腕は胸に付いて動くので、手は離れない
+        /// </summary>
+        void HeldLife()
+        {
+            if (pose < 0 || poseWeight <= 0f || body == null || act != null || carried.Length > 0 || Sits) return;
+            if (lifeHips == null || talkSkull == null || talkArms.Length != 6) return;
+            if (System.Array.IndexOf(posed, talkSkull) < 0 || System.Array.IndexOf(posed, talkArms[0]) < 0 || System.Array.IndexOf(posed, talkArms[3]) < 0) return;
+            var w = alive * life * MovedShare * poseWeight;
+            if (w <= 0f) return;
+            if (swaying) Swaying(w * (shifted.Length > 0 ? 1f - shift : 1f));
+            Breathing(w);
+        }
+
         void HeldTalk()
         {
             var t = talkClock - handStart;

@@ -23,6 +23,14 @@ namespace HalfAware
         [Tooltip("手を出す仕草。あれば、合図の後に手を出しきってから替わる")]
         [SerializeField] Gesture reach;
 
+        [Tooltip("見せている間、この人の右手の指を fingers の形に曲げる。無ければ手はそのまま")]
+        [SerializeField] PersonMotion holder;
+        [SerializeField] HandAim.Bends fingers;
+
+        HandAim grip;
+        bool gripped;
+        bool shown;
+
         public int Cue { get { return cue; } }
         public bool Arrives { get { return arrives; } }
 
@@ -47,6 +55,21 @@ namespace HalfAware
             var given = spoken >= cue && !Reaching(spoken);
             var on = given ? arrives : !arrives && spoken >= since;
             foreach (var r in GetComponentsInChildren<Renderer>(true)) r.enabled = on;
+            shown = on;
+            if (holder == null || holder.Arms != null) return;
+            holder.Arms = () =>
+            {
+                if (!shown) return;
+                if (!gripped) grip = Fingers(holder.GetComponentInChildren<Animator>(true));
+                gripped = true;
+                grip.Shape(fingers, 1f);
+            };
+        }
+
+        /// <summary>見た目の右手。根の x を裏返した模型では、ボーンの名の左右が逆になる</summary>
+        static HandAim Fingers(Animator an)
+        {
+            return HandAim.Of(an, an.transform.lossyScale.x >= 0f, true);
         }
     }
 }

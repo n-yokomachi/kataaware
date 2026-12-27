@@ -58,9 +58,9 @@ namespace HalfAware
         /// <summary>歩き出しでこれより大きく回るなら、小さく踏み替えながら回り、残りがこれより小さくなってから足を前へ出す。度</summary>
         const float SpinFrom = 60f, SpinTo = 25f;
         /// <summary>踏み替えながら回る間の、一こまで向きを変える上限。度</summary>
-        const float SpinPerTick = 25f;
+        const float SpinPerTick = 22f;
         /// <summary>踏み替えながら回る間に、留めた足が次のこまで体よりこれだけ後ろへ残るなら、残りの向きは歩きながら回す。m</summary>
-        const float SpinBack = 0.35f;
+        const float SpinBack = 0.45f;
         /// <summary>回りながら前へ出す足を、着いている足よりこれだけ外側に通す。m</summary>
         const float SpinClear = 0.02f;
         /// <summary>踏み替える先が体より前へ出てよい上限。立ちの高さの腰から脚が届く所まで。m</summary>
@@ -329,7 +329,7 @@ namespace HalfAware
         /// </summary>
         float OnTheMove(float gap)
         {
-            return Steps && gait == Gait.Walk && act == null && Mathf.Abs(gap) < 80f ? Mathf.Min(WalkTurnPerTick, Mathf.Abs(gap) * 0.5f + 4f) : TurnPerTick;
+            return Steps && gait == Gait.Walk && act == null ? Mathf.Min(WalkTurnPerTick, Mathf.Abs(gap) * 0.5f + 4f) : TurnPerTick;
         }
 
         /// <summary>体を toward へ回す。立っている人は頭が先に向き、体は遅れてゆっくり回る</summary>
@@ -340,7 +340,8 @@ namespace HalfAware
             towardWas = toward;
             var gap = Mathf.DeltaAngle(heldYaw, toward);
             if (Mathf.Abs(gap) < 1f) standRate = StandTurnPerTick;
-            if (own < TurnSnap && own * FollowGain > StandTurnPerTick)
+            if (Unhurried) standRate = StandTurnPerTick;
+            else if (own < TurnSnap && own * FollowGain > StandTurnPerTick)
             {
                 standRate = Mathf.Max(standRate, Mathf.Min(FollowMost, own * FollowGain));
                 // 根がもう回り始めているので、頭が先に向くのを待たない
@@ -350,17 +351,30 @@ namespace HalfAware
             if (gait != Gait.Stand || act != null || !Steps)
             {
                 var ahead = greeting ? Mathf.Clamp(Mathf.DeltaAngle(heldYaw, transform.eulerAngles.y), -most, most) : 0f;
-                headLead = greeting ? Mathf.MoveTowards(headLead, ahead, most * 0.5f * n) : 0f;
                 leadWait = 0;
+                var was = heldYaw;
                 heldYaw = Mathf.MoveTowardsAngle(heldYaw, toward, (spinning ? SpinPerTick : OnTheMove(gap)) * n);
+                Lead(ahead, Mathf.DeltaAngle(was, heldYaw), GreetMost, n);
                 return;
             }
             if (Mathf.Abs(gap) < 1f) leadWait = 0;
             else leadWait += n;
             // 小さな向き直りは待たない
+            var from = heldYaw;
             if (Mathf.Abs(gap) < SettleTurn || leadWait > LeadTicks)
                 heldYaw = Mathf.MoveTowardsAngle(heldYaw, toward, Mathf.Min(standRate * n, Twist(gap)));
-            headLead = Mathf.MoveTowards(headLead, Mathf.Clamp(Mathf.DeltaAngle(heldYaw, toward), -most, most), most * 0.5f * n);
+            Lead(Mathf.Clamp(Mathf.DeltaAngle(heldYaw, toward), -most, most), Mathf.DeltaAngle(from, heldYaw), Mathf.Max(most, Mathf.Abs(headLead)), n);
+        }
+
+        /// <summary>
+        /// 頭が体より先に向く角を want へ寄せる。体がこのこまに swung 度回ったので、頭の世界での向きが
+        /// <see cref="GazePerTick"/> より速く変わらないように留める。most は体と頭のずれの上限
+        /// </summary>
+        void Lead(float want, float swung, float most, int n)
+        {
+            var next = Mathf.MoveTowards(headLead, want, GazePerTick * n);
+            var step = Mathf.Clamp(swung + next - headLead, -GazePerTick * n, GazePerTick * n);
+            headLead = Mathf.Clamp(headLead + step - swung, -most, most);
         }
 
         /// <summary>
@@ -504,8 +518,9 @@ namespace HalfAware
                 if (over > DropMost * scale && soles[i].how == Sole.Held)
                 {
                     // 届かない所に留めたままにしない
-                    if (now == Footwork.Stand) Lift(i, scale);
-                    else Begin(i, Sole.Ease, StepLong);
+                    if (now != Footwork.Stand) Begin(i, Sole.Ease, StepLong);
+                    // もう一方が着くまでは、かかとを上げてつま先で支える
+                    else if (soles[1 - i].how != Sole.Step) Lift(i, scale);
                     at[i] = Goal(i, n, scale);
                     over = Beyond(i * 3, at[i].at, up);
                 }
@@ -537,6 +552,24 @@ namespace HalfAware
             if (over > 0f) lifeHips.position -= up * over;
             for (var i = 0; i < 2; i++) Plant(lifeLegs[i * 3], lifeLegs[i * 3 + 1], lifeLegs[i * 3 + 2], soles[i].was, soles[i].wasTurn, -body.right);
         }
+
+        /// <summary>
+        /// 手をつないで動く人（<see cref="Led"/>）の体は、こまの間も根に付いて動く。足はこのこまの置き場に留める。
+        /// 留めないと、着いた足まで体に運ばれて床を滑る。腰を落とすのは <see cref="DropMost"/> まで
+        /// </summary>
+        void Regrip()
+        {
+            if (lifeLegs.Length != 6 || !Steps || !footed || act != null || (transform.position - shownRoot).sqrMagnitude < 1e-8f) return;
+            var up = body.up;
+            var over = 0f;
+            for (var i = 0; i < 2; i++) over = Mathf.Max(over, Beyond(i * 3, soles[i].was, up));
+            var low = DropMost * Mathf.Abs(body.lossyScale.y) - regripped;
+            over = Mathf.Min(over, low);
+            if (over > 0f) { lifeHips.position -= up * over; regripped += over; }
+            for (var i = 0; i < 2; i++) Plant(lifeLegs[i * 3], lifeLegs[i * 3 + 1], lifeLegs[i * 3 + 2], soles[i].was, soles[i].wasTurn, -body.right);
+        }
+        /// <summary>このこまの間に <see cref="Regrip"/> で腰を落とした長さ</summary>
+        float regripped;
 
         // ---- 座る・立つ -------------------------------------------------------------
 
@@ -635,15 +668,19 @@ namespace HalfAware
             return Vector3.ClampMagnitude(rest.normalized * (go.magnitude * (left + BackAhead)), rest.magnitude);
         }
 
+        /// <summary>向きを変えずに動く人が、一こまにこれより速く動く間は、一歩を短い間で運ぶ。m</summary>
+        const float BriskFrom = 0.06f;
+        bool Brisk { get { return backing && KeepFacing && glide.magnitude > BriskFrom * Mathf.Abs(body.lossyScale.y); } }
+
         /// <summary>立ちの置き場へ一歩を踏み出す。体が回っている途中なら、着く頃の少し先の向きへ</summary>
         void Lift(int i, float scale)
         {
-            Begin(i, Sole.Step, Quick ? StepShort : StepLong);
+            Begin(i, Sole.Step, Quick || Brisk ? StepShort : StepLong);
             soles[i].yaw = StepYaw;
             Vector3 to;
             Quaternion turn;
             RestOf(i, soles[i].yaw, out to, out turn);
-            to += Leading(StepLong);
+            to += Leading(soles[i].span);
             if (Flat(to - soles[i].at) < TurnGap * scale && Quaternion.Angle(turn, soles[i].turn) < TurnTurn) soles[i].span = StepShort;
         }
 
@@ -665,6 +702,7 @@ namespace HalfAware
             // 回って歩き出す一歩目は、立っていた時の置き場からすぐ踏み出す
             if (now != Footwork.Stand && !spinning) rested = false;
             float toeL = ToeWas(0), toeR = ToeWas(1);
+            var lifted = false;
             for (var i = 0; i < 2; i++)
             {
                 var air = soles[i].pace > AirGap * scale || (i == 0 ? toeL - toeR : toeR - toeL) > HighGap * scale;
@@ -673,7 +711,8 @@ namespace HalfAware
                     // 両足とも浮いていたら、低い方はその場に着けて体を支える
                     var other = soles[1 - i];
                     var lower = soles[i].was.y < other.was.y || (soles[i].was.y == other.was.y && i == 0);
-                    if (air && (other.pace <= AirGap * scale || !lower)) Lift(i, scale);
+                    // 両足を一緒に運ぶと、体ごと床を滑って見える
+                    if (air && !lifted && (other.pace <= AirGap * scale || !lower)) { Lift(i, scale); lifted = true; }
                     else Begin(i, Sole.Held);
                     if (air && soles[i].how == Sole.Held && rested) RestOn(i);
                 }
@@ -737,7 +776,7 @@ namespace HalfAware
                 if (soles[i].how == Sole.Held)
                 {
                     // かかとから着いてつま先がまだ上がっているこまでは放さない
-                    if (!Grounded(i, soles[i].aim) && (soles[i].aim + soles[i].aimTurn * ToeArm(i)).y - body.position.y > RunToe * scale) Begin(i, Sole.Ease, StepShort);
+                    if (!Grounded(i, soles[i].aim) && (soles[i].aim + soles[i].aimTurn * ToeArm(i)).y - body.position.y > RunToe * scale) Begin(i, Sole.Free);
                 }
                 else if (runFor <= RunHolds && Grounded(i, soles[i].aim) && Grounded(i, soles[i].was)) Begin(i, Sole.Held);
             }
@@ -902,7 +941,7 @@ namespace HalfAware
                 // 立ちの形がまだ戻り切っていなければ、そこへ来るまで留めて待つ
                 var near = Vector3.Distance(soles[i].aim, soles[i].at) < SettleGap * 1.2f * scale && Quaternion.Angle(soles[i].aimTurn, soles[i].turn) < SettleTurn * 1.2f;
                 soles[i].wait += n;
-                if (near || soles[i].wait > WaitMost) Begin(i, Sole.Ease, StepShort);
+                if ((near || soles[i].wait > WaitMost) && soles[1 - i].how != Sole.Ease) Begin(i, Sole.Ease, StepShort);
             }
             if (pick >= 0 && soles[1 - pick].how != Sole.Step) Lift(pick, scale);
         }
@@ -996,7 +1035,7 @@ namespace HalfAware
                     Follow(i);
                     made.at = soles[i].at;
                     made.turn = soles[i].turn;
-                    if (Working != Footwork.Stand) Heel(i, ref made, scale);
+                    if (Working != Footwork.Stand || backing) Heel(i, ref made, scale);
                     break;
                 case Sole.Loose:
                     made.at = lifeLegs[i * 3 + 2].position;
