@@ -122,6 +122,7 @@ namespace HalfAware
                 // 見出しは粗くしない。先に別の Canvas へ移してから、残りを粗い画面へ渡す
                 Unblur(centerText);
                 UiLens.Adopt(GetComponent<Canvas>(), 0);
+                if (promptText != null) promptText.fontSharedMaterial = Haloed(promptText.fontSharedMaterial);
             }
             Frame();
             SetSubtitle(null);
@@ -542,6 +543,26 @@ namespace HalfAware
             promptText.text = text ?? string.Empty;
             PromptShake();
             PlatePlace(text);
+        }
+
+        /// <summary>案内の字の縁の影の色と濃さ</summary>
+        static readonly Color PromptHalo = new Color(0f, 0f, 0f, 0.9f);
+        /// <summary>案内の字の縁の影のぼかしと太さ（TMP の下敷きの値。0〜1）。エンディングのクレジットの字（<see cref="CreditRoll"/>）と同じ値</summary>
+        const float PromptHaloSoftness = 0.45f, PromptHaloDilate = 0.75f;
+
+        static Material haloed, haloedFrom;
+
+        /// <summary>
+        /// from の写しに字の縁の影（TMP の下敷き）を付けた物。案内は白い字を地なしで景色に重ねるので、明るい物（白い看板、点いた画面）の前では
+        /// 字が景色に溶ける。縁を暗くして読めるようにする。字体ごとに 1 つ作って場面をまたいで使い回す。再生中だけ（シーンのファイルに写しを書き残さない）
+        /// </summary>
+        static Material Haloed(Material from)
+        {
+            if (from == null) return null;
+            if (haloed != null && haloedFrom == from) return haloed;
+            haloedFrom = from;
+            haloed = TextUnderlay.Copy(from, from.name + " PromptHalo", PromptHalo, PromptHaloSoftness, PromptHaloDilate, 0f, true);
+            return haloed;
         }
 
         /// <summary>案内の字の後ろに敷く帯の濃さ</summary>
