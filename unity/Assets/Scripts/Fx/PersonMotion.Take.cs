@@ -105,7 +105,7 @@ namespace HalfAware
         float Extend(float w)
         {
             Transform upper = talkArms[0], lower = talkArms[1], hand = talkArms[2];
-            // この骨組みでは腿が背骨の子なので、上体を倒した後に脚を元の形へ戻す
+            // このボーンの組みでは腿が Spine の子なので、上体を倒した後に脚を元の形へ戻す
             var legs = lifeLegs.Length == 6;
             Vector3 leftAt = Vector3.zero, rightAt = Vector3.zero;
             Quaternion leftTurn = Quaternion.identity, rightTurn = Quaternion.identity;

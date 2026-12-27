@@ -139,7 +139,7 @@ namespace HalfAware
             var looks = Sight(out at, out down);
             if (!looks && look.sqrMagnitude < 1e-6f) return;
             if (down) at = Dipped(at, talkSkull.position + body.up * (EyeAbove * body.lossyScale.y), BrowseDown);
-            // この骨組みでは鎖骨が首の子なので、首を下げると組んだ腕まで倒れて手が腹に沈む。首の外の枝は元の所に残す
+            // このボーンの組みでは鎖骨が首の子なので、首を下げると組んだ腕まで倒れて手が腹に沈む。首の外の枝は元の所に残す
             for (var i = 0; i < browseBranches.Length; i++) browseBranches[i].GetPositionAndRotation(out branchAt[i], out branchTurn[i]);
             TurnHead(talkSkull, browseNeck, browseAim, at, looks, budget, span, swung);
             for (var i = 0; i < browseBranches.Length; i++) browseBranches[i].SetPositionAndRotation(branchAt[i], branchTurn[i]);
