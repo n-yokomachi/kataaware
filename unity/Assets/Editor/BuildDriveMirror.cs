@@ -53,8 +53,11 @@ namespace HalfAware.EditorTools
             t.gameObject.AddComponent<RearGlass>();
         }
 
-        /// <summary>帯ごとに、鏡の中を後ろへ去る灯りを決める。エンディングの車には渡さない（昼の道に街灯は無い）</summary>
-        static void RearLamps(Transform car)
+        /// <summary>白線の位置。車の芯から右へ m。破線は道の真ん中、実線は道の左の端（<see cref="PaintMesh"/> と揃える）</summary>
+        const float RearLane = LaneOffset, RearEdge = LaneOffset - RoadHalf + 0.18f;
+
+        /// <summary>帯ごとに、鏡の中を後ろへ去る灯りと白線、道の色を決める。エンディングの車は <see cref="BuildEndingLand"/> が決める</summary>
+        public static void RearLamps(Transform car)
         {
             var faces = car.GetComponentsInChildren<RearGlass>(true);
             if (faces.Length != 3) Debug.LogWarning("鏡面の数が合わない（ルームミラーと左右の扉で 3 のはずが " + faces.Length + "）");
@@ -69,13 +72,15 @@ namespace HalfAware.EditorTools
             for (var i = 0; i < Bands; i++) Rear(row.GetArrayElementAtIndex(i), Color.black, 36f, 3.4f, 5.2f, 0f);
             Rear(row.GetArrayElementAtIndex(0), CityLampHue.linear * 1.6f, CityLampStep, CityLampAt - CityLampReach, 4.6f, 0.45f);
             Rear(row.GetArrayElementAtIndex(1), LampHue.linear * 2.2f, LampStep, LampAt - LampArm, 5.2f, 0.60f);
-            // 市街は店の看板。最後の帯は、道の両脇が朝日を受けた麦
+            for (var i = 0; i < 2; i++) RearPaint(row.GetArrayElementAtIndex(i), 1f, RearLane, RearEdge);
+            // 市街は店の看板。最後の帯は土の道で、両脇が朝日を受けた麦
             row.GetArrayElementAtIndex(0).FindPropertyRelative("signs").floatValue = 0.9f;
-            row.GetArrayElementAtIndex(Bands - 1).FindPropertyRelative("ground").colorValue = new Color(0.72f, 0.56f, 0.28f, 1f);
+            RearGround(row.GetArrayElementAtIndex(Bands - 1), new Color(0.72f, 0.56f, 0.28f), new Color(0.50f, 0.385f, 0.27f));
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        static void Rear(SerializedProperty at, Color hue, float step, float side, float high, float wet)
+        /// <summary>帯一つぶんの街灯。看板と、地面・道の色と、白線は無しに戻す</summary>
+        public static void Rear(SerializedProperty at, Color hue, float step, float side, float high, float wet)
         {
             at.FindPropertyRelative("hue").colorValue = hue;
             at.FindPropertyRelative("step").floatValue = step;
@@ -84,6 +89,25 @@ namespace HalfAware.EditorTools
             at.FindPropertyRelative("wet").floatValue = wet;
             at.FindPropertyRelative("signs").floatValue = 0f;
             at.FindPropertyRelative("ground").colorValue = Color.clear;
+            at.FindPropertyRelative("road").colorValue = Color.clear;
+            at.FindPropertyRelative("trees").colorValue = Color.clear;
+            RearPaint(at, 0f, RearLane, RearEdge);
+        }
+
+        /// <summary>道の脇の地面と道の色を、鏡の前に見える色で渡す。霧の色から寄せた灰色を使わない</summary>
+        public static void RearGround(SerializedProperty at, Color ground, Color road)
+        {
+            ground.a = road.a = 1f;
+            at.FindPropertyRelative("ground").colorValue = ground;
+            at.FindPropertyRelative("road").colorValue = road;
+        }
+
+        /// <summary>白線の濃さと、破線と左の端の実線の位置（車の芯から右へ m）</summary>
+        public static void RearPaint(SerializedProperty at, float paint, float lane, float edge)
+        {
+            at.FindPropertyRelative("paint").floatValue = paint;
+            at.FindPropertyRelative("lane").floatValue = lane;
+            at.FindPropertyRelative("edge").floatValue = edge;
         }
 
         /// <summary>名前のマテリアルを引く。無ければ作る。シェーダーは組み直すたびに結び直す</summary>

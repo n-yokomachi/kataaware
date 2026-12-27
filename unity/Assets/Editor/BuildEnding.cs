@@ -108,6 +108,7 @@ namespace HalfAware.EditorTools
             Prune(root, new[] { "Car", "Roadsides", "Backdrops", "Twin" });
             var car = Child(root, "Car");
             BuildDrive.CarInto(car);
+            BuildEndingLand.Rear(car);
             Cabin(car, note);
             Gauges(car);
             Twin(Child(root, "Twin"), car, note);

@@ -2,7 +2,7 @@
 //
 // 下から、座席の背と頭当ての影、後ろの窓の中の道と地面、空。街灯は左右の列が消失点へ去っていく。
 // 道の破線、街灯が路面に落とす光、地面のむらも、走った距離に合わせて後ろへ流れる。
-// 市街では、道の両脇に建物の影が立ち、色の違う看板が並んで去っていく。
+// 市街では、道の両脇に建物の影が立ち、色の違う看板が並んで去っていく。森と並木では、枝が道を覆う。
 // 鏡は下を向いているので、映る半分は座席になる（独白の「角度が悪くて、自分の顔は映らない」）。
 // 扉の鏡（_View の w が 0）には窓枠と座席を描かず、内側の縁に自分の車の脇腹を描く。
 // 光は受けない。夜でも窓の外だけが淡く見え、車内は影のまま残る
@@ -12,11 +12,17 @@ Shader "HalfAware/RearGlass"
     {
         _Sky ("空", Color) = (0.10, 0.10, 0.12, 1)
         _Ground ("地面", Color) = (0.05, 0.05, 0.06, 1)
-        // 灯りの色。リニア。w は、道に出ているか（ガレージでは 0 で、破線を描かない）
+        // 道の色。a は、脇の地面から寄せた灰色と置き換える割合
+        _Road ("道", Color) = (0, 0, 0, 0)
+        // 道に覆いかぶさる木立の色。a 0 で、木立は無い
+        _Trees ("木立", Color) = (0, 0, 0, 0)
+        // 灯りの色。リニア。xyz のみ
         _Hue ("灯りの色", Vector) = (0, 0, 0, 0)
         // 進んだ余り・間隔・道の真ん中からの距離・目からの高さ。どれも m
         _Row ("灯りの列", Vector) = (0, 36, 3.4, 5.2)
         _Wet ("路面の筋", Range(0, 1)) = 0
+        // 濃さ・破線の位置・道の左の端の実線の位置。位置は車の芯から右へ m。濃さ 0 で引かない
+        _Lines ("白線", Vector) = (0, 1.75, -1.57, 0)
         // 進んだ余り（8 つ分で一回り。路面の破線とむらもこれで流す）・間隔・道の真ん中からの距離・明るさ。明るさ 0 で看板も建物も無い
         _Signs ("看板の列", Vector) = (0, 12, 8, 0)
         // 鏡が返す光の割合。防眩の鏡は暗い
@@ -44,9 +50,12 @@ Shader "HalfAware/RearGlass"
             CBUFFER_START(UnityPerMaterial)
                 half4 _Sky;
                 half4 _Ground;
+                half4 _Road;
+                half4 _Trees;
                 float4 _Hue;
                 float4 _Row;
                 float4 _Signs;
+                float4 _Lines;
                 float4 _View;
                 half _Wet;
                 half _Return;
@@ -82,13 +91,26 @@ Shader "HalfAware/RearGlass"
 
             // 路面の上の、目からの高さと奥行きの縮み方を掛けた値。消失点から下へ y の所は、後ろ GroundFar / y m
             static const float GroundFar = 4.4;
+            // 目の高さ。m
+            static const float EyeHigh = 1.2;
+            // 扉の鏡の、車の芯からの隔たり。m
+            static const float WingOut = 1.02;
 
-            // 後ろへ流れる地面のむら。-1〜1。2 m ごとの升で、並びは _Signs.x が一回りする 96 m で繰り返す
-            float Patches(float along, float across)
+            // 木立の、道の真ん中からの隔たりと、枝の高さ（目から上へ）。m
+            static const float2 TreeAt = float2(3.2, 5.0);
+
+            // 後ろへ流れるむら。-1〜1。size m ごとの升で、並びは _Signs.x が一回りする 96 m で繰り返す（size は 96 を割り切る数）
+            float Patches(float along, float across, float size)
             {
-                float cell = floor(along / 2.0);
-                cell -= 48.0 * floor(cell / 48.0);
+                float cell = floor(along / size);
+                cell -= 96.0 / size * floor(cell * size / 96.0);
                 return frac(sin(cell * 12.9898 + floor(across) * 78.233 + 1.7) * 43758.5453) * 2.0 - 1.0;
+            }
+
+            // 路面の上の白線。at は鏡の真下から右へ m。1 画素より細くしない
+            half Line(float2 q, float drop, float at, float pixel)
+            {
+                return saturate(1.5 - abs(q.x - drop * at / EyeHigh) / max(pixel, drop * 0.05));
             }
 
             half4 Frag(Varyings i) : SV_Target
@@ -101,8 +123,9 @@ Shader "HalfAware/RearGlass"
                 half3 col = q.y > 0.0 ? _Sky.rgb : _Ground.rgb;
                 // 道は消失点から手前（下）へ広がる
                 half road = step(abs(q.x), -q.y * 1.5);
-                // 路面は脇の地面の色をほとんど引き継がない。朝の麦畑でも灰色のまま
+                // 路面は脇の地面の色をほとんど引き継がない。土の道は _Road が色を持つ
                 half3 tar = lerp(dot(_Ground.rgb, half3(0.30, 0.59, 0.11)).xxx, _Ground.rgb, 0.35) * 0.62;
+                tar = lerp(tar, _Road.rgb, _Road.a);
                 col = lerp(col, tar, road);
                 // 地面と路面のむら。車が進む分だけ後ろへ流す。1 画素に升が 1 つ以上入る遠くでは消す
                 float drop = max(-q.y, 1e-3);
@@ -110,18 +133,24 @@ Shader "HalfAware/RearGlass"
                 float along = _Signs.x - back;
                 float blur = back * pixel.y / drop;
                 half below = step(q.y, 0.0);
-                col *= 1.0 + below * lerp(0.55, 0.36, road) * Patches(along, q.x / drop * 1.6) * saturate(1.5 - blur / 1.4);
-                // 地平は空へ霞む
-                col = lerp(col, _Sky.rgb, 0.7 * exp(-abs(q.y) * 22.0));
+                col *= 1.0 + below * lerp(0.55, 0.36, road) * Patches(along, q.x / drop * 1.6, 2.0) * saturate(1.5 - blur / 1.4);
+                // 道に覆いかぶさる木立。両脇の幹の列と頭上の枝を筒の内側と見なし、葉の濃淡を後ろへ流す。消失点には向こうの空が残る
+                float deep = 3.4 / max(length(q / TreeAt), 1e-3);
+                half leaf = 1.0 + 0.45 * Patches(_Signs.x - deep, (abs(q.x) + q.y) * deep * 0.2, 6.0) * saturate(1.5 - deep * pixel.y / max(abs(q.x), q.y) / 4.0);
+                half grove = _Trees.a * (1.0 - below) * saturate((110.0 - deep) / 50.0);
+                col = lerp(col, _Trees.rgb * leaf, grove);
+                // 地平は空へ霞む。木立の陰は空が見えないので霞みが薄い
+                col = lerp(col, _Sky.rgb, 0.7 * exp(-abs(q.y) * 22.0) * (1.0 - 0.75 * max(grove, below * _Trees.a)));
 
                 // 扉の鏡は窓の外の景色と隣り合う。夜は空も地面も外と同じ暗さで鏡の面が見分けられないので、灯りのほかを沈め、
                 // 去っていく街灯が照らした靄を、空・濡れた道・道の脇の順に薄く重ねる。面の全部が外より少し明るく、地平で段が付く
                 half door = step(_View.w, 0.5);
                 half dark = 1.0 - saturate(dot(_Sky.rgb, half3(0.30, 0.59, 0.11)) * 4.0);
                 half night = door * dark;
-                // 街灯の無い夜（エンディングの月夜）は手前の窓に雨が無く、暗い空の色のままでは鏡が黒い板に見えるので、月の明るさまで上げる
+                // 街灯の無い夜（エンディングの月夜）は手前の窓に雨が無く、暗い空の色のままでは鏡が黒い板に見えるので、月の明るさまで上げる。
+                // 地面と道の色を渡された帯は、月の下での色が入っているので空だけを上げ、ルームミラーの空も同じ明るさに揃える
                 half lamps = saturate(dot(_Hue.rgb, half3(0.30, 0.59, 0.11)) * 4.0);
-                col *= lerp(1.0, lerp(2.5, 0.30, lamps), night);
+                col *= lerp(1.0, lerp(lerp(2.5, 1.0, below * _Road.a), 0.30, lamps), dark * lerp(_Road.a * (1.0 - lamps), 1.0, door));
                 half3 haze = lerp(dot(_Hue.rgb, half3(0.30, 0.59, 0.11)).xxx, _Hue.rgb, 0.5);
                 col += haze * (night * (q.y > 0.0 ? 0.010 + 0.026 * exp(-q.y * 3.0) : lerp(0.005, 0.009, road)));
 
@@ -134,14 +163,14 @@ Shader "HalfAware/RearGlass"
                 }
                 pool *= below * exp(-back / 45.0);
                 col += haze * (pool * lerp(0.014, 0.045, road));
-                // 舗装の道の破線。4 m 引いて 8 m 空ける。1 画素より細くしない。
-                // 舗装は、濡れた路面の筋がある帯と、街灯の無い夜（エンディングの湖沿い）。月明かりの下の線は空の色を返す
-                half moon = saturate(dark * 2.0 - 1.0) * (1.0 - lamps);
+                // 舗装の道の白線。破線は 4 m 引いて 8 m 空ける（実際の刻みのままでは、粗い画面で 1 本に潰れる）
                 float dash = along / 12.0;
                 dash = lerp(step(frac(dash), 0.333), 0.333, saturate(blur / 6.0));
-                float lane = abs((_View.y > 0.0 ? -q.x : q.x) - drop * 0.55);
-                half mark = max(step(1e-3, _Wet), moon) * _Hue.w * below * saturate(1.5 - lane / max(pixel.x, drop * 0.05)) * dash;
-                col += mark * (haze * (0.065 + 0.120 * pool) + (0.10 + 4.0 * moon) * _Sky.rgb);
+                float wing = _View.w > 0.5 ? 0.0 : (_View.y < 0.0 ? WingOut : -WingOut);
+                half mark = max(Line(q, drop, _Lines.y - wing, pixel.x) * dash, 0.6 * Line(q, drop, _Lines.z - wing, pixel.x));
+                // 街灯の無い夜は、月明かりの空の色を返す
+                half moon = dark * (1.0 - lamps);
+                col += mark * _Lines.x * below * (haze * (0.065 + 0.120 * pool) + (0.10 + 4.0 * moon) * _Sky.rgb);
 
                 // 市街の建物。道の両脇の壁の頭は、消失点から斜め上へ延びる
                 half town = step(1e-3, _Signs.w);
@@ -185,7 +214,7 @@ Shader "HalfAware/RearGlass"
                     // 扉の鏡。消失点を寄せた側の縁に、自分の車の脇腹が後ろへ細くなって映る
                     float inner = (_View.y < 0.0 ? i.uv.x : 1.0 - i.uv.x) * _View.x;
                     half flank = step(inner, 0.050 + max(0.0, -q.y) * 0.16) * step(q.y, 0.14);
-                    half3 paint = lerp(_Ground.rgb, _Sky.rgb, 0.35) * (q.y > 0.0 ? 0.20 : 0.50) + haze * (0.003 * night);
+                    half3 paint = lerp(_Ground.rgb, _Sky.rgb, 0.60) * (q.y > 0.0 ? 0.16 : 0.28) + haze * (0.003 * night);
                     col = lerp(col, paint, flank);
 
                     // 夜は、計器の灯りを受けた細い縁で囲む。筐の縁は街灯が当たる間しか見えず、灯りだけが窓の外に浮いて見える。

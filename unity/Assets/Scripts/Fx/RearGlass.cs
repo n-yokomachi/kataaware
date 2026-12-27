@@ -23,6 +23,11 @@ namespace HalfAware
             [Tooltip("路面に映る筋の濃さ")] public float wet;
             [Tooltip("道の脇の看板の明るさ。0 で、看板も建物の影も無い")] public float signs;
             [Tooltip("道の脇の地面の色。a は、空の色から寄せた色と置き替える割合")] public Color ground;
+            [Tooltip("道の色。a は、脇の地面から寄せた灰色と置き替える割合")] public Color road;
+            [Tooltip("道に覆いかぶさる木立の色。a 0 で、木立は無い")] public Color trees;
+            [Tooltip("白線の濃さ。0 で引かない")] public float paint;
+            [Tooltip("破線の位置。車の芯から右へ m")] public float lane;
+            [Tooltip("道の左の端の実線の位置。車の芯から右へ m")] public float edge;
         }
 
         /// <summary>看板の間隔と、道の真ん中からの距離。m</summary>
@@ -35,6 +40,9 @@ namespace HalfAware
 
         static readonly int Sky = Shader.PropertyToID("_Sky");
         static readonly int Ground = Shader.PropertyToID("_Ground");
+        static readonly int Road = Shader.PropertyToID("_Road");
+        static readonly int Trees = Shader.PropertyToID("_Trees");
+        static readonly int Lines = Shader.PropertyToID("_Lines");
         static readonly int Hue = Shader.PropertyToID("_Hue");
         static readonly int Row = Shader.PropertyToID("_Row");
         static readonly int Signs = Shader.PropertyToID("_Signs");
@@ -61,9 +69,11 @@ namespace HalfAware
             paint.SetVector(Sky, RenderSettings.fogColor.linear);
             var ground = Color.Lerp(RenderSettings.fogColor, RenderSettings.ambientGroundColor, 0.6f);
             paint.SetVector(Ground, Color.Lerp(ground, lamps.ground, lamps.ground.a).linear);
-            var hue = lamps.hue;
-            hue.a = band >= 0 ? 1f : 0f;
-            paint.SetVector(Hue, hue);
+            paint.SetVector(Road, lamps.road.linear);
+            paint.SetVector(Trees, lamps.trees.linear);
+            // ガレージ（帯の番号が -1）では濃さが 0 で、線を引かない
+            paint.SetVector(Lines, new Vector4(lamps.paint, lamps.lane, lamps.edge, 0f));
+            paint.SetVector(Hue, (Vector4)lamps.hue);
             // 割った余りだけを渡す。走った距離のままだと、長く走った後に桁が足りず灯りが震える
             paint.SetVector(Row, new Vector4(Mathf.Repeat(travelled, step), step, lamps.side, lamps.high));
             paint.SetFloat("_Wet", lamps.wet);
