@@ -17,9 +17,9 @@ namespace HalfAware.EditorTools
             {
                 case Scene.Forest: ground = Tone(116, 112, 70); road = Tone(130, 118, 92); trees = Tone(92, 110, 68); break;
                 case Scene.Coast: ground = Tone(122, 134, 86); road = Tone(155, 137, 107); break;
-                case Scene.Moor: ground = Tone(130, 112, 108); road = Tone(82, 83, 87); break;
+                case Scene.Moor: ground = Tone(130, 112, 108); road = Tone(100, 101, 105); break;
                 case Scene.Wheat: ground = Tone(164, 138, 80); road = Tone(134, 115, 86); break;
-                case Scene.Pasture: ground = Tone(106, 110, 62); road = Tone(82, 76, 69); break;
+                case Scene.Pasture: ground = Tone(106, 110, 62); road = Tone(98, 90, 81); break;
                 case Scene.Beech: ground = Tone(108, 72, 42); road = Tone(88, 60, 46); trees = Tone(84, 62, 34); break;
                 // 前照灯は後ろの道を照らさないので、月明かりだけの色にする
                 default: ground = Tone(36, 46, 42); road = Tone(38, 41, 52); break;

@@ -98,6 +98,10 @@ Shader "HalfAware/RearGlass"
 
             // 木立の、道の真ん中からの隔たりと、枝の高さ（目から上へ）。m
             static const float2 TreeAt = float2(3.2, 5.0);
+            // 幹の、道の真ん中からの隔たりと太さの半分。m
+            static const float2 TrunkAt = float2(2.7, 0.22);
+            // 幹の間隔。m。96 を割り切る数
+            static const float TrunkStep = 8.0;
 
             // 後ろへ流れるむら。-1〜1。size m ごとの升で、並びは _Signs.x が一回りする 96 m で繰り返す（size は 96 を割り切る数）
             float Patches(float along, float across, float size)
@@ -133,23 +137,36 @@ Shader "HalfAware/RearGlass"
                 float along = _Signs.x - back;
                 float blur = back * pixel.y / drop;
                 half below = step(q.y, 0.0);
-                col *= 1.0 + below * lerp(0.55, 0.36, road) * Patches(along, q.x / drop * 1.6, 2.0) * saturate(1.5 - blur / 1.4);
+                // 街灯の無い夜は暗くて濃淡が読めないので、むらを強める
+                half dark = 1.0 - saturate(dot(_Sky.rgb, half3(0.30, 0.59, 0.11)) * 4.0);
+                half lamps = saturate(dot(_Hue.rgb, half3(0.30, 0.59, 0.11)) * 4.0);
+                half moon = dark * (1.0 - lamps);
+                col *= 1.0 + below * lerp(lerp(0.55, 0.36, road), 0.75, moon) * Patches(along, q.x / drop * 1.6, 2.0) * saturate(1.5 - blur / 1.4);
                 // 道に覆いかぶさる木立。両脇の幹の列と頭上の枝を筒の内側と見なし、葉の濃淡を後ろへ流す。消失点には向こうの空が残る
                 float deep = 3.4 / max(length(q / TreeAt), 1e-3);
                 half leaf = 1.0 + 0.45 * Patches(_Signs.x - deep, (abs(q.x) + q.y) * deep * 0.2, 6.0) * saturate(1.5 - deep * pixel.y / max(abs(q.x), q.y) / 4.0);
-                half grove = _Trees.a * (1.0 - below) * saturate((110.0 - deep) / 50.0);
+                // 出口の縁は葉の形で切る。なだらかに消すと、道の奥に光の玉が浮いて見える
+                float mouth = 70.0 + 22.0 * Patches(q.x * 16.0 + 48.0, 3.0, 1.0);
+                half grove = _Trees.a * (1.0 - below) * saturate((mouth - deep) / 6.0);
                 col = lerp(col, _Trees.rgb * leaf, grove);
                 // 地平は空へ霞む。木立の陰は空が見えないので霞みが薄い
                 col = lerp(col, _Sky.rgb, 0.7 * exp(-abs(q.y) * 22.0) * (1.0 - 0.75 * max(grove, below * _Trees.a)));
 
+                // 木立の幹。TrunkStep m ごとに道の両脇へ立ち、後ろへ去りながら細くなる。左右は半分ずらす
+                for (int t = 8; t >= 0; t--)
+                {
+                    float gone = (frac(_Signs.x / TrunkStep + (q.x > 0.0 ? 0.0 : 0.5)) + t) * TrunkStep + 5.0;
+                    float2 stem = float2(TrunkAt.x, TrunkAt.y) * 3.4 / gone;
+                    half bark = step(abs(abs(q.x) - stem.x), max(stem.y, 0.55 * pixel.x)) * step(-EyeHigh * 3.4 / gone, q.y);
+                    col = lerp(col, lerp(_Trees.rgb * 0.30, _Sky.rgb, 0.35 * saturate(gone / 80.0)), bark * _Trees.a);
+                }
+
                 // 扉の鏡は窓の外の景色と隣り合う。夜は空も地面も外と同じ暗さで鏡の面が見分けられないので、灯りのほかを沈め、
                 // 去っていく街灯が照らした靄を、空・濡れた道・道の脇の順に薄く重ねる。面の全部が外より少し明るく、地平で段が付く
                 half door = step(_View.w, 0.5);
-                half dark = 1.0 - saturate(dot(_Sky.rgb, half3(0.30, 0.59, 0.11)) * 4.0);
                 half night = door * dark;
                 // 街灯の無い夜（エンディングの月夜）は手前の窓に雨が無く、暗い空の色のままでは鏡が黒い板に見えるので、月の明るさまで上げる。
                 // 地面と道の色を渡された帯は、月の下での色が入っているので空だけを上げ、ルームミラーの空も同じ明るさに揃える
-                half lamps = saturate(dot(_Hue.rgb, half3(0.30, 0.59, 0.11)) * 4.0);
                 col *= lerp(1.0, lerp(lerp(2.5, 1.0, below * _Road.a), 0.30, lamps), dark * lerp(_Road.a * (1.0 - lamps), 1.0, door));
                 half3 haze = lerp(dot(_Hue.rgb, half3(0.30, 0.59, 0.11)).xxx, _Hue.rgb, 0.5);
                 col += haze * (night * (q.y > 0.0 ? 0.010 + 0.026 * exp(-q.y * 3.0) : lerp(0.005, 0.009, road)));
@@ -169,7 +186,6 @@ Shader "HalfAware/RearGlass"
                 float wing = _View.w > 0.5 ? 0.0 : (_View.y < 0.0 ? WingOut : -WingOut);
                 half mark = max(Line(q, drop, _Lines.y - wing, pixel.x) * dash, 0.6 * Line(q, drop, _Lines.z - wing, pixel.x));
                 // 街灯の無い夜は、月明かりの空の色を返す
-                half moon = dark * (1.0 - lamps);
                 col += mark * _Lines.x * below * (haze * (0.065 + 0.120 * pool) + (0.10 + 4.0 * moon) * _Sky.rgb);
 
                 // 市街の建物。道の両脇の壁の頭は、消失点から斜め上へ延びる
