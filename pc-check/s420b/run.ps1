@@ -1,14 +1,14 @@
-# Scene 8 morning road: how going off onto the verge reads with the tall verge plants. Base: main. Batchmode only, editor muted by TmpMute.cs. Nothing is committed or pushed.
+# The click icon of the prompt with a dark backing: make it with the tool, then show the prompt in front of the bright street signs. Base: main plus the tool change. Batchmode only, editor muted by TmpMute.cs. Nothing is committed or pushed.
 $ErrorActionPreference = 'Continue'
 $repo = 'D:\work\kataaware-direction'
-$kit = "$repo\logs\s420a"
+$kit = "$repo\logs\s420b"
 $u = 'D:\Unity\Hub\Editor\6000.3.24f1\Editor\Unity.exe'
 $out = "$kit\out"
 $assets = "$repo\unity\Assets"
-$base = '1e9e1d8c70b2be1d8195f53d5394d1a560138a4e'
+$base = 'ae5466bf8cd542aa620c5342559a6a732debea07'
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 New-Item -ItemType Directory -Force $out | Out-Null
-foreach ($d in 'sale','fast') { New-Item -ItemType Directory -Force "$out\$d" | Out-Null }
+foreach ($d in 'signs','made') { New-Item -ItemType Directory -Force "$out\$d" | Out-Null }
 $sum = "$out\summary.txt"
 function Say([string]$t) { $t | Out-File -FilePath $sum -Append -Encoding utf8; Write-Host $t }
 
@@ -83,7 +83,6 @@ Set-Location $repo
 List-Unity 'before'
 if (Get-Process -Name Unity -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -like '*kataaware-direction*' }) { Say 'A Unity editor already has this clone open. Stop.'; exit 9 }
 git fetch origin claude/project-thread-7pe785 2>&1 | Out-Null
-git fetch origin main 2>&1 | Out-Null
 git cat-file -e ($base + '^{commit}') 2>&1 | Out-Null
 if ($LASTEXITCODE -ne 0) { Say ('!! the commit to check is not in this clone: ' + $base); exit 8 }
 
@@ -93,11 +92,28 @@ Copy-Item "$kit\tools\TmpMute.cs" "$assets\Editor\TmpMute.cs" -Force
 Say ("== " + (git log -1 --format='%h %s'))
 Say ("changed: " + ((git status --short -- unity/Assets) -join ' | '))
 
-$errors = Run-Tests 'drive' 'ManualDriveTests;DriveWorldVeerTests;RoadRingTests'
+# 1. make the icon with the tool. The two files it writes are copied out before the cleanup puts the tree back.
+$mlog = "$out\make-editor.log"
+$code = Run-Unity @('-batchmode','-projectPath',"`"$repo\unity`"",'-executeMethod','HalfAware.EditorTools.ClickIcon.Make','-quit','-logFile',"`"$mlog`"") 25 $mlog
+Say ("make exit " + $code)
+if (Test-Path $mlog) {
+  Say ("make error CS lines: " + ((Select-String -Path $mlog -Pattern 'error CS' | Measure-Object).Count))
+  Select-String -Path $mlog -Pattern 'error CS' | Select-Object -First 20 | ForEach-Object { Say ("  " + $_.Line) }
+  Select-String -Path $mlog -Pattern 'Textures/Hud/MouseLeft.png' -Encoding UTF8 | Select-Object -First 2 | ForEach-Object { Say ("  " + $_.Line) }
+}
+Say ("after make: " + ((git status --short -- unity/Assets) -join ' | '))
+foreach ($f in 'Textures\Hud\MouseLeft.png','Textures\Hud\MouseLeft.png.meta','Resources\Sprite Assets\MouseLeft.asset','Resources\Sprite Assets\MouseLeft.asset.meta') {
+  if (Test-Path "$assets\$f") { Copy-Item "$assets\$f" "$out\made\" -Force } else { Say ("!! missing after make: " + $f) }
+}
+
+# 2. tests on the made icon, then the prompt in front of each street sign
+$errors = Run-Tests 'icon' 'PromptFormatTests;MarkupTests'
 if ($errors -eq 0) {
-  Copy-Item "$kit\tools\TmpDrivePlay.cs" "$assets\Editor\TmpDrivePlay.cs" -Force
-  Copy-Item "$kit\tools\TmpDriveRunner.cs" "$assets\Scripts\TmpDriveRunner.cs" -Force
-  Run-Play 'verge' 'HalfAware.EditorTools.TmpDrivePlay.Go' @('-late') 15
+  Copy-Item "$kit\tools\TmpAlleyPlay.cs" "$assets\Editor\TmpAlleyPlay.cs" -Force
+  Copy-Item "$kit\tools\TmpAlleyRunner.cs" "$assets\Scripts\TmpAlleyRunner.cs" -Force
+  # The alley scene copy under Assets/Models/generated/alley is reused when it is newer than the scene and the builders. Otherwise it is built again (up to 40 min).
+  Run-Play 'signs' 'HalfAware.EditorTools.TmpAlleyPlay.Go' @('-mode','signs') 45
+  if (Test-Path "$out\signs-editor.log") { Select-String -Path "$out\signs-editor.log" -Pattern 'TmpAlleyPlay:' | Select-Object -First 6 | ForEach-Object { Say ("  " + $_.Line) } }
 } else { Say 'compile errors. the play was skipped' }
 
 # cleanup: throwaway scripts out, working tree back to the commit as it is in git
@@ -105,4 +121,4 @@ git checkout -f --detach $base 2>&1 | Out-Null
 git clean -fd -- unity/Assets 2>&1 | Out-Null
 Say ("status after cleanup: " + ((git status --short) -join ' | '))
 List-Unity 'after'
-Say "kit s420a finished"
+Say "kit s420b finished"
