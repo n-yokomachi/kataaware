@@ -23,6 +23,32 @@ namespace HalfAware.Tests
             Assert.AreEqual(middle + 0.25f, ListLayout.Top(new ListLayout.Frame { size = new Vector2(300f, 360f) }), 1e-5f);
         }
 
+        // 看板を枠の上に見せる時は、板を下げて上の空きを広げる。下げた分だけ上の縁が下がる。
+        // 下げる幅は Dot の整数で、頼んだ幅に足りない事が無く、上限を超えない。頼まれなければ下げない
+        [Test]
+        public void TheBoardDropsToMakeRoomAboveIt()
+        {
+            var frame = ListLayout.Lay(300f, 160f, 60f);
+            Assert.AreEqual(0, ListLayout.Drop(frame, 0f));
+            Assert.AreEqual(0, ListLayout.Drop(frame, -0.2f));
+            var step = Dot / ListLayout.CanvasHigh;
+            var drop = ListLayout.Drop(frame, 0.05f);
+            Assert.That(drop * step, Is.GreaterThanOrEqualTo(0.05f - 1e-5f).And.LessThan(0.05f + step));
+            Assert.AreEqual(ListLayout.Top(frame) - drop * step, ListLayout.Top(frame, drop), 1e-5f);
+            Assert.AreEqual(ListLayout.DropMost, ListLayout.Drop(frame, 0.9f));
+        }
+
+        // 背の高い板は、下の縁が画面の下の縁の近くへ出ない所までしか下げない
+        [Test]
+        public void ATallBoardDropsLessSoItStaysOnScreen()
+        {
+            var tall = new ListLayout.Frame { size = new Vector2(300f, 620f) };
+            var drop = ListLayout.Drop(tall, 0.9f);
+            Assert.That(drop, Is.GreaterThan(0).And.LessThan(ListLayout.DropMost));
+            var bottom = ListLayout.Top(tall, drop) - tall.size.y / ListLayout.CanvasHigh;
+            Assert.That(bottom, Is.GreaterThan(0.03f));
+        }
+
         /// <summary>英語に日本語訳のルビを振ったリストの見本（2026-09-28 の原稿の形。2026-09-29 にオーナーが日本語へ戻したが、ルビの付いた表の組み方を見るのに使う）</summary>
         const string Chips =
             "08/15  #1  Male<男>    41  32m40s  『Diego』\n" +

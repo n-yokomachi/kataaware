@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using UnityEngine;
 
 namespace HalfAware.Tests
 {
@@ -12,7 +13,8 @@ namespace HalfAware.Tests
             Assert.IsFalse(flow.Flowing);
             Assert.IsFalse(flow.Busy);
             Assert.AreEqual(0, flow.Open);
-            Assert.AreEqual(-1, flow.Upcoming);
+            Assert.AreEqual(-1, flow.Next);
+            Assert.IsFalse(flow.Opens);
             Assert.AreEqual(-1, flow.Last);
             Assert.AreEqual(DiveOverhear.Same, flow.Tick(1f));
         }
@@ -63,29 +65,54 @@ namespace HalfAware.Tests
             Assert.AreEqual(0, flow.Open);
         }
 
-        // 相手が歩いている間は、その相手との会話を流し始めない（DiveDirector.Waits）。流している途中の会話は最後まで続ける
+        // 呼び手が待たせている間は、次の行を出さない。出していた行を出し終えたら帯を下げ、待たせるのをやめた所で続きを出す
         [Test]
-        public void TheNextConversationWaitsWhileItsPartnerIsWalking()
+        public void TheNextLineWaitsWhileTheCallerWaits()
         {
             var flow = new DiveOverhear();
             flow.Add(new[] { 2, 3 });
             flow.Add(new[] { 5, 6 });
-            Assert.AreEqual(2, flow.Upcoming);
+            Assert.AreEqual(2, flow.Next);
+            Assert.IsTrue(flow.Opens);
             Assert.AreEqual(DiveOverhear.Same, flow.Tick(0.5f, true), "最初の会話も待つ");
             Assert.AreEqual(2, flow.Tick(0.02f));
             flow.Hold(1f);
-            Assert.AreEqual(5, flow.Upcoming, "次に流し始める会話の最初の行");
-            Assert.AreEqual(3, flow.Tick(1f, true), "流している途中の会話は待たせない");
+            Assert.AreEqual(3, flow.Next, "流している会話の次の行");
+            Assert.IsFalse(flow.Opens);
+            Assert.AreEqual(DiveOverhear.Ended, flow.Tick(1f, true), "会話の途中の行も待つ。出していた行は下げる");
+            Assert.IsTrue(flow.Busy, "途中の行を待つ間も会話の途中");
+            Assert.AreEqual(2, flow.Open);
+            Assert.AreEqual(DiveOverhear.Same, flow.Tick(3f, true));
+            Assert.AreEqual(3, flow.Tick(0.02f));
             flow.Hold(1f);
+            Assert.AreEqual(5, flow.Next, "次に流し始める会話の最初の行");
+            Assert.IsTrue(flow.Opens);
             Assert.AreEqual(DiveOverhear.Ended, flow.Tick(1f, true), "会話の終わりで帯を下げて待つ");
             Assert.IsTrue(flow.Flowing);
-            Assert.IsFalse(flow.Busy, "待っている間は会話の途中ではない");
+            Assert.IsFalse(flow.Busy, "次の会話を待つ間は会話の途中ではない");
             Assert.AreEqual(1, flow.Open);
             Assert.AreEqual(DiveOverhear.Same, flow.Tick(3f, true));
             Assert.AreEqual(5, flow.Tick(0.02f));
             flow.Hold(1f);
-            Assert.AreEqual(-1, flow.Upcoming);
-            Assert.AreEqual(6, flow.Tick(1f, true));
+            Assert.AreEqual(6, flow.Next);
+            Assert.IsFalse(flow.Opens);
+            Assert.AreEqual(6, flow.Tick(1f));
+            flow.Hold(1f);
+            Assert.AreEqual(-1, flow.Next);
+            Assert.IsFalse(flow.Opens);
+            Assert.AreEqual(DiveOverhear.Ended, flow.Tick(1f, true), "出す行が無ければ、待たせていても終わる");
+            Assert.IsFalse(flow.Flowing);
+        }
+
+        // 出た行の数がその数になると来る合図か。もう来た合図と、行を待たない合図は数えない
+        [Test]
+        public void ACueComesWhenTheCountOfLinesReachesIt()
+        {
+            Assert.IsTrue(DiveOverhear.Comes(8, 7, 8), "次の行で来る");
+            Assert.IsTrue(DiveOverhear.Comes(7, 5, 8), "飛ばした行の合図も一緒に来る");
+            Assert.IsFalse(DiveOverhear.Comes(9, 7, 8), "まだ先の行");
+            Assert.IsFalse(DiveOverhear.Comes(7, 7, 8), "もう来た");
+            Assert.IsFalse(DiveOverhear.Comes(-1, 7, 8), "行を待たない");
         }
 
         // 流している途中で次の会話を始めた時と、別の記憶へ渡る時。残りの行は呼び手が読んだ事にしてログへ残す
@@ -122,6 +149,55 @@ namespace HalfAware.Tests
             Assert.IsFalse(flow.Holds(9, 1), "やめた後");
         }
 
+        // 速める倍は 1.5 倍まで。速めた速さが自然な歩きの 1.3 倍を超えない所で止め、元から速い人は速めない
+        [Test]
+        public void AWalkerIsHastenedOnlyUpToABriskWalk()
+        {
+            Assert.AreEqual(DiveOverhear.FlowPace, DiveOverhear.Pace(0.6f, 1.2f), 1e-4f, "ゆっくり歩く人は上限の倍まで");
+            Assert.AreEqual(DiveOverhear.FlowStride, DiveOverhear.Pace(1.2f, 1.2f), 1e-4f, "自然な速さで歩く人は 1.3 倍まで");
+            Assert.AreEqual(1.2f, DiveOverhear.Pace(1.3f, 1.2f), 1e-4f, "少し速い人は、速めた速さが自然な歩きの 1.3 倍になる所まで");
+            Assert.AreEqual(1f, DiveOverhear.Pace(1.8f, 1.2f), 1e-4f, "元から速い人は速めない");
+            Assert.AreEqual(DiveOverhear.FlowPace, DiveOverhear.Pace(0f, 1.2f), 1e-4f, "歩き出しと歩き終わりの止まっている所");
+        }
+
+        // 上限いっぱいで歩く人の測った速さが、30 fps のこまの切れ目で 1.2 倍に振れても、走りの動きに移る速さに届かない
+        [Test]
+        public void AHastenedWalkStaysBelowTheRun()
+        {
+            Assert.IsTrue(DiveOverhear.FlowStride * 1.2f < PersonMotion.RunEnter);
+        }
+
+        // 主のそばへ寄る人のいちばん速い所（Gesture.PaceTop）は、寄る道のりの進み（Mover.Brisk）のいちばん急な所と合う。
+        // 流れている間に寄る人を速める倍は、この速さから決める
+        [Test]
+        public void AnApproachPeaksAtTheSteepestOfItsEase()
+        {
+            const int steps = 1000;
+            var steepest = 0f;
+            for (var i = 0; i < steps; i++)
+                steepest = Mathf.Max(steepest, (Mover.Brisk((i + 1f) / steps, Gesture.PaceEdge) - Mover.Brisk((float)i / steps, Gesture.PaceEdge)) * steps);
+            Assert.AreEqual(steepest * Gesture.Pace, Gesture.PaceTop, 0.01f);
+        }
+
+        // 会話の途中の行を待たせている間にやめても、残りの行は出ない
+        [Test]
+        public void DroppingWhileALineWaitsLeavesNothingToFlow()
+        {
+            var flow = new DiveOverhear();
+            flow.Add(new[] { 2, 3, 4 });
+            flow.Add(new[] { 5, 6 });
+            Assert.AreEqual(2, flow.Tick(0.02f));
+            flow.Hold(1f);
+            Assert.AreEqual(DiveOverhear.Ended, flow.Tick(1f, true));
+            Assert.IsTrue(flow.Busy);
+            flow.Drop();
+            Assert.IsFalse(flow.Busy);
+            Assert.IsFalse(flow.Flowing);
+            Assert.AreEqual(0, flow.Open);
+            Assert.AreEqual(-1, flow.Next);
+            Assert.AreEqual(DiveOverhear.Same, flow.Tick(1f));
+        }
+
         // 流している途中で記憶した所から続ける時。もう出た行は入れず、出し終えた会話は数えない
         [Test]
         public void LinesAlreadyOutAreLeftOutWhenTheFlowIsResumed()
@@ -133,7 +209,7 @@ namespace HalfAware.Tests
             flow.Add(new[] { 3, 4, 5 }, 4);
             flow.Add(new[] { 6 }, 4);
             Assert.AreEqual(2, flow.Open);
-            Assert.AreEqual(4, flow.Upcoming);
+            Assert.AreEqual(4, flow.Next);
             Assert.AreEqual(4, flow.Tick(0.02f));
             flow.Hold(0f);
             Assert.AreEqual(5, flow.Tick(0.02f));

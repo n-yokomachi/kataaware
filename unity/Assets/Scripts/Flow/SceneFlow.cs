@@ -152,7 +152,8 @@ namespace HalfAware
         ///
         /// 看板のページは画面の真ん中の枠に出す。調べた物は画面の真ん中へ向ける（<see cref="PlayerController.Face"/>）ので、
         /// そのままでは訳の枠が、読んでいる看板そのものを隠す。枠は真ん中に出したまま、目の方を少し下げて、
-        /// 看板を枠の上の空きに見せる（<see cref="Gaze.Between"/>）。調べる所（ピン）は看板から読む側へ引き出してあるので、
+        /// 看板を枠の上の空きに見せる（<see cref="Gaze.Between"/>）。すぐ前で読む看板は空きより高く見えるので、
+        /// 足りない分だけ枠を下げて空きを広げる（<see cref="HudView.LowerList"/>）。調べる所（ピン）は看板から読む側へ引き出してあるので、
         /// 渡すのは調べる所ではなく、看板の板そのものの占める所
         /// </summary>
         public void ShowAbove(Bounds board)
@@ -356,15 +357,6 @@ namespace HalfAware
                 Freeze(ListView.RefuseSeconds);
                 frozen = true;
             }
-            if (Strolled(Time.deltaTime) && !frozen) subtitles.Advance();
-            IInteractable selected = null;
-            // 歩きながら読む間も、次の物は調べられる。調べたら残りの独白は切り上げる（文はコンソールのログに残っている）
-            if (Strolling && !frozen)
-            {
-                selected = Select();
-                if (selected == strolled) selected = null;
-                if (selected != null && interact) subtitles.Clear();
-            }
             if (subtitles.IsTalking && interact)
             {
                 subtitles.Advance();
@@ -378,7 +370,12 @@ namespace HalfAware
                 Ask(interact);
                 interact = false;
             }
-            if (selected == null && choice == null && !subtitles.IsTalking && !frozen) selected = Select();
+            IInteractable selected = null;
+            if (choice == null && !subtitles.IsTalking && !frozen)
+            {
+                var eye = player.Eye;
+                selected = InteractionPicker.Select(eye.position, eye.forward, items, progress.Done, maxAngle);
+            }
             hud.SetPrompt(selected != null ? HudView.Prompt(selected.Label) : ActionPrompt);
             if (selected != null && interact)
             {
@@ -397,16 +394,9 @@ namespace HalfAware
                 // 二択を持つ対象は、文を読み終えてから問う
                 asking = selected.Asks ? selected : null;
                 if (asking != null && !subtitles.IsTalking) OpenChoice();
-                strolling = false;
                 if (progress.Done.Contains(selected.Id) && Examined != null) Examined(selected);
                 attending = selected;
                 Attended();
-                if (strolling)
-                {
-                    strolled = selected;
-                    strollTo = subtitles.Queued;
-                    strollFrom = attendLines = subtitles.PassedAfterLast(ListFormat.IsList);
-                }
             }
             Linger();
             // 調べた先の演出が Freeze を呼ぶので、止まっているかは調べた後に見直す
@@ -418,7 +408,7 @@ namespace HalfAware
             Stand(frozenNow || subtitles.IsTalking || choice != null);
             // 二択は字幕の枠から出して札に浮かべる。そのあいだ字幕は下げる。
             // 送れるのは止まっていない間だけ。そのときだけ「E　送る」を添える
-            hud.SetSubtitle(choice != null ? null : subtitles.Current, SubtitleKind.Line, !frozenNow && !(Strolling && selected != null));
+            hud.SetSubtitle(choice != null ? null : subtitles.Current, SubtitleKind.Line, !frozenNow);
             hud.SetChoice(choice);
             LookUnder();
             if (progress.IsComplete && !subtitles.IsTalking && choice == null && !frozenNow && !Held) StartCoroutine(Complete());
@@ -453,68 +443,6 @@ namespace HalfAware
             refusal = AudioClip.Create("NameRefused", data.Length, 1, rate, false);
             refusal.SetData(data, 0);
             return refusal;
-        }
-
-        // ---- 歩きながら読む独白 --------------------------------------------------
-
-        /// <summary>歩きながら読む独白の、1 ページに置く秒の下敷きと、1 字ごとに足す秒</summary>
-        const float StrollBase = 1.6f, StrollPerLetter = 0.13f;
-
-        bool strolling;
-        /// <summary>歩きながら読む行の範囲。<see cref="SubtitleQueue.Passed"/> がこの間にある間</summary>
-        int strollFrom, strollTo;
-        /// <summary>独白を歩きながら読んでいる、その独白の物。読む間は選び直さない</summary>
-        IInteractable strolled;
-        int strollLine = -1;
-        float strollTime;
-
-        /// <summary>
-        /// いま調べた物の独白を、歩きながら読む形にする。<see cref="Examined"/> の中で呼ぶ。
-        /// 画面の真ん中の枠（看板の文面）を読む間は今までどおり止まり、その後の独白の間は見回しと歩きを返す。
-        /// 独白は読む秒が過ぎると次へ進む。E を押せば早く送れる
-        /// </summary>
-        public void Stroll() => strolling = true;
-
-        /// <summary>独白を歩きながら読んでいる間か</summary>
-        bool Strolling { get { return subtitles.IsTalking && subtitles.Passed >= strollFrom && subtitles.Passed < strollTo; } }
-
-        /// <summary>いま目の先にある、調べられる物。無ければ null</summary>
-        IInteractable Select()
-        {
-            var eye = player.Eye;
-            return InteractionPicker.Select(eye.position, eye.forward, items, progress.Done, maxAngle);
-        }
-
-        /// <summary>歩きながら読んでいる行の、読む秒が過ぎたか</summary>
-        bool Strolled(float dt)
-        {
-            var at = subtitles.Passed;
-            if (!Strolling)
-            {
-                strollLine = -1;
-                return false;
-            }
-            if (at != strollLine)
-            {
-                strollLine = at;
-                strollTime = 0f;
-            }
-            strollTime += dt;
-            return strollTime >= StrollSeconds(subtitles.Current);
-        }
-
-        /// <summary>歩きながら読む 1 ページに置く秒。ルビの字は数えない</summary>
-        public static float StrollSeconds(string line)
-        {
-            var letters = 0;
-            var ruby = false;
-            foreach (var c in line ?? string.Empty)
-            {
-                if (c == '<') ruby = true;
-                else if (c == '>') ruby = false;
-                else if (!ruby) letters++;
-            }
-            return StrollBase + StrollPerLetter * letters;
         }
 
         /// <summary>前のフレームに出ていた行</summary>
@@ -707,6 +635,7 @@ namespace HalfAware
 
         /// <summary>
         /// 枠の上に見せると頼まれた看板（<see cref="ShowAbove"/>）へ、目を向け直す。看板のページの枠を並べた後（<see cref="HudView.ListTop"/> が決まった後）に呼ぶ。
+        /// 看板が枠の上の空きより高く見える時は、先に枠を下げて空きを広げる（<see cref="HudView.LowerList"/>）。
         /// 調べたフレームの内なので、目は調べる所へ向けかけた所から、そのまま看板が枠の上に見える向きへ回る。
         /// 看板のページが出ていなければ何もしない
         /// </summary>
@@ -716,11 +645,14 @@ namespace HalfAware
             var board = above.Value;
             above = null;
             if (player == null || player.Eye == null || !ListFormat.IsSign(subtitles.Current)) return;
-            var top = hud.ListTop;
-            if (top <= 0f) return;
+            if (hud.ListTop <= 0f) return;
             var lens = player.Eye.GetComponent<Camera>();
             if (lens == null) return;
-            player.Face(Gaze.Between(player.Eye.position, board, top + SignClear, 1f - SignClear, lens.fieldOfView));
+            var eye = player.Eye.position;
+            var high = 1f - SignClear;
+            // すぐ前で読む看板は枠の上の空きより高く見える。上の縁を空きの上の縁に見せた時の下の縁まで、枠を下げて空きを広げる
+            hud.LowerList(Gaze.Foot(eye, board, high, lens.fieldOfView) - SignClear);
+            player.Face(Gaze.Between(eye, board, hud.ListTop + SignClear, high, lens.fieldOfView));
         }
 
         /// <summary>調べている物の文を読み終え、二択も閉じ、止まりも過ぎたら、見回しを返す</summary>

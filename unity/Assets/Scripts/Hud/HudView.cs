@@ -61,6 +61,8 @@ namespace HalfAware
         bool dressed;
         /// <summary>記憶の中の窓。初めて記憶の中の窓にする時に作る</summary>
         MemoryPane pane;
+        /// <summary>字幕の地が載っているキャンバス。<see cref="PassingBox"/> が初めに探して持つ</summary>
+        Canvas whole;
         /// <summary>いま字幕に出している行と出し方。字幕が出ている最中に窓を替える時に出し直す</summary>
         string shownText;
         SubtitleKind shownKind;
@@ -178,7 +180,18 @@ namespace HalfAware
         public ListView List => listView;
 
         /// <summary>出しているリストの枠の上の縁の、画面での高さ（下の縁が 0、上の縁が 1）。枠を出していなければ 0</summary>
-        public float ListTop => listOn && listView != null ? ListLayout.Top(listView.Frame) : 0f;
+        public float ListTop => listOn && listView != null ? ListLayout.Top(listView.Frame, listView.Drop) : 0f;
+
+        /// <summary>
+        /// 出ている看板のページの枠を、上の縁が画面の高さ under（下の縁が 0、上の縁が 1）より上へ出ない所まで下げる。
+        /// 幅は元の所から測り、下げられるのは <see cref="ListLayout.Drop"/> まで。元の所でもう under より下なら下げない。
+        /// すぐ前で読む看板は枠の上の空きより高く見えるので、枠を下げて空きを広げる。下げた後の <see cref="ListTop"/> は下げた所を返す。
+        /// 看板のページを出している間だけ下がったままで、ほかの文へ替わるか閉じると元の所へ戻る
+        /// </summary>
+        public void LowerList(float under)
+        {
+            if (listOn && listView != null) listView.Drop = ListLayout.Drop(listView.Frame, ListLayout.Top(listView.Frame) - under);
+        }
 
         /// <summary>リストの枠で1行の値を打ち直している途中か。この間はページを送らせない</summary>
         public bool Rewriting => listOn && listView != null && listView.Editing;
@@ -327,8 +340,10 @@ namespace HalfAware
             {
                 if (listView == null) listView = MakeList();
                 listView.Show(text, advance);
-                text = null;
             }
+            // 枠を下げたままにするのは、看板のページを出している間だけ
+            if (listView != null && !(list && ListFormat.IsSign(text))) listView.Drop = 0;
+            if (list) text = null;
             subtitleOn = text != null;
             shownText = text;
             shownKind = kind;
@@ -530,6 +545,30 @@ namespace HalfAware
             var rect = promptText.rectTransform;
             if (low) promptY = rect.anchoredPosition.y;
             rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, low ? PromptLowY : promptY);
+        }
+
+        /// <summary>
+        /// 流れる行（<see cref="SetPassing"/>）の窓が画面の上で占める四角。画面の割合で左下が 0。記憶の中の窓は、上の縁に載る名の札の高さも入れる。
+        /// 流れる行を出していなければ幅も高さも 0。場面 4 のピンは流れる行の窓に重ねない
+        /// </summary>
+        public Rect PassingBox
+        {
+            get
+            {
+                if (!subtitleOn || !shownPassing || hidden || subtitleBand == null) return new Rect();
+                var frame = memory && pane != null ? pane.Root : (RectTransform)subtitleBand.transform;
+                if (whole == null) whole = frame.GetComponentInParent<Canvas>();
+                if (whole == null) return new Rect();
+                var root = (RectTransform)whole.rootCanvas.transform;
+                var all = root.rect;
+                if (all.width <= 0f || all.height <= 0f) return new Rect();
+                var inner = frame.rect;
+                var tab = memory && pane != null ? MemoryPane.TabHigh : 0f;
+                var min = root.InverseTransformPoint(frame.TransformPoint(new Vector3(inner.xMin, inner.yMin)));
+                var max = root.InverseTransformPoint(frame.TransformPoint(new Vector3(inner.xMax, inner.yMax + tab)));
+                return Rect.MinMaxRect((min.x - all.xMin) / all.width, (min.y - all.yMin) / all.height,
+                    (max.x - all.xMin) / all.width, (max.y - all.yMin) / all.height);
+            }
         }
 
         /// <summary>いま出ている案内の字。出ていなければ null。字が画面の上で占める四角を測るのに使う（場面 4 のピンは案内の字に重ねない）</summary>
