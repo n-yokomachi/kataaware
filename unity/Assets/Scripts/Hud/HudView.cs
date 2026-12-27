@@ -61,6 +61,8 @@ namespace HalfAware
         bool dressed;
         /// <summary>記憶の中の窓。初めて記憶の中の窓にする時に作る</summary>
         MemoryPane pane;
+        /// <summary>字幕の地が載っているキャンバス。<see cref="PassingBox"/> が初めに探して持つ</summary>
+        Canvas whole;
         /// <summary>いま字幕に出している行と出し方。字幕が出ている最中に窓を替える時に出し直す</summary>
         string shownText;
         SubtitleKind shownKind;
@@ -530,6 +532,30 @@ namespace HalfAware
             var rect = promptText.rectTransform;
             if (low) promptY = rect.anchoredPosition.y;
             rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, low ? PromptLowY : promptY);
+        }
+
+        /// <summary>
+        /// 流れる行（<see cref="SetPassing"/>）の窓が画面の上で占める四角。画面の割合で左下が 0。記憶の中の窓は、上の縁に載る名の札の高さも入れる。
+        /// 流れる行を出していなければ幅も高さも 0。場面 4 のピンは流れる行の窓に重ねない
+        /// </summary>
+        public Rect PassingBox
+        {
+            get
+            {
+                if (!subtitleOn || !shownPassing || hidden || subtitleBand == null) return new Rect();
+                var frame = memory && pane != null ? pane.Root : (RectTransform)subtitleBand.transform;
+                if (whole == null) whole = frame.GetComponentInParent<Canvas>();
+                if (whole == null) return new Rect();
+                var root = (RectTransform)whole.rootCanvas.transform;
+                var all = root.rect;
+                if (all.width <= 0f || all.height <= 0f) return new Rect();
+                var inner = frame.rect;
+                var tab = memory && pane != null ? MemoryPane.TabHigh : 0f;
+                var min = root.InverseTransformPoint(frame.TransformPoint(new Vector3(inner.xMin, inner.yMin)));
+                var max = root.InverseTransformPoint(frame.TransformPoint(new Vector3(inner.xMax, inner.yMax + tab)));
+                return Rect.MinMaxRect((min.x - all.xMin) / all.width, (min.y - all.yMin) / all.height,
+                    (max.x - all.xMin) / all.width, (max.y - all.yMin) / all.height);
+            }
         }
 
         /// <summary>いま出ている案内の字。出ていなければ null。字が画面の上で占める四角を測るのに使う（場面 4 のピンは案内の字に重ねない）</summary>

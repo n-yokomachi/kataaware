@@ -7,7 +7,8 @@ namespace HalfAware
     /// 場面4で、行を全部もう読んだ会話を、主を止めずに流す列。
     ///
     /// 同じ朝を別の人から見る記憶では、会話ひとつが丸ごともう読んだ行になる（動作確認の順に16人を渡ると、もう読んだ69行のうち52行がこの形）。
-    /// その会話は相手を選ばせず、済んだ事にして、行だけを薄い帯で順に出す。歩く事も見回す事も板で潜る事も止めない。
+    /// その会話は相手を選ばせず、済んだ事にして、行だけを薄い帯で順に出す。歩く事も見回す事も止めない。
+    /// 読んでいない会話が残る記憶では、行を流し終えるまで潜る板を出さない（DiveDirector の Divable）。
     /// ここは出す順と秒と、流し終えていない会話の数だけを持つ。帯へ出すのと人の動きの合図は <c>DiveDirector.Overhear</c>
     /// </summary>
     public sealed class DiveOverhear
@@ -30,14 +31,23 @@ namespace HalfAware
         /// <summary>行を出しているか、出す行が残っているか</summary>
         public bool Flowing { get { return now != null || waiting.Count > 0; } }
 
-        /// <summary>会話を流している途中か。最初の行を出してから最後の行を出し終えるまで。次の会話を待たせている間は false</summary>
+        /// <summary>
+        /// 会話を流している途中か。最初の行を出してから最後の行を出し終えるまで。途中の行を待たせて帯を下げている間も true。
+        /// 次の会話を待たせている間は false
+        /// </summary>
         public bool Busy { get { return now != null; } }
 
         /// <summary>行を流し終えていない会話の数。最後の行を出し終えた会話から減る</summary>
         public int Open { get { return waiting.Count + (now != null ? 1 : 0); } }
 
-        /// <summary>次に流し始める会話の最初の行の番号。無ければ -1。呼び手はこの行の相手を見て、流し始めるのを待たせるかを決める</summary>
-        public int Upcoming { get { return waiting.Count > 0 ? waiting.Peek()[0] : -1; } }
+        /// <summary>次に帯へ出す行の番号。無ければ -1。呼び手はこの行を見て、出すのを待たせるかを決める（<see cref="Tick"/> の wait）</summary>
+        public int Next { get { return Midway ? now[next] : waiting.Count > 0 ? waiting.Peek()[0] : -1; } }
+
+        /// <summary><see cref="Next"/> の行が、まだ流し始めていない会話の最初の行か</summary>
+        public bool Opens { get { return !Midway && waiting.Count > 0; } }
+
+        /// <summary>流している会話に、まだ出していない行が残っているか</summary>
+        bool Midway { get { return now != null && next < now.Length; } }
 
         /// <summary>列へ入れた最後の行の番号。入れていなければ -1。流し終えた時に出ている行は、この番号まで</summary>
         public int Last { get; private set; } = -1;
@@ -48,7 +58,34 @@ namespace HalfAware
         /// </summary>
         public bool Holds(int cue, int spoken)
         {
-            return Flowing && spoken < cue && cue <= Last + 1;
+            return Flowing && Comes(cue, spoken, Last + 1);
+        }
+
+        /// <summary>出た行の数が spoken から count へ進むと、出た行の数が cue になると来る合図が来るか。もう来た合図と、行を待たない合図（負）は false</summary>
+        public static bool Comes(int cue, int spoken, int count)
+        {
+            return spoken < cue && cue <= count;
+        }
+
+        /// <summary>聞いた会話の行で歩き出した人を速く歩かせる倍の上限（<see cref="Pace"/>）</summary>
+        public const float FlowPace = 1.5f;
+
+        /// <summary>
+        /// 速めた歩きの速さの上限。その人の自然な歩きの速さに対する比。走りの動きに移る速さ（<see cref="PersonMotion.RunEnter"/>）より低く取る。
+        /// 人の速さは 1/12 秒のこまごとに測るので、30 fps では測った速さが実の速さの 0.8 倍から 1.2 倍に振れる。
+        /// 上限いっぱいで歩く人の測った速さが 1.2 倍に振れても、走りの動きに移らない
+        /// </summary>
+        public const float FlowStride = 1.3f;
+
+        /// <summary>
+        /// 聞いた会話の行で歩き出した人を速く歩かせる倍。speed は速めない時のいまの速さ、natural はその人の自然な歩きの速さ（m/s）。
+        /// <see cref="FlowPace"/> 倍まで速めるが、速めた速さが自然な歩きの <see cref="FlowStride"/> 倍を超えない所で止める。
+        /// 元からそれより速く歩く人は速めない。ゆっくり歩く人ほど大きく速まる
+        /// </summary>
+        public static float Pace(float speed, float natural)
+        {
+            if (speed <= 0f) return FlowPace;
+            return Mathf.Clamp(FlowStride * natural / speed, 1f, FlowPace);
         }
 
         /// <summary>
@@ -73,21 +110,23 @@ namespace HalfAware
         /// <summary>
         /// 1フレーム分。次の行を出す時はその行の番号を返す。呼び手は行を帯へ出して、出しておく秒を <see cref="Hold"/> で入れる。
         /// 出していた行を出し終えて続けて出す行が無ければ <see cref="Ended"/>、変わらなければ <see cref="Same"/>。
-        /// wait の間は、次の会話を流し始めない（<see cref="Upcoming"/>）。流している途中の会話は最後の行まで続ける
+        /// wait の間は、次の行（<see cref="Next"/>）を出さない。出していた行を出し終えたら <see cref="Ended"/> を返して帯を下げさせ、
+        /// wait が外れた所で続きの行を出す。会話の途中の行でも、次の会話の最初の行でも同じ
         /// </summary>
         public int Tick(float dt, bool wait = false)
         {
+            var over = false;
             if (showing)
             {
                 left -= dt;
                 if (left > 0f) return Same;
                 showing = false;
                 if (next >= now.Length) now = null;
-                if (now == null && (wait || waiting.Count == 0)) return Ended;
+                over = true;
             }
+            if (wait || !Flowing) return over ? Ended : Same;
             if (now == null)
             {
-                if (wait || waiting.Count == 0) return Same;
                 now = waiting.Dequeue();
                 next = 0;
             }
