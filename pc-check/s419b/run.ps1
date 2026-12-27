@@ -1,11 +1,11 @@
 # Scene 2 chip pick with the buyer's glance, head shake and take. Base: the people branch plus the calls. Batchmode only, editor muted by TmpMute.cs. Nothing is committed or pushed.
 $ErrorActionPreference = 'Continue'
 $repo = 'D:\work\kataaware-direction'
-$kit = "$repo\logs\s419a"
+$kit = "$repo\logs\s419b"
 $u = 'D:\Unity\Hub\Editor\6000.3.24f1\Editor\Unity.exe'
 $out = "$kit\out"
 $assets = "$repo\unity\Assets"
-$base = '26a43dce2eda1137593070b854d6e11d749ade5d'
+$base = '6f18854c28ff782d2c58a45f70ab41a472c7e72a'
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 New-Item -ItemType Directory -Force $out | Out-Null
 foreach ($d in 'sale','fast') { New-Item -ItemType Directory -Force "$out\$d" | Out-Null }
@@ -100,6 +100,7 @@ if ($errors -eq 0) {
   Run-Play 'sale' 'HalfAware.EditorTools.TmpAlleyPlay.Go' @('-mode','sale') 40
   if (Test-Path "$out\sale-editor.log") { Select-String -Path "$out\sale-editor.log" -Pattern 'TmpAlleyPlay:' | Select-Object -First 6 | ForEach-Object { Say ("  " + $_.Line) } }
   Run-Play 'fast' 'HalfAware.EditorTools.TmpAlleyPlay.Go' @('-mode','resume','-fast','1') 15
+  Run-Play 'quick' 'HalfAware.EditorTools.TmpAlleyPlay.Go' @('-mode','resume','-quick','1') 15
 } else { Say 'compile errors. the plays were skipped' }
 
 # cleanup: throwaway scripts out, working tree back to the commit as it is in git
@@ -107,4 +108,4 @@ git checkout -f --detach $base 2>&1 | Out-Null
 git clean -fd -- unity/Assets 2>&1 | Out-Null
 Say ("status after cleanup: " + ((git status --short) -join ' | '))
 List-Unity 'after'
-Say "kit s419a finished"
+Say "kit s419b finished"

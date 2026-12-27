@@ -358,6 +358,8 @@ namespace HalfAware
             var fast = false;
             var argv = Environment.GetCommandLineArgs();
             for (var k = 0; k + 1 < argv.Length; k++) if (argv[k] == "-fast") fast = argv[k + 1] == "1";
+            var quick = false;
+            for (var k = 0; k + 1 < argv.Length; k++) if (argv[k] == "-quick") quick = argv[k + 1] == "1";
             // 待つ間の買い手の目（卓と売り手を交互に見る）。0.5 秒おきに 4 秒
             for (var k = 0; k < 8; k++)
             {
@@ -384,6 +386,29 @@ namespace HalfAware
                     if (wrong == 4 && m == 1) { director.PressInteract(); Note("  止まっている途中にもう一度押した"); }
                 }
                 Note("  落ち着いた後 案内=[" + Prompt() + "] " + Table(rest) + " " + Face());
+            }
+            if (quick)
+            {
+                // 違うチップを押してすぐ、合うチップを押す。上げかけた目は差し出す間に戻り、買い手は首を振るのを取りやめる
+                Aim(rest[5]);
+                yield return Wait(0.45f);
+                director.PressInteract();
+                yield return Wait(0.3f);
+                Note("違うチップを押して 0.30 秒 " + Face());
+                yield return Snap("quick_wrong_030");
+                Aim(director.PickAt);
+                yield return Wait(0.12f);
+                director.PressInteract();
+                var q0 = Time.time;
+                var qs = new[] { 0.03f, 0.08f, 0.13f, 0.18f, 0.24f, 0.30f, 0.40f, 0.50f, 0.60f, 0.80f, 1.10f, 1.50f };
+                for (var m = 0; m < qs.Length; m++)
+                {
+                    while (Time.time - q0 < qs[m]) yield return null;
+                    Note("  合うチップを押して " + (Time.time - q0).ToString("0.00") + " 秒 選ぶ所のまま=" + director.Picking + " " + Face() + " " + Hold());
+                    if (m == 2 || m == 5 || m == 8 || m == 11) yield return Snap("quick_right_" + qs[m].ToString("0.00").Replace(".", ""));
+                }
+                Quit(0);
+                yield break;
             }
             // 合うチップ（#3）
             Aim(director.PickAt);
@@ -505,7 +530,7 @@ namespace HalfAware
             var to = player.Eye.position - cHead.position;
             var yaw = Mathf.DeltaAngle(Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, cHead.eulerAngles.y);
             var pitch = Mathf.DeltaAngle(0f, cHead.eulerAngles.x);
-            return "顔の画面(" + view.x.ToString("0.000") + "," + view.y.ToString("0.000") + ") 頭の向き 売り手から横へ " + yaw.ToString("0.0") + " 下へ " + pitch.ToString("0.0") + " 目の傾き " + player.EyeTilt.x.ToString("0.0") + " Pitch=" + player.Pitch.ToString("0.0");
+            return "顔の画面(" + view.x.ToString("0.000") + "," + view.y.ToString("0.000") + ") 頭の向き 売り手から横へ " + yaw.ToString("0.0") + " 下へ " + pitch.ToString("0.0") + " 目を上げた角 " + player.EyeRaise.ToString("0.0") + " Pitch=" + player.Pitch.ToString("0.0");
         }
 
         /// <summary>看板の板の下の縁・真ん中・上の縁の、画面での高さ（下の縁が 0、上の縁が 1）と、真ん中の左右（左の縁が 0）</summary>
