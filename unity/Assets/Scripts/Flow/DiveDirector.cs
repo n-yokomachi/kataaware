@@ -487,6 +487,8 @@ namespace HalfAware
         /// </summary>
         void LateUpdate()
         {
+            // 流れる行の窓にピンを重ねない。窓の四角はピンを置く前に渡す
+            if (pins != null) pins.Band = hud != null ? hud.PassingBox : new Rect();
             Mark(Time.deltaTime);
             if (ImplantConsole.IsOpen) return;
             Keep();
