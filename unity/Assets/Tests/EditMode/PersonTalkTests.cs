@@ -644,6 +644,68 @@ namespace HalfAware.Tests
             Assert.AreEqual(0f, PersonMotion.Shaking(PersonMotion.ShakeTicks * 2, 2));
         }
 
+        // こまを何こまも飛ばすほど遅いフレームでも、届いたこまは必ず通る
+        [Test]
+        public void ASlowFrameStillPassesThroughTheReach()
+        {
+            var go = new GameObject(Who);
+            var eye = new GameObject("eye");
+            ActRig rig = null;
+            try
+            {
+                Transform head;
+                Vector3 aim;
+                rig = Waiter(go, eye, out head, out aim);
+                rig.motion.TakeFrom(head.position + rig.motion.Body.forward * 0.4f + Vector3.down * 0.7f, 0.5f, 0f);
+                var most = 0f;
+                for (var i = 0; i < 6; i++)
+                {
+                    rig.motion.Step(PersonMotion.Tick * 4f);
+                    rig.motion.Late();
+                    most = Mathf.Max(most, rig.motion.Taking);
+                }
+                Assert.AreEqual(1f, most);
+                Assert.AreEqual(0f, rig.motion.Taking);
+            }
+            finally
+            {
+                if (rig != null) rig.Dispose();
+                Object.DestroyImmediate(eye);
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void SomeoneHiddenOrBusyDoesNotReach()
+        {
+            var go = new GameObject(Who);
+            var eye = new GameObject("eye");
+            ActRig rig = null;
+            try
+            {
+                Transform head;
+                Vector3 aim;
+                rig = Waiter(go, eye, out head, out aim);
+                var at = head.position + rig.motion.Body.forward * 0.4f + Vector3.down * 0.7f;
+                go.SetActive(false);
+                Assert.IsNull(rig.motion.TakeFrom(at));
+                go.SetActive(true);
+                Begin(rig);
+                rig.motion.Act(AssetDatabase.LoadAssetAtPath<AnimationClip>(Idle));
+                OneTick(rig);
+                Assert.IsTrue(rig.motion.Acting);
+                Assert.IsNull(rig.motion.TakeFrom(at));
+                OneTick(rig);
+                Assert.AreEqual(0f, rig.motion.Taking);
+            }
+            finally
+            {
+                if (rig != null) rig.Dispose();
+                Object.DestroyImmediate(eye);
+                Object.DestroyImmediate(go);
+            }
+        }
+
         // 手は点へ届いて元の構えへ戻り、左手は構えに残る。遠い点では手前で止まり、残りの長さを返す
         [Test]
         public void TakingReachesThePointAndComesBack([Values(0.35f, 1.6f)] float far)
@@ -665,9 +727,18 @@ namespace HalfAware.Tests
                 var tip = rig.motion.TakeFrom(at);
                 Assert.IsNotNull(tip);
                 var least = float.MaxValue;
+                float was = 0f;
+                var falls = false;
+                var turn = tip.localRotation;
                 for (var i = 0; i < 20; i++)
                 {
                     OneTick(rig);
+                    // 途中で別の点を頼まれても、今の動きを続ける
+                    if (rig.motion.Taking > 0f) Assert.AreSame(tip, rig.motion.TakeFrom(at + Vector3.up * 0.3f));
+                    if (rig.motion.Taking < was) falls = true;
+                    Assert.IsFalse(falls && rig.motion.Taking > was, "戻る途中でまた伸びた");
+                    was = rig.motion.Taking;
+                    Assert.That(Quaternion.Angle(tip.localRotation, turn), Is.LessThan(0.1f), "手の中で回った");
                     if (rig.motion.Taking >= 1f) least = Mathf.Min(least, Vector3.Distance(tip.position, at));
                     Assert.That(Vector3.Distance(foot.position, stood), Is.LessThan(0.02f), "足が動いた");
                 }

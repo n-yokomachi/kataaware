@@ -25,7 +25,7 @@ namespace HalfAware
         float takeBow;
         int takeTick = NoBeat, takeGo, takeHold;
 
-        /// <summary>手を伸ばした割合。0 で構えのまま、1 で点に届いている</summary>
+        /// <summary>手を伸ばした割合。0 で構えのまま、1 で点に届いている。0 から上がり、留める間は 1 で、0 へ下がる</summary>
         public float Taking { get; private set; }
         /// <summary>腕が届かずに手前で止まる時の、つまむ所から点までの長さ。m。届く時は 0</summary>
         public float TakeShort { get; private set; }
@@ -35,10 +35,13 @@ namespace HalfAware
         /// <summary>
         /// 右手をワールドの点 point へ seconds 秒で伸ばし、hold 秒留めて、seconds 秒で元の構えへ戻す。返すのは親指と人差し指の間のつまむ所。
         /// 腕が届かない分は上体を <see cref="TakeLean"/> 度まで前へ倒し、それでも届かなければ手前で止める（<see cref="TakeShort"/>）。
-        /// 左手は構えに残す。右腕のボーンが無い人は動かず、null を返す
+        /// 左手は構えに残す。伏せてある人、座っている人、一度きりの動きの途中の人、腕か手のボーンが無い人は動かず、null を返す。
+        /// 伸ばし始めてから戻り切るまでにもう一度呼ぶと、新しい点は取らずに今の動きを続け、同じ物を返す
         /// </summary>
         public Transform TakeFrom(Vector3 point, float seconds = 0.5f, float hold = 0.25f)
         {
+            if (!isActiveAndEnabled || Sits || act != null) return null;
+            if (takeTick >= 0) return pinch;
             if (body == null || talkArms.Length != 6 || talkArms[0] == null || talkArms[1] == null || talkArms[2] == null) return null;
             FindSight();
             takeHand = HandAim.Of(animator, true, body.lossyScale.x > 0f);
@@ -72,7 +75,8 @@ namespace HalfAware
         void TickTake(int n)
         {
             if (takeTick < 0) return;
-            takeTick += n;
+            // 一度に何こまも進んでも、届いたこまを飛ばさない
+            takeTick = takeTick < takeGo ? Mathf.Min(takeTick + n, takeGo) : takeTick + n;
             var back = takeTick - takeGo - takeHold;
             Taking = Mathf.SmoothStep(0f, 1f, back <= 0 ? takeTick / (float)takeGo : 1f - back / (float)takeGo);
             if (back >= takeGo) takeTick = NoBeat;
