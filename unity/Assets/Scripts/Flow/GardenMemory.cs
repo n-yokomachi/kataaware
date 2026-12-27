@@ -26,15 +26,19 @@ namespace HalfAware
         /// </summary>
         public const string Garbled = "繝ｭ繝ｼ繧ｺ";
 
-        /// <summary>女性の板を閉じてから、右上の二行目へ女性の名を入れ始めるまでの秒</summary>
-        public const float NameAfter = 0.6f;
+        /// <summary>
+        /// 女性の板が初めて出てから、右上の二行目へ女性の名を入れ始めるまでの秒。板の二行を読み終える頃に入れ始める。
+        /// 女性が気づくのは板を 1.2 秒見せた後で、水を止めるのがその 0.6 秒後、こちらを向くのが 1.2 秒後。
+        /// 名は板が出て <see cref="NameAfter"/> + <see cref="NameScramble"/> 秒で止まるので、女性が動く前に入れ終わる
+        /// </summary>
+        public const float NameAfter = 0.9f;
         /// <summary>名を入れる時に、字の並びを入れ替えながら出す秒</summary>
         public const float NameScramble = 0.5f;
         /// <summary>字の並びを入れ替える間隔。秒</summary>
         public const float NameStep = 0.08f;
 
         /// <summary>
-        /// 女性の板を閉じて since 秒の時に、右上の二行目に出す女性の名。まだ入れない間は null。
+        /// 女性の板が初めて出て since 秒の時に、右上の二行目に出す女性の名。まだ入れない間は null。
         /// 入れ始めは字の並びを <see cref="NameStep"/> 秒ごとに回した形で、<see cref="NameScramble"/> 秒たつと文字化けの形（<see cref="Garbled"/>）で止まる。
         /// 端末が名を読もうとして読めない動きに見せる。並びを回すだけなので、字の数も使う字も変わらず、行の幅は動かない
         /// </summary>
@@ -45,16 +49,6 @@ namespace HalfAware
             if (t >= NameScramble) return Garbled;
             var turn = (int)(t / NameStep) % (Garbled.Length - 1) + 1;
             return Garbled.Substring(turn) + Garbled.Substring(0, turn);
-        }
-
-        /// <summary>
-        /// 女性の板を閉じてからの秒 since を dt だけ進める。名を入れ始める前に板がもう一度出ている間（shown）は 0 へ戻し、
-        /// 閉じ直した所から数え直す。板のすぐ隣で名が入ると、板の大きい名に目が行って気づかない。入れ始めた後は板が出ても止めない
-        /// </summary>
-        public static float NameClock(float since, bool shown, float dt)
-        {
-            if (shown && since < NameAfter) return 0f;
-            return since + dt;
         }
 
         /// <summary>名を呼ぶ一行の元の文。{0} に片割れの名が入る。字幕には聞き取れた所だけの形（<see cref="Heard"/>）しか出ない</summary>

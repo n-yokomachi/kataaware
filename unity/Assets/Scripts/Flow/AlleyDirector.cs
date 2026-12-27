@@ -248,7 +248,7 @@ namespace HalfAware
         /// 買い手に渡すチップ want を、遊ぶ人が卓から選ぶ。卓に残っているのは after 人目が去った後のチップ。
         /// 始めに目を卓のチップへ落とし、残っているチップにピンを立てる。チップへ目を向けると、そのチップが少し持ち上がってピンが大きくなり、
         /// 案内に札が出る。札の字は卓の物に紛れないよう、後ろに暗い帯を敷く（<see cref="HudView.SetPromptPlate"/>）。
-        /// 合うチップで押すと、買い手の方へ差し出して終わる。違うチップでは案内の字が震えるだけで、札は出たまま読み比べられる。何度でも選び直せる。
+        /// 合うチップで押すと、買い手の方へ差し出して終わる。違うチップでは案内の字が震え、チップが差し出しかけた所から卓へ戻る（<see cref="ChipPick.Refused"/>）。札は出たまま読み比べられる。何度でも選び直せる。
         /// 選ぶ間は調べる操作を止め（<see cref="Update"/>）、押す操作はここで読む。目を落としきるまでは受けない
         /// （買い手の行を送った一押しで渡さない）
         /// </summary>
@@ -257,11 +257,13 @@ namespace HalfAware
             var spots = new Vector3[chips.Length];
             var shown = new bool[chips.Length];
             var lifted = new float[chips.Length];
+            var refused = new float[chips.Length];
             var prompts = new string[chips.Length];
             var pin = new int[chips.Length];
             var pinned = new List<Vector3>();
             for (var i = 0; i < chips.Length; i++)
             {
+                refused[i] = -1f;
                 shown[i] = chips[i] != null && MarketSale.OnTable(after, i);
                 if (!shown[i]) continue;
                 spots[i] = chips[i].transform.position;
@@ -285,13 +287,18 @@ namespace HalfAware
                 {
                     var open = ImplantConsole.IsOpen;
                     var aimed = open ? -1 : ChipPick.Aimed(player.Eye.position, player.Eye.forward, spots, shown, ChipPick.Within);
-                    Raise(spots, shown, lifted, aimed);
+                    Raise(spots, shown, lifted, refused, aimed);
                     if (pins != null) pins.ExtraPick = aimed >= 0 ? pin[aimed] : -1;
                     flow.ActionPrompt = aimed >= 0 ? prompts[aimed] : null;
                     var press = !open && (player.InteractPressed || pressed);
                     pressed = false;
                     if (press && aimed == want) break;
-                    if (press && aimed >= 0) hud.RefusePrompt();
+                    // 戻している途中のチップをもう一度押しても、動きは頭からやり直さない
+                    if (press && aimed >= 0 && refused[aimed] < 0f)
+                    {
+                        hud.RefusePrompt();
+                        refused[aimed] = 0f;
+                    }
                     yield return null;
                 }
                 // このフレームの案内はもう出ている。帯だけが先に消えて札の字が残らないよう、字も一緒に消す
@@ -299,18 +306,16 @@ namespace HalfAware
                 hud.SetPrompt(null);
                 Unpin(pins);
                 // 渡すチップを買い手の方へ差し出す。ほかのチップは卓へ下ろす
-                var toward = spots[want] - player.Eye.position;
-                toward.y = 0f;
-                toward = toward.sqrMagnitude > 1e-6f ? toward.normalized : Vector3.zero;
+                var toward = Away(spots[want]);
                 var from = lifted[want];
                 shown[want] = false;
                 for (var t = 0f; t < ChipPick.OfferSeconds; t += Time.deltaTime)
                 {
-                    Raise(spots, shown, lifted, -1);
+                    Raise(spots, shown, lifted, refused, -1);
                     chips[want].transform.position = ChipPick.Offered(spots[want], from, toward, t);
                     yield return null;
                 }
-                Raise(spots, shown, lifted, -1, true);
+                Raise(spots, shown, lifted, refused, -1, true);
                 chips[want].transform.position = ChipPick.Offered(spots[want], from, toward, ChipPick.OfferSeconds);
             }
             finally
@@ -332,16 +337,37 @@ namespace HalfAware
             if (hud != null) hud.SetPromptPlate(false);
         }
 
+        /// <summary>売り手の目から卓の上の所 spot へ向かう、水平の単位の向き。卓の向こうの買い手の方</summary>
+        Vector3 Away(Vector3 spot)
+        {
+            var toward = spot - player.Eye.position;
+            toward.y = 0f;
+            return toward.sqrMagnitude > 1e-6f ? toward.normalized : Vector3.zero;
+        }
+
         /// <summary>
         /// 目を向けたチップ aimed を卓から持ち上げ、ほかを下ろす。lifted は 1 枚ごとの持ち上がり（0〜1）で、ここで進める。
+        /// refused は違うチップを押してからの秒（押していなければ負）で、ここで進める。その間のチップは差し出しかけて卓へ戻る動き
+        /// （<see cref="ChipPick.Refused"/>）で置き、戻りきったら卓の上から持ち上げ直す。
         /// settle なら途中の物もすぐ卓へ下ろしきる
         /// </summary>
-        void Raise(Vector3[] spots, bool[] shown, float[] lifted, int aimed, bool settle = false)
+        void Raise(Vector3[] spots, bool[] shown, float[] lifted, float[] refused, int aimed, bool settle = false)
         {
             var step = settle ? 1f : Time.deltaTime / ChipPick.LiftSeconds;
             for (var i = 0; i < chips.Length; i++)
             {
                 if (!shown[i]) continue;
+                if (refused[i] >= 0f)
+                {
+                    refused[i] += Time.deltaTime;
+                    if (!settle && refused[i] < ChipPick.RefuseSeconds)
+                    {
+                        chips[i].transform.position = ChipPick.Refused(spots[i], lifted[i], Away(spots[i]), refused[i]);
+                        continue;
+                    }
+                    refused[i] = -1f;
+                    lifted[i] = 0f;
+                }
                 lifted[i] = Mathf.MoveTowards(lifted[i], i == aimed ? 1f : 0f, step);
                 chips[i].transform.position = spots[i] + Vector3.up * (ChipPick.Lift * Gaze.Ease(lifted[i]));
             }

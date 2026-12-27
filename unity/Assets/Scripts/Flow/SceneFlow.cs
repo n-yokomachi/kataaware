@@ -152,7 +152,8 @@ namespace HalfAware
         ///
         /// 看板のページは画面の真ん中の枠に出す。調べた物は画面の真ん中へ向ける（<see cref="PlayerController.Face"/>）ので、
         /// そのままでは訳の枠が、読んでいる看板そのものを隠す。枠は真ん中に出したまま、目の方を少し下げて、
-        /// 看板を枠の上の空きに見せる（<see cref="Gaze.Between"/>）。調べる所（ピン）は看板から読む側へ引き出してあるので、
+        /// 看板を枠の上の空きに見せる（<see cref="Gaze.Between"/>）。すぐ前で読む看板は空きより高く見えるので、
+        /// 足りない分だけ枠を下げて空きを広げる（<see cref="HudView.LowerList"/>）。調べる所（ピン）は看板から読む側へ引き出してあるので、
         /// 渡すのは調べる所ではなく、看板の板そのものの占める所
         /// </summary>
         public void ShowAbove(Bounds board)
@@ -634,6 +635,7 @@ namespace HalfAware
 
         /// <summary>
         /// 枠の上に見せると頼まれた看板（<see cref="ShowAbove"/>）へ、目を向け直す。看板のページの枠を並べた後（<see cref="HudView.ListTop"/> が決まった後）に呼ぶ。
+        /// 看板が枠の上の空きより高く見える時は、先に枠を下げて空きを広げる（<see cref="HudView.LowerList"/>）。
         /// 調べたフレームの内なので、目は調べる所へ向けかけた所から、そのまま看板が枠の上に見える向きへ回る。
         /// 看板のページが出ていなければ何もしない
         /// </summary>
@@ -643,11 +645,14 @@ namespace HalfAware
             var board = above.Value;
             above = null;
             if (player == null || player.Eye == null || !ListFormat.IsSign(subtitles.Current)) return;
-            var top = hud.ListTop;
-            if (top <= 0f) return;
+            if (hud.ListTop <= 0f) return;
             var lens = player.Eye.GetComponent<Camera>();
             if (lens == null) return;
-            player.Face(Gaze.Between(player.Eye.position, board, top + SignClear, 1f - SignClear, lens.fieldOfView));
+            var eye = player.Eye.position;
+            var high = 1f - SignClear;
+            // すぐ前で読む看板は枠の上の空きより高く見える。上の縁を空きの上の縁に見せた時の下の縁まで、枠を下げて空きを広げる
+            hud.LowerList(Gaze.Foot(eye, board, high, lens.fieldOfView) - SignClear);
+            player.Face(Gaze.Between(eye, board, hud.ListTop + SignClear, high, lens.fieldOfView));
         }
 
         /// <summary>調べている物の文を読み終え、二択も閉じ、止まりも過ぎたら、見回しを返す</summary>

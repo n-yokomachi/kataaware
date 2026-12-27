@@ -73,7 +73,7 @@ namespace HalfAware.Tests
             Assert.AreEqual(board.center.z, look.z, 1e-5f);
         }
 
-        // すぐ前の看板は空きより高く見える。真ん中を空きの真ん中に見せて、上と下を同じ角だけはみ出させる
+        // すぐ前の看板は空きより高く見える。真ん中を空きの真ん中に見せて、上と下をはみ出させる
         [Test]
         public void ASignTooTallForTheSpaceAboveTheFrameIsCentredInIt()
         {
@@ -84,6 +84,30 @@ namespace HalfAware.Tests
             Assert.AreEqual(middle, Gaze.Angles(eye, look).y - Gaze.Angles(eye, board.center).y, 1e-3f);
             Assert.That(Seen(eye, look, board.center + Vector3.down * board.extents.y, 60f), Is.LessThan(0.70f));
             Assert.That(Seen(eye, look, board.center + Vector3.up * board.extents.y, 60f), Is.GreaterThan(0.97f));
+        }
+
+        // 上の縁を空きの上の縁に見せた時の下の縁の高さ。遠い看板は空きの下の縁より上に収まり、すぐ前の看板は下へはみ出す。
+        // 空きの下の縁をそこまで下げると、看板はちょうど収まる（訳の枠を下げて空きを広げる幅を、この高さから決める）
+        [Test]
+        public void TheFootOfASignTellsHowFarTheFrameMustDrop()
+        {
+            var eye = new Vector3(0f, 1.6f, 0f);
+            var far = new Bounds(new Vector3(0f, 2.22f, 4f), new Vector3(1.86f, 0.93f, 0.02f));
+            var near = new Bounds(new Vector3(0f, 2.22f, 1.5f), new Vector3(1.86f, 0.93f, 0.02f));
+            Assert.That(Gaze.Foot(eye, far, 0.97f, 60f), Is.GreaterThan(0.70f));
+            var foot = Gaze.Foot(eye, near, 0.97f, 60f);
+            Assert.That(foot, Is.LessThan(0.70f));
+            var look = Gaze.Between(eye, near, foot, 0.97f, 60f);
+            Assert.AreEqual(foot, Seen(eye, look, near.center + Vector3.down * near.extents.y, 60f), 1e-3f);
+            Assert.AreEqual(0.97f, Seen(eye, look, near.center + Vector3.up * near.extents.y, 60f), 1e-3f);
+        }
+
+        // 画面の高さから向きの角（Rise）、向きの角から画面の高さ（Height）。行って戻ると元の高さ
+        [Test]
+        public void HeightUndoesRise()
+        {
+            foreach (var y in new[] { 0.1f, 0.5f, 0.76f, 0.97f })
+                Assert.AreEqual(y, Gaze.Height(Gaze.Rise(y, 60f), 60f), 1e-5f);
         }
 
         [Test]

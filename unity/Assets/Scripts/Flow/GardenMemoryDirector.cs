@@ -278,7 +278,7 @@ namespace HalfAware
         float turnedAt = -1f;
         SightPins pins;
         bool walkWatched;
-        /// <summary>女性の板を初めて閉じてからの秒。まだ閉じていなければ負</summary>
+        /// <summary>女性の板が初めて出てからの秒。まだ出ていなければ負</summary>
         float naming = -1f;
         /// <summary>右上の二行目に出している女性の名。入れる前は null</summary>
         string nameShown;
@@ -1072,7 +1072,7 @@ namespace HalfAware
 
         /// <summary>
         /// 右上の行を入れる。場面 4 と同じ三行で、一行目は記憶の主の行、二行目はこの記憶にいる人の名、三行目は利用者の行。
-        /// 女性の名は板を閉じるまで空で、閉じた後に文字化けの形が入る（<see cref="Naming"/>）。名が読めないので端末は照合を始めず、
+        /// 女性の名は板が出るまで空で、板が出た少し後に文字化けの形が入る（<see cref="Naming"/>）。名が読めないので端末は照合を始めず、
         /// 利用者の行の空の名でカーソルが点滅したまま記憶が切れる。結果は出さない。
         /// 場面 10 でもう一度見る時は一行目だけを出し、カーソルには触らない（そちらは <see cref="ReunionDirector"/> と <see cref="FamilyDirector"/> が持つ）
         /// </summary>
@@ -1160,20 +1160,25 @@ namespace HalfAware
             dwell = looking ? dwell + dt : 0f;
             if (dwell < watchSeconds) return;
             showing = true;
+            if (naming < 0f) naming = 0f;
             panel.Prefer(-1f);
             panel.Show(who, GardenMemory.Row, GardenMemory.WomanRow);
             panel.Lock(HoloPanel.Locked);
         }
 
         /// <summary>
-        /// 右上の二行目へ女性の名を入れる。女性の板を閉じた所から秒を数えて（<see cref="GardenMemory.NameClock"/>）、<see cref="GardenMemory.NameAt"/> の形で出す。
+        /// 右上の二行目へ女性の名を入れる。女性の板が初めて出た所から秒を数えて、<see cref="GardenMemory.NameAt"/> の形で出す。
         /// 板より先に右上で名が見えると、板の驚きが弱くなる。板と同じ時に入れると、すぐ隣の板に大きく出ている名に目が行って、
-        /// 右上に入った事に気づかない。板を閉じた後に、字の並びを入れ替えながら入れて、文字化けの形で止める
+        /// 右上に入った事に気づかない。板の二行を読み終える頃に、字の並びを入れ替えながら入れて、文字化けの形で止める。
+        ///
+        /// **板を閉じた時からは数えない。** 女性を見続ける人では、板が初めて閉じるのは女性が歩き出した時で、
+        /// 名が入るのが女性がこちらを向いて歩いてくる間に重なり、目が女性へ行って見逃す。
+        /// 板が出た時から数えると、女性がまだ花に水をやっている間に入れ終わる。その前に板を閉じても同じ時に入れる
         /// </summary>
         void Naming(float dt)
         {
             if (naming < 0f || nameShown == GardenMemory.Garbled) return;
-            naming = GardenMemory.NameClock(naming, showing, dt);
+            naming += dt;
             var name = GardenMemory.NameAt(naming);
             if (name == nameShown) return;
             nameShown = name;
@@ -1206,7 +1211,6 @@ namespace HalfAware
 
         void Drop()
         {
-            if (showing && naming < 0f) naming = 0f;
             showing = false;
             dwell = 0f;
             if (panel != null) panel.Hide();

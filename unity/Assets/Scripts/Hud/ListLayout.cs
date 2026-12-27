@@ -60,10 +60,30 @@ namespace HalfAware
         /// <summary>HUD のキャンバスの基準の高さ（1280×720）</summary>
         public const float CanvasHigh = 720f;
 
-        /// <summary>並べた板の上の縁の、画面での高さ（下の縁が 0、上の縁が 1）</summary>
-        public static float Top(Frame frame)
+        /// <summary>
+        /// 板を下げられる幅の上限。Dot。画面の高さの 0.14 ほど。看板の板を枠の上に見せる時だけ下げる（<see cref="Drop"/>）。
+        /// ここまで下げても、三行の看板の枠の真ん中は画面の真ん中から高さの 0.1 ほど下に留まる
+        /// </summary>
+        public const int DropMost = 56;
+        /// <summary>下げた板の下の縁と画面の下の縁の間に残す幅。Dot</summary>
+        const int DropFloor = 20;
+
+        /// <summary>並べた板の上の縁の、画面での高さ（下の縁が 0、上の縁が 1）。drop は板を下げている幅（Dot）</summary>
+        public static float Top(Frame frame, int drop = 0)
         {
-            return 0.5f + (Lift + frame.size.y * 0.5f) / CanvasHigh;
+            return 0.5f + (Lift - drop * Dot + frame.size.y * 0.5f) / CanvasHigh;
+        }
+
+        /// <summary>
+        /// 板 frame を、画面の高さに対する割合 want だけ下げたい時に、実際に下げる幅。Dot の整数。
+        /// 足りない分を残さないよう切り上げ、<see cref="DropMost"/> と、板の下の縁が画面の下の縁の近くへ出ない所までに収める。want が 0 以下なら下げない
+        /// </summary>
+        public static int Drop(Frame frame, float want)
+        {
+            if (want <= 0f) return 0;
+            var dots = Mathf.CeilToInt(want * CanvasHigh / Dot - 1e-3f);
+            var room = Mathf.FloorToInt((CanvasHigh * 0.5f + Lift - frame.size.y * 0.5f) / Dot) - DropFloor;
+            return Mathf.Clamp(dots, 0, Mathf.Max(0, Mathf.Min(DropMost, room)));
         }
 
         /// <summary>表に使える幅。em（表の字の大きさで割った数）。<see cref="ListFormat.Compose(string,float,bool)"/> に渡す</summary>
