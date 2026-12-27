@@ -67,6 +67,27 @@ namespace HalfAware
             return spoken < cue && cue <= count;
         }
 
+        /// <summary>聞いた会話の行で歩き出した人を速く歩かせる倍の上限（<see cref="Pace"/>）</summary>
+        public const float FlowPace = 1.5f;
+
+        /// <summary>
+        /// 速めた歩きの速さの上限。その人の自然な歩きの速さに対する比。走りの動きに移る速さ（<see cref="PersonMotion.RunEnter"/>）より低く取る。
+        /// 人の速さは 1/12 秒のこまごとに測るので、30 fps では測った速さが実の速さの 0.8 倍から 1.2 倍に振れる。
+        /// 上限いっぱいで歩く人の測った速さが 1.2 倍に振れても、走りの動きに移らない
+        /// </summary>
+        public const float FlowStride = 1.3f;
+
+        /// <summary>
+        /// 聞いた会話の行で歩き出した人を速く歩かせる倍。speed は速めない時のいまの速さ、natural はその人の自然な歩きの速さ（m/s）。
+        /// <see cref="FlowPace"/> 倍まで速めるが、速めた速さが自然な歩きの <see cref="FlowStride"/> 倍を超えない所で止める。
+        /// 元からそれより速く歩く人は速めない。ゆっくり歩く人ほど大きく速まる
+        /// </summary>
+        public static float Pace(float speed, float natural)
+        {
+            if (speed <= 0f) return FlowPace;
+            return Mathf.Clamp(FlowStride * natural / speed, 1f, FlowPace);
+        }
+
         /// <summary>
         /// 会話ひとつ分の行（名簿の said での番号を並びの順に）を列の後ろへ入れる。from より前の番号の行はもう出た行で、入れない
         /// （流している途中で記憶した所から続ける時）。入れる行が無ければ会話も数えない

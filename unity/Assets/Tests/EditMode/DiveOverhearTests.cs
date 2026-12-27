@@ -148,6 +148,24 @@ namespace HalfAware.Tests
             Assert.IsFalse(flow.Holds(9, 1), "やめた後");
         }
 
+        // 速める倍は 1.5 倍まで。速めた速さが自然な歩きの 1.3 倍を超えない所で止め、元から速い人は速めない
+        [Test]
+        public void AWalkerIsHastenedOnlyUpToABriskWalk()
+        {
+            Assert.AreEqual(DiveOverhear.FlowPace, DiveOverhear.Pace(0.6f, 1.2f), 1e-4f, "ゆっくり歩く人は上限の倍まで");
+            Assert.AreEqual(DiveOverhear.FlowStride, DiveOverhear.Pace(1.2f, 1.2f), 1e-4f, "自然な速さで歩く人は 1.3 倍まで");
+            Assert.AreEqual(1.2f, DiveOverhear.Pace(1.3f, 1.2f), 1e-4f, "少し速い人は、速めた速さが自然な歩きの 1.3 倍になる所まで");
+            Assert.AreEqual(1f, DiveOverhear.Pace(1.8f, 1.2f), 1e-4f, "元から速い人は速めない");
+            Assert.AreEqual(DiveOverhear.FlowPace, DiveOverhear.Pace(0f, 1.2f), 1e-4f, "歩き出しと歩き終わりの止まっている所");
+        }
+
+        // 上限いっぱいで歩く人の測った速さが、30 fps のこまの切れ目で 1.2 倍に振れても、走りの動きに移る速さに届かない
+        [Test]
+        public void AHastenedWalkStaysBelowTheRun()
+        {
+            Assert.IsTrue(DiveOverhear.FlowStride * 1.2f < PersonMotion.RunEnter);
+        }
+
         // 会話の途中の行を待たせている間にやめても、残りの行は出ない
         [Test]
         public void DroppingWhileALineWaitsLeavesNothingToFlow()

@@ -1,11 +1,11 @@
 # Scene 4 on the work clone. Base: latest main plus the four fixes to conversations that flow (hand join wait, board after the flow, lines during a walk at 1.5x pace, pins off the band). Batchmode only, editor muted by TmpMute.cs. Nothing is committed or pushed.
 $ErrorActionPreference = 'Continue'
 $repo = 'D:\work\kataaware-direction'
-$kit = "$repo\logs\s417a"
+$kit = "$repo\logs\s417b"
 $u = 'D:\Unity\Hub\Editor\6000.3.24f1\Editor\Unity.exe'
 $out = "$kit\out"
 $assets = "$repo\unity\Assets"
-$base = 'cfdb72994bf544c4d442ea977b5b937a52c1477f'
+$base = 'a27fcb4692368c9ee02ec9bb1c707da8a3707ceb'
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 New-Item -ItemType Directory -Force $out | Out-Null
 foreach ($d in 'flow') { New-Item -ItemType Directory -Force "$out\$d" | Out-Null }

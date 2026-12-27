@@ -1220,25 +1220,54 @@ namespace HalfAware
             return cued2[i] < 0f ? -1f : clock - cued2[i];
         }
 
-        /// <summary>聞いた会話の行で歩き出した人を速く歩かせる倍（<see cref="Hasten"/>）</summary>
-        public const float FlowPace = 1.5f;
+        /// <summary>歩いている人のいまの速さを、線の上のこの秒だけ前と先の所から測る（<see cref="Speed"/>）</summary>
+        const float Glimpse = 0.1f;
 
         /// <summary>
-        /// 聞いた会話を流している間に合図が来て歩き出した人（<see cref="hasty"/>）を、歩いている間だけ <see cref="FlowPace"/> 倍の速さで進める。
+        /// 聞いた会話を流している間に合図が来て歩き出した人（<see cref="hasty"/>）を、歩いている間だけ速く進める（<see cref="DiveOverhear.Pace"/>）。
         /// 知っている会話が流れる間に、歩いて行く人を待つ秒を縮める。相手を選んで読む会話で歩き出した人と、鳩は速めない。
         /// 合図の秒（<see cref="cued"/>）を前へずらして進める。歩き出すまでの間、歩き終えた後、歩く途中の一度きりの動き（<see cref="PersonMotion.Acting"/>）の間は進めない。
-        /// 合図の秒は 0 より前へはずらさない（負はまだ合図が来ていない印）
+        /// 走っている人も速めない。合図の秒は 0 より前へはずらさない（負はまだ合図が来ていない印）
         /// </summary>
         void Hasten(float dt)
         {
-            var gain = dt * (FlowPace - 1f);
             for (var i = 0; i < movers.Length; i++)
             {
                 if (movers[i] == null || !hasty[i] || cued[i] < 0f || walkers[i].Acting) continue;
-                if (!movers[i].Moving(clock - cued[i], After(i))) continue;
+                if (walkers[i].Current == PersonMotion.Gait.Run || !movers[i].Moving(clock - cued[i], After(i))) continue;
+                var gain = dt * (DiveOverhear.Pace(Speed(i), walkers[i].Natural) - 1f);
                 cued[i] = Mathf.Max(0f, cued[i] - gain);
                 if (cued2[i] >= 0f) cued2[i] = Mathf.Max(0f, cued2[i] - gain);
             }
+        }
+
+        /// <summary>
+        /// i 番目の動く物が、速めない時にいま線の上を進む速さ。m/s。線の上の <see cref="Glimpse"/> 秒前と先の所までの隔たりの大きい方から測る。
+        /// 歩き出しと歩き終わりで低く測ると、速めすぎて走りの動きに移る
+        /// </summary>
+        float Speed(int i)
+        {
+            var here = Along(i, 0f);
+            var step = Mathf.Max(Flat(Along(i, Glimpse) - here), Flat(here - Along(i, -Glimpse)));
+            return step / Glimpse;
+        }
+
+        /// <summary>i 番目の動く物の、いまから ahead 秒先（負なら前）の線の上の所。ワールド</summary>
+        Vector3 Along(int i, float ahead)
+        {
+            var mover = movers[i];
+            var t = clock - cued[i] + ahead;
+            var after = After(i);
+            var at = mover.NextCue < 0 ? mover.Where(t) : mover.Where(t, after < 0f ? after : Mathf.Max(0f, after + ahead));
+            var parent = mover.transform.parent;
+            return parent != null ? parent.TransformPoint(at) : at;
+        }
+
+        /// <summary>床に沿った長さ。人の歩く速さは高さの差を入れずに測る（<see cref="PersonMotion.Step"/>）</summary>
+        static float Flat(Vector3 step)
+        {
+            step.y = 0f;
+            return step.magnitude;
         }
 
         /// <summary>
@@ -1573,8 +1602,8 @@ namespace HalfAware
 
         /// <summary>
         /// 出た行の数が count になると、歩いている相手 who が着いていないと出せない合図が来るか。
-        /// 人の仕草と持ち物の合図、who をもう一度歩かせる合図。鳩やほかの人が動き出すだけの行と、
-        /// 歩きを止めずに出す仕草（<see cref="Glance"/>）の行は false
+        /// 人の仕草と持ち物の合図、who をもう一度歩かせる合図。鳩やほかの人が動き出すだけの行は false。
+        /// 出ていく人が振り返る仕草（<see cref="LooksBack"/>）の行も待つ。歩き出してすぐに出すと、体がまだ主の方を向いていて振り返りが小さい
         /// </summary>
         bool Cues(int count, Transform who)
         {
@@ -1584,19 +1613,10 @@ namespace HalfAware
                 if (DiveOverhear.Comes(movers[i].Cue, spoken, count) || DiveOverhear.Comes(movers[i].NextCue, spoken, count)) return true;
             }
             for (var i = 0; i < gestures.Length; i++)
-                if (gestures[i] != null && DiveOverhear.Comes(gestures[i].Cue, spoken, count) && !Glance(gestures[i])) return true;
+                if (gestures[i] != null && DiveOverhear.Comes(gestures[i].Cue, spoken, count)) return true;
             for (var i = 0; i < handed.Length; i++)
                 if (handed[i] != null && DiveOverhear.Comes(handed[i].Cue, spoken, count)) return true;
             return false;
-        }
-
-        /// <summary>
-        /// 歩きを止めずに出す仕草か。背を向けて出ていく人が主の方を振り返る仕草（<see cref="LooksBack"/>）。
-        /// 着くのを待って出すと、出ていった先で立ち止まってから振り返る
-        /// </summary>
-        static bool Glance(Gesture gesture)
-        {
-            return gesture.GetComponent<LooksBack>() != null;
         }
 
         /// <summary>

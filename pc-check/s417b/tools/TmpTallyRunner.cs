@@ -1935,6 +1935,7 @@ namespace HalfAware
         /// 流れる行と、1 秒ごとのピンと案内をログに書く
         /// </summary>
         readonly Dictionary<Transform, PersonMotion.Gait> gaits = new Dictionary<Transform, PersonMotion.Gait>();
+        readonly Dictionary<Transform, float> turns = new Dictionary<Transform, float>();
 
         /// <summary>人の歩きが走りへ替わった時と戻った時をログに書く。流れている間に速く歩かせた人が走りの動きへ替わらないかを見る</summary>
         void Gaits(Take take, bool flowing)
@@ -1950,6 +1951,13 @@ namespace HalfAware
                 gaits[who] = now;
                 if (had && was != now && (now == PersonMotion.Gait.Run || was == PersonMotion.Gait.Run))
                     Note("    歩き " + who.name + ": " + was + " → " + now + (flowing ? "（流れている間）" : ""));
+                float turned;
+                turns.TryGetValue(who, out turned);
+                if (Mathf.Abs(m.TurnBack - turned) > 0.5f)
+                {
+                    turns[who] = m.TurnBack;
+                    Note("    振り返り " + who.name + ": " + m.TurnBack.ToString("0") + " 度 歩き=" + now + (flowing ? "（流れている間）" : ""));
+                }
             }
         }
 
