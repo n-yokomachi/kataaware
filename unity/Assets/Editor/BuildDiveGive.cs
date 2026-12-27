@@ -20,7 +20,7 @@ namespace HalfAware.EditorTools
         {
             if (takes.childCount < 15) return;
             // メイの記憶。ハンナ「もう。ほら、…」（十行目）で水筒を差し出す
-            Give(takes, roster, 0, "Mother", "Bottle", 10, 11, Arm.Offer);
+            Give(takes, roster, 0, "Mother", "Bottle", 10, 11, Arm.Stand);
             // ハンナの記憶。メイ「よかったー」（十行目）で体操着の袋を受け取る
             Give(takes, roster, 1, "Daughter", "GymBag", 10, 0, Arm.Take);
             // エミリーの記憶。プリヤ「借りてた本をちょうど持ってて」（三行目）で差し出し、「もう読んだの？」（四行目）で渡る

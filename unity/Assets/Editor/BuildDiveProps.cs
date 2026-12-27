@@ -64,17 +64,6 @@ namespace HalfAware.EditorTools
             return right == isRight ? HumanBodyBones.RightHand : HumanBodyBones.LeftHand;
         }
 
-        /// <summary>水筒。首を握って提げる。青い樹脂（記憶 1 の母）</summary>
-        static void Bottle(Transform who, int cue)
-        {
-            Prop(who, "Bottle", true, "Bottle", cue, false, (b, w, k, s) =>
-            {
-                var at = new Vector3(w.x + s * 0.035f, w.y - 0.07f * k - 0.10f, w.z + 0.03f * k);
-                b.Box(at, new Vector3(0.075f, 0.22f, 0.075f));
-                b.Box(at + new Vector3(0f, 0.11f, 0f), new Vector3(0.045f, 0.03f, 0.045f));
-            });
-        }
-
         /// <summary>体操着の袋。紐を握って提げる巾着（記憶 2 の娘。受け取ると手に現れる）</summary>
         static void GymBag(Transform who, int cue)
         {
@@ -88,8 +77,7 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>
-        /// 餌の袋（<see cref="FeedBag"/>）を受け取る人の手の袋を、口をつまんで提げる形に替え、合図で手を出す仕草を付ける。
-        /// 箱のままだと指が袋の中へ 2 cm 入り、下げた手に袋がいきなり現れた
+        /// 餌の袋（<see cref="FeedBag"/>）を持つ人に、合図で手を出す仕草を付ける。下げた手に袋がいきなり現れたり消えたりしない
         /// </summary>
         static void HoldFeedBags(Transform takes, DiveRoster roster)
         {
@@ -100,24 +88,16 @@ namespace HalfAware.EditorTools
                 foreach (var handed in take.GetComponentsInChildren<Handed>(true))
                 {
                     if (handed.name != "FeedBag") continue;
-                    // 上着とスカートのどちらの前でも形が読める色の紙にする
-                    handed.GetComponentInChildren<MeshRenderer>(true).sharedMaterial = Mat("FeedPaper");
                     found = true;
                     var who = handed.transform.parent;
-                    // 袋を骨に付けた時と同じ、立った形で測る
-                    who.GetComponent<PersonMotion>().Still();
-                    // 指を握った形で袋の口を合わせる
-                    Handed.Fist(who.GetComponentInChildren<Animator>(true));
-                    handed.GetComponentInChildren<MeshFilter>(true).sharedMesh = PinchedBag(who);
                     casting = roster[i];
                     var so = new SerializedObject(handed);
-                    so.FindProperty("fist").objectReferenceValue = who.GetComponent<PersonMotion>();
                     if (handed.Arrives)
-                        so.FindProperty("reach").objectReferenceValue = ArmGesture(who, Arm.Take, handed.Cue, 0f, 0.4f, 1.2f);
+                        so.FindProperty("reach").objectReferenceValue = ArmGesture(who, Arm.Hold, handed.Cue, 0f, 0.4f, 1.2f);
                     else
                     {
                         // 渡す人は、その行の間は袋を差し出したまま見せる。次の行で主の手へ渡り、手を下ろす
-                        var give = new SerializedObject(ArmGesture(who, Arm.Give, handed.Cue, 0f, 0.4f, 0f));
+                        var give = new SerializedObject(ArmGesture(who, Arm.Hold, handed.Cue, 0f, 0.4f, 0f));
                         give.FindProperty("until").intValue = handed.Cue + 1;
                         give.ApplyModifiedPropertiesWithoutUndo();
                         so.FindProperty("cue").intValue = handed.Cue + 1;
@@ -126,48 +106,6 @@ namespace HalfAware.EditorTools
                 }
                 if (found) UnposeFigures(take);
             }
-        }
-
-        /// <summary>
-        /// 口を握って提げた紙袋（人の根の座）。口は折って平たくした紙で、握った指の中を通る。
-        /// 胴は拳のすぐ下から始めて、握った手が袋の上に載って見えるようにする
-        /// </summary>
-        static Mesh PinchedBag(Transform who)
-        {
-            var k = FigureSpan(who);
-            var an = who.GetComponentInChildren<Animator>(true);
-            var left = Hand(who, true) == HumanBodyBones.LeftHand;
-            System.Func<HumanBodyBones, HumanBodyBones, Vector3> at = (l, r) => who.InverseTransformPoint(an.GetBoneTransform(left ? l : r).position);
-            var knuckles = new[]
-            {
-                at(HumanBodyBones.LeftIndexIntermediate, HumanBodyBones.RightIndexIntermediate), at(HumanBodyBones.LeftMiddleIntermediate, HumanBodyBones.RightMiddleIntermediate),
-                at(HumanBodyBones.LeftRingIntermediate, HumanBodyBones.RightRingIntermediate), at(HumanBodyBones.LeftLittleIntermediate, HumanBodyBones.RightLittleIntermediate),
-            };
-            var tips = new[]
-            {
-                at(HumanBodyBones.LeftIndexDistal, HumanBodyBones.RightIndexDistal), at(HumanBodyBones.LeftMiddleDistal, HumanBodyBones.RightMiddleDistal),
-                at(HumanBodyBones.LeftRingDistal, HumanBodyBones.RightRingDistal), at(HumanBodyBones.LeftLittleDistal, HumanBodyBones.RightLittleDistal),
-            };
-            var low = float.MaxValue;
-            Vector3 grip = Vector3.zero, root = at(HumanBodyBones.LeftMiddleProximal, HumanBodyBones.RightMiddleProximal);
-            for (var i = 0; i < 4; i++)
-            {
-                low = Mathf.Min(low, Mathf.Min(knuckles[i].y, tips[i].y));
-                grip += tips[i] * 0.25f;
-            }
-            grip = (grip + root) * 0.5f;
-            // 指の肉の厚み
-            low -= 0.012f * k;
-            var palm = who.InverseTransformDirection(BodyPoser.PalmDir(an, left));
-            palm.y = 0f;
-            var turn = palm.sqrMagnitude > 0.04f ? Quaternion.LookRotation(palm.normalized, Vector3.up) : Quaternion.identity;
-            return Shape("FeedFist" + Stamp(grip) + Mathf.RoundToInt(k * 100f), 0.5f, b =>
-            {
-                // 握った口。拳の中から胴まで、上へすぼまる
-                b.Box(new Vector3(grip.x, (grip.y + low) * 0.5f, grip.z), new Vector3(0.05f * k, Mathf.Max(0.02f, grip.y - low), 0.012f), turn);
-                b.Box(new Vector3(grip.x, low - 0.010f * k, grip.z), new Vector3(0.07f, 0.024f, 0.040f) * k, turn);
-                b.Box(new Vector3(grip.x, low - 0.080f * k, grip.z), new Vector3(0.10f, 0.12f, 0.065f) * k, turn);
-            });
         }
 
         /// <summary>白い石。手のひらに載せる（記憶 3 の孫娘。祖父の手へ渡すと消える）</summary>
@@ -265,7 +203,7 @@ namespace HalfAware.EditorTools
         }
 
         /// <summary>腕の形の種類</summary>
-        enum Arm { Ear, Knock, Take, Give, Show, Offer }
+        enum Arm { Ear, Knock, Take, Hold, Show, Offer, Stand }
 
         /// <summary>
         /// 腕の形を一つ作って持たせ、合図の行数 cue で掛ける仕草を付ける。
@@ -385,12 +323,21 @@ namespace HalfAware.EditorTools
                     fingers = new Vector3(0f, -1f, 0.45f);
                     palm = Vector3.left;
                 }
-                else if (reach == Arm.Give)
+                else if (reach == Arm.Hold)
                 {
-                    // 提げた物を差し出す。体の近くの肩の高さで、相手に見せる
-                    wrist = shoulder + new Vector3(-0.05f, 0f, 0.36f * arm);
-                    pole = shoulder + new Vector3(0.20f, -0.60f, -0.10f);
-                    fingers = new Vector3(0f, -1f, 0.45f);
+                    // 横から握った餌の袋を差し出す・受け取る。目のすぐ前（約 0.75 m）に立つので、前へ伸ばすほど画面の下へ下がって
+                    // 台詞の窓に隠れる。手首を肩の高さで体の近くに留め、指先を上げて袋を持ち上げる
+                    wrist = shoulder + new Vector3(0.05f, -0.03f, 0.27f * arm);
+                    pole = shoulder + new Vector3(0.25f, -0.60f, -0.10f);
+                    fingers = new Vector3(-0.28f, 0.57f, 0.77f);
+                    palm = new Vector3(-0.94f, 0f, -0.34f);
+                }
+                else if (reach == Arm.Stand)
+                {
+                    // 横から握った水筒を立てて差し出す。指が水平に近いほど立つ
+                    wrist = shoulder + new Vector3(-0.05f, -0.06f * arm, 0.72f * arm);
+                    pole = shoulder + new Vector3(0.25f, -0.60f, -0.05f);
+                    fingers = new Vector3(0f, 0.15f, 1f);
                     palm = Vector3.left;
                 }
                 else if (reach == Arm.Offer)

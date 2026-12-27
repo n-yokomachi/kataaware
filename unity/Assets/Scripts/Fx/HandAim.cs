@@ -106,6 +106,40 @@ namespace HalfAware
             for (var k = 0; k < 3; k++) Bend(thumb[k], axis, grip * (k == 0 ? 0.4f : 0.6f), weight);
         }
 
+        /// <summary>握る指の形。joints は四本の指の付け根・中・先の節を曲げる角（度）、thumb と tip は <see cref="Wrap"/> の二つの向き</summary>
+        [System.Serializable]
+        public struct Bends
+        {
+            public Vector3 joints, thumb, tip;
+        }
+
+        /// <summary>指を伸ばしてから、bends の角に曲げて親指を掛ける。立ちの動きの指の曲がりに左右されない</summary>
+        public void Shape(Bends bends, float weight)
+        {
+            Open(weight);
+            Hook(0, bends.joints, weight);
+            Wrap(bends.thumb, bends.tip, weight);
+        }
+
+        /// <summary>人差し指を伸ばし、ほかの三本を折って、親指を中指の脇へ寄せる</summary>
+        public void Point(float weight)
+        {
+            Open(weight);
+            Hook(1, new Vector3(75f, 85f, 50f), weight);
+            Wrap(new Vector3(0.35f, 0.70f, 0.60f), new Vector3(-0.35f, 0.75f, 0.55f), weight);
+        }
+
+        /// <summary>from 番目の指（0 が人差し指）から先を、付け根・中・先の節の角（度）だけ手のひらの側へ曲げる</summary>
+        void Hook(int from, Vector3 degrees, float weight)
+        {
+            if (!Valid || weight <= 0f) return;
+            Vector3 f, b;
+            Read(out f, out b);
+            var axis = Vector3.Cross(f, -b).normalized;
+            for (var i = from; i < 4; i++)
+                for (var k = 0; k < 3; k++) Bend(joints[i][k], axis, degrees[k] * Mathf.Deg2Rad, weight);
+        }
+
         /// <summary>
         /// 親指を、相手の手や物へ回して掛ける。first は付け根から先の節まで、tip は先の節の向きで、どちらも手から見た値
         /// （x が親指の側、y が手のひらの側、z が指の向き）。

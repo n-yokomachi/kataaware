@@ -448,35 +448,6 @@ namespace HalfAware.EditorTools
         // 鳩の群れ（形・色・置き方）は BuildDivePigeon.cs にある。場所ではなく記憶の側に置くのは、
         // 飛び立つ秒が記憶ごとに違い、時刻（15:47 と 15:50）で数と居場所が違うため
 
-        /// <summary>
-        /// 餌の紙袋。手の骨に付ける小さな紙袋で、口を折った茶色の箱。
-        /// <paramref name="arrives"/> なら合図で現れ、切れば合図で消える（<see cref="Handed"/>）。
-        /// 記憶 10・11 のカルラの手から孫の手へ渡る
-        /// </summary>
-        static void FeedBag(Transform who, bool right, int cue, bool arrives)
-        {
-            var k = FigureSpan(who);
-            var hand = right ? HumanBodyBones.RightHand : HumanBodyBones.LeftHand;
-            var wrist = FigureAt(who, hand);
-            var sign = wrist.x < 0f ? -1f : 1f;
-            // 握った指の少し下に、袋の口を持つ形で提げる
-            var at = new Vector3(wrist.x + sign * 0.02f * k, wrist.y - 0.14f * k, wrist.z + 0.02f * k);
-            var mesh = Shape("FeedBag" + Stamp(at) + Mathf.RoundToInt(k * 100f), 0.5f, b =>
-            {
-                b.Box(at, new Vector3(0.09f, 0.16f, 0.06f) * k);
-                // 折った口
-                b.Box(at + new Vector3(0f, 0.09f * k, 0f), new Vector3(0.095f, 0.02f, 0.065f) * k);
-            });
-            var bag = FigureAttach(who, hand, "FeedBag", mesh, Mat("Paper"));
-            if (bag == null) return;
-            var handed = bag.gameObject.AddComponent<Handed>();
-            var so = new SerializedObject(handed);
-            so.FindProperty("cue").intValue = cue;
-            so.FindProperty("arrives").boolValue = arrives;
-            so.ApplyModifiedPropertiesWithoutUndo();
-            handed.Show(0);
-        }
-
         // ---- 0. 女 6『メイ』 団地の外階段。60 秒 ---------------------------------
 
         /// <summary>
@@ -948,7 +919,7 @@ namespace HalfAware.EditorTools
             Face(boy, Toward(home, pond), Toward(home, pond), 65f);
             // **餌の袋はカルラの手から孫の手へ。** 「餌の袋持ってて」（七行目）が出たら、孫の右手に紙袋が現れる。
             // 主の手は描かないので、渡すところは見えない
-            FeedBag(boy, true, 7, true);
+            FeedBag(boy, 7, true);
             // 〔区切り〕の行き先は、夫の方を向いて立っていた所。孫が戻ってくるのを待つ
             Stop(0.6f, 0f, 6.35f);
             // 夫は右手を門の西の柱に置き、体を開いて妻の方を振り返っている（手は HandOver で付ける）
@@ -985,7 +956,7 @@ namespace HalfAware.EditorTools
             // 祖母は呼んでいる相手（池の縁のルーカスと、袋を渡しに戻ってくる所）の方を向く。
             // 餌の袋を右手に提げていて、「餌の袋持ってて」（三行目）が出たら手から消える（主の手へ渡った）
             var gran = Cast(take, "Grandmother", new Vector3(0.95f, 0f, 6.3f), 240f, 0);
-            FeedBag(gran, true, 3, false);
+            FeedBag(gran, 3, false);
             // 祖父は門の西の柱に右手を掛け、体を開いて門の前の孫を振り返る（手は HandOver で付ける）
             // 柱に付けた手が体に隠れないよう、柱から東へ離れて立つ
             Cast(take, "Grandfather", new Vector3(-0.26f, 0f, 8.82f), 200f, 0);
