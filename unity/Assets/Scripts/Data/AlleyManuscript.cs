@@ -32,6 +32,8 @@ namespace HalfAware
             Board,
             /// <summary>調べる対象。対象の名前・ページ・二択</summary>
             Item,
+            /// <summary>卓のチップの札。対象の名前だけを持つ</summary>
+            Tag,
         }
 
         public struct Row
@@ -67,6 +69,13 @@ namespace HalfAware
             new Row("自分の露店", null, Goes.Group),
             new Row("看板", AlleyIds.StallSign, Goes.Item),
             new Row("テーブル", AlleyIds.Table, Goes.Item),
+            new Row("卓のチップ", null, Goes.Group),
+            new Row("チップ1", AlleyIds.Chip(0), Goes.Tag),
+            new Row("チップ2", AlleyIds.Chip(1), Goes.Tag),
+            new Row("チップ3", AlleyIds.Chip(2), Goes.Tag),
+            new Row("チップ4", AlleyIds.Chip(3), Goes.Tag),
+            new Row("チップ5", AlleyIds.Chip(4), Goes.Tag),
+            new Row("チップ6", AlleyIds.Chip(5), Goes.Tag),
             new Row("売り買い", null, Goes.Group),
             new Row("買い手A", AlleyIds.Buyer(0), Goes.Said),
             new Row("買い手B", AlleyIds.Buyer(1), Goes.Said),
@@ -138,6 +147,11 @@ namespace HalfAware
                         }
                         entries[row.Id] = Entry(row.Id, s.Label, s.Pages.GetRange(0, 1), null);
                         entries[AlleyIds.Page(row.Sign)] = Entry(AlleyIds.Page(row.Sign), string.Empty, s.Pages.GetRange(1, s.Pages.Count - 1), null);
+                        break;
+                    case Goes.Tag:
+                        if (string.IsNullOrEmpty(s.Label)) problems.Add(s.Line + " 行目: 「" + s.Heading + "」に対象の名前が無い");
+                        if (s.Pages.Count > 0 || s.Question != null) problems.Add(s.Line + " 行目: 「" + s.Heading + "」は対象の名前だけを持つ");
+                        entries[row.Id] = Entry(row.Id, s.Label, s.Pages, null);
                         break;
                     default:
                         if (string.IsNullOrEmpty(s.Label)) problems.Add(s.Line + " 行目: 「" + s.Heading + "」に対象の名前が無い");
