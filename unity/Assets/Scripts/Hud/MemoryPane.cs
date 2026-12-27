@@ -60,6 +60,9 @@ namespace HalfAware
             set { root.gameObject.SetActive(value); }
         }
 
+        /// <summary>窓の枠。左右は台詞の字の桁から <see cref="PadX"/> だけ外、上下は字幕の地いっぱい。名の札はこの上の縁の上に <see cref="TabHigh"/> だけ載る</summary>
+        public RectTransform Root { get { return root; } }
+
         /// <summary>名の札の幅。名の字の幅nameWideの左右に余白を取る。名が無ければ0</summary>
         public static float TabWide(float nameWide)
         {

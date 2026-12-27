@@ -230,6 +230,10 @@ namespace HalfAware
         float[] cued = new float[0];
         /// <summary>二本目の線に別の合図を持つ者が、二本目を数え始めた時刻。まだなら負</summary>
         float[] cued2 = new float[0];
+        /// <summary>動く物ごとの、同じ物に付いた人。鳩など人でない物は null</summary>
+        PersonMotion[] walkers = new PersonMotion[0];
+        /// <summary>動く物ごとの、聞いた会話の行で歩き出した人か。その人は速く歩かせる（<see cref="Hasten"/>）</summary>
+        bool[] hasty = new bool[0];
         CharacterController hull;
         /// <summary>目のカメラ。人が画面に映っているかを見るのに要る</summary>
         Camera lens;
@@ -296,6 +300,8 @@ namespace HalfAware
         float handing;
         /// <summary>手をつなぎに来る人を、次の会話を始めずに待っている秒（<see cref="Joining"/>）</summary>
         float joining;
+        /// <summary>いま流している聞いた会話を、相手がまだ歩いている間に流し始めて、相手がまだ着いていないか（<see cref="Waits"/>）</summary>
+        bool afoot;
         /// <summary>
         /// 聞いた会話を流して済ませた後で、次の会話をまだ始めていないか。その間の主は前の会話の所に立っているとは限らないので、
         /// 次の会話は相手のそばへ来てから始める（<see cref="Reached"/>）
@@ -481,6 +487,8 @@ namespace HalfAware
         /// </summary>
         void LateUpdate()
         {
+            // 流れる行の窓にピンを重ねない。窓の四角はピンを置く前に渡す
+            if (pins != null) pins.Band = hud != null ? hud.PassingBox : new Rect();
             Mark(Time.deltaTime);
             if (ImplantConsole.IsOpen) return;
             Keep();
@@ -499,6 +507,7 @@ namespace HalfAware
             // この時計が運ぶのは人と鳩の動き（Mover）と、名前を呼ぶ声の頭だけで、
             // 速さを掛けると設計書の秒数で書かれたその二つが早回しになる
             clock += dt;
+            Hasten(dt);
             Drift();
             Yield(dt);
             Wearing();
@@ -599,7 +608,14 @@ namespace HalfAware
             handing = joining = 0f;
             cued = new float[movers.Length];
             cued2 = new float[movers.Length];
-            for (var m = 0; m < cued.Length; m++) { cued[m] = -1f; cued2[m] = -1f; }
+            walkers = new PersonMotion[movers.Length];
+            hasty = new bool[movers.Length];
+            for (var m = 0; m < cued.Length; m++)
+            {
+                cued[m] = -1f;
+                cued2[m] = -1f;
+                walkers[m] = movers[m] != null ? movers[m].GetComponent<PersonMotion>() : null;
+            }
 
             if (body != null) body.Apply(entry);
             RowShade.Under(caption);
@@ -629,7 +645,7 @@ namespace HalfAware
             line = -1;
             skim.Clear();
             passing.Clear();
-            apart = false;
+            apart = afoot = false;
             if (player != null) player.Listening = false;
             playing = i;
             seenNames = DivePeople.Names(entry.seen);
@@ -1175,8 +1191,12 @@ namespace HalfAware
             {
                 if (movers[i] == null) continue;
                 // 二本目に別の合図を持つ者は、その行が出てから二本目を数え始める（記憶 10 の孫息子）
-                if (movers[i].NextCue >= 0 && cued2[i] < 0f && spoken >= movers[i].NextCue) cued2[i] = clock;
-                var after = cued2[i] < 0f ? -1f : clock - cued2[i];
+                if (movers[i].NextCue >= 0 && cued2[i] < 0f && spoken >= movers[i].NextCue)
+                {
+                    cued2[i] = clock;
+                    hasty[i] = passing.Flowing && walkers[i] != null;
+                }
+                var after = After(i);
                 // 合図を持たない者は記憶の時計で動く。鳩の飛び立ちのように、
                 // 会話と関わりなく起きる出来事はこちら
                 if (movers[i].Cue < 0) { movers[i].Play(clock, after); continue; }
@@ -1184,6 +1204,7 @@ namespace HalfAware
                 {
                     if (spoken < movers[i].Cue) { movers[i].Play(0f, after); continue; }
                     cued[i] = clock;
+                    hasty[i] = passing.Flowing && walkers[i] != null;
                 }
                 movers[i].Play(clock - cued[i], after);
             }
@@ -1191,6 +1212,33 @@ namespace HalfAware
                 if (handed[i] != null) handed[i].Show(spoken);
             for (var i = 0; i < gestures.Length; i++)
                 if (gestures[i] != null) gestures[i].Show(spoken, clock);
+        }
+
+        /// <summary>i 番目の動く物の、二本目の線の合図からの秒。合図がまだなら負（<see cref="Mover.Play(float, float)"/> の after）</summary>
+        float After(int i)
+        {
+            return cued2[i] < 0f ? -1f : clock - cued2[i];
+        }
+
+        /// <summary>聞いた会話の行で歩き出した人を速く歩かせる倍（<see cref="Hasten"/>）</summary>
+        public const float FlowPace = 1.5f;
+
+        /// <summary>
+        /// 聞いた会話を流している間に合図が来て歩き出した人（<see cref="hasty"/>）を、歩いている間だけ <see cref="FlowPace"/> 倍の速さで進める。
+        /// 知っている会話が流れる間に、歩いて行く人を待つ秒を縮める。相手を選んで読む会話で歩き出した人と、鳩は速めない。
+        /// 合図の秒（<see cref="cued"/>）を前へずらして進める。歩き出すまでの間、歩き終えた後、歩く途中の一度きりの動き（<see cref="PersonMotion.Acting"/>）の間は進めない。
+        /// 合図の秒は 0 より前へはずらさない（負はまだ合図が来ていない印）
+        /// </summary>
+        void Hasten(float dt)
+        {
+            var gain = dt * (FlowPace - 1f);
+            for (var i = 0; i < movers.Length; i++)
+            {
+                if (movers[i] == null || !hasty[i] || cued[i] < 0f || walkers[i].Acting) continue;
+                if (!movers[i].Moving(clock - cued[i], After(i))) continue;
+                cued[i] = Mathf.Max(0f, cued[i] - gain);
+                if (cued2[i] >= 0f) cued2[i] = Mathf.Max(0f, cued2[i] - gain);
+            }
         }
 
         /// <summary>
@@ -1201,10 +1249,9 @@ namespace HalfAware
             for (var i = 0; i < movers.Length; i++)
             {
                 if (movers[i] == null || movers[i].transform != who) continue;
-                var after = cued2[i] < 0f ? -1f : clock - cued2[i];
-                if (movers[i].Cue < 0) return movers[i].Moving(clock, after);
+                if (movers[i].Cue < 0) return movers[i].Moving(clock, After(i));
                 if (cued[i] < 0f) return false;
-                return movers[i].Moving(clock - cued[i], after);
+                return movers[i].Moving(clock - cued[i], After(i));
             }
             return false;
         }
@@ -1402,10 +1449,11 @@ namespace HalfAware
         /// 読んでいない行が1つでも混ざる会話は、これまでどおり相手を選んで `話す` で始める。
         ///
         /// **主を止めない。** 相手を選ばせず、目も歩きも封じない。行の持つ目の先（<see cref="Said.look"/>）へも目を回さない。
-        /// 流れている間も、次に話す所のピン、目を留めて名を入れる事、照合、板で潜る事はみなできる。
+        /// 流れている間も、次に話す所のピン、目を留めて名を入れる事、照合はみなできる。
         /// 同じ朝を別の人から見る記憶で、知っている会話が終わるまで相手の顔を見たまま待つ事が無くなる（8人目から先は、読む物の無い会話が続いていた。2026-12-24 の再生の評価）。
-        /// **板は行が流れ終わるのを待たずに出す。** 一度最後まで読んだ会話は、もう流した会話と数える（会話を全部終えた記憶へ戻った時と同じ）。
-        /// 〔区切り〕の後の会話でも、主が行き先まで歩くのを待たずに流す。待つのは、その会話の相手が歩いている間だけ（<see cref="Waits"/>）。
+        /// **会話が全部済んだ記憶では、板は行が流れ終わるのを待たずに出す。** 一度最後まで読んだ会話は、もう流した会話と数える（会話を全部終えた記憶へ戻った時と同じ）。
+        /// 読んでいない会話が残っている記憶では、流している会話の相手の板は、その行を流し終えてから出す（<see cref="Divable"/>）。
+        /// 〔区切り〕の後の会話でも、主が行き先まで歩くのを待たずに流す。相手が歩いている間も流し始め、仕草や持ち物の合図を持つ行だけ、相手が着くのを待つ（<see cref="Waits"/>）。
         /// 人の動きの合図、話し手の口、電車の揺れは、行が帯に出た時に出す（<see cref="Pass"/>）。もう一方の人の側から見る受け渡しは、行と揃って見える。
         /// 会話を流している間は、会話の終わりを待って動く人（差し出した手を下ろす、手をつなぐ）を待たせておく（<see cref="PlayerController.Listening"/>）。
         /// 流れている途中で次の会話を始めたら、残りの行は出さない（<see cref="Skip"/>）。人の動きや持ち物の合図を持つ行が残っている間は、次の会話を始められない（<see cref="Stirring"/>）。
@@ -1423,9 +1471,12 @@ namespace HalfAware
             }
             // 会話が済むと、板を出せる人と話せる人が変わる。出ている板と狙いを取り直す
             if (done != before) Drop();
-            var at = Handing(dt) ? DiveOverhear.Same : passing.Tick(dt, Waits(passing.Upcoming));
+            var open = passing.Open;
+            var at = Handing(dt) ? DiveOverhear.Same : passing.Tick(dt, Waits());
             if (at == DiveOverhear.Ended) Still();
             else if (at >= 0) Pass(at);
+            // 読んでいない会話が残る記憶では、聞いた会話を流し終えた所からも、板を出すまでの間（boardAfter）を数える。読む会話を閉じた所と同じ
+            if (passing.Open < open && !DiveEntry.AllDone(talks, done)) rested = 0f;
             player.Listening = passing.Busy;
         }
 
@@ -1454,17 +1505,20 @@ namespace HalfAware
             return waits && handing < HandWait;
         }
 
-        /// <summary>合図の行は出たのに、まだ主と手をつなぎきっていない人が居るか（<see cref="HandInHand.Pending"/>）</summary>
-        bool Unjoined()
+        /// <summary>
+        /// 合図の行は出たのに、まだ主と手をつなぎきっていない人が居るか（<see cref="HandInHand.Pending"/>）。
+        /// then を渡すと、出た行の数が then になってもまだ手をつないだままの人だけを数える。その行で手を離す人は数えない
+        /// </summary>
+        bool Unjoined(int then = -1)
         {
             foreach (var j in joins)
-                if (j != null && j.isActiveAndEnabled && j.Pending(spoken)) return true;
+                if (j != null && j.isActiveAndEnabled && j.Pending(spoken) && (then < 0 || j.Pending(then))) return true;
             return false;
         }
 
         /// <summary>
-        /// 手をつなぎに来る人を待つ秒を数える。行が出ていない間だけ数える。行が出ている間は、相手は会話の終わりを待って動かない。
-        /// 待つ人が居なくなれば 0 へ戻す
+        /// 手をつなぎに来る人を待つ秒を数える。会話と会話の間だけ数える。会話を流している間は、途中の行を待たせて帯を下げている間も、
+        /// 相手は会話の終わりを待って動かない。待つ人が居なくなれば 0 へ戻す
         /// </summary>
         void Await(float dt)
         {
@@ -1476,11 +1530,11 @@ namespace HalfAware
         /// 手をつなぎに来る人を待っている間か。その間は次の会話を始めない（<see cref="Holding"/>）。
         /// 手をつなぐ人は会話の行が消えてから動き出すので、流している聞いた会話の最後の行が出ている間に次の会話を始めると、
         /// 主が動けなくなって手をつなげないまま、次の会話の「手つないでるだけ」の行が出る（2026-12-25 の再生）。
-        /// 待つのは <see cref="JoinWait"/> 秒まで
+        /// 待つのは <see cref="JoinWait"/> 秒まで。then を渡すと、出た行の数が then になっても手をつないだままの人だけを待つ（<see cref="Unjoined"/>）
         /// </summary>
-        bool Joining()
+        bool Joining(int then = -1)
         {
-            return joining < JoinWait && Unjoined();
+            return joining < JoinWait && Unjoined(then);
         }
 
         /// <summary>
@@ -1494,15 +1548,55 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// first 行目から始まる聞いた会話を、流し始めずに待たせるか。その会話の相手が歩いている間と、これから歩き出す間は待つ。
-        /// 相手を選んで始める会話と同じで、相手が着く前には始めない。池の縁へ歩いて行く祖父が着く前に池の縁の会話を流すと、
-        /// 歩いている途中の祖父が手を差し出しに戻ってくる
+        /// 聞いた会話の次に出す行（<see cref="DiveOverhear.Next"/>）を、出さずに待たせるか。
+        ///
+        /// **会話の最初の行は、手をつなぎに来る人がつなぎきるまで待つ**（<see cref="Joining"/>）。手をつなぐ人は会話の行が消えてから動き出すので、
+        /// 聞いた会話を続けて流すと、手をつなぐ前に祖母との会話の「手つないでるだけ」の行が出る。
+        /// 待つのは、その会話が始まっても手をつないだままの人だけ。最初の行で手を離す人（池の縁で向き合う孫）は待たない。
+        ///
+        /// **相手が歩いている間に流し始めた会話は、相手が着いていないと出せない合図を持つ行で、相手が着くのを待つ**（<see cref="Cues"/>）。
+        /// 池の縁へ歩いて行く祖父が着く前に「手出して」の行を出すと、歩いている途中の祖父が手を差し出しに戻ってくる。
+        /// そのほかの行は、相手が歩いている間も流す。歩いて行く人を、行も出さずに待つ秒を作らない。
+        /// 相手が着いた後の行と、相手が着いてから流し始めた会話の行は待たない。相手が着いていないかは、呼ばれるたびに <see cref="afoot"/> へ決め直す
         /// </summary>
-        bool Waits(int first)
+        bool Waits()
         {
-            if (first < 0) return false;
-            var who = take.Person(entry.said[first].partner);
-            return who != null && (Walking(who) || Leaving(who));
+            var at = passing.Next;
+            if (at < 0) return false;
+            if (passing.Opens && Joining(at + 1)) return true;
+            var who = take.Person(entry.said[at].partner);
+            var away = who != null && (Walking(who) || Leaving(who));
+            if (passing.Opens) afoot = away;
+            else if (!away) afoot = false;
+            return afoot && Cues(at + 1, who);
+        }
+
+        /// <summary>
+        /// 出た行の数が count になると、歩いている相手 who が着いていないと出せない合図が来るか。
+        /// 人の仕草と持ち物の合図、who をもう一度歩かせる合図。鳩やほかの人が動き出すだけの行と、
+        /// 歩きを止めずに出す仕草（<see cref="Glance"/>）の行は false
+        /// </summary>
+        bool Cues(int count, Transform who)
+        {
+            for (var i = 0; i < movers.Length; i++)
+            {
+                if (movers[i] == null || movers[i].transform != who) continue;
+                if (DiveOverhear.Comes(movers[i].Cue, spoken, count) || DiveOverhear.Comes(movers[i].NextCue, spoken, count)) return true;
+            }
+            for (var i = 0; i < gestures.Length; i++)
+                if (gestures[i] != null && DiveOverhear.Comes(gestures[i].Cue, spoken, count) && !Glance(gestures[i])) return true;
+            for (var i = 0; i < handed.Length; i++)
+                if (handed[i] != null && DiveOverhear.Comes(handed[i].Cue, spoken, count)) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// 歩きを止めずに出す仕草か。背を向けて出ていく人が主の方を振り返る仕草（<see cref="LooksBack"/>）。
+        /// 着くのを待って出すと、出ていった先で立ち止まってから振り返る
+        /// </summary>
+        static bool Glance(Gesture gesture)
+        {
+            return gesture.GetComponent<LooksBack>() != null;
         }
 
         /// <summary>
@@ -1545,7 +1639,10 @@ namespace HalfAware
             return again;
         }
 
-        /// <summary>聞いた会話の帯を下げて、話し手の口を止める。会話の終わりを待って動く人も動き出す</summary>
+        /// <summary>
+        /// 聞いた会話の帯を下げて、話し手の口を止める。会話の終わりを待って動く人も動き出す。
+        /// 会話の途中の行を待たせて下げた時は、呼び手（<see cref="Overhear"/>）が <see cref="PlayerController.Listening"/> を入れ直すので、その人はまだ動かない
+        /// </summary>
         void Still()
         {
             Quiet();
@@ -2323,11 +2420,15 @@ namespace HalfAware
         /// <summary>
         /// その人の脇に板を出してよいか（<see cref="DiveEntry.MayDive"/>）。会話の相手なら、その人との会話が済んだあと。
         /// 会話を持たない人なら、この記憶の会話が全部済んだあと。
-        /// 次の会話を始めないまま <see cref="diveAfter"/> 秒歩いた後は、会話が残っていても出す
+        /// 次の会話を始めないまま <see cref="diveAfter"/> 秒歩いた後は、会話が残っていても出す。
+        /// 読んでいない会話が残っている記憶では、聞いた会話は行を流し終えてから済んだと数える（<see cref="Done"/>）。
+        /// 流している間に板を出すと、読んでいない会話を残したまま E で潜れる。
+        /// 全部の会話が済んだ記憶では、流している間も板を出す
         /// </summary>
         bool Divable(Transform who)
         {
-            return who != null && DiveEntry.MayDive(talks, done, Named(who), came == done, waited >= diveAfter);
+            var settled = DiveEntry.AllDone(talks, done) ? done : Done;
+            return who != null && DiveEntry.MayDive(talks, settled, Named(who), came == done, waited >= diveAfter);
         }
 
         /// <summary>
