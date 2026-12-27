@@ -1500,9 +1500,12 @@ namespace HalfAware
             }
             // 会話が済むと、板を出せる人と話せる人が変わる。出ている板と狙いを取り直す
             if (done != before) Drop();
+            var open = passing.Open;
             var at = Handing(dt) ? DiveOverhear.Same : passing.Tick(dt, Waits());
             if (at == DiveOverhear.Ended) Still();
             else if (at >= 0) Pass(at);
+            // 読んでいない会話が残る記憶では、聞いた会話を流し終えた所からも、板を出すまでの間（boardAfter）を数える。読む会話を閉じた所と同じ
+            if (passing.Open < open && !DiveEntry.AllDone(talks, done)) rested = 0f;
             player.Listening = passing.Busy;
         }
 
