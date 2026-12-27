@@ -43,8 +43,10 @@ namespace HalfAware
         public const float KitchenDoor = 0f, LoungeDoor = -0.3f;
         /// <summary>台所の家の階段の下。段の手前の廊下で、階段の幅の真ん中</summary>
         const float StairX = 1.9f, StairFoot = -0.55f;
-        /// <summary>戸口をくぐる前と後に立つ所の、壁からの隔たり。m</summary>
+        /// <summary>戸口をくぐる前に立つ所の、壁からの隔たり。m</summary>
         const float DoorStep = 0.5f;
+        /// <summary>戸口の正面へ来た後に指す、向こう側の所の壁からの隔たり。m。近いとピンが足元に来て画面の下の端に張り付く</summary>
+        const float DoorPast = 1.3f;
         /// <summary>戸口の真ん中からこれより横にいる間は、先に戸口の正面へ向かわせる。m</summary>
         const float DoorAside = 0.22f;
 
@@ -90,7 +92,7 @@ namespace HalfAware
             var wall = kitchen ? KitchenWall : LoungeWall;
             var x = kitchen ? KitchenDoor : LoungeDoor;
             var side = Mathf.Abs(foot.x - x) > DoorAside ? 1f : -1f;
-            return new Vector3(x, 0f, wall + (south ? 1f : -1f) * side * DoorStep);
+            return new Vector3(x, 0f, wall + (south ? 1f : -1f) * side * (side > 0f ? DoorStep : DoorPast));
         }
 
         static int Room(float z)

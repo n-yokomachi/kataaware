@@ -60,6 +60,27 @@ namespace HalfAware.Tests
             Through(new Vector3(-1.4f, 0f, -4.4f), new Vector3(0.8f, 0f, 0.9f));
         }
 
+        // 記憶6と12の廊下で、ピンが階段の下と相手の頭の間を行き来した。従って進む間に、指す所が元へ戻らない
+        [Test]
+        public void ThePinNeverGoesBackToAnEarlierCorner()
+        {
+            var son = new Vector3(1.9f, 1.2f, -2.4f);
+            foreach (var from in new[] { new Vector3(-1.1f, 0f, 1.6f), new Vector3(-0.45f, 0f, -0.65f), new Vector3(0.98f, 0f, -0.52f), new Vector3(0.28f, 0f, -0.21f) })
+            {
+                var foot = from;
+                var passed = new System.Collections.Generic.List<Vector3>();
+                for (var step = 0; step < 400 && foot != son; step++)
+                {
+                    var to = DiveWay.Toward(DiveIds.Kitchen, foot, son);
+                    var at = passed.IndexOf(to);
+                    if (at < 0) passed.Add(to);
+                    else Assert.AreEqual(passed.Count - 1, at, "前の角へ戻らない");
+                    foot = Vector3.MoveTowards(foot, to, 0.03f);
+                }
+                Assert.AreEqual(son, foot);
+            }
+        }
+
         // 記憶12のダニエルは二階から始まる。奥行きだけで部屋を分けると、一階の居間の戸口を指した
         [Test]
         public void FromUpstairsThePinLeadsDownTheStair()

@@ -2295,12 +2295,13 @@ namespace HalfAware
         }
 
         /// <summary>
-        /// その人の所へ向かわせるピンの先。目から見えていれば頭の上。壁に隠れていて、間に戸口か階段があれば、そこを先に指す。
+        /// その人の所へ向かわせるピンの先。ふだんは頭の上。台所の家で、間に戸口か階段があれば、そこを先に指す。
+        /// 見えているかどうかでは替えない。手すりの隙間や戸口の枠のそばで見え隠れするたびに、ピンが二か所を行き来する。
         /// 壁の向こうの頭を指すと、まっすぐ従った時に戸口の端で止まる（記憶 6 の廊下のダニエル、2026-12-27 の再生の評価）
         /// </summary>
         Vector3 Guide(Transform who)
         {
-            if (Visible(who)) return Above(who);
+            if (entry.place != DiveIds.Kitchen) return Above(who);
             var way = Way(who.position);
             return (way - who.position).sqrMagnitude < 0.01f ? Above(who) : way + Vector3.up * stopPin;
         }
