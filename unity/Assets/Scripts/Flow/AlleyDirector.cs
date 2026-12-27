@@ -272,8 +272,7 @@ namespace HalfAware
             var pins = FindAnyObjectByType<PinMarkers>();
             picking = true;
             PickAt = spots[want];
-            // 行を送り終えたフレームには、目の先にある物（露店の看板）の案内がもう出ている。目を落とす間は案内を出さない
-            flow.Freeze(0.25f);
+            // 行を送り終えたフレームには、目の先にある物（露店の看板）の案内がもう出ている。次のフレームからは Update が調べる操作を止めるので、ここで消す
             hud.SetPrompt(null);
             try
             {
@@ -295,7 +294,9 @@ namespace HalfAware
                     if (press && aimed >= 0) hud.RefusePrompt();
                     yield return null;
                 }
+                // このフレームの案内はもう出ている。帯だけが先に消えて札の字が残らないよう、字も一緒に消す
                 flow.ActionPrompt = null;
+                hud.SetPrompt(null);
                 Unpin(pins);
                 // 渡すチップを買い手の方へ差し出す。ほかのチップは卓へ下ろす
                 var toward = spots[want] - player.Eye.position;

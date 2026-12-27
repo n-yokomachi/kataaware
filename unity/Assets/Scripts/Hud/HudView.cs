@@ -546,15 +546,19 @@ namespace HalfAware
         }
 
         /// <summary>案内の字の縁の影の色と濃さ</summary>
-        static readonly Color PromptHalo = new Color(0f, 0f, 0f, 0.9f);
-        /// <summary>案内の字の縁の影のぼかしと太さ（TMP の下敷きの値。0〜1）。エンディングのクレジットの字（<see cref="CreditRoll"/>）と同じ値</summary>
-        const float PromptHaloSoftness = 0.45f, PromptHaloDilate = 0.75f;
+        static readonly Color PromptHalo = Color.black;
+        /// <summary>
+        /// 案内の字の縁の影のぼかしと太さ（TMP の下敷きの値。0〜1）。字体のアトラスの余白（字の高さの 9%）までしか縁は出せないので、
+        /// ぼかさずに余白のほぼ全部を縁に使う。粗い画面で 1.4 画素ほどの縁になる。ぼかしを 0.45、太さを 0.75 にすると縁が薄く、
+        /// 白い看板の前で字が読めない
+        /// </summary>
+        const float PromptHaloSoftness = 0.1f, PromptHaloDilate = 0.9f;
 
         static Material haloed, haloedFrom;
 
         /// <summary>
         /// from の写しに字の縁の影（TMP の下敷き）を付けた物。案内は白い字を地なしで景色に重ねるので、明るい物（白い看板、点いた画面）の前では
-        /// 字が景色に溶ける。縁を暗くして読めるようにする。字体ごとに 1 つ作って場面をまたいで使い回す。再生中だけ（シーンのファイルに写しを書き残さない）
+        /// 字が景色に溶ける。縁を暗くして読めるようにする。作った写しを 1 つ覚えておき、同じマテリアルからなら場面をまたいで使い回す。再生中だけ（シーンのファイルに写しを書き残さない）
         /// </summary>
         static Material Haloed(Material from)
         {
@@ -590,19 +594,15 @@ namespace HalfAware
         /// <summary>帯を案内の字のすぐ後ろ（一つ前の兄弟）に作る</summary>
         Image MakePromptPlate()
         {
-            var go = new GameObject("PromptPlate", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image)) { hideFlags = HideFlags.DontSave };
-            go.layer = promptText.gameObject.layer;
             var text = promptText.rectTransform;
-            go.transform.SetParent(text.parent, false);
-            go.transform.SetSiblingIndex(text.GetSiblingIndex());
-            var image = go.GetComponent<Image>();
-            image.color = new Color(0f, 0f, 0f, PromptPlateDepth);
-            image.raycastTarget = false;
+            var image = ChoiceView.Solid(text.parent, "PromptPlate", new Color(0f, 0f, 0f, PromptPlateDepth));
+            image.gameObject.hideFlags = HideFlags.DontSave;
+            image.transform.SetSiblingIndex(text.GetSiblingIndex());
             var rect = image.rectTransform;
             rect.anchorMin = text.anchorMin;
             rect.anchorMax = text.anchorMax;
             rect.pivot = text.pivot;
-            go.SetActive(false);
+            image.gameObject.SetActive(false);
             return image;
         }
 

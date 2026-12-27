@@ -1,11 +1,11 @@
 # Scene 2 chip hand-over with the label plate, the larger pin and the prompt halo. Base: the commit that goes to main. Batchmode only, editor muted by TmpMute.cs. Nothing is committed or pushed.
 $ErrorActionPreference = 'Continue'
 $repo = 'D:\work\kataaware-direction'
-$kit = "$repo\logs\s416e"
+$kit = "$repo\logs\s416f"
 $u = 'D:\Unity\Hub\Editor\6000.3.24f1\Editor\Unity.exe'
 $out = "$kit\out"
 $assets = "$repo\unity\Assets"
-$base = '00db9b8fa26d9f6b57ab0f6e82e5da7ba962f3ee'
+$base = 'b1f6698f1cb70dbf1a56e83f65b18693148c8ad1'
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 New-Item -ItemType Directory -Force $out | Out-Null
 foreach ($d in 'sale','resume','signs') { New-Item -ItemType Directory -Force "$out\$d" | Out-Null }
@@ -92,4 +92,4 @@ if ($errors -eq 0) {
 git checkout -f --detach $base 2>&1 | Out-Null
 git clean -fd -- unity/Assets 2>&1 | Out-Null
 Say ("status after cleanup: " + ((git status --short) -join ' | '))
-Say "kit s416e finished"
+Say "kit s416f finished"
