@@ -122,6 +122,7 @@ namespace HalfAware
                 // 見出しは粗くしない。先に別の Canvas へ移してから、残りを粗い画面へ渡す
                 Unblur(centerText);
                 UiLens.Adopt(GetComponent<Canvas>(), 0);
+                if (promptText != null) promptText.fontSharedMaterial = Haloed(promptText.fontSharedMaterial);
             }
             Frame();
             SetSubtitle(null);
@@ -167,6 +168,7 @@ namespace HalfAware
         {
             if (subtitleBand != null) subtitleBand.SetActive(subtitleOn && !hidden);
             if (promptText != null) promptText.gameObject.SetActive(promptOn && !hidden);
+            if (promptPlate != null) promptPlate.gameObject.SetActive(promptPlateOn && promptOn && !hidden);
             if (centerText != null) centerText.gameObject.SetActive(centerOn && !hidden);
             if (choiceView != null) choiceView.Visible = choiceOn && !hidden;
             if (listView != null) listView.Visible = listOn && !hidden;
@@ -540,6 +542,80 @@ namespace HalfAware
             if (promptText.textWrappingMode != TextWrappingModes.NoWrap) promptText.textWrappingMode = TextWrappingModes.NoWrap;
             promptText.text = text ?? string.Empty;
             PromptShake();
+            PlatePlace(text);
+        }
+
+        /// <summary>案内の字の縁の影の色と濃さ</summary>
+        static readonly Color PromptHalo = new Color(0f, 0f, 0f, 0.9f);
+        /// <summary>案内の字の縁の影のぼかしと太さ（TMP の下敷きの値。0〜1）。エンディングのクレジットの字（<see cref="CreditRoll"/>）と同じ値</summary>
+        const float PromptHaloSoftness = 0.45f, PromptHaloDilate = 0.75f;
+
+        static Material haloed, haloedFrom;
+
+        /// <summary>
+        /// from の写しに字の縁の影（TMP の下敷き）を付けた物。案内は白い字を地なしで景色に重ねるので、明るい物（白い看板、点いた画面）の前では
+        /// 字が景色に溶ける。縁を暗くして読めるようにする。字体ごとに 1 つ作って場面をまたいで使い回す。再生中だけ（シーンのファイルに写しを書き残さない）
+        /// </summary>
+        static Material Haloed(Material from)
+        {
+            if (from == null) return null;
+            if (haloed != null && haloedFrom == from) return haloed;
+            haloedFrom = from;
+            haloed = TextUnderlay.Copy(from, from.name + " PromptHalo", PromptHalo, PromptHaloSoftness, PromptHaloDilate, 0f, true);
+            return haloed;
+        }
+
+        /// <summary>案内の字の後ろに敷く帯の濃さ</summary>
+        const float PromptPlateDepth = 0.62f;
+        /// <summary>帯が字の左右と上下に取る余白。HUD の単位</summary>
+        const float PromptPlatePadX = 22f, PromptPlatePadY = 5f;
+
+        Image promptPlate;
+        bool promptPlateOn;
+        string promptPlateFor;
+
+        /// <summary>
+        /// 案内の字の後ろに暗い帯を敷くか。案内の字を読み比べて選ぶ所（場面 2 の卓のチップの札）で、字が後ろに並ぶ物に紛れないようにする。
+        /// 帯は案内が出ている間だけ出て、字の幅に合わせ、字と一緒に動く（<see cref="RefusePrompt"/> の震えも）。
+        /// 再生中に作り、シーンのファイルには入れない
+        /// </summary>
+        public void SetPromptPlate(bool on)
+        {
+            promptPlateOn = on;
+            if (on && promptPlate == null && promptText != null) promptPlate = MakePromptPlate();
+            Sync();
+            PlatePlace(promptOn ? promptText.text : null);
+        }
+
+        /// <summary>帯を案内の字のすぐ後ろ（一つ前の兄弟）に作る</summary>
+        Image MakePromptPlate()
+        {
+            var go = new GameObject("PromptPlate", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image)) { hideFlags = HideFlags.DontSave };
+            go.layer = promptText.gameObject.layer;
+            var text = promptText.rectTransform;
+            go.transform.SetParent(text.parent, false);
+            go.transform.SetSiblingIndex(text.GetSiblingIndex());
+            var image = go.GetComponent<Image>();
+            image.color = new Color(0f, 0f, 0f, PromptPlateDepth);
+            image.raycastTarget = false;
+            var rect = image.rectTransform;
+            rect.anchorMin = text.anchorMin;
+            rect.anchorMax = text.anchorMax;
+            rect.pivot = text.pivot;
+            go.SetActive(false);
+            return image;
+        }
+
+        /// <summary>帯を案内の字 text の幅と今の位置に合わせる。幅を測るのは字が変わった時だけ</summary>
+        void PlatePlace(string text)
+        {
+            if (promptPlate == null || !promptPlateOn || string.IsNullOrEmpty(text)) return;
+            var from = promptText.rectTransform;
+            var rect = promptPlate.rectTransform;
+            rect.anchoredPosition = from.anchoredPosition;
+            if (text == promptPlateFor) return;
+            promptPlateFor = text;
+            rect.sizeDelta = new Vector2(promptText.GetPreferredValues(text).x + PromptPlatePadX * 2f, from.sizeDelta.y + PromptPlatePadY * 2f);
         }
 
         float promptRefused = -1f;

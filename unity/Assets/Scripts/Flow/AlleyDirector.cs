@@ -246,7 +246,8 @@ namespace HalfAware
 
         /// <summary>
         /// 買い手に渡すチップ want を、遊ぶ人が卓から選ぶ。卓に残っているのは after 人目が去った後のチップ。
-        /// 始めに目を卓のチップへ落とし、残っているチップにピンを立てる。チップへ目を向けると、そのチップが少し持ち上がって案内に札が出る。
+        /// 始めに目を卓のチップへ落とし、残っているチップにピンを立てる。チップへ目を向けると、そのチップが少し持ち上がってピンが大きくなり、
+        /// 案内に札が出る。札の字は卓の物に紛れないよう、後ろに暗い帯を敷く（<see cref="HudView.SetPromptPlate"/>）。
         /// 合うチップで押すと、買い手の方へ差し出して終わる。違うチップでは案内の字が震えるだけで、札は出たまま読み比べられる。何度でも選び直せる。
         /// 選ぶ間は調べる操作を止め（<see cref="Update"/>）、押す操作はここで読む。目を落としきるまでは受けない
         /// （買い手の行を送った一押しで渡さない）
@@ -257,6 +258,7 @@ namespace HalfAware
             var shown = new bool[chips.Length];
             var lifted = new float[chips.Length];
             var prompts = new string[chips.Length];
+            var pin = new int[chips.Length];
             var pinned = new List<Vector3>();
             for (var i = 0; i < chips.Length; i++)
             {
@@ -264,6 +266,7 @@ namespace HalfAware
                 if (!shown[i]) continue;
                 spots[i] = chips[i].transform.position;
                 prompts[i] = HudView.Prompt(Label(i));
+                pin[i] = pinned.Count;
                 pinned.Add(spots[i]);
             }
             var pins = FindAnyObjectByType<PinMarkers>();
@@ -277,12 +280,14 @@ namespace HalfAware
                 player.Face(ChipPick.Middle(spots, shown, spots[want]));
                 for (var t = 0f; t < PlayerController.FaceSeconds; t += Time.deltaTime) yield return null;
                 if (pins != null) pins.Extra = pinned;
+                hud.SetPromptPlate(true);
                 pressed = false;
                 while (true)
                 {
                     var open = ImplantConsole.IsOpen;
                     var aimed = open ? -1 : ChipPick.Aimed(player.Eye.position, player.Eye.forward, spots, shown, ChipPick.Within);
                     Raise(spots, shown, lifted, aimed);
+                    if (pins != null) pins.ExtraPick = aimed >= 0 ? pin[aimed] : -1;
                     flow.ActionPrompt = aimed >= 0 ? prompts[aimed] : null;
                     var press = !open && (player.InteractPressed || pressed);
                     pressed = false;
@@ -291,7 +296,7 @@ namespace HalfAware
                     yield return null;
                 }
                 flow.ActionPrompt = null;
-                if (pins != null) pins.Extra = null;
+                Unpin(pins);
                 // 渡すチップを買い手の方へ差し出す。ほかのチップは卓へ下ろす
                 var toward = spots[want] - player.Eye.position;
                 toward.y = 0f;
@@ -311,8 +316,19 @@ namespace HalfAware
             {
                 picking = false;
                 if (flow != null) flow.ActionPrompt = null;
-                if (pins != null) pins.Extra = null;
+                Unpin(pins);
             }
+        }
+
+        /// <summary>卓のチップに立てたピンと、案内の字の後ろの帯を片づける</summary>
+        void Unpin(PinMarkers pins)
+        {
+            if (pins != null)
+            {
+                pins.Extra = null;
+                pins.ExtraPick = -1;
+            }
+            if (hud != null) hud.SetPromptPlate(false);
         }
 
         /// <summary>

@@ -1,14 +1,14 @@
-# Scene 6 name entry, scene 7 and 5 smoking prompt, scene 2 signs with the yard arrow, one scene 4 replay. Base: main cc5d5acf plus three commits. Batchmode only, editor muted by TmpMute.cs. Nothing is committed or pushed.
+# Scene 2 chip hand-over with the label plate, the larger pin and the prompt halo. Base: the commit that goes to main. Batchmode only, editor muted by TmpMute.cs. Nothing is committed or pushed.
 $ErrorActionPreference = 'Continue'
 $repo = 'D:\work\kataaware-direction'
-$kit = "$repo\logs\s416d"
+$kit = "$repo\logs\s416e"
 $u = 'D:\Unity\Hub\Editor\6000.3.24f1\Editor\Unity.exe'
 $out = "$kit\out"
 $assets = "$repo\unity\Assets"
-$base = '1d0b34f867114385789946acabcad23e8632f8a4'
+$base = '00db9b8fa26d9f6b57ab0f6e82e5da7ba962f3ee'
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 New-Item -ItemType Directory -Force $out | Out-Null
-foreach ($d in 'garden') { New-Item -ItemType Directory -Force "$out\$d" | Out-Null }
+foreach ($d in 'sale','resume','signs') { New-Item -ItemType Directory -Force "$out\$d" | Out-Null }
 $sum = "$out\summary.txt"
 function Say([string]$t) { $t | Out-File -FilePath $sum -Append -Encoding utf8; Write-Host $t }
 
@@ -77,15 +77,19 @@ Copy-Item "$kit\tools\TmpMute.cs" "$assets\Editor\TmpMute.cs" -Force
 Say ("== " + (git log -1 --format='%h %s'))
 Say ("changed: " + ((git status --short -- unity/Assets) -join ' | '))
 
-$errors = Run-Tests 'name' 'GardenMemoryTests;SmokeHoldTests;AlleyPlateTests;GazeTests;ListLayoutTests'
+$errors = Run-Tests 'chips' 'MarketSaleTests;ChipPickTests;AlleyPlateTests;GazeTests;ListLayoutTests;SmokeHoldTests;GardenMemoryTests'
 if ($errors -eq 0) {
-  Copy-Item "$kit\tools\TmpGardenPlay.cs" "$assets\Editor\TmpGardenPlay.cs" -Force
-  Copy-Item "$kit\tools\TmpGardenRunner.cs" "$assets\Scripts\TmpGardenRunner.cs" -Force
-  Run-Play 'garden' 'HalfAware.EditorTools.TmpGardenPlay.Go' @() 10
+  Copy-Item "$kit\tools\TmpAlleyPlay.cs" "$assets\Editor\TmpAlleyPlay.cs" -Force
+  Copy-Item "$kit\tools\TmpAlleyRunner.cs" "$assets\Scripts\TmpAlleyRunner.cs" -Force
+  # The alley scene copy under Assets/Models/generated/alley is reused when it is newer than the scene and the builders. Otherwise it is built again (up to 40 min).
+  Run-Play 'sale' 'HalfAware.EditorTools.TmpAlleyPlay.Go' @('-mode','sale') 40
+  if (Test-Path "$out\sale-editor.log") { Select-String -Path "$out\sale-editor.log" -Pattern 'TmpAlleyPlay:' | Select-Object -First 6 | ForEach-Object { Say ("  " + $_.Line) } }
+  Run-Play 'resume' 'HalfAware.EditorTools.TmpAlleyPlay.Go' @('-mode','resume') 15
+  Run-Play 'signs' 'HalfAware.EditorTools.TmpAlleyPlay.Go' @('-mode','signs') 15
 } else { Say 'compile errors. the plays were skipped' }
 
 # cleanup: throwaway scripts out, working tree back to the commit as it is in git
 git checkout -f --detach $base 2>&1 | Out-Null
 git clean -fd -- unity/Assets 2>&1 | Out-Null
 Say ("status after cleanup: " + ((git status --short) -join ' | '))
-Say "kit s416d finished"
+Say "kit s416e finished"

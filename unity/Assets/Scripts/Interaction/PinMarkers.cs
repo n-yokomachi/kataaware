@@ -32,8 +32,13 @@ namespace HalfAware
         /// </summary>
         public IReadOnlyList<Vector3> Extra { get; set; }
 
+        /// <summary><see cref="Extra"/> の中で、いま目を向けている物の番号。そのピンだけ大きく（<see cref="ExtraPickSize"/>）立てる。無ければ負の数</summary>
+        public int ExtraPick { get; set; } = -1;
+
         /// <summary>演出が立てるピンの大きさ。ふだんのピンに掛ける</summary>
         public const float ExtraSize = 0.45f;
+        /// <summary>目を向けている物のピンの大きさ。ふだんのピンに掛ける。並んだ小さい物のどれに目が向いているかを、ピンの大きさで見分けさせる</summary>
+        public const float ExtraPickSize = 0.8f;
         /// <summary>演出が立てるピンを、位置の上にどれだけ浮かせるか。m</summary>
         public const float ExtraLift = 0.07f;
 
@@ -130,7 +135,7 @@ namespace HalfAware
                 var show = i < count;
                 if (made.activeSelf != show) made.SetActive(show);
                 if (!show) continue;
-                Stand(made, Extra[i] + Vector3.up * ExtraLift, i, ExtraSize, camPos);
+                Stand(made, Extra[i] + Vector3.up * ExtraLift, i, i == ExtraPick ? ExtraPickSize : ExtraSize, camPos);
             }
         }
     }

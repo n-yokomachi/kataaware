@@ -166,7 +166,7 @@ namespace HalfAware
                 }
                 var reach = plate.transform.position - player.Eye.position;
                 Note("看板 " + i + " 板まで " + new Vector2(reach.x, reach.z).magnitude.ToString("0.00") + " m（横へ " + along[i].ToString("0.0") + "） 板の高さ " + face.bounds.min.y.ToString("0.00") + "〜" + face.bounds.max.y.ToString("0.00")
-                    + " 案内=[" + Prompt() + "] 読む前 " + Where(face));
+                    + " 案内=[" + Prompt() + "] 読む前 " + Where(face) + " " + Plate());
                 if (readyAt < 0f) { Note("!! 案内が出ない 歩ける=" + player.CanMove); continue; }
                 yield return Snap((arrow ? "arrow" : "sign" + i) + "_before");
                 flow.PressInteract();
@@ -209,7 +209,17 @@ namespace HalfAware
         string Pins()
         {
             var pins = FindAnyObjectByType<PinMarkers>();
-            return "立てたピン=" + (pins != null && pins.Extra != null ? pins.Extra.Count : 0);
+            return "立てたピン=" + (pins != null && pins.Extra != null ? pins.Extra.Count : 0) + " 大きいピン=" + (pins != null ? pins.ExtraPick : -9);
+        }
+
+        /// <summary>案内の字の後ろの帯の出方と、案内の字のマテリアル</summary>
+        string Plate()
+        {
+            var plate = promptText != null ? promptText.transform.parent.Find("PromptPlate") as RectTransform : null;
+            var m = promptText != null ? promptText.fontSharedMaterial : null;
+            return "帯=" + (plate == null ? "無い" : (plate.gameObject.activeSelf ? "出ている" : "伏せている") + " 大きさ " + plate.sizeDelta.x.ToString("0") + "×" + plate.sizeDelta.y.ToString("0") + " 横のずれ " + plate.anchoredPosition.x.ToString("0.0")
+                + " 字の前か=" + (plate.GetSiblingIndex() > promptText.transform.GetSiblingIndex()))
+                + " 字のマテリアル=" + (m != null ? m.name + " 下敷き=" + m.IsKeywordEnabled("UNDERLAY_ON") : "-");
         }
 
         string Eyes() { return "目 Yaw=" + player.Yaw.ToString("0.0") + " Pitch=" + player.Pitch.ToString("0.0"); }
@@ -306,7 +316,8 @@ namespace HalfAware
             // 選ぶ所。目が落ちて、ピンが立ち、真ん中に近いチップの札が出る
             var rest = new Vector3[chips.Length];
             for (var i = 0; i < chips.Length; i++) if (chips[i] != null) rest[i] = chips[i].transform.position;
-            Note("選ぶ所に入った 文=[" + (flow.CurrentLine ?? "") + "] 読んでいる=" + flow.Talking + " " + Eyes() + " " + Pins() + " 案内=[" + Prompt() + "]");
+            Note("選ぶ所に入った 文=[" + (flow.CurrentLine ?? "") + "] 読んでいる=" + flow.Talking + " " + Eyes() + " " + Pins() + " 案内=[" + Prompt() + "] " + Plate());
+            if (Prompt() != "") Note("!! 選ぶ所に入った時に案内が出ている");
             yield return Wait(0.5f);
             // 目を落としきる前に押した分は受けない
             director.PressInteract();
@@ -315,24 +326,32 @@ namespace HalfAware
             Note("目を落とした後（途中で1回押した） 選ぶ所のまま=" + director.Picking + " " + Eyes() + " " + Pins() + " 案内=[" + Prompt() + "] " + Table(rest));
             if (!director.Picking) { Note("!! 目を落とす途中の一押しで渡してしまった"); Quit(8); yield break; }
             yield return Snap("pick_start");
+            Note("選び始め " + Plate() + " " + Pins());
+            // 帯を外した絵（縁の影だけ）と見比べる
+            hud.SetPromptPlate(false);
+            yield return Wait(0.2f);
+            Note("帯を外した " + Plate());
+            yield return Snap("pick_start_no_plate");
+            hud.SetPromptPlate(true);
+            yield return Wait(0.2f);
             // チップを見ていない時に押しても何も起きない
             Aim(buyers[2].transform.position + Vector3.up * 1.5f);
             yield return Wait(0.4f);
             director.PressInteract();
             yield return Wait(0.2f);
-            Note("買い手の顔を見て押した 選ぶ所のまま=" + director.Picking + " 案内=[" + Prompt() + "] " + Table(rest));
+            Note("買い手の顔を見て押した 選ぶ所のまま=" + director.Picking + " 案内=[" + Prompt() + "] " + Table(rest) + " " + Plate() + " " + Pins());
             yield return Snap("pick_look_away");
             // 違うチップ（#6、#5）
             foreach (var wrong in new[] { 5, 4 })
             {
                 Aim(rest[wrong]);
                 yield return Wait(0.45f);
-                Note("#" + (wrong + 1) + " を見た 案内=[" + Prompt() + "] " + Table(rest));
+                Note("#" + (wrong + 1) + " を見た 案内=[" + Prompt() + "] " + Table(rest) + " " + Plate() + " " + Pins());
                 if (wrong == 5) yield return Snap("pick_wrong_aim");
                 director.PressInteract();
                 yield return Wait(0.12f);
                 var x = promptText.rectTransform.anchoredPosition.x;
-                Note("  押した。0.12 秒後の案内の横のずれ " + x.ToString("0.0") + " 選ぶ所のまま=" + director.Picking + " 読んでいる=" + flow.Talking);
+                Note("  押した。0.12 秒後の案内の横のずれ " + x.ToString("0.0") + " 選ぶ所のまま=" + director.Picking + " 読んでいる=" + flow.Talking + " " + Plate());
                 if (wrong == 5) yield return Snap("pick_refused");
                 yield return Wait(1.0f);
                 Note("  1 秒後の案内の横のずれ " + promptText.rectTransform.anchoredPosition.x.ToString("0.0") + " 案内=[" + Prompt() + "]");
@@ -340,11 +359,11 @@ namespace HalfAware
             // 合うチップ（#3）
             Aim(director.PickAt);
             yield return Wait(0.45f);
-            Note("#3 を見た 案内=[" + Prompt() + "] " + Table(rest));
+            Note("#3 を見た 案内=[" + Prompt() + "] " + Table(rest) + " " + Plate() + " " + Pins());
             yield return Snap("pick_right_aim");
             director.PressInteract();
             yield return Wait(0.2f);
-            Note("押した。0.2 秒後 選ぶ所のまま=" + director.Picking + " " + Pins() + " " + Table(rest));
+            Note("押した。0.2 秒後 選ぶ所のまま=" + director.Picking + " " + Pins() + " " + Table(rest) + " " + Plate());
             yield return Snap("pick_offering");
             var w0 = Time.time;
             while (!flow.Talking && Time.time - w0 < 5f) yield return null;

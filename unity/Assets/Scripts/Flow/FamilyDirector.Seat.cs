@@ -160,6 +160,17 @@ namespace HalfAware
             faceLight.intensity = lampGlow * Mathf.Lerp(1f, SeatLamp, perch);
         }
 
+        /// <summary>
+        /// 座った主人公の、頭の影だけを落とすレンダラー（HeadShadow）を切る。
+        /// 朝日は主人公の後ろの低い所にあり、頭の影が、隣に掛けた片割れの右の肩にちょうど落ちる。
+        /// 頭は画に映らないので主人公の影だと分からず、水色の服に付いた青い染みに見えた
+        /// </summary>
+        void DropsHeadShade()
+        {
+            foreach (var skin in heroine.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                if (skin.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly) skin.enabled = false;
+        }
+
         /// <summary>片割れの上体の枠。<see cref="Twin"/> を、上体をひねった分だけ回した物。胸や膝の上の手と、持っているカップに使う</summary>
         Pose Torso()
         {
