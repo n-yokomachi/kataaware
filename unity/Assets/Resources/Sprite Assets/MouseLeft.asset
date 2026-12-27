@@ -109,16 +109,16 @@ MonoBehaviour:
     sprite: {fileID: 0}
   - m_Index: 1
     m_Metrics:
-      m_Width: 44
-      m_Height: 60
-      m_HorizontalBearingX: 4
-      m_HorizontalBearingY: 54.780003
+      m_Width: 52
+      m_Height: 68
+      m_HorizontalBearingX: 0
+      m_HorizontalBearingY: 58.780003
       m_HorizontalAdvance: 52
     m_GlyphRect:
       m_X: 32
       m_Y: 0
-      m_Width: 44
-      m_Height: 60
+      m_Width: 52
+      m_Height: 68
     m_Scale: 0.6666667
     m_AtlasIndex: 0
     m_ClassDefinitionType: 0
