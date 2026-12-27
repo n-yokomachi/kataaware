@@ -1454,11 +1454,14 @@ namespace HalfAware
             return waits && handing < HandWait;
         }
 
-        /// <summary>合図の行は出たのに、まだ主と手をつなぎきっていない人が居るか（<see cref="HandInHand.Pending"/>）</summary>
-        bool Unjoined()
+        /// <summary>
+        /// 合図の行は出たのに、まだ主と手をつなぎきっていない人が居るか（<see cref="HandInHand.Pending"/>）。
+        /// then を渡すと、出た行の数が then になってもまだ手をつないだままの人だけを数える。その行で手を離す人は数えない
+        /// </summary>
+        bool Unjoined(int then = -1)
         {
             foreach (var j in joins)
-                if (j != null && j.isActiveAndEnabled && j.Pending(spoken)) return true;
+                if (j != null && j.isActiveAndEnabled && j.Pending(spoken) && (then < 0 || j.Pending(then))) return true;
             return false;
         }
 
@@ -1496,11 +1499,15 @@ namespace HalfAware
         /// <summary>
         /// first 行目から始まる聞いた会話を、流し始めずに待たせるか。その会話の相手が歩いている間と、これから歩き出す間は待つ。
         /// 相手を選んで始める会話と同じで、相手が着く前には始めない。池の縁へ歩いて行く祖父が着く前に池の縁の会話を流すと、
-        /// 歩いている途中の祖父が手を差し出しに戻ってくる
+        /// 歩いている途中の祖父が手を差し出しに戻ってくる。
+        /// **手をつなぎに来る人がつなぎきるまでも待つ**（<see cref="JoinWait"/> 秒まで）。手をつなぐ人は会話の行が消えてから動き出すので、
+        /// 聞いた会話を続けて流すと、手をつなぐ前に祖母との会話の「手つないでるだけ」の行が出る。
+        /// 待つのは、その会話が始まっても手をつないだままの人だけ。最初の行で手を離す人（池の縁で向き合う孫）は待たない
         /// </summary>
         bool Waits(int first)
         {
             if (first < 0) return false;
+            if (joining < JoinWait && Unjoined(first + 1)) return true;
             var who = take.Person(entry.said[first].partner);
             return who != null && (Walking(who) || Leaving(who));
         }
