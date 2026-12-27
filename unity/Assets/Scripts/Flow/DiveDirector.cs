@@ -230,6 +230,10 @@ namespace HalfAware
         float[] cued = new float[0];
         /// <summary>二本目の線に別の合図を持つ者が、二本目を数え始めた時刻。まだなら負</summary>
         float[] cued2 = new float[0];
+        /// <summary>動く物ごとの、同じ物に付いた人。鳩など人でない物は null</summary>
+        PersonMotion[] walkers = new PersonMotion[0];
+        /// <summary>動く物ごとの、聞いた会話の行で歩き出した人か。その人は速く歩かせる（<see cref="Hasten"/>）</summary>
+        bool[] hasty = new bool[0];
         CharacterController hull;
         /// <summary>目のカメラ。人が画面に映っているかを見るのに要る</summary>
         Camera lens;
@@ -501,6 +505,7 @@ namespace HalfAware
             // この時計が運ぶのは人と鳩の動き（Mover）と、名前を呼ぶ声の頭だけで、
             // 速さを掛けると設計書の秒数で書かれたその二つが早回しになる
             clock += dt;
+            Hasten(dt);
             Drift();
             Yield(dt);
             Wearing();
@@ -601,7 +606,14 @@ namespace HalfAware
             handing = joining = 0f;
             cued = new float[movers.Length];
             cued2 = new float[movers.Length];
-            for (var m = 0; m < cued.Length; m++) { cued[m] = -1f; cued2[m] = -1f; }
+            walkers = new PersonMotion[movers.Length];
+            hasty = new bool[movers.Length];
+            for (var m = 0; m < cued.Length; m++)
+            {
+                cued[m] = -1f;
+                cued2[m] = -1f;
+                walkers[m] = movers[m] != null ? movers[m].GetComponent<PersonMotion>() : null;
+            }
 
             if (body != null) body.Apply(entry);
             RowShade.Under(caption);
@@ -1177,8 +1189,12 @@ namespace HalfAware
             {
                 if (movers[i] == null) continue;
                 // 二本目に別の合図を持つ者は、その行が出てから二本目を数え始める（記憶 10 の孫息子）
-                if (movers[i].NextCue >= 0 && cued2[i] < 0f && spoken >= movers[i].NextCue) cued2[i] = clock;
-                var after = cued2[i] < 0f ? -1f : clock - cued2[i];
+                if (movers[i].NextCue >= 0 && cued2[i] < 0f && spoken >= movers[i].NextCue)
+                {
+                    cued2[i] = clock;
+                    hasty[i] = passing.Flowing && walkers[i] != null;
+                }
+                var after = After(i);
                 // 合図を持たない者は記憶の時計で動く。鳩の飛び立ちのように、
                 // 会話と関わりなく起きる出来事はこちら
                 if (movers[i].Cue < 0) { movers[i].Play(clock, after); continue; }
@@ -1186,6 +1202,7 @@ namespace HalfAware
                 {
                     if (spoken < movers[i].Cue) { movers[i].Play(0f, after); continue; }
                     cued[i] = clock;
+                    hasty[i] = passing.Flowing && walkers[i] != null;
                 }
                 movers[i].Play(clock - cued[i], after);
             }
@@ -1193,6 +1210,33 @@ namespace HalfAware
                 if (handed[i] != null) handed[i].Show(spoken);
             for (var i = 0; i < gestures.Length; i++)
                 if (gestures[i] != null) gestures[i].Show(spoken, clock);
+        }
+
+        /// <summary>i 番目の動く物の、二本目の線の合図からの秒。合図がまだなら負（<see cref="Mover.Play(float, float)"/> の after）</summary>
+        float After(int i)
+        {
+            return cued2[i] < 0f ? -1f : clock - cued2[i];
+        }
+
+        /// <summary>聞いた会話の行で歩き出した人を速く歩かせる倍（<see cref="Hasten"/>）</summary>
+        public const float FlowPace = 1.5f;
+
+        /// <summary>
+        /// 聞いた会話を流している間に合図が来て歩き出した人（<see cref="hasty"/>）を、歩いている間だけ <see cref="FlowPace"/> 倍の速さで進める。
+        /// 知っている会話が流れる間に、歩いて行く人を待つ秒を縮める。相手を選んで読む会話で歩き出した人と、鳩は速めない。
+        /// 合図の秒（<see cref="cued"/>）を前へずらして進める。歩き出すまでの間、歩き終えた後、歩く途中の一度きりの動き（<see cref="PersonMotion.Acting"/>）の間は進めない。
+        /// 合図の秒は 0 より前へはずらさない（負はまだ合図が来ていない印）
+        /// </summary>
+        void Hasten(float dt)
+        {
+            var gain = dt * (FlowPace - 1f);
+            for (var i = 0; i < movers.Length; i++)
+            {
+                if (movers[i] == null || !hasty[i] || cued[i] < 0f || walkers[i].Acting) continue;
+                if (!movers[i].Moving(clock - cued[i], After(i))) continue;
+                cued[i] = Mathf.Max(0f, cued[i] - gain);
+                if (cued2[i] >= 0f) cued2[i] = Mathf.Max(0f, cued2[i] - gain);
+            }
         }
 
         /// <summary>
@@ -1203,10 +1247,9 @@ namespace HalfAware
             for (var i = 0; i < movers.Length; i++)
             {
                 if (movers[i] == null || movers[i].transform != who) continue;
-                var after = cued2[i] < 0f ? -1f : clock - cued2[i];
-                if (movers[i].Cue < 0) return movers[i].Moving(clock, after);
+                if (movers[i].Cue < 0) return movers[i].Moving(clock, After(i));
                 if (cued[i] < 0f) return false;
-                return movers[i].Moving(clock - cued[i], after);
+                return movers[i].Moving(clock - cued[i], After(i));
             }
             return false;
         }
