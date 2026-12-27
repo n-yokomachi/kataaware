@@ -68,21 +68,24 @@ namespace HalfAware.EditorTools
                 var z = spots[k].x;
                 // 株の芯に背の高い草を二つか三つ。株ごとに主な種類を替える
                 var main = (kind * 2 + k) % 5;
-                var tall = main == 1 ? BuildVillage.Wild.Willowherb
+                var tall = main == 1 ? (kind == 0 ? BuildVillage.Wild.Willowherb : BuildVillage.Wild.Meadowsweet)
                     : main == 2 ? BuildVillage.Wild.Parsley : BuildVillage.Wild.GrassTall;
-                // ヤナギランは一本だけ。束ねると麦の中で桃色の塊が立つ
-                var n = 2;
+                // 花は一本だけで、桃色のヤナギランは三つの並びのうち一つにだけ置く。束ねると麦の中で桃色の塊が立つ。
+                // 株は道に沿って長く散らす。一か所へ寄せると、前から見て丸く刈った低木が並んで見える
+                var n = 2 + rnd.Next(2);
+                var apart = f(0.32f, 0.62f);
                 for (var i = 0; i < n; i++)
-                    Stalk(b, i > 0 && main == 1 ? BuildVillage.Wild.GrassTall : tall, side, z + (i - (n - 1) * 0.5f) * f(0.28f, 0.42f), f(1.62f, 1.92f), f(0f, 0.12f), f(0f, 1f));
+                    Stalk(b, i > 0 && main == 1 ? BuildVillage.Wild.GrassTall : tall, side, z + (i - (n - 1) * 0.5f) * apart + f(-0.1f, 0.1f), i == 0 ? f(1.66f, 1.92f) : f(1.40f, 1.80f), f(0f, 0.12f), f(0f, 1f));
                 // 間に穂の草。株の輪郭を毛羽立たせる
                 Stalk(b, BuildVillage.Wild.GrassTall, side, z + f(-0.25f, 0.25f), f(1.45f, 1.70f), f(0.05f, 0.22f), f(0f, 1f));
                 // ギシギシは実物の背が 1.4 m ほどまでなので、草の間に一本だけ混ぜる
                 if (main == 4) Stalk(b, BuildVillage.Wild.Dock, side, z + f(-0.2f, 0.2f), f(1.34f, 1.42f), f(0f, 0.08f), f(0f, 1f));
                 if (rnd.Next(2) == 0) Stalk(b, BuildVillage.Wild.Thistle, side, z + f(0.35f, 0.55f), f(1.20f, 1.42f), f(0f, 0.2f), f(0f, 1f));
-                // 根元。背の高い茎が地面から棒のように立って見えないよう、低い草で包む
-                for (var i = 0; i < 2; i++)
-                    Stalk(b, BuildVillage.Wild.GrassTuft, side, z + (i - 0.5f) * 0.7f + f(-0.1f, 0.1f), f(0.45f, 0.62f), f(0f, 0.15f), f(0f, 1f));
             }
+            // 麦の縁に沿う、麦と同じほどの背の草。株の間を途切れさせず、背の高い株が植えた木のように離れて立つのを防ぐ
+            foreach (var side in new[] { 1f, -1f })
+                for (var z = f(0.2f, 0.8f); z < TileLength; z += f(0.7f, 1.9f))
+                    Stalk(b, rnd.Next(3) == 0 ? BuildVillage.Wild.GrassTall : BuildVillage.Wild.GrassSeed, side, z, f(0.55f, 1.15f), f(0f, 0.30f), f(0f, 1f));
         }
 
         /// <summary>
@@ -115,9 +118,9 @@ namespace HalfAware.EditorTools
         /// </summary>
         static Material StemMat()
         {
-            var m = Crop("Stems", "Village/VillageMeadow", true, new Color(0.46f, 0.48f, 0.40f), new Color(0.62f, 0.62f, 0.50f), 0.20f, 0.35f);
+            var m = Crop("Stems", "Village/VillageMeadow", true, new Color(0.56f, 0.54f, 0.42f), new Color(0.76f, 0.71f, 0.52f), 0.20f, 0.35f);
             if (!m.HasProperty("_DetailDeep")) return m;
-            m.SetFloat("_Cutoff", 0.42f);
+            m.SetFloat("_Cutoff", 0.50f);
             // 絵の色をそのまま出す。麦のように遠くで均すと草の色が消える
             m.SetFloat("_DetailDeep", 1f);
             m.SetFloat("_DetailFade", 0f);
