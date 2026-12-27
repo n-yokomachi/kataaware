@@ -264,6 +264,8 @@ namespace HalfAware
                 chairBack.SetParent(transform, false);
                 house = new GameObject("FamilyHouse").transform;
                 house.SetParent(transform, false);
+                indoors = new GameObject("FamilyIndoors").transform;
+                indoors.SetParent(transform, false);
             }
             if (veil == null) veil = new PictureVeil("FamilyVeil", gameObject.scene);
             twinRight = new Arm(new HandGuide(twin.GetComponentInChildren<Animator>(true), true), true);
@@ -735,6 +737,9 @@ namespace HalfAware
             yield return Go(homeSpeed, way.ToArray());
             FaceEye();
             yield return Wait(1.2f);
+            // 入る時は顔も先へ向ける。主人公を見たままだと、首を横へ回し切った形で背を向けて歩く
+            indoors.position = twinInside + Flat(twinInside - twinOut).normalized * 2f + Vector3.up * 1.5f;
+            Watch(indoors);
             yield return Go(homeSpeed * 0.8f, twinInside);
             Shown(false);
         }
@@ -1267,6 +1272,8 @@ namespace HalfAware
         Transform chairBack;
         /// <summary>お茶を淹れに戻った家の戸口。目の高さ</summary>
         Transform house;
+        /// <summary>お茶を淹れに家へ入る時に片割れの見る先。戸口の奥の、目の高さ</summary>
+        Transform indoors;
 
         /// <summary>「どうだった？」。カップを膝の上で包んだまま、顔を覗き込む</summary>
         IEnumerator Asks()
