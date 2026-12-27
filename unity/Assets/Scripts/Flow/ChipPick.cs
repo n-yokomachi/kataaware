@@ -53,8 +53,11 @@ namespace HalfAware
         public const float GlanceHeight = 0.80f;
         /// <summary>そのために目を上げる角の上限。度。これより上げると、戻すチップが画面の下へ外れる</summary>
         public const float GlanceMost = 16f;
-        /// <summary>目を上げるのにかける秒、上げたままにする秒、戻すのにかける秒。買い手が顔を売り手へ向けて首を振る間、上げておく</summary>
-        public const float GlanceUp = 0.2f, GlanceHold = 0.9f, GlanceDown = 0.3f;
+        /// <summary>
+        /// 目を上げるのにかける秒、上げたままにする秒、戻すのにかける秒。
+        /// 買い手は顔を売り手へ向けてから首を振る（<see cref="PersonMotion.Shake"/>）。呼んでから振り終えるまでのいちばん長い時（1.33 秒）まで上げておく
+        /// </summary>
+        public const float GlanceUp = 0.2f, GlanceHold = 1.15f, GlanceDown = 0.3f;
 
         /// <summary>
         /// 買い手の顔を画面の高さ <see cref="GlanceHeight"/> まで下ろすのに、目を上げる角。度。0〜<see cref="GlanceMost"/>。
