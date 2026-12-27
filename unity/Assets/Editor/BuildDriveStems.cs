@@ -17,14 +17,21 @@ namespace HalfAware.EditorTools
     {
         public const string StemName = "Stems";
 
-        /// <summary>草の先が、風で振れてもここより道の側へ来ない距離。m。路肩のいちばん奥まで出た車の側面が 2.80</summary>
-        public const float StemClear = 2.82f;
+        /// <summary>
+        /// 草の先が、風で振れてもここより道の側へ来ない距離。m。路肩のいちばん奥（車の芯が 1.83）で、窓の硝子が 0.96、
+        /// 車体の傾き（2.2 度）で草が寄る分が 0.06。ドアミラー（1.12）にはわずかに触れる。窓の中へは入らない
+        /// </summary>
+        public const float StemClear = 2.90f;
         /// <summary>草の先の振れ幅。m。麦（<see cref="WheatWind.Amp"/>）より小さく取り、背の高さで揺れて見せる</summary>
         const float StemAmp = 0.085f;
         /// <summary>重みが 1 に届く高さ。m。いちばん背の高い株と揃える</summary>
-        const float StemHigh = 1.8f;
-        /// <summary>草の先が横へ振れうる最大。m。見直し（CheckDrive）も読む</summary>
-        public static float StemReach { get { return StemAmp * (1f + WheatWind.Flutter) * (1f + WheatWind.Gust); } }
+        const float StemHigh = 1.95f;
+        /// <summary>根から up の高さの草が横へ振れうる最大。m。根元は動かず、先ほど大きい。見直し（CheckDrive）も読む</summary>
+        public static float StemReach(float up)
+        {
+            var w = Mathf.Clamp01(up / StemHigh);
+            return StemAmp * (1f + WheatWind.Flutter) * (1f + WheatWind.Gust) * w * w;
+        }
 
         /// <summary>区切りの並びの種類。三種を順に使い、同じ並びが 60 m 戻って来ないようにする</summary>
         const int StemKinds = 3;
@@ -63,11 +70,12 @@ namespace HalfAware.EditorTools
                 var main = (kind * 2 + k) % 5;
                 var tall = main == 1 ? BuildVillage.Wild.Willowherb
                     : main == 2 ? BuildVillage.Wild.Parsley : BuildVillage.Wild.GrassTall;
-                var n = main == 1 ? 3 : 2;
+                // ヤナギランは一本だけ。束ねると麦の中で桃色の塊が立つ
+                var n = 2;
                 for (var i = 0; i < n; i++)
-                    Stalk(b, tall, side, z + (i - (n - 1) * 0.5f) * f(0.28f, 0.42f), f(1.45f, 1.78f), f(0f, 0.16f), f(0f, 1f));
+                    Stalk(b, i > 0 && main == 1 ? BuildVillage.Wild.GrassTall : tall, side, z + (i - (n - 1) * 0.5f) * f(0.28f, 0.42f), f(1.62f, 1.92f), f(0f, 0.12f), f(0f, 1f));
                 // 間に穂の草。株の輪郭を毛羽立たせる
-                Stalk(b, BuildVillage.Wild.GrassTall, side, z + f(-0.25f, 0.25f), f(1.25f, 1.50f), f(0.05f, 0.25f), f(0f, 1f));
+                Stalk(b, BuildVillage.Wild.GrassTall, side, z + f(-0.25f, 0.25f), f(1.45f, 1.70f), f(0.05f, 0.22f), f(0f, 1f));
                 // ギシギシは実物の背が 1.4 m ほどまでなので、草の間に一本だけ混ぜる
                 if (main == 4) Stalk(b, BuildVillage.Wild.Dock, side, z + f(-0.2f, 0.2f), f(1.34f, 1.42f), f(0f, 0.08f), f(0f, 1f));
                 if (rnd.Next(2) == 0) Stalk(b, BuildVillage.Wild.Thistle, side, z + f(0.35f, 0.55f), f(1.20f, 1.42f), f(0f, 0.2f), f(0f, 1f));
@@ -92,8 +100,7 @@ namespace HalfAware.EditorTools
             var a0 = Mathf.Lerp(74f, 104f, turn) * Mathf.Deg2Rad;
             var a1 = a0 + Mathf.Lerp(48f, 62f, turn) * Mathf.Deg2Rad;
             var wide = half * Mathf.Max(Mathf.Abs(Mathf.Cos(a0)), Mathf.Abs(Mathf.Cos(a1)));
-            var bend = Mathf.Clamp01(high / StemHigh);
-            var from = StemClear + StemReach * bend * bend + wide + back;
+            var from = StemClear + StemReach(high) + wide + back;
             b.RootY = EarthY;
             b.RootHigh = high;
             foreach (var a in new[] { a0, a1 })
@@ -103,11 +110,12 @@ namespace HalfAware.EditorTools
 
         /// <summary>
         /// 草のマテリアル。麦と同じシェーダーで、色は絵が持つ。
-        /// 根元色と穂先色は 0.5 を基準にした掛け率で、朝の麦の中に置いて浮かないよう緑を枯れ色へ寄せる
+        /// 根元色と穂先色は 0.5 を基準にした掛け率で、朝の麦の中に置いて浮かないよう緑を枯れ色へ寄せる。
+        /// 麦より暗く取り、逆光の透けも弱める。右の畑は逆光で、麦と同じだけ光らせると草が麦に紛れ、花は蛍光の桃色になる
         /// </summary>
         static Material StemMat()
         {
-            var m = Crop("Stems", "Village/VillageMeadow", true, new Color(0.66f, 0.62f, 0.50f), new Color(0.90f, 0.82f, 0.64f), 0.30f, 0.60f);
+            var m = Crop("Stems", "Village/VillageMeadow", true, new Color(0.46f, 0.48f, 0.40f), new Color(0.62f, 0.62f, 0.50f), 0.20f, 0.35f);
             if (!m.HasProperty("_DetailDeep")) return m;
             m.SetFloat("_Cutoff", 0.42f);
             // 絵の色をそのまま出す。麦のように遠くで均すと草の色が消える
@@ -119,6 +127,7 @@ namespace HalfAware.EditorTools
             m.SetFloat("_SwayAmp", StemAmp);
             m.SetFloat("_SwayHigh", StemHigh);
             m.SetFloat("_ShadeDeep", 0.10f);
+            m.SetFloat("_Through", 0.25f);
             EditorUtility.SetDirty(m);
             return m;
         }
